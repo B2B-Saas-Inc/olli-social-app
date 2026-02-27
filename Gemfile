@@ -1,0 +1,84 @@
+source "https://rubygems.org"
+
+ruby "3.4.0"
+
+Rails 8
+gem "rails", "> 8.0"
+gem "pg", "> 1.5"
+gem "puma", "~> 6.5"
+
+Rails 8 Solid trifecta (no Redis required)
+gem "solid_queue", "> 1.1"
+gem "solid_cache", "> 1.0"
+gem "solid_cable", "> 3.0"
+gem "mission_control-jobs", "> 0.6"
+
+Authentication
+gem "devise", "> 4.9"
+gem "devise-jwt", "> 0.12"
+gem "omniauth", "> 2.1"
+gem "omniauth-google-oauth2", "> 1.2"
+gem "omniauth-rails_csrf_protection", "~> 1.0"
+
+Authorization
+gem "pundit", "~> 2.4"
+
+API
+gem "rack-cors", "> 2.0"
+gem "jsonapi-serializer", "> 2.2"
+gem "pagy", "~> 9.3"
+
+Security & Rate Limiting
+gem "rack-attack", "> 6.7"
+gem "attr_encrypted", "> 4.0"
+
+Feature Flags
+gem "flipper", "> 1.3"
+gem "flipper-active_record", "> 1.3"
+
+File Storage
+gem "aws-sdk-s3", "> 1.170", require: false
+gem "image_processing", "> 1.13"
+
+Stripe Billing
+gem "stripe", "~> 13.3"
+
+Email
+gem "resend", "~> 0.17"
+
+HTTP Client
+gem "faraday", "~> 2.12"
+
+Environment
+gem "dotenv-rails", "~> 3.1", groups: [:development, :test]
+
+JSON
+gem "oj", "> 3.16"
+gem "multi_json", "> 1.15"
+
+Boot optimization
+gem "bootsnap", require: false
+
+Logging
+gem "lograge", "~> 0.14"
+
+group :development, :test do
+gem "debug", platforms: %i[mri windows], require: "debug/prelude"
+gem "rspec-rails", "> 7.1"
+gem "factory_bot_rails", "> 6.4"
+gem "faker", "> 3.5"
+gem "rubocop", "> 1.69", require: false
+gem "rubocop-rails", "> 2.27", require: false
+gem "rubocop-rspec", "> 3.3", require: false
+gem "brakeman", require: false
+gem "bundler-audit", require: false
+end
+
+group :test do
+gem "shoulda-matchers", "> 6.4"
+gem "database_cleaner-active_record", "> 2.2"
+gem "simplecov", require: false
+gem "webmock", "> 3.24"
+gem "pundit-matchers", "> 3.1"
+end
+
