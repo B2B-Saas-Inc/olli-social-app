@@ -1,0 +1,77 @@
+module Api
+module V1
+class BaseController < ApplicationController
+include Pagy::Backend
+
+  before_action :set_current_workspace, if: :workspace_scoped?
+
+  private
+
+  def set_current_workspace  
+    @current_workspace = current_user.workspaces.find_by!(slug: params[:workspace_id])  
+  rescue ActiveRecord::RecordNotFound  
+    # Try by UUID  
+    @current_workspace = current_user.workspaces.find(params[:workspace_id])  
+  end
+
+  def current_workspace  
+    @current_workspace  
+  end
+
+  def current_membership  
+    @current_membership ||= current_user.membership_for(current_workspace)  
+  end
+
+  def workspace_scoped?  
+    params[:workspace_id].present?  
+  end
+
+  def require_workspace_admin!  
+    return if current_membership&.role_admin? || current_user.superadmin?  
+    forbidden  
+  end
+
+  def require_superadmin!  
+    return if current_user.superadmin?  
+    forbidden  
+  end
+
+  # Pagination helper  
+  def paginate(collection)  
+    pagy, records = pagy(collection, items: pagination_params[:per_page])  
+    [pagy, records]  
+  end
+
+  def pagination_params  
+    {  
+      page: params.fetch(:page, 1).to_i,  
+      per_page: [params.fetch(:per_page, 25).to_i, 100].min  
+    }  
+  end
+
+  def pagination_meta(pagy)  
+    {  
+      page: pagy.page,  
+      per_page: pagy.items,  
+      total_count: pagy.count,  
+      total_pages: pagy.pages  
+    }  
+  end
+
+  def render_paginated(collection, serializer_class, **options)  
+    pagy, records = paginate(collection)  
+    render json: {  
+      data: serializer_class.new(records, options).serializable_hash[:data],  
+      meta: pagination_meta(pagy)  
+    }  
+  end
+
+  def render_resource(resource, serializer_class, status: :ok, **options)  
+    render json: {  
+      data: serializer_class.new(resource, options).serializable_hash[:data]  
+    }, status: status  
+  end  
+end  
+end
+end
+

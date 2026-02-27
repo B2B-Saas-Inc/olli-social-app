@@ -1,0 +1,19 @@
+en:
+api:
+errors:
+unauthorized: "You must be signed in to perform this action."
+forbidden: "You do not have permission to perform this action."
+not_found: "The requested resource was not found."
+unprocessable: "The request could not be processed."
+rate_limited: "Rate limit exceeded. Please try again later."
+internal_error: "An unexpected error occurred."
+messages:
+signed_in: "Signed in successfully."
+signed_out: "Signed out successfully."
+signed_up: "Account created successfully. Please check your email for confirmation."
+password_reset_sent: "Password reset instructions have been sent."
+password_reset_success: "Password has been reset successfully."
+email_confirmed: "Email confirmed successfully."
+invitation_sent: "Invitation sent successfully."
+invitation_accepted: "Invitation accepted successfully."
+

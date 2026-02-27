@@ -1,0 +1,84 @@
+module Api
+module V1
+class CalendarEventsController < BaseController
+before_action :set_calendar_event, only: [:show, :update, :destroy]
+
+  # GET /api/v1/workspaces/:workspace_id/calendar_events  
+  def index  
+    events = current_workspace.calendar_events.includes(:user, :campaign)
+
+    events = events.by_platform(params[:platform]) if params[:platform].present?  
+    events = events.by_status(params[:status]) if params[:status].present?  
+    events = events.by_user(params[:user_id]) if params[:user_id].present?
+
+    if params[:start_date].present? && params[:end_date].present?  
+      events = events.in_range(params[:start_date], params[:end_date])  
+    end
+
+    events = events.order(scheduled_for: :asc)
+
+    render_paginated(events, CalendarEventSerializer)  
+  end
+
+  # GET /api/v1/workspaces/:workspace_id/calendar_events/:id  
+  def show  
+    authorize @calendar_event  
+    render_resource(@calendar_event, CalendarEventSerializer, include: [:user, :campaign])  
+  end
+
+  # POST /api/v1/workspaces/:workspace_id/calendar_events  
+  def create  
+    event = current_workspace.calendar_events.build(calendar_event_params)  
+    event.user = current_user
+
+    if event.save  
+      render_resource(event, CalendarEventSerializer, status: :created)  
+    else  
+      render json: {  
+        error: {  
+          code: "unprocessable_entity",  
+          message: "Calendar event creation failed.",  
+          details: event.errors.full_messages  
+        }  
+      }, status: :unprocessable_entity  
+    end  
+  end
+
+  # PATCH /api/v1/workspaces/:workspace_id/calendar_events/:id  
+  def update  
+    authorize @calendar_event
+
+    if @calendar_event.update(calendar_event_params)  
+      render_resource(@calendar_event, CalendarEventSerializer)  
+    else  
+      render json: {  
+        error: {  
+          code: "unprocessable_entity",  
+          message: "Update failed.",  
+          details: @calendar_event.errors.full_messages  
+        }  
+      }, status: :unprocessable_entity  
+    end  
+  end
+
+  # DELETE /api/v1/workspaces/:workspace_id/calendar_events/:id  
+  def destroy  
+    authorize @calendar_event  
+    @calendar_event.destroy!  
+    render json: { message: "Calendar event deleted successfully." }, status: :ok  
+  end
+
+  private
+
+  def set_calendar_event  
+    @calendar_event = current_workspace.calendar_events.find(params[:id])  
+  end
+
+  def calendar_event_params  
+    params.require(:calendar_event).permit(:title, :content, :platform,  
+                                            :scheduled_for, :status, :campaign_id)  
+  end  
+end  
+end
+end
+

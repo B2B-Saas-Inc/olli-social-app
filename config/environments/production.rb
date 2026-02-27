@@ -1,0 +1,34 @@
+require "active_support/core_ext/integer/time"
+
+Rails.application.configure do
+config.enable_reloading = false
+config.eager_load = true
+
+config.consider_all_requests_local = false
+
+config.action_controller.perform_caching = true
+
+config.active_storage.service = :amazon
+
+config.force_ssl = true
+
+config.logger = ActiveSupport::TaggedLogging.logger(STDOUT)
+config.log_tags = [:request_id]
+config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
+
+config.action_mailer.perform_caching = false
+config.action_mailer.default_url_options = { host: "api.ollie.social", protocol: "https" }
+
+config.i18n.fallbacks = true
+
+config.active_support.deprecation = :notify
+config.active_support.disallowed_deprecation = :log
+config.active_support.report_deprecations = false
+
+config.active_record.dump_schema_after_migration = false
+
+config.cache_store = :solid_cache_store
+
+config.solid_queue.connects_to = { database: { writing: :queue } }
+end
+

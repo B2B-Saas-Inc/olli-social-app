@@ -1,0 +1,98 @@
+class Workspace < ApplicationRecord
+include Auditable
+
+Associations
+belongs_to :owner, class_name: "User", inverse_of: :owned_workspaces
+
+has_many :workspace_memberships, dependent: :destroy
+has_many :members, through: :workspace_memberships, source: :user
+
+has_many :workspace_invitations, dependent: :destroy
+
+has_many :teams, dependent: :destroy
+has_many :campaigns, dependent: :destroy
+has_many :drafts, dependent: :destroy
+has_many :assets, dependent: :destroy
+has_many :calendar_events, dependent: :destroy
+has_many :integrations, dependent: :destroy
+has_many :notifications, dependent: :destroy
+
+has_many :amplification_posts, dependent: :destroy
+
+has_one :workspace_subscription, dependent: :destroy
+has_one :subscription_plan, through: :workspace_subscription
+has_one :usage_quota, dependent: :destroy
+has_one :domain_verification, dependent: :destroy
+
+has_many :invoices, dependent: :destroy
+has_many :billing_events, dependent: :destroy
+has_many :feature_usages, dependent: :destroy
+
+has_many :pixel_configs, dependent: :destroy
+has_many :page_views, dependent: :destroy
+has_many :visitor_sessions, dependent: :destroy
+has_many :ai_usage_logs, dependent: :destroy
+
+has_many :onboarding_states, dependent: :destroy
+has_many :checklist_items, dependent: :destroy
+has_many :support_tickets, dependent: :destroy
+
+has_many :icps, dependent: :destroy
+has_many :industries, dependent: :destroy
+has_many :products, dependent: :destroy
+
+Validations
+validates :name, presence: true, length: { minimum: 2, maximum: 100 }
+validates :slug, presence: true, uniqueness: { case_sensitive: false },
+format: { with: /\A[a-z0-9][a-z0-9-]*[a-z0-9]\z/, message: "must be lowercase alphanumeric with hyphens" },
+length: { minimum: 3, maximum: 63 }
+validates :domain, uniqueness: { case_sensitive: false }, allow_nil: true
+validates :health_score, numericality: { in: 0..100 }, allow_nil: true
+
+Callbacks
+before_validation :generate_slug, on: :create
+
+Scopes
+scope :active, -> { where(suspended_at: nil) }
+scope :suspended, -> { where.not(suspended_at: nil) }
+scope :search_by_name, ->(query) { where("name ILIKE ?", "%#{sanitize_sql_like(query)}%") }
+scope :with_domain, -> { where.not(domain: nil) }
+
+Methods
+def suspended?
+suspended_at.present?
+end
+
+def active?
+!suspended?
+end
+
+def admin_members
+members.joins(:workspace_memberships)
+.where(workspace_memberships: { workspace_id: id, role: :admin, status: :active })
+end
+
+def active_member_count
+workspace_memberships.where(status: :active).count
+end
+
+def current_plan
+workspace_subscription&.subscription_plan
+end
+
+private
+
+def generate_slug
+return if slug.present?
+
+base_slug = name.parameterize  
+self.slug = base_slug
+
+counter = 1  
+while Workspace.exists?(slug: slug)  
+  self.slug = "#{base_slug}-#{counter}"  
+  counter += 1  
+end  
+end
+end
+
