@@ -138,8 +138,8 @@ export function TargetingTab() {
   })
 
   const updateIcpMutation = useMutation({
-    mutationFn: (data: IcpForm) =>
-      icpsApi.update(workspaceId, editingIcp!.id, { name: data.name, criteria: criteriaToRecord(data.criteria) }),
+    mutationFn: ({ id, ...data }: IcpForm & { id: string }) =>
+      icpsApi.update(workspaceId, id, { name: data.name, criteria: criteriaToRecord(data.criteria) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['icps', workspaceId] })
       toast.success('ICP updated')
@@ -160,7 +160,7 @@ export function TargetingTab() {
 
   const onIcpSubmit = (data: IcpForm) => {
     if (editingIcp) {
-      updateIcpMutation.mutate(data)
+      updateIcpMutation.mutate({ ...data, id: editingIcp.id })
     } else {
       createIcpMutation.mutate(data)
     }
@@ -272,7 +272,7 @@ export function TargetingTab() {
       </Card>
 
       {/* Add Industry Dialog */}
-      <Dialog open={industryDialogOpen} onOpenChange={setIndustryDialogOpen}>
+      <Dialog open={industryDialogOpen} onOpenChange={(open) => { setIndustryDialogOpen(open); if (!open) industryForm.reset() }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Add Industry</DialogTitle></DialogHeader>
           <form onSubmit={industryForm.handleSubmit((d) => createIndustryMutation.mutate(d))} className="space-y-4">
@@ -294,7 +294,7 @@ export function TargetingTab() {
       </Dialog>
 
       {/* Add / Edit ICP Dialog */}
-      <Dialog open={icpDialogOpen} onOpenChange={setIcpDialogOpen}>
+      <Dialog open={icpDialogOpen} onOpenChange={(open) => { setIcpDialogOpen(open); if (!open) { icpForm.reset({ name: '', criteria: [] }); setEditingIcp(null) } }}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>{editingIcp ? 'Edit ICP' : 'Add ICP'}</DialogTitle>
