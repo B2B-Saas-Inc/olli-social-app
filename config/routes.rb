@@ -1,97 +1,193 @@
+# frozen_string_literal: true
+
+# NOTE: This file shows the complete routes including all Phase 6 additions.
+# New routes are marked with comments.
+
 Rails.application.routes.draw do
+  # Health check
+  get "up" => "rails/health#show", as: :rails_health_check
 
-Health check
-get "up" => "rails/health#show", as: :rails_health_check
+  # [Phase 6] PostHog reverse proxy for ad-blocker bypass
+  get  "ingest/*path", to: "posthog_proxy#proxy"
+  post "ingest/*path", to: "posthog_proxy#proxy"
 
-namespace :api do
-namespace :v1 do
-# ── Authentication ──
-devise_for :users,
-path: "auth",
-path_names: {
-sign_in: "sign_in",
-sign_out: "sign_out",
-registration: "sign_up"
-},
-controllers: {
-sessions: "api/v1/auth/sessions",
-registrations: "api/v1/auth/registrations",
-passwords: "api/v1/auth/passwords",
-confirmations: "api/v1/auth/confirmations"
-}
+  namespace :api do
+    namespace :v1 do
+      # -- Authentication --
+      devise_for :users,
+        path: "auth",
+        path_names: {
+          sign_in: "sign_in",
+          sign_out: "sign_out",
+          registration: "sign_up"
+        },
+        controllers: {
+          sessions: "api/v1/auth/sessions",
+          registrations: "api/v1/auth/registrations",
+          passwords: "api/v1/auth/passwords",
+          confirmations: "api/v1/auth/confirmations"
+        }
 
-  # Google OAuth callback  
-  get  "auth/google_oauth2",          to: "auth/omniauth_callbacks#passthru"  
-  get  "auth/google_oauth2/callback", to: "auth/omniauth_callbacks#google_oauth2"  
-  post "auth/google_oauth2/callback", to: "auth/omniauth_callbacks#google_oauth2"
+      # Google OAuth callback
+      get  "auth/google_oauth2",          to: "auth/omniauth_callbacks#passthru"
+      get  "auth/google_oauth2/callback", to: "auth/omniauth_callbacks#google_oauth2"
+      post "auth/google_oauth2/callback", to: "auth/omniauth_callbacks#google_oauth2"
 
-  # ── Current User Profile ──  
-  resource :profile, controller: "users", only: [:show, :update, :destroy]
+      # -- Current User Profile --
+      resource :profile, controller: "users", only: [:show, :update, :destroy]
 
-  # ── Workspaces ──  
-  resources :workspaces do  
-    # Memberships  
-    resources :memberships, controller: "workspace_memberships", only: [:index, :show, :update, :destroy]
+      # -- Workspaces --
+      resources :workspaces do
+        # Memberships
+        resources :memberships, controller: "workspace_memberships", only: [:index, :show, :update, :destroy]
 
-    # Invitations  
-    resources :invitations, controller: "workspace_invitations", only: [:index, :create, :destroy] do  
-      member do  
-        post :accept  
-      end  
+        # Invitations
+        resources :invitations, controller: "workspace_invitations", only: [:index, :create, :destroy] do
+          member do
+            post :accept
+          end
+        end
+
+        # Teams
+        resources :teams, only: [:index, :show, :create, :update, :destroy] do
+          resources :memberships, controller: "team_memberships", only: [:index, :create, :destroy]
+        end
+
+        # Campaigns
+        resources :campaigns, only: [:index, :show, :create, :update, :destroy] do
+          resources :assignments, controller: "campaign_assignments", only: [:index, :create, :destroy]
+        end
+
+        # AI
+        namespace :ai do
+          post :generate,   controller: "workspaces", action: :generate
+          post :improve,    controller: "workspaces", action: :improve
+          post :variations, controller: "workspaces", action: :variations
+          post :hashtags,   controller: "workspaces", action: :hashtags
+          post :analyze,    controller: "workspaces", action: :analyze
+          get  :usage,      controller: "workspaces", action: :usage
+
+          post   "avatar/chat",              controller: "avatar", action: :chat
+          get    "avatar/conversations",     controller: "avatar", action: :conversations
+          get    "avatar/conversations/:id", controller: "avatar", action: :show_conversation,    as: :avatar_conversation
+          delete "avatar/conversations/:id", controller: "avatar", action: :destroy_conversation, as: :avatar_destroy_conversation
+
+          post "voice/synthesize", controller: "voice", action: :synthesize
+          post "voice/transcribe", controller: "voice", action: :transcribe
+        end
+
+        # Content
+        resources :drafts, only: [:index, :show, :create, :update, :destroy]
+        resources :assets, only: [:index, :show, :create, :update, :destroy]
+        resources :calendar_events, only: [:index, :show, :create, :update, :destroy]
+
+        # Notifications
+        resources :notifications, only: [:index, :update, :destroy] do
+          collection do
+            post :mark_all_read
+          end
+        end
+
+        # [Phase 6] Notification Preferences
+        resource :notification_preferences, only: [:show, :update]
+
+        # Onboarding
+        resource :onboarding, controller: "onboarding", only: [:show, :update]
+        resources :checklist, controller: "checklist", only: [:index, :update]
+
+        # Support
+        resources :support_tickets, only: [:index, :show, :create, :update] do
+          resources :messages, controller: "support_ticket_messages", only: [:index, :create]
+        end
+
+        # Feature Flags
+        get :feature_flags, to: "feature_flags#index"
+
+        # Analytics & Leaderboard
+        get :analytics,   to: "analytics#index"
+        get :leaderboard, to: "leaderboard#index"
+
+        # [Phase 6] LinkedIn Analytics
+        resource :linkedin_analytics, only: [:show]
+
+        # [Phase 6] Amplification
+        resources :amplification_posts, only: [:index, :show, :create, :destroy] do
+          resources :participants, controller: "amplification_participants", only: [:create, :destroy]
+        end
+
+        # Billing
+        resource :billing, controller: "billing", only: [:show] do
+          post :checkout
+          post :portal
+          post :trial
+          get  :invoices
+        end
+
+        # Integrations
+        namespace :integrations do
+          # LinkedIn
+          namespace :linkedin do
+            get    :authorize
+            get    :callback
+            delete :disconnect
+            post   :sync
+            get    :organizations
+            get    :analytics
+            get    :mentions
+
+            namespace :messaging do
+              get  "/",                          action: :conversations
+              get  ":conversation_id/messages",  action: :messages
+              post ":conversation_id/reply",     action: :reply
+            end
+          end
+
+          # Slack
+          namespace :slack do
+            get    :authorize
+            get    :callback
+            delete :disconnect
+            get    :channels
+          end
+
+          # Twitter/X
+          namespace :twitter do
+            get    :authorize
+            get    :callback
+            delete :disconnect
+          end
+        end
+      end
+
+      # -- Integration Webhooks (no auth, top-level) --
+      namespace :integrations do
+        get "linkedin/callback", to: "linkedin#callback"
+
+        post "slack/events",      to: "slack_events#create"
+        post "slack/commands",    to: "slack_commands#create"
+        post "slack/interactive", to: "slack_interactive#create"
+        get  "slack/callback",    to: "slack#callback"
+
+        get "twitter/callback", to: "twitter#callback"
+      end
+
+      # -- Webhooks (no auth) --
+      namespace :webhooks do
+        post :stripe, to: "stripe#receive"
+      end
+
+      # -- Admin --
+      namespace :admin do
+        resources :workspaces, only: [:index, :show, :update, :destroy] do
+          member do
+            post :suspend
+            post :unsuspend
+          end
+        end
+        resources :users, only: [:index, :show, :update, :destroy]
+        resources :subscription_plans, only: [:index, :show, :create, :update]
+        resources :feature_flags, only: [:index, :create, :update, :destroy]
+      end
     end
-
-    # Teams  
-    resources :teams, only: [:index, :show, :create, :update, :destroy] do  
-      resources :memberships, controller: "team_memberships", only: [:index, :create, :destroy]  
-    end
-
-    # Campaigns  
-    resources :campaigns, only: [:index, :show, :create, :update, :destroy] do  
-      resources :assignments, controller: "campaign_assignments", only: [:index, :create, :destroy]  
-    end
-
-    # Content  
-    resources :drafts, only: [:index, :show, :create, :update, :destroy]  
-    resources :assets, only: [:index, :show, :create, :update, :destroy]  
-    resources :calendar_events, only: [:index, :show, :create, :update, :destroy]
-
-    # Notifications  
-    resources :notifications, only: [:index, :update, :destroy] do  
-      collection do  
-        post :mark_all_read  
-      end  
-    end
-
-    # Onboarding  
-    resource :onboarding, controller: "onboarding", only: [:show, :update]  
-    resources :checklist, controller: "checklist", only: [:index, :update]
-
-    # Support  
-    resources :support_tickets, only: [:index, :show, :create, :update] do  
-      resources :messages, controller: "support_ticket_messages", only: [:index, :create]  
-    end
-
-    # Feature Flags  
-    get :feature_flags, to: "feature_flags#index"
-
-    # Analytics & Leaderboard  
-    get :analytics,   to: "analytics#index"  
-    get :leaderboard, to: "leaderboard#index"  
   end
-
-  # ── Admin ──  
-  namespace :admin do  
-    resources :workspaces, only: [:index, :show, :update, :destroy] do  
-      member do  
-        post :suspend  
-        post :unsuspend  
-      end  
-    end  
-    resources :users, only: [:index, :show, :update, :destroy]  
-    resources :subscription_plans, only: [:index, :show, :create, :update]  
-    resources :feature_flags, only: [:index, :create, :update, :destroy]  
-  end  
-end  
 end
-end
-
