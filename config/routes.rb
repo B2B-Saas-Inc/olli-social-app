@@ -199,13 +199,52 @@ Rails.application.routes.draw do
       namespace :admin do
         resources :workspaces, only: [:index, :show, :update, :destroy] do
           member do
-            post :suspend
-            post :unsuspend
+            post  :suspend
+            post  :unsuspend
+            post  :impersonate
+            patch :update_subscription
           end
         end
-        resources :users, only: [:index, :show, :update, :destroy]
+
+        resources :users, only: [:index, :show, :update, :destroy] do
+          member do
+            post :disable
+            post :enable
+            post :reset_password
+            post :toggle_superadmin
+          end
+        end
+
         resources :subscription_plans, only: [:index, :show, :create, :update]
-        resources :feature_flags, only: [:index, :create, :update, :destroy]
+
+        resources :feature_flags, only: [:index, :show, :create, :update, :destroy] do
+          member do
+            get :audit_log
+          end
+          resources :workspace_overrides, only: [:create, :destroy]
+        end
+
+        resource  :ai_config,   controller: "ai_config",   only: [:show, :update] do
+          post :test, on: :collection
+        end
+
+        resource  :ai_dashboard, controller: "ai_dashboard", only: [:show] do
+          get :workspace_usage, on: :collection
+        end
+
+        resources :support_tickets, only: [:index, :show, :update] do
+          member do
+            post :reply
+          end
+        end
+
+        resources :notifications, only: [:index, :create] do
+          collection do
+            get :stats
+          end
+        end
+
+        resources :audit_logs, only: [:index]
       end
     end
   end

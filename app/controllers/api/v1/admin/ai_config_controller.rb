@@ -112,9 +112,9 @@ module Api
 
         def current_ai_config
           {
-            primary_provider: cached_or_env("primary_provider", "GEMINI_API_KEY".present? ? "gemini" : "anthropic"),
+            primary_provider: cached_or_env("primary_provider", ENV["GEMINI_API_KEY"].present? ? "gemini" : "anthropic"),
             primary_model: cached_or_env("primary_model", "gemini-2.0-flash"),
-            primary_api_key: resolve_api_key(cached_or_env("primary_provider", "gemini")),
+            primary_api_key: resolve_api_key(cached_or_env("primary_provider", ENV["GEMINI_API_KEY"].present? ? "gemini" : "anthropic")),
             fallback_provider: cached_or_env("fallback_provider", "anthropic"),
             fallback_model: cached_or_env("fallback_model", "claude-3-haiku-20240307"),
             fallback_api_key: resolve_api_key(cached_or_env("fallback_provider", "anthropic")),
