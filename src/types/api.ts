@@ -46,6 +46,8 @@ export interface User {
   superadmin: boolean
   confirmed: boolean
   full_name: string | null
+  job_title?: string | null
+  ai_instructions?: string | null
   created_at: string
   updated_at: string
 }
@@ -59,7 +61,7 @@ export interface Workspace {
   domain: string | null
   domain_verified: boolean
   health_score: number | null
-  settings: Record<string, unknown>
+  settings: WorkspaceSettings
   suspended: boolean
   active_member_count: number
   current_plan_name: string | null
@@ -93,6 +95,8 @@ export interface WorkspaceInvitation {
 export interface Team {
   id: string
   name: string
+  description?: string | null
+  metadata?: Record<string, string>
   member_count: number
   members?: User[]
   created_at: string
@@ -106,22 +110,37 @@ export interface TeamMembership {
   created_at: string
 }
 
+export interface MessagingSnippet {
+  text: string
+}
+
+export type CampaignLengthType =
+  | 'evergreen' | 'custom'
+  | 'end_of_week' | 'end_of_month' | 'end_of_quarter' | 'end_of_year'
+  | 'days'
+
+export type CampaignPlatform = 'linkedin' | 'twitter' | 'instagram' | 'facebook' | 'tiktok' | 'slack'
+
 export interface Campaign {
   id: string
   title: string
   description: string | null
-  purpose: string | null
+  purpose: 'awareness' | 'engagement' | 'conversion' | 'nurture' | null
   status: 'draft' | 'active' | 'completed' | 'archived'
+  campaign_length_type: CampaignLengthType
+  campaign_duration_days: number | null
+  messaging_snippets: MessagingSnippet[]
+  platforms: CampaignPlatform[]
+  tags: string[]
   start_date: string | null
   end_date: string | null
   assigned_user_count: number
-  messaging_snippets?: string[]
-  target_icps?: string[]
-  target_industries?: string[]
-  product_id?: string | null
   creator?: User
-  team?: Team
+  teams?: Team[]
+  products?: Product[]
   assigned_users?: User[]
+  icps?: Icp[]
+  industries?: Industry[]
   created_at: string
   updated_at: string
 }
@@ -484,7 +503,8 @@ export interface Industry {
 export interface Product {
   id: string
   name: string
-  description?: string
+  description?: string | null
+  metadata?: Record<string, string>
   created_at: string
   updated_at: string
 }
@@ -575,12 +595,18 @@ export interface CreateWorkspaceInput {
   description?: string
 }
 
+export interface WorkspaceSettings {
+  ai_instructions?: string
+  common_misspellings?: { wrong: string; correct: string }[]
+  brand_block_list?: string[]
+}
+
 export interface UpdateWorkspaceInput {
   name?: string
   description?: string
   domain?: string
   logo_url?: string
-  settings?: Record<string, unknown>
+  settings?: Partial<WorkspaceSettings>
 }
 
 export interface CreateCampaignInput {
@@ -588,12 +614,17 @@ export interface CreateCampaignInput {
   description?: string
   purpose?: string
   status?: string
+  campaign_length_type?: CampaignLengthType
+  campaign_duration_days?: number
+  messaging_snippets?: MessagingSnippet[]
+  platforms?: CampaignPlatform[]
+  tags?: string[]
   start_date?: string
   end_date?: string
-  team_id?: string
-  target_icps?: string[]
-  target_industries?: string[]
-  product_id?: string
+  team_ids?: string[]
+  product_ids?: string[]
+  icp_ids?: string[]
+  industry_ids?: string[]
 }
 
 export interface UpdateCampaignInput extends Partial<CreateCampaignInput> {}
@@ -643,6 +674,8 @@ export interface InviteMemberInput {
 
 export interface CreateTeamInput {
   name: string
+  description?: string
+  metadata?: Record<string, string>
 }
 
 export interface PaginationParams {
@@ -657,6 +690,7 @@ export interface CampaignFilters extends PaginationParams {
   target_icps?: string[]
   target_industries?: string[]
   product_id?: string
+  my_campaigns?: boolean
 }
 
 export interface DraftFilters extends PaginationParams {
@@ -688,6 +722,7 @@ export interface CreateIndustryInput {
 export interface CreateProductInput {
   name: string
   description?: string
+  metadata?: Record<string, string>
 }
 
 export interface CreateIncentiveInput {
