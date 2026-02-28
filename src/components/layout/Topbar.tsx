@@ -1,8 +1,7 @@
 import { LogOut, User as UserIcon, Shield } from 'lucide-react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, Link, useParams } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useAuthStore } from '@/stores/authStore'
-import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
 DropdownMenu, DropdownMenuContent, DropdownMenuItem,
@@ -14,7 +13,7 @@ import { getInitials } from '@/lib/utils'
 export function Topbar() {
 const { logout } = useAuth()
 const user = useAuthStore((s) => s.user)
-const { currentWorkspace } = useWorkspaceStore()
+const { workspaceSlug } = useParams<{ workspaceSlug: string }>()
 const navigate = useNavigate()
 
 return (
@@ -43,7 +42,7 @@ return (
           </div>  
         </DropdownMenuLabel>  
         <DropdownMenuSeparator />  
-        <DropdownMenuItem onClick={() => navigate(`/app/${currentWorkspace?.slug}/settings`)}>  
+        <DropdownMenuItem onClick={() => navigate(`/app/${workspaceSlug}/settings`)}>
           <UserIcon className="mr-2 h-4 w-4" />  
           Settings  
         </DropdownMenuItem>  

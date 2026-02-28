@@ -14,6 +14,31 @@ rescue_from JWT::ExpiredSignature, with: :unauthorized_error
 
 private
 
+# Override Devise's authenticate_user! to also accept API keys.
+# Checks Authorization: Bearer olli_sk_... and X-API-Key headers
+# before falling through to the JWT strategy.
+def authenticate_user!
+  if (raw_token = extract_api_key_token)
+    api_key = ApiKey.authenticate(raw_token)
+    if api_key
+      api_key.update_column(:last_used_at, Time.current)
+      warden.set_user(api_key.user, scope: :user, store: false)
+      return
+    else
+      return unauthorized_error
+    end
+  end
+  super
+end
+
+def extract_api_key_token
+  auth_header = request.headers["Authorization"]
+  if auth_header&.start_with?("Bearer olli_sk_")
+    return auth_header.delete_prefix("Bearer ")
+  end
+  request.headers["X-API-Key"].presence
+end
+
 def not_found(exception = nil)
 render json: {
 error: {

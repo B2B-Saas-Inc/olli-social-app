@@ -284,10 +284,12 @@ export default function ComposePage() {
           {/* AI Assist Panel */}
           {isAIPanelOpen && (
             <AIAssistPanel
-              content={content}
+              isOpen={isAIPanelOpen}
+              onClose={() => setIsAIPanelOpen(false)}
+              currentContent={content}
               platform={platform}
-              onInsert={handleInsertContent}
-              onAppend={handleAppendContent}
+              onInsertContent={handleInsertContent}
+              onAppendContent={handleAppendContent}
             />
           )}
         </div>

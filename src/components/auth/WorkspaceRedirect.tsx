@@ -25,6 +25,8 @@ export function WorkspaceRedirect() {
 
   useEffect(() => {
     if (isError) {
+      // Auth errors are handled by the axios interceptor (redirects to /login)
+      // Non-auth errors: send to onboarding so user can create a workspace
       navigate('/onboarding', { replace: true })
     }
   }, [isError, navigate])

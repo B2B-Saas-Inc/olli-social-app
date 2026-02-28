@@ -66,7 +66,7 @@ export function useAuth() {
   }, [clearAuth, clearWorkspaces, queryClient, navigate])
 
   const updateProfileMutation = useMutation({
-    mutationFn: (data: Partial<{ display_name: string; photo_url: string }>) =>
+    mutationFn: (data: Partial<{ display_name: string; photo_url: string; job_title: string; ai_instructions: string }>) =>
       authApi.updateProfile(data),
     onSuccess: (updatedUser) => {
       setUser(updatedUser)

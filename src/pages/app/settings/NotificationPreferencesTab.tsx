@@ -61,7 +61,11 @@ export function NotificationPreferencesTab({ slackConnected = false }: { slackCo
 
   useEffect(() => {
     if (serverPrefs) {
-      setLocalPrefs(serverPrefs)
+      const merged = {} as NotificationPreferences
+      for (const key of Object.keys(DEFAULT_PREFS) as NotificationType[]) {
+        merged[key] = { ...DEFAULT_PREFS[key], ...(serverPrefs[key] ?? {}) }
+      }
+      setLocalPrefs(merged)
     }
   }, [serverPrefs])
 

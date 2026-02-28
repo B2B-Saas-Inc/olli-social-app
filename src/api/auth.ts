@@ -58,7 +58,7 @@ const response = await apiClient.get('/profile')
 return { id: response.data.data.id, ...response.data.data.attributes }
 },
 
-async updateProfile(data: Partial<{ display_name: string; photo_url: string }>): Promise<User> {
+async updateProfile(data: Partial<{ display_name: string; photo_url: string; job_title: string; ai_instructions: string }>): Promise<User> {
 const response = await apiClient.put('/profile', { user: data })
 return { id: response.data.data.id, ...response.data.data.attributes }
 },

@@ -123,10 +123,12 @@ module Ai
       end
     rescue NoMethodError
       # Fallback if provider doesn't support generate_with_tools yet
-      @ai_service.provider_service.generate_text(
-        prompt: messages.last[:content],
+      user_message = messages.reverse.find { |m| m[:role] == "user" }
+      content = @ai_service.provider_service.generate_text(
+        prompt: user_message&.dig(:content) || messages.last[:content],
         system_prompt: SYSTEM_PROMPT
       )
+      { content: content, tool_calls: [], input_tokens: 0, output_tokens: 0 }
     end
 
     def execute_tools(tool_calls, conversation)

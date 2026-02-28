@@ -155,21 +155,25 @@ m.joined_at = Time.current
 m.invited_by_id = admin.id
 end
 
-# Workspace subscription (free plan)
-WorkspaceSubscription.find_or_create_by!(workspace: workspace) do |sub|
-sub.subscription_plan = free_plan
-sub.status = :active
-sub.current_period_start = Time.current.beginning_of_month
-sub.current_period_end = Time.current.end_of_month
-sub.user_count = 2
-sub.price_per_user_cents = 0
-end
+# Workspace subscription (custom plan - all features enabled for dev)
+sub = WorkspaceSubscription.find_or_initialize_by(workspace: workspace)
+sub.assign_attributes(
+  subscription_plan: custom_plan,
+  status: :active,
+  current_period_start: Time.current.beginning_of_month,
+  current_period_end: Time.current.end_of_month + 1.year,
+  user_count: 2,
+  price_per_user_cents: 0
+)
+sub.save!
 
 # Usage quota
-UsageQuota.find_or_create_by!(workspace: workspace) do |quota|
-quota.subscription_plan = free_plan
-quota.limits = free_plan.limits
-end
+quota = UsageQuota.find_or_initialize_by(workspace: workspace)
+quota.assign_attributes(
+  subscription_plan: custom_plan,
+  limits: custom_plan.limits
+)
+quota.save!
 
 # Create a team
 team = Team.find_or_create_by!(workspace: workspace, name: "Marketing") do |t|

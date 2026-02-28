@@ -7,7 +7,17 @@ export const avatarApi = {
     data: { message: string; conversation_id?: string }
   ): Promise<AvatarChatResponse> {
     const response = await apiClient.post(`/workspaces/${workspaceId}/ai/avatar/chat`, data)
-    return response.data
+    const { message, conversation } = response.data.data
+    return {
+      content: message.content,
+      conversation_id: conversation.id,
+      metadata: {
+        duration: 0,
+        confidence: 1,
+        timestamp: message.created_at,
+        actions_executed: 0,
+      },
+    }
   },
 
   async listConversations(

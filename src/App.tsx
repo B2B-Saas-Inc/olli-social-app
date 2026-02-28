@@ -11,6 +11,7 @@ const LoginPage = lazy(() => import('@/pages/auth/LoginPage'))
 const SignupPage = lazy(() => import('@/pages/auth/SignupPage'))
 const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'))
 const ResetPasswordPage = lazy(() => import('@/pages/auth/ResetPasswordPage'))
+const AuthCallbackPage = lazy(() => import('@/pages/auth/AuthCallbackPage'))
 const OnboardingPage = lazy(() => import('@/pages/onboarding/OnboardingPage'))
 const DashboardPage = lazy(() => import('@/pages/app/dashboard/DashboardPage'))
 const CampaignsPage = lazy(() => import('@/pages/app/campaigns/CampaignsPage'))
@@ -49,6 +50,7 @@ export default function App() {
           <Route path="/signup" element={<AppSuspense><SignupPage /></AppSuspense>} />
           <Route path="/forgot-password" element={<AppSuspense><ForgotPasswordPage /></AppSuspense>} />
           <Route path="/reset-password" element={<AppSuspense><ResetPasswordPage /></AppSuspense>} />
+          <Route path="/auth/callback" element={<AppSuspense><AuthCallbackPage /></AppSuspense>} />
 
           {/* Onboarding */}
           <Route path="/onboarding" element={
@@ -76,7 +78,7 @@ export default function App() {
             <Route path="amplification" element={<AppSuspense><AmplificationPage /></AppSuspense>} />
             <Route path="leaderboard" element={<AppSuspense><LeaderboardPage /></AppSuspense>} />
             <Route path="prospecting" element={<AppSuspense><ProspectingPage /></AppSuspense>} />
-            <Route path="team" element={<AppSuspense><TeamPage /></AppSuspense>} />
+            <Route path="team" element={<Navigate to="settings?tab=team" replace />} />
             <Route path="referrals" element={<AppSuspense><ReferralsPage /></AppSuspense>} />
             <Route path="settings" element={<AppSuspense><SettingsPage /></AppSuspense>} />
             <Route path="support" element={<AppSuspense><SupportPage /></AppSuspense>} />

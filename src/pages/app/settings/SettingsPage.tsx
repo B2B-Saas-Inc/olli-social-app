@@ -1,131 +1,25 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Settings, User, Bell, CreditCard, Users, Link2 } from 'lucide-react'
-import { useWorkspace } from '@/hooks/useWorkspace'
-import { useAuthStore } from '@/stores/authStore'
+import { User, Bell, CreditCard, Users, Link2, Building2, Package, Target } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { NotificationPreferencesTab } from './NotificationPreferencesTab'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { getInitials } from '@/lib/utils'
-
-function ProfileTab() {
-  const user = useAuthStore((s) => s.user)
-
-  return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Profile Information</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center gap-4">
-            <Avatar className="h-16 w-16">
-              <AvatarImage src={user?.photo_url || undefined} />
-              <AvatarFallback className="text-lg">
-                {getInitials(user?.display_name || user?.email || '?')}
-              </AvatarFallback>
-            </Avatar>
-            <div>
-              <p className="font-medium">{user?.display_name || 'No name set'}</p>
-              <p className="text-sm text-muted-foreground">{user?.email}</p>
-            </div>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Display Name</Label>
-              <Input defaultValue={user?.display_name || ''} placeholder="Your name" />
-            </div>
-            <div className="space-y-2">
-              <Label>Email</Label>
-              <Input defaultValue={user?.email || ''} disabled />
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <Button>Save Changes</Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
-
-function WorkspaceTab() {
-  const { workspace } = useWorkspace()
-
-  return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Workspace Settings</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Workspace Name</Label>
-              <Input defaultValue={workspace?.name || ''} />
-            </div>
-            <div className="space-y-2">
-              <Label>Slug</Label>
-              <Input defaultValue={workspace?.slug || ''} disabled />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <Label>Description</Label>
-            <Input defaultValue={workspace?.description || ''} placeholder="Describe your workspace" />
-          </div>
-          <div className="flex justify-end">
-            <Button>Save Changes</Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
-
-function IntegrationsTab() {
-  return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Connected Integrations</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            Manage your connected integrations from the integrations page.
-          </p>
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
-
-function BillingTab() {
-  return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Billing & Subscription</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            Manage your subscription and billing details.
-          </p>
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
+import { CompanyTab } from './CompanyTab'
+import { IntegrationsTab } from './IntegrationsTab'
+import { BillingTab } from './BillingTab'
+import { TeamTab } from './TeamTab'
+import { ProductsTab } from './ProductsTab'
+import { ProfileTab } from './ProfileTab'
+import { TargetingTab } from './TargetingTab'
 
 const TABS = [
   { value: 'profile', label: 'Profile', icon: User },
-  { value: 'workspace', label: 'Workspace', icon: Settings },
-  { value: 'notifications', label: 'Notifications', icon: Bell },
+  { value: 'company', label: 'Company', icon: Building2 },
+  { value: 'team', label: 'Team', icon: Users },
+  { value: 'products', label: 'Products', icon: Package },
   { value: 'integrations', label: 'Integrations', icon: Link2 },
+  { value: 'notifications', label: 'Notifications', icon: Bell },
+  { value: 'targeting', label: 'Targeting', icon: Target },
   { value: 'billing', label: 'Billing', icon: CreditCard },
 ]
 
@@ -169,14 +63,23 @@ export default function SettingsPage() {
         <TabsContent value="profile" className="mt-6">
           <ProfileTab />
         </TabsContent>
-        <TabsContent value="workspace" className="mt-6">
-          <WorkspaceTab />
+        <TabsContent value="company" className="mt-6">
+          <CompanyTab />
+        </TabsContent>
+        <TabsContent value="team" className="mt-6">
+          <TeamTab />
+        </TabsContent>
+        <TabsContent value="products" className="mt-6">
+          <ProductsTab />
+        </TabsContent>
+        <TabsContent value="integrations" className="mt-6">
+          <IntegrationsTab />
         </TabsContent>
         <TabsContent value="notifications" className="mt-6">
           <NotificationPreferencesTab />
         </TabsContent>
-        <TabsContent value="integrations" className="mt-6">
-          <IntegrationsTab />
+        <TabsContent value="targeting" className="mt-6">
+          <TargetingTab />
         </TabsContent>
         <TabsContent value="billing" className="mt-6">
           <BillingTab />

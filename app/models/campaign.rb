@@ -37,7 +37,6 @@ class Campaign < ApplicationRecord
 
   # Validations
   validates :title, presence: true, length: { maximum: 200 }
-  validates :purpose, presence: true
   validates :status, presence: true
   validate :end_date_after_start_date
 
