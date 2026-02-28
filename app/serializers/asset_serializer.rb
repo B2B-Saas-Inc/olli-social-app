@@ -10,7 +10,10 @@ class AssetSerializer
 
   attribute :file_url do |asset|
     if asset.file.attached?
-      Rails.application.routes.url_helpers.rails_blob_path(asset.file, only_path: true)
+      host = Rails.application.config.action_controller.default_url_options[:host] || 'localhost'
+      port = Rails.application.config.action_controller.default_url_options[:port]
+      options = port ? { host: host, port: port } : { host: host }
+      Rails.application.routes.url_helpers.rails_blob_url(asset.file, **options)
     end
   end
 

@@ -3,6 +3,18 @@ module V1
 class AssetsController < BaseController
 before_action :set_asset, only: [:show, :update, :destroy]
 
+  ALLOWED_FILE_CONTENT_TYPES = %w[
+    image/jpeg image/png image/gif image/webp image/svg+xml
+    video/mp4 video/quicktime video/webm
+    application/pdf text/plain text/csv
+    application/msword
+    application/vnd.openxmlformats-officedocument.wordprocessingml.document
+    application/vnd.ms-excel
+    application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+    application/vnd.ms-powerpoint
+    application/vnd.openxmlformats-officedocument.presentationml.presentation
+  ].freeze
+
   # GET /api/v1/workspaces/:workspace_id/assets  
   def index  
     assets = current_workspace.assets.includes(:uploader)
@@ -24,8 +36,17 @@ before_action :set_asset, only: [:show, :update, :destroy]
 
   # POST /api/v1/workspaces/:workspace_id/assets
   def create
+    if (uploaded_file = params.dig(:asset, :file)).present?
+      unless ALLOWED_FILE_CONTENT_TYPES.include?(uploaded_file.content_type)
+        return render json: {
+          error: { code: "unprocessable_entity", message: "File type #{uploaded_file.content_type} is not allowed." }
+        }, status: :unprocessable_entity
+      end
+    end
+
     asset = current_workspace.assets.build(asset_params.except(:file))
     asset.uploaded_by_id = current_user.id
+    authorize asset
     asset.file.attach(params.dig(:asset, :file)) if params.dig(:asset, :file).present?
 
     if asset.save
@@ -78,8 +99,7 @@ before_action :set_asset, only: [:show, :update, :destroy]
   end
 
   def asset_params
-    params.require(:asset).permit(:name, :asset_type, :url, :thumbnail_url,
-                                  :file_format, :file_size_bytes, :file, tags: [])
+    params.require(:asset).permit(:name, :asset_type, :url, :thumbnail_url, :file, tags: [])
   end
 end  
 end

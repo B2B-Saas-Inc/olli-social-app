@@ -23,7 +23,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatDate } from '@/lib/utils'
-import type { AssetFilters } from '@/types'
+import type { AssetFilters, CreateAssetInput } from '@/types'
 
 const assetSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -76,7 +76,7 @@ export default function LibraryPage() {
   const form = useForm<AssetForm>({ resolver: zodResolver(assetSchema) })
 
   const createMutation = useMutation({
-    mutationFn: (data: AssetForm) => assetsApi.create(workspaceId, data as any),
+    mutationFn: (data: AssetForm) => assetsApi.create(workspaceId, data as CreateAssetInput),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['assets', workspaceId] })
       toast.success('Asset added!')
