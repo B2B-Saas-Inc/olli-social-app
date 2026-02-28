@@ -25,19 +25,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { formatDate } from '@/lib/utils'
 import type { AssetFilters } from '@/types'
 
-const urlSchema = z.object({
+const assetSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   asset_type: z.string().min(1, 'Type is required'),
-  url: z.string().url('Must be a valid URL').min(1, 'URL is required'),
+  url: z.string().optional(),
 })
 
-const fileSchema = z.object({
-  name: z.string().min(1, 'Name is required'),
-  asset_type: z.string().min(1, 'Type is required'),
-})
-
-type UrlForm = z.infer<typeof urlSchema>
-type FileForm = z.infer<typeof fileSchema>
+type AssetForm = z.infer<typeof assetSchema>
 
 const assetTypeIcons: Record<string, React.ElementType> = {
   image: Image,
@@ -79,10 +73,10 @@ export default function LibraryPage() {
     enabled: !!workspaceId,
   })
 
-  const form = useForm<FileForm>({ resolver: zodResolver(fileSchema) })
+  const form = useForm<AssetForm>({ resolver: zodResolver(assetSchema) })
 
   const createMutation = useMutation({
-    mutationFn: (data: UrlForm) => assetsApi.create(workspaceId, data),
+    mutationFn: (data: AssetForm) => assetsApi.create(workspaceId, data as any),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['assets', workspaceId] })
       toast.success('Asset added!')
@@ -129,12 +123,11 @@ export default function LibraryPage() {
       formData.append('asset[file]', selectedFile)
       createFileMutation.mutate(formData)
     } else {
-      const urlData = data as unknown as UrlForm
-      if (!urlData.url) {
+      if (!data.url) {
         toast.error('URL is required')
         return
       }
-      createMutation.mutate(urlData)
+      createMutation.mutate(data)
     }
   })
 
@@ -301,9 +294,9 @@ export default function LibraryPage() {
             ) : (
               <div className="space-y-2">
                 <Label>URL</Label>
-                <Input placeholder="https://..." {...form.register('url' as any)} />
-                {(form.formState.errors as any).url && (
-                  <p className="text-sm text-destructive">{(form.formState.errors as any).url.message}</p>
+                <Input placeholder="https://..." {...form.register('url')} />
+                {form.formState.errors.url && (
+                  <p className="text-sm text-destructive">{form.formState.errors.url.message}</p>
                 )}
               </div>
             )}
