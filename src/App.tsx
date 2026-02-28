@@ -28,7 +28,17 @@ const TeamPage = lazy(() => import('@/pages/app/team/TeamPage'))
 const ReferralsPage = lazy(() => import('@/pages/app/referrals/ReferralsPage'))
 const SettingsPage = lazy(() => import('@/pages/app/settings/SettingsPage'))
 const SupportPage = lazy(() => import('@/pages/app/support/SupportPage'))
+const SuperadminLayout = lazy(() => import('@/pages/superadmin/SuperadminLayout'))
 const SuperadminDashboard = lazy(() => import('@/pages/superadmin/SuperadminDashboard'))
+const WorkspacesAdminPage = lazy(() => import('@/pages/superadmin/WorkspacesAdminPage'))
+const WorkspaceDetailPage = lazy(() => import('@/pages/superadmin/WorkspaceDetailPage'))
+const UsersAdminPage = lazy(() => import('@/pages/superadmin/UsersAdminPage'))
+const UserDetailPage = lazy(() => import('@/pages/superadmin/UserDetailPage'))
+const SupportQueuePage = lazy(() => import('@/pages/superadmin/SupportQueuePage'))
+const AdminNotificationsPage = lazy(() => import('@/pages/superadmin/AdminNotificationsPage'))
+const AIDashboardPage = lazy(() => import('@/pages/superadmin/AIDashboardPage'))
+const AIConfigPage = lazy(() => import('@/pages/superadmin/AIConfigPage'))
+const FeatureFlagsPage = lazy(() => import('@/pages/superadmin/FeatureFlagsPage'))
 
 // Phase 5: New lazy-loaded pages
 const InboxPage = lazy(() => import('@/pages/app/inbox/InboxPage'))
@@ -93,9 +103,20 @@ export default function App() {
           </Route>
 
           {/* Superadmin */}
-          <Route path="/superadmin/*" element={
-            <SuperadminRoute><AppSuspense><SuperadminDashboard /></AppSuspense></SuperadminRoute>
-          } />
+          <Route path="/superadmin" element={
+            <SuperadminRoute><AppSuspense><SuperadminLayout /></AppSuspense></SuperadminRoute>
+          }>
+            <Route index element={<AppSuspense><SuperadminDashboard /></AppSuspense>} />
+            <Route path="workspaces" element={<AppSuspense><WorkspacesAdminPage /></AppSuspense>} />
+            <Route path="workspaces/:id" element={<AppSuspense><WorkspaceDetailPage /></AppSuspense>} />
+            <Route path="users" element={<AppSuspense><UsersAdminPage /></AppSuspense>} />
+            <Route path="users/:id" element={<AppSuspense><UserDetailPage /></AppSuspense>} />
+            <Route path="support" element={<AppSuspense><SupportQueuePage /></AppSuspense>} />
+            <Route path="notifications" element={<AppSuspense><AdminNotificationsPage /></AppSuspense>} />
+            <Route path="ai-dashboard" element={<AppSuspense><AIDashboardPage /></AppSuspense>} />
+            <Route path="ai-config" element={<AppSuspense><AIConfigPage /></AppSuspense>} />
+            <Route path="feature-flags" element={<AppSuspense><FeatureFlagsPage /></AppSuspense>} />
+          </Route>
 
           {/* Fallback */}
           <Route path="/" element={<Navigate to="/login" replace />} />
