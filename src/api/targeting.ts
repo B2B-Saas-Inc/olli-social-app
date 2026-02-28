@@ -7,6 +7,11 @@ export const icpsApi = {
     return unwrapResources(response.data.data)
   },
 
+  async get(workspaceId: string, id: string): Promise<ICP> {
+    const response = await apiClient.get(`/workspaces/${workspaceId}/icps/${id}`)
+    return unwrapResource(response.data.data)
+  },
+
   async create(workspaceId: string, data: CreateICPInput): Promise<ICP> {
     const response = await apiClient.post(`/workspaces/${workspaceId}/icps`, { icp: data })
     return unwrapResource(response.data.data)
