@@ -742,3 +742,18 @@ export interface CreateInfluencerInput {
   engagement_rate?: number
   status?: 'active' | 'inactive'
 }
+
+// ── API Keys ──
+
+export interface ApiKey {
+  id: string
+  name: string
+  token_prefix: string
+  last_used_at: string | null
+  created_at: string
+}
+
+export interface CreateApiKeyResponse {
+  data: { id: string; type: string; attributes: ApiKey }
+  token: string
+}
