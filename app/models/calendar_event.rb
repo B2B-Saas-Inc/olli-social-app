@@ -4,18 +4,22 @@ include Auditable
 
 belongs_to :user
 belongs_to :campaign, optional: true
+belongs_to :integration, optional: true
+
+AUTHOR_TYPES = %w[personal organization].freeze
+validates :author_type, inclusion: { in: AUTHOR_TYPES }, allow_nil: true
 
 PLATFORMS = %w[linkedin twitter facebook instagram slack].freeze
 
-Enums
+# Enums
 enum :status, { scheduled: 0, published: 1, failed: 2 }, prefix: true
 
-Validations
+# Validations
 validates :title, presence: true, length: { maximum: 200 }
 validates :scheduled_for, presence: true
 validates :platform, inclusion: { in: PLATFORMS }, allow_blank: true
 
-Scopes
+# Scopes
 scope :upcoming, -> { where("scheduled_for > ?", Time.current).order(scheduled_for: :asc) }
 scope :past, -> { where("scheduled_for <= ?", Time.current).order(scheduled_for: :desc) }
 scope :by_platform, ->(platform) { where(platform: platform) }
