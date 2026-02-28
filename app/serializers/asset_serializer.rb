@@ -17,5 +17,5 @@ class AssetSerializer
     end
   end
 
-  belongs_to :uploader, serializer: UserSerializer, record_type: :user
+  belongs_to :uploader, serializer: UserSerializer, record_type: :user, id_method_name: :uploaded_by_id
 end

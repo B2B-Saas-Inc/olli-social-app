@@ -102,20 +102,15 @@ module Api
       end
 
       def campaign_params
-        p = params.require(:campaign).permit(
+        params.require(:campaign).permit(
           :title, :description, :purpose, :status,
           :campaign_length_type, :campaign_duration_days,
           :start_date, :end_date,
           platforms: [], tags: [],
           team_ids: [], product_ids: [],
-          assigned_user_ids: [], icp_ids: [], industry_ids: []
+          assigned_user_ids: [], icp_ids: [], industry_ids: [],
+          messaging_snippets: [:text]
         )
-        if params[:campaign][:messaging_snippets].present?
-          p[:messaging_snippets] = params[:campaign][:messaging_snippets].map do |s|
-            ActionController::Parameters.new(s).permit(:text).to_h
-          end
-        end
-        p
       end
 
       def notify_campaign_users(campaign, users)

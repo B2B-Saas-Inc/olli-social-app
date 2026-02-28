@@ -189,11 +189,11 @@ c.description = "Coordinate social media push for Q1 product launch"
 c.purpose = :awareness
 c.status = :active
 c.created_by_id = admin.id
-c.team = team
 c.start_date = Date.current
 c.end_date = Date.current + 30.days
 end
 
+CampaignTeam.find_or_create_by!(campaign: campaign, team: team)
 CampaignAssignment.find_or_create_by!(campaign: campaign, user: admin)
 CampaignAssignment.find_or_create_by!(campaign: campaign, user: member)
 

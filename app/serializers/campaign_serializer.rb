@@ -10,10 +10,10 @@ class CampaignSerializer
     campaign.campaign_assignments.count
   end
 
-  belongs_to :creator, serializer: UserSerializer, record_type: :user
+  belongs_to :creator, serializer: UserSerializer, record_type: :user, id_method_name: :created_by_id
   has_many :teams,          serializer: TeamSerializer
   has_many :products,       serializer: ProductSerializer
   has_many :assigned_users, serializer: UserSerializer, record_type: :user
-  has_many :icps,           serializer: ::IcpSerializer
+  has_many :icps,           serializer: ::ICPSerializer
   has_many :industries,     serializer: ::IndustrySerializer
 end
