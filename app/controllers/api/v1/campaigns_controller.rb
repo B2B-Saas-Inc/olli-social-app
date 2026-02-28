@@ -18,6 +18,7 @@ module Api
           campaigns = campaigns
             .where(id: direct_ids)
             .or(team_campaign_ids ? campaigns.where(id: team_campaign_ids) : campaigns.none)
+            .or(campaigns.where(created_by_id: current_user.id))
             .distinct
             .where(status: :active)
         else
