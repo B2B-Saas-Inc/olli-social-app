@@ -1,15 +1,35 @@
+import { useState } from 'react'
 import { useAuthStore } from '@/stores/authStore'
 import { useAuth } from '@/hooks/useAuth'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { getInitials } from '@/lib/utils'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { apiKeysApi } from '@/api/apiKeys'
+import type { ApiKey } from '@/types'
 
 const profileSchema = z.object({
   display_name: z.string().min(1, 'Name is required'),
@@ -91,6 +111,176 @@ export function ProfileTab() {
           </form>
         </CardContent>
       </Card>
+
+      <ApiKeysCard />
     </div>
+  )
+}
+
+function ApiKeysCard() {
+  const queryClient = useQueryClient()
+  const [createOpen, setCreateOpen] = useState(false)
+  const [newKeyName, setNewKeyName] = useState('')
+  const [revealedToken, setRevealedToken] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  const { data: keys = [], isLoading } = useQuery({
+    queryKey: ['api_keys'],
+    queryFn: () => apiKeysApi.list(),
+  })
+
+  const createMutation = useMutation({
+    mutationFn: (name: string) => apiKeysApi.create(name),
+    onSuccess: ({ token }) => {
+      queryClient.invalidateQueries({ queryKey: ['api_keys'] })
+      setRevealedToken(token)
+      setNewKeyName('')
+    },
+  })
+
+  const revokeMutation = useMutation({
+    mutationFn: (id: string) => apiKeysApi.revoke(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['api_keys'] }),
+  })
+
+  const handleCreate = () => {
+    if (!newKeyName.trim()) return
+    createMutation.mutate(newKeyName.trim())
+  }
+
+  const handleCopy = () => {
+    if (!revealedToken) return
+    navigator.clipboard.writeText(revealedToken)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  const handleDialogClose = (open: boolean) => {
+    if (!open) {
+      setRevealedToken(null)
+      setNewKeyName('')
+      setCopied(false)
+    }
+    setCreateOpen(open)
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <div>
+          <CardTitle>API Keys</CardTitle>
+          <CardDescription className="mt-1">
+            Use these keys to authenticate API requests programmatically.
+          </CardDescription>
+        </div>
+        <Button size="sm" onClick={() => setCreateOpen(true)} disabled={keys.length >= 10}>
+          Generate New Key
+        </Button>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : keys.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No API keys yet.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Key</TableHead>
+                <TableHead>Last used</TableHead>
+                <TableHead>Created</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {keys.map((key: ApiKey) => (
+                <TableRow key={key.id}>
+                  <TableCell className="font-medium">{key.name}</TableCell>
+                  <TableCell>
+                    <code className="text-xs text-muted-foreground">
+                      {key.token_prefix}…
+                    </code>
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {key.last_used_at
+                      ? new Date(key.last_used_at).toLocaleDateString()
+                      : <Badge variant="outline">Never</Badge>
+                    }
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {new Date(key.created_at).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => revokeMutation.mutate(key.id)}
+                      disabled={revokeMutation.isPending}
+                    >
+                      Revoke
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+
+      <Dialog open={createOpen} onOpenChange={handleDialogClose}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {revealedToken ? 'Save your API key' : 'Generate API Key'}
+            </DialogTitle>
+          </DialogHeader>
+
+          {revealedToken ? (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Copy this key now — it won&apos;t be shown again.
+              </p>
+              <div className="flex items-center gap-2">
+                <code className="flex-1 rounded bg-muted px-3 py-2 text-xs break-all">
+                  {revealedToken}
+                </code>
+                <Button size="sm" variant="outline" onClick={handleCopy}>
+                  {copied ? 'Copied!' : 'Copy'}
+                </Button>
+              </div>
+              <DialogFooter>
+                <Button onClick={() => handleDialogClose(false)}>Done</Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="key-name">Key name</Label>
+                <Input
+                  id="key-name"
+                  placeholder="e.g. CI Pipeline, Local Dev"
+                  value={newKeyName}
+                  onChange={(e) => setNewKeyName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
+                />
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => handleDialogClose(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleCreate}
+                  disabled={!newKeyName.trim() || createMutation.isPending}
+                >
+                  {createMutation.isPending ? 'Generating…' : 'Generate Key'}
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </Card>
   )
 }
