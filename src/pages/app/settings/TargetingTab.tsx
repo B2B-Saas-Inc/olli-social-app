@@ -144,6 +144,8 @@ export function TargetingTab() {
       queryClient.invalidateQueries({ queryKey: ['icps', workspaceId] })
       toast.success('ICP updated')
       setIcpDialogOpen(false)
+      setEditingIcp(null)
+      icpForm.reset({ name: '', criteria: [] })
     },
     onError: () => toast.error('Failed to update ICP'),
   })

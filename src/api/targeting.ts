@@ -18,7 +18,7 @@ export const icpsApi = {
   },
 
   async update(workspaceId: string, id: string, data: Partial<CreateICPInput>): Promise<ICP> {
-    const response = await apiClient.put(`/workspaces/${workspaceId}/icps/${id}`, { icp: data })
+    const response = await apiClient.patch(`/workspaces/${workspaceId}/icps/${id}`, { icp: data })
     return unwrapResource(response.data.data)
   },
 
