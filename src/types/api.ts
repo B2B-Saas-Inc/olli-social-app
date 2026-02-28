@@ -488,6 +488,7 @@ export interface QuotaStatus {
 export interface ICP {
   id: string
   name: string
+  description: string | null
   criteria: Record<string, unknown>
   created_at: string
   updated_at: string
@@ -496,8 +497,15 @@ export interface ICP {
 export interface Industry {
   id: string
   name: string
+  description: string | null
+  criteria: Record<string, unknown>
   created_at: string
   updated_at: string
+}
+
+export interface ImportResult {
+  imported: number
+  errors: Array<{ name: string; message: string }>
 }
 
 export interface Product {
@@ -712,11 +720,14 @@ export interface CalendarEventFilters extends PaginationParams {
 
 export interface CreateICPInput {
   name: string
+  description?: string
   criteria: Record<string, unknown>
 }
 
 export interface CreateIndustryInput {
   name: string
+  description?: string
+  criteria?: Record<string, unknown>
 }
 
 export interface CreateProductInput {
