@@ -1,0 +1,851 @@
+# This file is auto-generated from the current state of the database. Instead
+# of editing this file, please use the migrations feature of Active Record to
+# incrementally modify your database, and then regenerate this schema definition.
+#
+# This file is the source Rails uses to define your schema when running `bin/rails
+# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to
+# be faster and is potentially less error prone than running all of your
+# migrations from scratch. Old migrations may fail to apply correctly if those
+# migrations use external dependencies or application code.
+#
+# It's strongly recommended that you check this file into your version control system.
+
+ActiveRecord::Schema[8.1].define(version: 2026_02_28_180246) do
+  # These are extensions that must be enabled in order to support this database
+  enable_extension "citext"
+  enable_extension "pg_catalog.plpgsql"
+  enable_extension "pgcrypto"
+
+  create_table "active_storage_attachments", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.uuid "record_id", null: false
+    t.string "record_type", null: false
+    t.index ["blob_id"], name: "index_active_storage_attachments_on_blob_id"
+    t.index ["record_type", "record_id", "name", "blob_id"], name: "index_active_storage_attachments_uniqueness", unique: true
+  end
+
+  create_table "active_storage_blobs", force: :cascade do |t|
+    t.bigint "byte_size", null: false
+    t.string "checksum"
+    t.string "content_type"
+    t.datetime "created_at", null: false
+    t.string "filename", null: false
+    t.string "key", null: false
+    t.text "metadata"
+    t.string "service_name", null: false
+    t.index ["key"], name: "index_active_storage_blobs_on_key", unique: true
+  end
+
+  create_table "active_storage_variant_records", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.string "variation_digest", null: false
+    t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "ai_conversations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.jsonb "metadata", default: {}
+    t.string "status", default: "active"
+    t.string "title"
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["status"], name: "index_ai_conversations_on_status"
+    t.index ["user_id"], name: "index_ai_conversations_on_user_id"
+    t.index ["workspace_id", "user_id"], name: "index_ai_conversations_on_workspace_id_and_user_id"
+    t.index ["workspace_id"], name: "index_ai_conversations_on_workspace_id"
+  end
+
+  create_table "ai_messages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "ai_conversation_id", null: false
+    t.text "content"
+    t.datetime "created_at", null: false
+    t.integer "input_tokens"
+    t.integer "output_tokens"
+    t.string "role", null: false
+    t.jsonb "tool_input"
+    t.string "tool_name"
+    t.jsonb "tool_result"
+    t.datetime "updated_at", null: false
+    t.index ["ai_conversation_id"], name: "index_ai_messages_on_ai_conversation_id"
+    t.index ["role"], name: "index_ai_messages_on_role"
+  end
+
+  create_table "ai_usage_logs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "cost_cents", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.string "feature", null: false
+    t.integer "input_tokens", default: 0, null: false
+    t.string "model_name", null: false
+    t.integer "output_tokens", default: 0, null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["user_id"], name: "index_ai_usage_logs_on_user_id"
+    t.index ["workspace_id", "created_at"], name: "index_ai_usage_logs_on_workspace_id_and_created_at"
+    t.index ["workspace_id", "feature"], name: "index_ai_usage_logs_on_workspace_id_and_feature"
+    t.index ["workspace_id"], name: "index_ai_usage_logs_on_workspace_id"
+  end
+
+  create_table "amplification_participants", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "amplification_post_id", null: false
+    t.datetime "created_at", null: false
+    t.uuid "user_id", null: false
+    t.index ["amplification_post_id", "user_id"], name: "idx_amp_participants_unique", unique: true
+    t.index ["amplification_post_id"], name: "index_amplification_participants_on_amplification_post_id"
+    t.index ["user_id"], name: "index_amplification_participants_on_user_id"
+  end
+
+  create_table "amplification_posts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.jsonb "metrics", default: {}, null: false
+    t.string "original_post_id", null: false
+    t.string "platform", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["original_post_id"], name: "index_amplification_posts_on_original_post_id"
+    t.index ["workspace_id", "platform"], name: "index_amplification_posts_on_workspace_id_and_platform"
+    t.index ["workspace_id"], name: "index_amplification_posts_on_workspace_id"
+  end
+
+  create_table "assets", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "asset_type", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.string "file_format"
+    t.bigint "file_size_bytes"
+    t.string "name", null: false
+    t.text "tags", default: [], array: true
+    t.string "thumbnail_url"
+    t.datetime "updated_at", null: false
+    t.uuid "uploaded_by_id", null: false
+    t.string "url"
+    t.uuid "workspace_id", null: false
+    t.index ["tags"], name: "index_assets_on_tags", using: :gin
+    t.index ["uploaded_by_id"], name: "index_assets_on_uploaded_by_id"
+    t.index ["workspace_id", "asset_type"], name: "index_assets_on_workspace_id_and_asset_type"
+    t.index ["workspace_id"], name: "index_assets_on_workspace_id"
+  end
+
+  create_table "billing_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "event_type", null: false
+    t.jsonb "payload", default: {}, null: false
+    t.datetime "processed_at"
+    t.string "stripe_event_id"
+    t.uuid "workspace_id", null: false
+    t.index ["stripe_event_id"], name: "index_billing_events_on_stripe_event_id", unique: true, where: "(stripe_event_id IS NOT NULL)"
+    t.index ["workspace_id", "event_type"], name: "index_billing_events_on_workspace_id_and_event_type"
+    t.index ["workspace_id"], name: "index_billing_events_on_workspace_id"
+  end
+
+  create_table "calendar_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "author_type"
+    t.uuid "campaign_id"
+    t.text "content"
+    t.datetime "created_at", null: false
+    t.uuid "integration_id"
+    t.jsonb "linkedin_metrics", default: {}
+    t.string "linkedin_post_id"
+    t.string "platform"
+    t.datetime "scheduled_for", null: false
+    t.integer "status", default: 0, null: false
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["campaign_id"], name: "index_calendar_events_on_campaign_id"
+    t.index ["integration_id"], name: "index_calendar_events_on_integration_id"
+    t.index ["linkedin_post_id"], name: "index_calendar_events_on_linkedin_post_id"
+    t.index ["user_id"], name: "index_calendar_events_on_user_id"
+    t.index ["workspace_id", "scheduled_for"], name: "index_calendar_events_on_workspace_id_and_scheduled_for"
+    t.index ["workspace_id", "status"], name: "index_calendar_events_on_workspace_id_and_status"
+    t.index ["workspace_id"], name: "index_calendar_events_on_workspace_id"
+  end
+
+  create_table "campaign_assignments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "campaign_id", null: false
+    t.datetime "created_at", null: false
+    t.uuid "user_id", null: false
+    t.index ["campaign_id", "user_id"], name: "index_campaign_assignments_on_campaign_id_and_user_id", unique: true
+    t.index ["campaign_id"], name: "index_campaign_assignments_on_campaign_id"
+    t.index ["user_id"], name: "index_campaign_assignments_on_user_id"
+  end
+
+  create_table "campaign_icps", id: false, force: :cascade do |t|
+    t.uuid "campaign_id", null: false
+    t.uuid "icp_id", null: false
+    t.index ["campaign_id", "icp_id"], name: "index_campaign_icps_on_campaign_id_and_icp_id", unique: true
+    t.index ["campaign_id"], name: "index_campaign_icps_on_campaign_id"
+    t.index ["icp_id"], name: "index_campaign_icps_on_icp_id"
+  end
+
+  create_table "campaign_industries", id: false, force: :cascade do |t|
+    t.uuid "campaign_id", null: false
+    t.uuid "industry_id", null: false
+    t.index ["campaign_id", "industry_id"], name: "index_campaign_industries_on_campaign_id_and_industry_id", unique: true
+    t.index ["campaign_id"], name: "index_campaign_industries_on_campaign_id"
+    t.index ["industry_id"], name: "index_campaign_industries_on_industry_id"
+  end
+
+  create_table "campaign_teams", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "campaigns", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "campaign_duration_days"
+    t.integer "campaign_length_type", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.uuid "created_by_id", null: false
+    t.text "description"
+    t.date "end_date"
+    t.jsonb "messaging_snippets", default: []
+    t.text "platforms", default: [], array: true
+    t.uuid "product_id"
+    t.integer "purpose", default: 0, null: false
+    t.date "start_date"
+    t.integer "status", default: 0, null: false
+    t.text "tags", default: [], array: true
+    t.uuid "team_id"
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["created_by_id"], name: "index_campaigns_on_created_by_id"
+    t.index ["product_id"], name: "index_campaigns_on_product_id"
+    t.index ["team_id"], name: "index_campaigns_on_team_id"
+    t.index ["workspace_id", "status"], name: "index_campaigns_on_workspace_id_and_status"
+    t.index ["workspace_id"], name: "index_campaigns_on_workspace_id"
+  end
+
+  create_table "checklist_items", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.string "item_key", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["user_id", "workspace_id", "item_key"], name: "idx_checklist_items_unique", unique: true
+    t.index ["user_id"], name: "index_checklist_items_on_user_id"
+    t.index ["workspace_id"], name: "index_checklist_items_on_workspace_id"
+  end
+
+  create_table "domain_verifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "domain", null: false
+    t.datetime "updated_at", null: false
+    t.string "verification_token", null: false
+    t.datetime "verified_at"
+    t.uuid "workspace_id", null: false
+    t.index ["verification_token"], name: "index_domain_verifications_on_verification_token", unique: true
+    t.index ["workspace_id"], name: "index_domain_verifications_on_workspace_id", unique: true
+  end
+
+  create_table "drafts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "campaign_id"
+    t.text "content", null: false
+    t.datetime "created_at", null: false
+    t.string "platform"
+    t.datetime "scheduled_for"
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["campaign_id"], name: "index_drafts_on_campaign_id"
+    t.index ["scheduled_for"], name: "index_drafts_on_scheduled_for", where: "(scheduled_for IS NOT NULL)"
+    t.index ["user_id"], name: "index_drafts_on_user_id"
+    t.index ["workspace_id", "user_id"], name: "index_drafts_on_workspace_id_and_user_id"
+    t.index ["workspace_id"], name: "index_drafts_on_workspace_id"
+  end
+
+  create_table "email_confirmation_tokens", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "expires_at", null: false
+    t.string "token", null: false
+    t.datetime "used_at"
+    t.uuid "user_id", null: false
+    t.index ["token"], name: "index_email_confirmation_tokens_on_token", unique: true
+    t.index ["user_id"], name: "index_email_confirmation_tokens_on_user_id"
+  end
+
+  create_table "feature_usages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.string "feature", null: false
+    t.string "period", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id"
+    t.uuid "workspace_id", null: false
+    t.index ["user_id"], name: "index_feature_usages_on_user_id"
+    t.index ["workspace_id", "user_id", "feature", "period"], name: "idx_feature_usages_unique", unique: true
+    t.index ["workspace_id"], name: "index_feature_usages_on_workspace_id"
+  end
+
+  create_table "flipper_features", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "key", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_flipper_features_on_key", unique: true
+  end
+
+  create_table "flipper_gates", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "feature_key", null: false
+    t.string "key", null: false
+    t.datetime "updated_at", null: false
+    t.text "value"
+    t.index ["feature_key", "key", "value"], name: "index_flipper_gates_on_feature_key_and_key_and_value", unique: true
+  end
+
+  create_table "icps", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.uuid "created_by_id", null: false
+    t.jsonb "criteria", default: {}, null: false
+    t.text "description"
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["created_by_id"], name: "index_icps_on_created_by_id"
+    t.index ["workspace_id", "name"], name: "index_icps_on_workspace_id_and_name"
+    t.index ["workspace_id"], name: "index_icps_on_workspace_id"
+  end
+
+  create_table "industries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.uuid "created_by_id", null: false
+    t.jsonb "criteria", default: {}, null: false
+    t.text "description"
+    t.string "name", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["created_by_id"], name: "index_industries_on_created_by_id"
+    t.index ["workspace_id", "name"], name: "index_industries_on_workspace_id_and_name", unique: true
+    t.index ["workspace_id"], name: "index_industries_on_workspace_id"
+  end
+
+  create_table "integrations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "connected_at"
+    t.datetime "created_at", null: false
+    t.text "encrypted_access_token"
+    t.string "encrypted_access_token_iv"
+    t.text "encrypted_refresh_token"
+    t.string "encrypted_refresh_token_iv"
+    t.string "integration_type"
+    t.datetime "last_sync_at"
+    t.string "platform", null: false
+    t.jsonb "platform_settings", default: {}, null: false
+    t.text "scopes", default: [], array: true
+    t.integer "status", default: 0, null: false
+    t.datetime "token_expires_at"
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["status"], name: "index_integrations_on_status"
+    t.index ["user_id", "platform"], name: "index_integrations_on_user_id_and_platform"
+    t.index ["user_id"], name: "index_integrations_on_user_id"
+    t.index ["workspace_id", "platform"], name: "index_integrations_on_workspace_id_and_platform"
+    t.index ["workspace_id"], name: "index_integrations_on_workspace_id"
+  end
+
+  create_table "invoices", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "amount_cents", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.string "invoice_url"
+    t.datetime "paid_at"
+    t.datetime "period_end"
+    t.datetime "period_start"
+    t.integer "status", default: 0, null: false
+    t.string "stripe_invoice_id"
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["stripe_invoice_id"], name: "index_invoices_on_stripe_invoice_id", unique: true, where: "(stripe_invoice_id IS NOT NULL)"
+    t.index ["workspace_id", "created_at"], name: "index_invoices_on_workspace_id_and_created_at"
+    t.index ["workspace_id"], name: "index_invoices_on_workspace_id"
+  end
+
+  create_table "jwt_denylists", force: :cascade do |t|
+    t.datetime "exp", null: false
+    t.string "jti", null: false
+    t.index ["jti"], name: "index_jwt_denylists_on_jti", unique: true
+  end
+
+  create_table "notification_preferences", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.jsonb "preferences", default: {}, null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["user_id", "workspace_id"], name: "index_notification_preferences_on_user_id_and_workspace_id", unique: true
+    t.index ["user_id"], name: "index_notification_preferences_on_user_id"
+    t.index ["workspace_id"], name: "index_notification_preferences_on_workspace_id"
+  end
+
+  create_table "notifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.text "body"
+    t.datetime "created_at", null: false
+    t.jsonb "data", default: {}, null: false
+    t.string "notification_type", null: false
+    t.datetime "read_at"
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["user_id", "created_at"], name: "index_notifications_on_user_id_and_created_at"
+    t.index ["user_id", "workspace_id", "read_at"], name: "index_notifications_on_user_id_and_workspace_id_and_read_at"
+    t.index ["user_id"], name: "index_notifications_on_user_id"
+    t.index ["workspace_id"], name: "index_notifications_on_workspace_id"
+  end
+
+  create_table "oauth_tokens", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.text "encrypted_access_token"
+    t.string "encrypted_access_token_iv"
+    t.text "encrypted_refresh_token"
+    t.string "encrypted_refresh_token_iv"
+    t.datetime "expires_at"
+    t.string "provider", null: false
+    t.string "scopes"
+    t.string "uid", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.index ["provider", "uid"], name: "index_oauth_tokens_on_provider_and_uid", unique: true
+    t.index ["user_id", "provider"], name: "index_oauth_tokens_on_user_id_and_provider", unique: true
+    t.index ["user_id"], name: "index_oauth_tokens_on_user_id"
+  end
+
+  create_table "onboarding_states", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.jsonb "steps", default: {}, null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["user_id", "workspace_id"], name: "index_onboarding_states_on_user_id_and_workspace_id", unique: true
+    t.index ["user_id"], name: "index_onboarding_states_on_user_id"
+    t.index ["workspace_id"], name: "index_onboarding_states_on_workspace_id"
+  end
+
+  create_table "page_views", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "ip_address"
+    t.string "pixel_id", null: false
+    t.string "referrer"
+    t.string "url", null: false
+    t.string "user_agent"
+    t.string "visitor_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["pixel_id"], name: "index_page_views_on_pixel_id"
+    t.index ["visitor_id"], name: "index_page_views_on_visitor_id"
+    t.index ["workspace_id", "created_at"], name: "index_page_views_on_workspace_id_and_created_at"
+    t.index ["workspace_id"], name: "index_page_views_on_workspace_id"
+  end
+
+  create_table "pixel_configs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "domain", null: false
+    t.boolean "is_active", default: true, null: false
+    t.string "pixel_id", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["pixel_id"], name: "index_pixel_configs_on_pixel_id", unique: true
+    t.index ["workspace_id", "domain"], name: "index_pixel_configs_on_workspace_id_and_domain"
+    t.index ["workspace_id"], name: "index_pixel_configs_on_workspace_id"
+  end
+
+  create_table "products", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.uuid "created_by_id", null: false
+    t.text "description"
+    t.jsonb "metadata", default: {}
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["created_by_id"], name: "index_products_on_created_by_id"
+    t.index ["workspace_id", "name"], name: "index_products_on_workspace_id_and_name"
+    t.index ["workspace_id"], name: "index_products_on_workspace_id"
+  end
+
+  create_table "referrals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.uuid "referred_user_id", null: false
+    t.uuid "referrer_id", null: false
+    t.datetime "rewarded_at"
+    t.integer "status", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.index ["referred_user_id"], name: "index_referrals_on_referred_user_id"
+    t.index ["referrer_id", "referred_user_id"], name: "index_referrals_on_referrer_id_and_referred_user_id", unique: true
+    t.index ["referrer_id"], name: "index_referrals_on_referrer_id"
+  end
+
+  create_table "solid_queue_blocked_executions", force: :cascade do |t|
+    t.string "concurrency_key", null: false
+    t.datetime "created_at", null: false
+    t.datetime "expires_at", null: false
+    t.bigint "job_id", null: false
+    t.integer "priority", default: 0, null: false
+    t.string "queue_name", null: false
+    t.index ["concurrency_key", "priority", "job_id"], name: "index_solid_queue_blocked_by_concurrency"
+    t.index ["expires_at", "concurrency_key"], name: "index_solid_queue_blocked_expiry"
+    t.index ["job_id"], name: "index_solid_queue_blocked_executions_on_job_id", unique: true
+  end
+
+  create_table "solid_queue_claimed_executions", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "job_id", null: false
+    t.bigint "process_id"
+    t.index ["job_id"], name: "index_solid_queue_claimed_executions_on_job_id", unique: true
+    t.index ["process_id", "job_id"], name: "index_solid_queue_claimed_executions_on_process_id_and_job_id"
+  end
+
+  create_table "solid_queue_failed_executions", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.text "error"
+    t.bigint "job_id", null: false
+    t.index ["job_id"], name: "index_solid_queue_failed_executions_on_job_id", unique: true
+  end
+
+  create_table "solid_queue_jobs", force: :cascade do |t|
+    t.string "active_job_id"
+    t.text "arguments"
+    t.string "class_name", null: false
+    t.string "concurrency_key"
+    t.datetime "created_at", null: false
+    t.datetime "finished_at"
+    t.integer "priority", default: 0, null: false
+    t.string "queue_name", null: false
+    t.datetime "scheduled_at"
+    t.datetime "updated_at", null: false
+    t.index ["active_job_id"], name: "index_solid_queue_jobs_on_active_job_id"
+    t.index ["finished_at"], name: "index_solid_queue_jobs_on_finished_at"
+    t.index ["queue_name", "finished_at"], name: "index_solid_queue_jobs_on_queue_name_and_finished_at"
+    t.index ["scheduled_at"], name: "index_solid_queue_jobs_on_scheduled_at"
+  end
+
+  create_table "solid_queue_pauses", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "queue_name", null: false
+    t.index ["queue_name"], name: "index_solid_queue_pauses_on_queue_name", unique: true
+  end
+
+  create_table "solid_queue_processes", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "hostname"
+    t.string "kind", null: false
+    t.datetime "last_heartbeat_at", null: false
+    t.text "metadata"
+    t.integer "pid", null: false
+    t.bigint "supervisor_id"
+    t.datetime "updated_at", null: false
+    t.index ["last_heartbeat_at"], name: "index_solid_queue_processes_on_last_heartbeat_at"
+    t.index ["supervisor_id"], name: "index_solid_queue_processes_on_supervisor_id"
+  end
+
+  create_table "solid_queue_ready_executions", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "job_id", null: false
+    t.integer "priority", default: 0, null: false
+    t.string "queue_name", null: false
+    t.index ["job_id"], name: "index_solid_queue_ready_executions_on_job_id", unique: true
+    t.index ["priority", "job_id"], name: "index_solid_queue_poll_all"
+    t.index ["queue_name", "priority", "job_id"], name: "index_solid_queue_poll_by_queue"
+  end
+
+  create_table "solid_queue_recurring_executions", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "job_id", null: false
+    t.datetime "run_at", null: false
+    t.string "task_key", null: false
+    t.index ["job_id"], name: "index_solid_queue_recurring_executions_on_job_id", unique: true
+    t.index ["task_key", "run_at"], name: "index_solid_queue_recurring_executions_on_task_key_and_run_at", unique: true
+  end
+
+  create_table "solid_queue_scheduled_executions", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "job_id", null: false
+    t.integer "priority", default: 0, null: false
+    t.string "queue_name", null: false
+    t.datetime "scheduled_at", null: false
+    t.index ["job_id"], name: "index_solid_queue_scheduled_executions_on_job_id", unique: true
+    t.index ["scheduled_at", "priority", "job_id"], name: "index_solid_queue_dispatch_all"
+  end
+
+  create_table "solid_queue_semaphores", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "expires_at", null: false
+    t.string "key", null: false
+    t.datetime "updated_at", null: false
+    t.integer "value", default: 1, null: false
+    t.index ["expires_at"], name: "index_solid_queue_semaphores_on_expires_at"
+    t.index ["key", "value"], name: "index_solid_queue_semaphores_on_key_and_value"
+    t.index ["key"], name: "index_solid_queue_semaphores_on_key", unique: true
+  end
+
+  create_table "subscription_plans", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.jsonb "features", default: [], null: false
+    t.jsonb "limits", default: {}, null: false
+    t.string "name", null: false
+    t.integer "price_per_user_cents", default: 0, null: false
+    t.citext "slug", null: false
+    t.string "stripe_price_id"
+    t.string "stripe_product_id"
+    t.datetime "updated_at", null: false
+    t.index ["active"], name: "index_subscription_plans_on_active"
+    t.index ["slug"], name: "index_subscription_plans_on_slug", unique: true
+  end
+
+  create_table "support_ticket_messages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.uuid "support_ticket_id", null: false
+    t.uuid "user_id", null: false
+    t.index ["support_ticket_id"], name: "index_support_ticket_messages_on_support_ticket_id"
+    t.index ["user_id"], name: "index_support_ticket_messages_on_user_id"
+  end
+
+  create_table "support_tickets", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "status", default: 0, null: false
+    t.string "subject", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["user_id", "created_at"], name: "index_support_tickets_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_support_tickets_on_user_id"
+    t.index ["workspace_id", "status"], name: "index_support_tickets_on_workspace_id_and_status"
+    t.index ["workspace_id"], name: "index_support_tickets_on_workspace_id"
+  end
+
+  create_table "team_memberships", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.uuid "team_id", null: false
+    t.uuid "user_id", null: false
+    t.index ["team_id", "user_id"], name: "index_team_memberships_on_team_id_and_user_id", unique: true
+    t.index ["team_id"], name: "index_team_memberships_on_team_id"
+    t.index ["user_id"], name: "index_team_memberships_on_user_id"
+  end
+
+  create_table "teams", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.uuid "created_by_id", null: false
+    t.text "description"
+    t.jsonb "metadata", default: {}
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["created_by_id"], name: "index_teams_on_created_by_id"
+    t.index ["workspace_id", "name"], name: "index_teams_on_workspace_id_and_name", unique: true
+    t.index ["workspace_id"], name: "index_teams_on_workspace_id"
+  end
+
+  create_table "usage_quotas", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.jsonb "limits", default: {}, null: false
+    t.uuid "subscription_plan_id", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["subscription_plan_id"], name: "index_usage_quotas_on_subscription_plan_id"
+    t.index ["workspace_id"], name: "index_usage_quotas_on_workspace_id", unique: true
+  end
+
+  create_table "users", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.text "ai_instructions"
+    t.datetime "confirmation_sent_at"
+    t.string "confirmation_token"
+    t.datetime "confirmed_at"
+    t.datetime "created_at", null: false
+    t.datetime "current_sign_in_at"
+    t.string "current_sign_in_ip"
+    t.string "display_name"
+    t.citext "email", default: "", null: false
+    t.string "encrypted_password", default: "", null: false
+    t.string "job_title"
+    t.datetime "last_sign_in_at"
+    t.string "last_sign_in_ip"
+    t.string "photo_url"
+    t.uuid "referred_by_id"
+    t.datetime "remember_created_at"
+    t.datetime "reset_password_sent_at"
+    t.string "reset_password_token"
+    t.integer "sign_in_count", default: 0, null: false
+    t.boolean "superadmin", default: false, null: false
+    t.string "uid"
+    t.citext "unconfirmed_email"
+    t.datetime "updated_at", null: false
+    t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
+    t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["referred_by_id"], name: "index_users_on_referred_by_id"
+    t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
+    t.index ["superadmin"], name: "index_users_on_superadmin", where: "(superadmin = true)"
+    t.index ["uid"], name: "index_users_on_uid", unique: true, where: "(uid IS NOT NULL)"
+  end
+
+  create_table "visitor_sessions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "company"
+    t.datetime "created_at", null: false
+    t.string "email"
+    t.datetime "enriched_at"
+    t.datetime "first_seen_at"
+    t.datetime "last_seen_at"
+    t.string "linkedin_url"
+    t.integer "page_view_count", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.string "visitor_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["email"], name: "index_visitor_sessions_on_email", where: "(email IS NOT NULL)"
+    t.index ["workspace_id", "last_seen_at"], name: "index_visitor_sessions_on_workspace_id_and_last_seen_at"
+    t.index ["workspace_id", "visitor_id"], name: "index_visitor_sessions_on_workspace_id_and_visitor_id", unique: true
+    t.index ["workspace_id"], name: "index_visitor_sessions_on_workspace_id"
+  end
+
+  create_table "workspace_invitations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "accepted_at"
+    t.datetime "created_at", null: false
+    t.citext "email", null: false
+    t.datetime "expires_at", null: false
+    t.uuid "invited_by_id", null: false
+    t.integer "role", default: 0, null: false
+    t.string "token", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["invited_by_id"], name: "index_workspace_invitations_on_invited_by_id"
+    t.index ["token"], name: "index_workspace_invitations_on_token", unique: true
+    t.index ["workspace_id", "email"], name: "index_workspace_invitations_on_workspace_id_and_email"
+    t.index ["workspace_id"], name: "index_workspace_invitations_on_workspace_id"
+  end
+
+  create_table "workspace_memberships", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.uuid "invited_by_id"
+    t.datetime "joined_at"
+    t.integer "role", default: 0, null: false
+    t.integer "status", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["invited_by_id"], name: "index_workspace_memberships_on_invited_by_id"
+    t.index ["role"], name: "index_workspace_memberships_on_role"
+    t.index ["status"], name: "index_workspace_memberships_on_status"
+    t.index ["user_id", "workspace_id"], name: "index_workspace_memberships_on_user_id_and_workspace_id", unique: true
+    t.index ["user_id"], name: "index_workspace_memberships_on_user_id"
+    t.index ["workspace_id"], name: "index_workspace_memberships_on_workspace_id"
+  end
+
+  create_table "workspace_subscriptions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.boolean "cancel_at_period_end", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "current_period_end"
+    t.datetime "current_period_start"
+    t.integer "price_per_user_cents", default: 0, null: false
+    t.integer "status", default: 0, null: false
+    t.string "stripe_customer_id"
+    t.string "stripe_subscription_id"
+    t.uuid "subscription_plan_id", null: false
+    t.datetime "trial_ends_at"
+    t.datetime "updated_at", null: false
+    t.integer "user_count", default: 0, null: false
+    t.uuid "workspace_id", null: false
+    t.index ["status"], name: "index_workspace_subscriptions_on_status"
+    t.index ["stripe_customer_id"], name: "index_workspace_subscriptions_on_stripe_customer_id", unique: true, where: "(stripe_customer_id IS NOT NULL)"
+    t.index ["stripe_subscription_id"], name: "index_workspace_subscriptions_on_stripe_subscription_id", unique: true, where: "(stripe_subscription_id IS NOT NULL)"
+    t.index ["subscription_plan_id"], name: "index_workspace_subscriptions_on_subscription_plan_id"
+    t.index ["workspace_id"], name: "index_workspace_subscriptions_on_workspace_id", unique: true
+  end
+
+  create_table "workspaces", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.string "domain"
+    t.boolean "domain_verified", default: false, null: false
+    t.datetime "domain_verified_at"
+    t.integer "health_score"
+    t.string "logo_url"
+    t.string "name", null: false
+    t.uuid "owner_id", null: false
+    t.jsonb "settings", default: {}, null: false
+    t.citext "slug", null: false
+    t.datetime "suspended_at"
+    t.uuid "suspended_by"
+    t.string "suspension_reason"
+    t.datetime "updated_at", null: false
+    t.index ["domain"], name: "index_workspaces_on_domain", unique: true, where: "(domain IS NOT NULL)"
+    t.index ["owner_id"], name: "index_workspaces_on_owner_id"
+    t.index ["slug"], name: "index_workspaces_on_slug", unique: true
+    t.index ["suspended_at"], name: "index_workspaces_on_suspended_at", where: "(suspended_at IS NOT NULL)"
+  end
+
+  add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "ai_conversations", "users"
+  add_foreign_key "ai_conversations", "workspaces"
+  add_foreign_key "ai_messages", "ai_conversations"
+  add_foreign_key "ai_usage_logs", "users"
+  add_foreign_key "ai_usage_logs", "workspaces"
+  add_foreign_key "amplification_participants", "amplification_posts"
+  add_foreign_key "amplification_participants", "users"
+  add_foreign_key "amplification_posts", "workspaces"
+  add_foreign_key "assets", "users", column: "uploaded_by_id"
+  add_foreign_key "assets", "workspaces"
+  add_foreign_key "billing_events", "workspaces"
+  add_foreign_key "calendar_events", "campaigns"
+  add_foreign_key "calendar_events", "integrations"
+  add_foreign_key "calendar_events", "users"
+  add_foreign_key "calendar_events", "workspaces"
+  add_foreign_key "campaign_assignments", "campaigns"
+  add_foreign_key "campaign_assignments", "users"
+  add_foreign_key "campaign_icps", "campaigns"
+  add_foreign_key "campaign_icps", "icps"
+  add_foreign_key "campaign_industries", "campaigns"
+  add_foreign_key "campaign_industries", "industries"
+  add_foreign_key "campaigns", "products"
+  add_foreign_key "campaigns", "teams"
+  add_foreign_key "campaigns", "users", column: "created_by_id"
+  add_foreign_key "campaigns", "workspaces"
+  add_foreign_key "checklist_items", "users"
+  add_foreign_key "checklist_items", "workspaces"
+  add_foreign_key "domain_verifications", "workspaces"
+  add_foreign_key "drafts", "campaigns"
+  add_foreign_key "drafts", "users"
+  add_foreign_key "drafts", "workspaces"
+  add_foreign_key "email_confirmation_tokens", "users"
+  add_foreign_key "feature_usages", "users"
+  add_foreign_key "feature_usages", "workspaces"
+  add_foreign_key "icps", "users", column: "created_by_id"
+  add_foreign_key "icps", "workspaces"
+  add_foreign_key "industries", "users", column: "created_by_id"
+  add_foreign_key "industries", "workspaces"
+  add_foreign_key "integrations", "users"
+  add_foreign_key "integrations", "workspaces"
+  add_foreign_key "invoices", "workspaces"
+  add_foreign_key "notification_preferences", "users"
+  add_foreign_key "notification_preferences", "workspaces"
+  add_foreign_key "notifications", "users"
+  add_foreign_key "notifications", "workspaces"
+  add_foreign_key "oauth_tokens", "users"
+  add_foreign_key "onboarding_states", "users"
+  add_foreign_key "onboarding_states", "workspaces"
+  add_foreign_key "page_views", "workspaces"
+  add_foreign_key "pixel_configs", "workspaces"
+  add_foreign_key "products", "users", column: "created_by_id"
+  add_foreign_key "products", "workspaces"
+  add_foreign_key "referrals", "users", column: "referred_user_id"
+  add_foreign_key "referrals", "users", column: "referrer_id"
+  add_foreign_key "support_ticket_messages", "support_tickets"
+  add_foreign_key "support_ticket_messages", "users"
+  add_foreign_key "support_tickets", "users"
+  add_foreign_key "support_tickets", "workspaces"
+  add_foreign_key "team_memberships", "teams"
+  add_foreign_key "team_memberships", "users"
+  add_foreign_key "teams", "users", column: "created_by_id"
+  add_foreign_key "teams", "workspaces"
+  add_foreign_key "usage_quotas", "subscription_plans"
+  add_foreign_key "usage_quotas", "workspaces"
+  add_foreign_key "users", "users", column: "referred_by_id", on_delete: :nullify
+  add_foreign_key "visitor_sessions", "workspaces"
+  add_foreign_key "workspace_invitations", "users", column: "invited_by_id"
+  add_foreign_key "workspace_invitations", "workspaces"
+  add_foreign_key "workspace_memberships", "users"
+  add_foreign_key "workspace_memberships", "users", column: "invited_by_id", on_delete: :nullify
+  add_foreign_key "workspace_memberships", "workspaces"
+  add_foreign_key "workspace_subscriptions", "subscription_plans"
+  add_foreign_key "workspace_subscriptions", "workspaces"
+  add_foreign_key "workspaces", "users", column: "owner_id"
+end

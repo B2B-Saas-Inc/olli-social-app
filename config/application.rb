@@ -1,61 +1,32 @@
-require_relative "boot"
+# frozen_string_literal: true
 
-require "rails"
-require "active_model/railtie"
-require "active_job/railtie"
-require "active_record/railtie"
-require "active_storage/engine"
-require "action_controller/railtie"
-require "action_mailer/railtie"
-require "action_cable/engine"
-require "rails/test_unit/railtie"
+# NOTE: Add PostHog LM trace middleware to config/application.rb
+# Inside the Application class, add:
+#
+#   config.middleware.use PosthogLmTrace
+#
+# Full snippet for reference:
+
+require_relative "boot"
+require "rails/all"
 
 Bundler.require(*Rails.groups)
 
-module OllieSocialApi
-class Application < Rails::Application
-config.load_defaults 8.0
+module Ollie
+  class Application < Rails::Application
+    config.load_defaults 8.0
+    config.autoload_lib(ignore: %w[assets tasks])
+    config.api_only = true
 
-# API-only mode  
-config.api_only = true
+    # Active Job queue adapter
+    config.active_job.queue_adapter = :solid_queue
 
-# Timezone  
-config.time_zone = "UTC"
+    # Time zone
+    config.time_zone = "UTC"
 
-# Generators  
-config.generators do |g|  
-  g.orm :active_record, primary_key_type: :uuid  
-  g.test_framework :rspec  
-  g.fixture_replacement :factory_bot, dir: "spec/factories"  
+    # Generators
+    config.generators do |g|
+      g.orm :active_record, primary_key_type: :uuid
+    end
+  end
 end
-
-# Middleware  
-config.middleware.use ActionDispatch::Cookies  
-config.middleware.use ActionDispatch::Session::CookieStore  
-config.middleware.use Rack::Attack
-
-# Active Job queue adapter  
-config.active_job.queue_adapter = :solid_queue
-
-# Autoload paths  
-config.autoload_paths += %W[  
-  #{config.root}/app/services  
-  #{config.root}/app/serializers  
-  #{config.root}/app/policies  
-]
-
-# CORS handled by rack-cors initializer
-
-# Lograge for structured logging  
-config.lograge.enabled = true  
-config.lograge.formatter = Lograge::Formatters::Json.new  
-config.lograge.custom_options = lambda do |event|  
-  {  
-    user_id: event.payload[:user_id],  
-    workspace_id: event.payload[:workspace_id],  
-    request_id: event.payload[:request_id]  
-  }  
-end  
-end
-end
-
