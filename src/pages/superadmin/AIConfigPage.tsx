@@ -18,12 +18,6 @@ const PROVIDERS = [
   { value: 'openai', label: 'OpenAI GPT' },
 ]
 
-const MODELS: Record<string, string[]> = {
-  gemini: ['gemini-2.0-flash', 'gemini-2.0-pro', 'gemini-1.5-flash', 'gemini-1.5-pro'],
-  anthropic: ['claude-3-haiku-20240307', 'claude-3-sonnet-20240229', 'claude-3-opus-20240229', 'claude-3-5-sonnet-20241022'],
-  openai: ['gpt-4o-mini', 'gpt-4o', 'gpt-4-turbo', 'gpt-3.5-turbo'],
-}
-
 export default function AIConfigPage() {
   const queryClient = useQueryClient()
 
@@ -36,6 +30,20 @@ export default function AIConfigPage() {
   const [primaryModel, setPrimaryModel] = useState('')
   const [fallbackProvider, setFallbackProvider] = useState('')
   const [fallbackModel, setFallbackModel] = useState('')
+
+  const { data: primaryModels = [], isFetching: primaryModelsFetching } = useQuery({
+    queryKey: ['admin', 'ai_models', primaryProvider],
+    queryFn: () => adminApi.getAIModels(primaryProvider),
+    enabled: !!primaryProvider,
+    staleTime: 5 * 60 * 1000,
+  })
+
+  const { data: fallbackModels = [], isFetching: fallbackModelsFetching } = useQuery({
+    queryKey: ['admin', 'ai_models', fallbackProvider],
+    queryFn: () => adminApi.getAIModels(fallbackProvider),
+    enabled: !!fallbackProvider,
+    staleTime: 5 * 60 * 1000,
+  })
   const [fallbackEnabled, setFallbackEnabled] = useState(false)
   const [rateLimitRpm, setRateLimitRpm] = useState(60)
   const [rateLimitTpm, setRateLimitTpm] = useState(100000)
@@ -123,7 +131,7 @@ export default function AIConfigPage() {
           <CardContent className="space-y-4">
             <div>
               <Label>Provider</Label>
-              <Select value={primaryProvider} onValueChange={(v) => { setPrimaryProvider(v); setPrimaryModel(MODELS[v]?.[0] || ''); markDirty() }}>
+              <Select value={primaryProvider} onValueChange={(v) => { setPrimaryProvider(v); setPrimaryModel(''); markDirty() }}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {PROVIDERS.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
@@ -132,10 +140,12 @@ export default function AIConfigPage() {
             </div>
             <div>
               <Label>Model</Label>
-              <Select value={primaryModel} onValueChange={(v) => { setPrimaryModel(v); markDirty() }}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+              <Select value={primaryModel} onValueChange={(v) => { setPrimaryModel(v); markDirty() }} disabled={primaryModelsFetching}>
+                <SelectTrigger>
+                  {primaryModelsFetching ? <span className="text-muted-foreground text-sm">Loading models...</span> : <SelectValue placeholder="Select a model" />}
+                </SelectTrigger>
                 <SelectContent>
-                  {(MODELS[primaryProvider] || []).map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                  {primaryModels.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -165,7 +175,7 @@ export default function AIConfigPage() {
           <CardContent className={`space-y-4 ${!fallbackEnabled ? 'opacity-50 pointer-events-none' : ''}`}>
             <div>
               <Label>Provider</Label>
-              <Select value={fallbackProvider} onValueChange={(v) => { setFallbackProvider(v); setFallbackModel(MODELS[v]?.[0] || ''); markDirty() }}>
+              <Select value={fallbackProvider} onValueChange={(v) => { setFallbackProvider(v); setFallbackModel(''); markDirty() }}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {PROVIDERS.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
@@ -174,10 +184,12 @@ export default function AIConfigPage() {
             </div>
             <div>
               <Label>Model</Label>
-              <Select value={fallbackModel} onValueChange={(v) => { setFallbackModel(v); markDirty() }}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+              <Select value={fallbackModel} onValueChange={(v) => { setFallbackModel(v); markDirty() }} disabled={fallbackModelsFetching}>
+                <SelectTrigger>
+                  {fallbackModelsFetching ? <span className="text-muted-foreground text-sm">Loading models...</span> : <SelectValue placeholder="Select a model" />}
+                </SelectTrigger>
                 <SelectContent>
-                  {(MODELS[fallbackProvider] || []).map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                  {fallbackModels.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

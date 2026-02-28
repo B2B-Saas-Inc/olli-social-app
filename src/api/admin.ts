@@ -188,6 +188,11 @@ export const adminApi = {
     return response.data.data
   },
 
+  async getAIModels(provider: string): Promise<string[]> {
+    const response = await apiClient.get('/admin/ai_config/models', { params: { provider } })
+    return response.data.data || []
+  },
+
   // ── Feature Flags ──
 
   async listFeatureFlags(): Promise<any[]> {

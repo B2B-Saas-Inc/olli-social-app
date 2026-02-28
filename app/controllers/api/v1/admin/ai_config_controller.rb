@@ -62,6 +62,23 @@ module Api
           }
         end
 
+        # GET /api/v1/admin/ai_config/models?provider=gemini
+        def models
+          provider = params[:provider].to_s
+          api_key  = resolve_api_key(provider)
+
+          model_list = case provider
+          when "gemini"  then fetch_gemini_models(api_key)
+          when "anthropic" then fetch_anthropic_models(api_key)
+          when "openai"  then fetch_openai_models(api_key)
+          else []
+          end
+
+          render json: { data: model_list }
+        rescue => e
+          render json: { data: [], error: e.message.truncate(200) }
+        end
+
         # POST /api/v1/admin/ai_config/test
         def test
           config = current_ai_config
@@ -135,6 +152,53 @@ module Api
           when "openai" then ENV["OPENAI_API_KEY"]
           else nil
           end
+        end
+
+        def fetch_gemini_models(api_key)
+          return [] unless api_key.present?
+
+          uri = URI("https://generativelanguage.googleapis.com/v1beta/models?key=#{api_key}")
+          http = Net::HTTP.new(uri.host, uri.port)
+          http.use_ssl = true
+          http.read_timeout = 10
+          response = http.get(uri)
+          parsed = JSON.parse(response.body)
+          (parsed["models"] || [])
+            .select { |m| Array(m["supportedGenerationMethods"]).include?("generateContent") }
+            .map { |m| m["name"].sub("models/", "") }
+            .sort
+        end
+
+        def fetch_anthropic_models(api_key)
+          return [] unless api_key.present?
+
+          uri = URI("https://api.anthropic.com/v1/models")
+          http = Net::HTTP.new(uri.host, uri.port)
+          http.use_ssl = true
+          http.read_timeout = 10
+          request = Net::HTTP::Get.new(uri)
+          request["x-api-key"] = api_key
+          request["anthropic-version"] = "2023-06-01"
+          response = http.request(request)
+          parsed = JSON.parse(response.body)
+          (parsed["data"] || []).map { |m| m["id"] }.sort
+        end
+
+        def fetch_openai_models(api_key)
+          return [] unless api_key.present?
+
+          uri = URI("https://api.openai.com/v1/models")
+          http = Net::HTTP.new(uri.host, uri.port)
+          http.use_ssl = true
+          http.read_timeout = 10
+          request = Net::HTTP::Get.new(uri)
+          request["Authorization"] = "Bearer #{api_key}"
+          response = http.request(request)
+          parsed = JSON.parse(response.body)
+          (parsed["data"] || [])
+            .map { |m| m["id"] }
+            .select { |id| id.start_with?("gpt-") }
+            .sort
         end
 
         def test_gemini(model, api_key)
