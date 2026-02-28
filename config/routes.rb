@@ -69,12 +69,13 @@ Rails.application.routes.draw do
 
         # AI
         namespace :ai do
-          post :generate,   controller: "workspaces", action: :generate
-          post :improve,    controller: "workspaces", action: :improve
-          post :variations, controller: "workspaces", action: :variations
-          post :hashtags,   controller: "workspaces", action: :hashtags
-          post :analyze,    controller: "workspaces", action: :analyze
-          get  :usage,      controller: "workspaces", action: :usage
+          post :generate,           controller: "workspaces", action: :generate
+          post :improve,            controller: "workspaces", action: :improve
+          post :variations,         controller: "workspaces", action: :variations
+          post :hashtags,           controller: "workspaces", action: :hashtags
+          post :analyze,            controller: "workspaces", action: :analyze
+          get  :usage,              controller: "workspaces", action: :usage
+          post :campaign_generate,  controller: "workspaces", action: :campaign_generate
 
           post   "avatar/chat",              controller: "avatar", action: :chat
           get    "avatar/conversations",     controller: "avatar", action: :conversations
@@ -86,7 +87,12 @@ Rails.application.routes.draw do
         end
 
         # Content
-        resources :drafts, only: [:index, :show, :create, :update, :destroy]
+        resources :drafts, only: [:index, :show, :create, :update, :destroy] do
+          member do
+            post :publish_now, controller: "draft_publishing"
+            post :schedule,    controller: "draft_publishing"
+          end
+        end
         resources :assets, only: [:index, :show, :create, :update, :destroy]
         resources :calendar_events, only: [:index, :show, :create, :update, :destroy]
 
