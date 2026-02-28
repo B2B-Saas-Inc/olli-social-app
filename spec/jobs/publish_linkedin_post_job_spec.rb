@@ -78,6 +78,7 @@ RSpec.describe PublishLinkedinPostJob, type: :job do
         post_service = instance_double(Linkedin::PostService)
         allow(Linkedin::PostService).to receive(:new).with(integration).and_return(post_service)
         allow(post_service).to receive(:create_user_post).and_raise(Faraday::Error, "API error")
+        allow_any_instance_of(NotificationOrchestratorService).to receive(:deliver!)
       end
 
       it "marks the calendar event as failed" do
