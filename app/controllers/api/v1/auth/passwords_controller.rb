@@ -4,6 +4,8 @@ module Auth
 class PasswordsController < Devise::PasswordsController
 respond_to :json
 
+    skip_before_action :authenticate_user!
+
     # POST /api/v1/auth/password  
     def create  
       self.resource = resource_class.send_reset_password_instructions(resource_params)  

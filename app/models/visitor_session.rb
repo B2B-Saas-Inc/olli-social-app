@@ -2,10 +2,10 @@ class VisitorSession < ApplicationRecord
 include WorkspaceScoped
 include Auditable
 
-Validations
+# Validations
 validates :visitor_id, presence: true, uniqueness: { scope: :workspace_id }
 
-Scopes
+# Scopes
 scope :enriched, -> { where.not(enriched_at: nil) }
 scope :unenriched, -> { where(enriched_at: nil) }
 scope :with_email, -> { where.not(email: nil) }
@@ -13,7 +13,7 @@ scope :recent, -> { order(last_seen_at: :desc) }
 scope :active_this_week, -> { where("last_seen_at >= ?", 1.week.ago) }
 scope :by_company, ->(company) { where("company ILIKE ?", "%#{sanitize_sql_like(company)}%") }
 
-Methods
+# Methods
 def enriched?
 enriched_at.present?
 end

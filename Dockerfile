@@ -1,6 +1,6 @@
 
 syntax=docker/dockerfile:1
-Multi-stage Dockerfile for ollie-social-api
+Multi-stage Dockerfile for olli-social-api
 Stage 1: Build
 FROM ruby:3.4.0-slim AS builder
 

@@ -1,0 +1,18 @@
+Hi <%= @user.display_name || @user.email %>,
+
+Your post has been submitted for amplification!
+
+Your team members in <%= @workspace.name %> have been notified and will be engaging with your content shortly.
+
+== Post Details ==
+Platform: <%= @post.platform.capitalize %>
+<% if @post.content_preview.present? %>Content Preview: <%= @post.content_preview %><% end %>
+<% if @post.target_audience.present? %>Target Audience: <%= @post.target_audience %><% end %>
+
+View Amplification Dashboard: <%= @dashboard_link %>
+
+You will receive a notification when team members participate in your amplification.
+
+---
+This email was sent by Olli Social on behalf of <%= @workspace.name %>.
+You can manage your notification preferences in your workspace settings.

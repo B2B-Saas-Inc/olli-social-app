@@ -1,0 +1,92 @@
+import { useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import toast from 'react-hot-toast'
+import { useAuthStore } from '@/stores/authStore'
+import { useWorkspaceStore } from '@/stores/workspaceStore'
+import { authApi } from '@/api/auth'
+import { identifyUser, resetPostHog } from '@/lib/posthog'
+import type { LoginInput, SignupInput } from '@/types'
+
+export function useAuth() {
+  const { user, isAuthenticated, setAuth, setUser, logout: clearAuth } = useAuthStore()
+  const { clearWorkspaces } = useWorkspaceStore()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  // Fetch current profile (for rehydration)
+  const profileQuery = useQuery({
+    queryKey: ['profile'],
+    queryFn: () => authApi.getProfile(),
+    enabled: isAuthenticated,
+    retry: false,
+    staleTime: 1000 * 60 * 5,
+  })
+
+  const loginMutation = useMutation({
+    mutationFn: (data: LoginInput) => authApi.login(data),
+    onSuccess: (loggedInUser) => {
+      const token = localStorage.getItem('olli_jwt') || ''
+      setAuth(loggedInUser, token)
+      identifyUser({
+        id: loggedInUser.id,
+        email: loggedInUser.email,
+        display_name: loggedInUser.display_name,
+        superadmin: loggedInUser.superadmin,
+      })
+      toast.success('Welcome back!')
+      navigate('/app')
+    },
+    onError: () => {
+      toast.error('Invalid email or password')
+    },
+  })
+
+  const signupMutation = useMutation({
+    mutationFn: (data: SignupInput) => authApi.signup(data),
+    onSuccess: () => {
+      toast.success('Account created! Please check your email to confirm.')
+    },
+    onError: () => {
+      toast.error('Signup failed. Please try again.')
+    },
+  })
+
+  const logoutFn = useCallback(async () => {
+    try {
+      await authApi.logout()
+    } finally {
+      clearAuth()
+      clearWorkspaces()
+      queryClient.clear()
+      // Reset PostHog session
+      resetPostHog()
+      navigate('/login')
+    }
+  }, [clearAuth, clearWorkspaces, queryClient, navigate])
+
+  const updateProfileMutation = useMutation({
+    mutationFn: (data: Partial<{ display_name: string; photo_url: string }>) =>
+      authApi.updateProfile(data),
+    onSuccess: (updatedUser) => {
+      setUser(updatedUser)
+      toast.success('Profile updated')
+    },
+    onError: () => {
+      toast.error('Failed to update profile')
+    },
+  })
+
+  return {
+    user,
+    isAuthenticated,
+    profileQuery,
+    login: loginMutation.mutate,
+    loginLoading: loginMutation.isPending,
+    signup: signupMutation.mutate,
+    signupLoading: signupMutation.isPending,
+    logout: logoutFn,
+    updateProfile: updateProfileMutation.mutate,
+    updateProfileLoading: updateProfileMutation.isPending,
+  }
+}

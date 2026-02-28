@@ -4,6 +4,8 @@ module Auth
 class ConfirmationsController < Devise::ConfirmationsController
 respond_to :json
 
+    skip_before_action :authenticate_user!
+
     # POST /api/v1/auth/confirmation  
     def create  
       self.resource = resource_class.send_confirmation_instructions(resource_params)  

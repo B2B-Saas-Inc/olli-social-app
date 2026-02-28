@@ -1,8 +1,10 @@
 class Workspace < ApplicationRecord
 include Auditable
 
-Associations
+# Associations
 belongs_to :owner, class_name: "User", inverse_of: :owned_workspaces
+
+has_one_attached :logo_attachment
 
 has_many :workspace_memberships, dependent: :destroy
 has_many :members, through: :workspace_memberships, source: :user
@@ -41,7 +43,7 @@ has_many :icps, dependent: :destroy
 has_many :industries, dependent: :destroy
 has_many :products, dependent: :destroy
 
-Validations
+# Validations
 validates :name, presence: true, length: { minimum: 2, maximum: 100 }
 validates :slug, presence: true, uniqueness: { case_sensitive: false },
 format: { with: /\A[a-z0-9][a-z0-9-]*[a-z0-9]\z/, message: "must be lowercase alphanumeric with hyphens" },
@@ -49,16 +51,17 @@ length: { minimum: 3, maximum: 63 }
 validates :domain, uniqueness: { case_sensitive: false }, allow_nil: true
 validates :health_score, numericality: { in: 0..100 }, allow_nil: true
 
-Callbacks
+# Callbacks
 before_validation :generate_slug, on: :create
+before_validation :normalize_domain
 
-Scopes
+# Scopes
 scope :active, -> { where(suspended_at: nil) }
 scope :suspended, -> { where.not(suspended_at: nil) }
 scope :search_by_name, ->(query) { where("name ILIKE ?", "%#{sanitize_sql_like(query)}%") }
 scope :with_domain, -> { where.not(domain: nil) }
 
-Methods
+# Methods
 def suspended?
 suspended_at.present?
 end
@@ -81,6 +84,10 @@ workspace_subscription&.subscription_plan
 end
 
 private
+
+def normalize_domain
+  self.domain = nil if domain.blank?
+end
 
 def generate_slug
 return if slug.present?

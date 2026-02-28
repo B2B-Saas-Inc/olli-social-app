@@ -1,0 +1,275 @@
+# frozen_string_literal: true
+module Ai
+  class ContentGenerationService < BaseService
+    PLATFORM_GUIDELINES = {
+      "linkedin" => {
+        max_chars: 3000,
+        style: "professional, thought-leadership focused",
+        features: "Use line breaks for readability. Open with a hook. End with a call-to-action or question."
+      },
+      "twitter" => {
+        max_chars: 280,
+        style: "concise, punchy, conversational",
+        features: "Keep it under 280 characters. Use hashtags sparingly (1-3 max)."
+      },
+      "facebook" => {
+        max_chars: 5000,
+        style: "conversational, community-focused",
+        features: "Encourage engagement with questions. Use emotive language."
+      },
+      "instagram" => {
+        max_chars: 2200,
+        style: "visual-first, storytelling",
+        features: "Write a compelling caption. Use relevant hashtags at the end."
+      },
+      "slack" => {
+        max_chars: 4000,
+        style: "casual, team-oriented",
+        features: "Be direct and actionable. Use formatting (bold, lists) where helpful."
+      }
+    }.freeze
+
+    TONE_DESCRIPTIONS = {
+      "professional"  => "formal, authoritative, and credible",
+      "casual"        => "relaxed, friendly, and approachable",
+      "witty"         => "clever, humorous, and engaging with wordplay",
+      "inspirational" => "motivational, uplifting, and empowering",
+      "educational"   => "informative, clear, and structured",
+      "storytelling"  => "narrative-driven, personal, and relatable"
+    }.freeze
+
+    LENGTH_TOKENS = {
+      "short"  => 150,
+      "medium" => 400,
+      "long"   => 800
+    }.freeze
+
+    def generate_post(platform:, topic:, tone:, length:, workspace:, user:)
+      feature = "generate_post"
+      check_quota!(workspace: workspace, feature: feature)
+
+      platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
+      tone_desc = TONE_DESCRIPTIONS.fetch(tone, TONE_DESCRIPTIONS["professional"])
+      max_tokens = LENGTH_TOKENS.fetch(length, LENGTH_TOKENS["medium"])
+
+      system_prompt = <<~SYSTEM
+        You are an expert social media content strategist. You create high-performing content for #{platform}.
+        Platform guidelines: #{platform_config[:style]}. #{platform_config[:features]}
+        Maximum character count: #{platform_config[:max_chars]}.
+      SYSTEM
+
+      prompt = <<~PROMPT
+        Write a #{platform} post about the following topic:
+
+        Topic: #{topic}
+        Tone: #{tone_desc}
+        Length: #{length} (aim for a #{length}-length post)
+
+        Write ONLY the post content. Do not include any labels, headers, or meta-commentary.
+      PROMPT
+
+      result = with_fallback do |service|
+        service.generate_text(
+          prompt: prompt,
+          system_prompt: system_prompt,
+          max_tokens: max_tokens,
+          temperature: 0.8
+        )
+      end
+
+      input_tokens = estimate_tokens(system_prompt + prompt)
+      output_tokens = estimate_tokens(result)
+      log_usage(
+        user: user,
+        workspace: workspace,
+        feature: feature,
+        input_tokens: input_tokens,
+        output_tokens: output_tokens
+      )
+
+      { content: result.strip, tokens_used: input_tokens + output_tokens }
+    end
+
+    def improve_post(content:, instruction:, platform:, workspace:, user:)
+      feature = "improve_post"
+      check_quota!(workspace: workspace, feature: feature)
+
+      platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
+
+      system_prompt = <<~SYSTEM
+        You are an expert social media editor for #{platform}.
+        Platform guidelines: #{platform_config[:style]}. #{platform_config[:features]}
+        Maximum character count: #{platform_config[:max_chars]}.
+      SYSTEM
+
+      prompt = <<~PROMPT
+        Improve the following #{platform} post based on this instruction:
+
+        Instruction: #{instruction}
+
+        Original post:
+        #{content}
+
+        Write ONLY the improved post content. Do not include any labels, explanations, or meta-commentary.
+      PROMPT
+
+      result = with_fallback do |service|
+        service.generate_text(
+          prompt: prompt,
+          system_prompt: system_prompt,
+          max_tokens: 800,
+          temperature: 0.7
+        )
+      end
+
+      input_tokens = estimate_tokens(system_prompt + prompt)
+      output_tokens = estimate_tokens(result)
+      log_usage(
+        user: user,
+        workspace: workspace,
+        feature: feature,
+        input_tokens: input_tokens,
+        output_tokens: output_tokens
+      )
+
+      { content: result.strip }
+    end
+
+    def generate_variations(content:, count: 3, platform:, workspace:, user:)
+      feature = "generate_variations"
+      check_quota!(workspace: workspace, feature: feature)
+
+      count = [[count.to_i, 1].max, 5].min
+      platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
+
+      system_prompt = <<~SYSTEM
+        You are an expert social media content strategist for #{platform}.
+        Platform guidelines: #{platform_config[:style]}. #{platform_config[:features]}
+      SYSTEM
+
+      prompt = <<~PROMPT
+        Create #{count} distinct variations of the following #{platform} post. Each variation should have a different angle, hook, or structure while preserving the core message.
+
+        Original post:
+        #{content}
+
+        Return a JSON array of objects with a "content" key for each variation.
+        Example: [{"content": "variation 1..."}, {"content": "variation 2..."}]
+      PROMPT
+
+      schema = {
+        type: "array",
+        items: { type: "object", properties: { content: { type: "string" } } }
+      }
+
+      result = with_fallback do |service|
+        service.generate_json(prompt: prompt, schema: schema)
+      end
+
+      input_tokens = estimate_tokens(system_prompt + prompt)
+      output_tokens = estimate_tokens(result.to_json)
+      log_usage(
+        user: user,
+        workspace: workspace,
+        feature: feature,
+        input_tokens: input_tokens,
+        output_tokens: output_tokens
+      )
+
+      result.map { |v| { content: v["content"] } }
+    end
+
+    def generate_hashtags(content:, platform:, workspace:, user:)
+      feature = "generate_hashtags"
+      check_quota!(workspace: workspace, feature: feature)
+
+      prompt = <<~PROMPT
+        Analyze the following #{platform} post and suggest 10 relevant hashtags.
+        Consider trending topics, industry relevance, and discoverability.
+        Mix popular broad hashtags with niche specific ones.
+
+        Post:
+        #{content}
+
+        Return a JSON array of hashtag strings (include the # symbol).
+        Example: ["#Leadership", "#TechInnovation", "#StartupLife"]
+      PROMPT
+
+      schema = { type: "array", items: { type: "string" } }
+
+      result = with_fallback do |service|
+        service.generate_json(prompt: prompt, schema: schema)
+      end
+
+      input_tokens = estimate_tokens(prompt)
+      output_tokens = estimate_tokens(result.to_json)
+      log_usage(
+        user: user,
+        workspace: workspace,
+        feature: feature,
+        input_tokens: input_tokens,
+        output_tokens: output_tokens
+      )
+
+      result.map { |tag| tag.start_with?("#") ? tag : "##{tag}" }
+    end
+
+    def analyze_post(content:, platform:, workspace:, user:)
+      feature = "analyze_post"
+      check_quota!(workspace: workspace, feature: feature)
+
+      platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
+
+      prompt = <<~PROMPT
+        Analyze the following #{platform} post for effectiveness. Score it from 0-100.
+
+        Platform best practices: #{platform_config[:style]}. #{platform_config[:features]}
+
+        Post:
+        #{content}
+
+        Evaluate based on:
+        1. Hook strength (first line engagement)
+        2. Readability and structure
+        3. Call-to-action effectiveness
+        4. Platform optimization
+        5. Emotional resonance
+        6. Value proposition clarity
+
+        Return a JSON object with:
+        - "score": integer 0-100
+        - "suggestions": array of 3-5 specific improvement suggestions
+        - "strengths": array of 2-3 things the post does well
+      PROMPT
+
+      schema = {
+        type: "object",
+        properties: {
+          score: { type: "integer" },
+          suggestions: { type: "array", items: { type: "string" } },
+          strengths: { type: "array", items: { type: "string" } }
+        }
+      }
+
+      result = with_fallback do |service|
+        service.generate_json(prompt: prompt, schema: schema)
+      end
+
+      input_tokens = estimate_tokens(prompt)
+      output_tokens = estimate_tokens(result.to_json)
+      log_usage(
+        user: user,
+        workspace: workspace,
+        feature: feature,
+        input_tokens: input_tokens,
+        output_tokens: output_tokens
+      )
+
+      {
+        score: result["score"].to_i.clamp(0, 100),
+        suggestions: Array(result["suggestions"]),
+        strengths: Array(result["strengths"])
+      }
+    end
+  end
+end

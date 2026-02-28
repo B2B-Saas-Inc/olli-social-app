@@ -4,18 +4,18 @@ include Auditable
 belongs_to :referrer, class_name: "User"
 belongs_to :referred_user, class_name: "User"
 
-Enums
+# Enums
 enum :status, { pending: 0, completed: 1, rewarded: 2 }, prefix: true
 
-Validations
+# Validations
 validates :referred_user_id, uniqueness: { scope: :referrer_id }
 validate :cannot_refer_self
 
-Scopes
+# Scopes
 scope :by_referrer, ->(user_id) { where(referrer_id: user_id) }
 scope :completed_or_rewarded, -> { where(status: [:completed, :rewarded]) }
 
-Methods
+# Methods
 def complete!
 update!(status: :completed)
 end

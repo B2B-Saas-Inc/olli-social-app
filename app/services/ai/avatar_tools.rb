@@ -1,0 +1,652 @@
+# frozen_string_literal: true
+
+module Ai
+  class AvatarTools
+    def initialize(workspace:, user:)
+      @workspace = workspace
+      @user = user
+    end
+
+    def tool_definitions
+      [
+        get_campaigns_definition,
+        create_campaign_definition,
+        get_calendar_events_definition,
+        create_calendar_event_definition,
+        get_drafts_definition,
+        create_draft_definition,
+        get_analytics_definition,
+        get_icps_definition,
+        create_icp_definition,
+        get_industries_definition,
+        get_products_definition,
+        get_team_members_definition,
+        get_assets_definition,
+        generate_content_definition,
+        get_visitor_sessions_definition,
+        get_notifications_definition
+      ]
+    end
+
+    def execute(tool_name, input)
+      case tool_name
+      when "get_campaigns" then get_campaigns(input)
+      when "create_campaign" then create_campaign(input)
+      when "get_calendar_events" then get_calendar_events(input)
+      when "create_calendar_event" then create_calendar_event(input)
+      when "get_drafts" then get_drafts(input)
+      when "create_draft" then create_draft(input)
+      when "get_analytics" then get_analytics(input)
+      when "get_icps" then get_icps(input)
+      when "create_icp" then create_icp(input)
+      when "get_industries" then get_industries(input)
+      when "get_products" then get_products(input)
+      when "get_team_members" then get_team_members(input)
+      when "get_assets" then get_assets(input)
+      when "generate_content" then generate_content(input)
+      when "get_visitor_sessions" then get_visitor_sessions(input)
+      when "get_notifications" then get_notifications(input)
+      else
+        { error: "Unknown tool: #{tool_name}" }
+      end
+    rescue StandardError => e
+      Rails.logger.error("[AvatarTools] Error executing #{tool_name}: #{e.message}")
+      { error: e.message }
+    end
+
+    private
+
+    # ── Tool Implementations ──
+
+    def get_campaigns(input)
+      campaigns = @workspace.campaigns.includes(:creator, :team, :icps, :industries)
+      campaigns = campaigns.by_status(input["status"]) if input["status"].present?
+      campaigns = campaigns.for_team(input["team_id"]) if input["team_id"].present?
+      campaigns = campaigns.limit(input["limit"] || 20)
+
+      {
+        campaigns: campaigns.map { |c|
+          {
+            id: c.id,
+            title: c.title,
+            description: c.description,
+            status: c.status,
+            purpose: c.purpose,
+            start_date: c.start_date,
+            end_date: c.end_date,
+            team: c.team&.name,
+            created_by: c.creator&.display_name || c.creator&.email,
+            icps: c.icps.pluck(:name),
+            industries: c.industries.pluck(:name),
+            assigned_users_count: c.assigned_users.count,
+            drafts_count: c.drafts.count,
+            events_count: c.calendar_events.count
+          }
+        },
+        total: campaigns.count
+      }
+    end
+
+    def create_campaign(input)
+      campaign = @workspace.campaigns.new(
+        title: input["title"],
+        description: input["description"],
+        purpose: input["purpose"] || "awareness",
+        status: input["status"] || "draft",
+        start_date: input["start_date"],
+        end_date: input["end_date"],
+        team_id: input["team_id"],
+        created_by_id: @user.id
+      )
+
+      if campaign.save
+        { success: true, campaign: { id: campaign.id, title: campaign.title, status: campaign.status } }
+      else
+        { success: false, errors: campaign.errors.full_messages }
+      end
+    end
+
+    def get_calendar_events(input)
+      events = @workspace.calendar_events
+      events = events.by_platform(input["platform"]) if input["platform"].present?
+      events = events.by_status(input["status"]) if input["status"].present?
+      events = events.by_user(input["user_id"]) if input["user_id"].present?
+
+      if input["start_date"].present? && input["end_date"].present?
+        events = events.in_range(input["start_date"], input["end_date"])
+      elsif input["upcoming"]
+        events = events.upcoming
+      end
+
+      events = events.limit(input["limit"] || 20).order(scheduled_for: :asc)
+
+      {
+        events: events.map { |e|
+          {
+            id: e.id,
+            title: e.title,
+            platform: e.platform,
+            status: e.status,
+            scheduled_for: e.scheduled_for,
+            user: e.user&.display_name || e.user&.email,
+            campaign_id: e.campaign_id
+          }
+        },
+        total: events.count
+      }
+    end
+
+    def create_calendar_event(input)
+      event = @workspace.calendar_events.new(
+        title: input["title"],
+        body: input["content"],
+        platform: input["platform"] || "linkedin",
+        scheduled_for: input["scheduled_for"],
+        status: "scheduled",
+        campaign_id: input["campaign_id"],
+        user: @user
+      )
+
+      if event.save
+        { success: true, event: { id: event.id, title: event.title, scheduled_for: event.scheduled_for } }
+      else
+        { success: false, errors: event.errors.full_messages }
+      end
+    end
+
+    def get_drafts(input)
+      drafts = @workspace.drafts
+      drafts = drafts.where(campaign_id: input["campaign_id"]) if input["campaign_id"].present?
+      drafts = drafts.where(user_id: input["user_id"]) if input["user_id"].present?
+      drafts = drafts.limit(input["limit"] || 20).order(updated_at: :desc)
+
+      {
+        drafts: drafts.map { |d|
+          {
+            id: d.id,
+            title: d.title,
+            platform: d.platform,
+            status: d.status,
+            user: d.user&.display_name || d.user&.email,
+            campaign_id: d.campaign_id,
+            updated_at: d.updated_at
+          }
+        },
+        total: drafts.count
+      }
+    end
+
+    def create_draft(input)
+      draft = @workspace.drafts.new(
+        title: input["title"],
+        body: input["content"],
+        platform: input["platform"] || "linkedin",
+        status: "draft",
+        campaign_id: input["campaign_id"],
+        user: @user
+      )
+
+      if draft.save
+        { success: true, draft: { id: draft.id, title: draft.title } }
+      else
+        { success: false, errors: draft.errors.full_messages }
+      end
+    end
+
+    def get_analytics(input)
+      period_start = (input["start_date"] || 30.days.ago).to_datetime
+      period_end = (input["end_date"] || Time.current).to_datetime
+
+      posts = @workspace.calendar_events
+        .where(status: :published)
+        .where(scheduled_for: period_start..period_end)
+
+      total_likes = posts.sum("COALESCE((metadata->>'likes')::int, 0)")
+      total_comments = posts.sum("COALESCE((metadata->>'comments')::int, 0)")
+      total_shares = posts.sum("COALESCE((metadata->>'shares')::int, 0)")
+
+      {
+        period: { start: period_start.iso8601, end: period_end.iso8601 },
+        total_posts: posts.count,
+        total_likes: total_likes,
+        total_comments: total_comments,
+        total_shares: total_shares,
+        total_engagement: total_likes + total_comments + total_shares,
+        active_campaigns: @workspace.campaigns.where(status: :active).count,
+        team_members: @workspace.workspace_memberships.where(status: :active).count,
+        drafts_in_progress: @workspace.drafts.where(status: "draft").count,
+        upcoming_events: @workspace.calendar_events.upcoming.count
+      }
+    end
+
+    def get_icps(input)
+      icps = @workspace.icps
+      icps = icps.search_by_name(input["search"]) if input["search"].present?
+      icps = icps.limit(input["limit"] || 50).order(name: :asc)
+
+      {
+        icps: icps.map { |i|
+          {
+            id: i.id,
+            name: i.name,
+            description: i.description,
+            job_titles: i.job_titles,
+            company_size: i.company_size,
+            seniority_level: i.seniority_level,
+            campaigns_count: i.campaigns.count
+          }
+        },
+        total: icps.count
+      }
+    end
+
+    def create_icp(input)
+      icp = @workspace.icps.new(
+        name: input["name"],
+        description: input["description"],
+        job_titles: input["job_titles"],
+        company_size: input["company_size"],
+        seniority_level: input["seniority_level"],
+        department: input["department"],
+        pain_points: input["pain_points"],
+        goals: input["goals"],
+        created_by_id: @user.id
+      )
+
+      if icp.save
+        { success: true, icp: { id: icp.id, name: icp.name } }
+      else
+        { success: false, errors: icp.errors.full_messages }
+      end
+    end
+
+    def get_industries(input)
+      industries = @workspace.industries
+      industries = industries.search_by_name(input["search"]) if input["search"].present?
+      industries = industries.limit(input["limit"] || 50).order(name: :asc)
+
+      {
+        industries: industries.map { |i|
+          {
+            id: i.id,
+            name: i.name,
+            description: i.description,
+            campaigns_count: i.campaigns.count
+          }
+        },
+        total: industries.count
+      }
+    end
+
+    def get_products(input)
+      products = @workspace.products
+      products = products.search_by_name(input["search"]) if input["search"].present?
+      products = products.limit(input["limit"] || 50).order(name: :asc)
+
+      {
+        products: products.map { |p|
+          {
+            id: p.id,
+            name: p.name,
+            description: p.description,
+            url: p.url,
+            category: p.category
+          }
+        },
+        total: products.count
+      }
+    end
+
+    def get_team_members(input)
+      memberships = @workspace.workspace_memberships.includes(:user).where(status: :active)
+      memberships = memberships.where(role: input["role"]) if input["role"].present?
+
+      {
+        members: memberships.map { |m|
+          {
+            id: m.user.id,
+            display_name: m.user.display_name || m.user.email,
+            email: m.user.email,
+            role: m.role,
+            joined_at: m.created_at
+          }
+        },
+        total: memberships.count
+      }
+    end
+
+    def get_assets(input)
+      assets = @workspace.assets
+      assets = assets.where(asset_type: input["type"]) if input["type"].present?
+      assets = assets.limit(input["limit"] || 20).order(created_at: :desc)
+
+      {
+        assets: assets.map { |a|
+          {
+            id: a.id,
+            filename: a.filename,
+            asset_type: a.asset_type,
+            file_size: a.file_size,
+            uploaded_by: a.uploader&.display_name || a.uploader&.email,
+            created_at: a.created_at
+          }
+        },
+        total: assets.count
+      }
+    end
+
+    def generate_content(input)
+      service = Ai::ContentGenerationService.new
+      result = service.generate_post(
+        platform: input["platform"] || "linkedin",
+        topic: input["topic"],
+        tone: input["tone"] || "professional",
+        length: input["length"] || "medium",
+        workspace: @workspace,
+        user: @user
+      )
+
+      { content: result[:content], tokens_used: result[:tokens_used] }
+    rescue StandardError => e
+      { error: "Content generation failed: #{e.message}" }
+    end
+
+    def get_visitor_sessions(input)
+      sessions = @workspace.visitor_sessions
+      sessions = sessions.where("created_at >= ?", input["since"] || 7.days.ago)
+      sessions = sessions.limit(input["limit"] || 20).order(created_at: :desc)
+
+      {
+        sessions: sessions.map { |s|
+          {
+            id: s.id,
+            visitor_id: s.visitor_id,
+            company_name: s.company_name,
+            company_domain: s.company_domain,
+            page_views_count: s.page_views_count,
+            duration_seconds: s.duration_seconds,
+            referrer: s.referrer,
+            country: s.country,
+            created_at: s.created_at
+          }
+        },
+        total: sessions.count
+      }
+    end
+
+    def get_notifications(input)
+      notifications = @workspace.notifications.where(user: @user)
+      notifications = notifications.unread if input["unread_only"]
+      notifications = notifications.limit(input["limit"] || 10).order(created_at: :desc)
+
+      {
+        notifications: notifications.map { |n|
+          {
+            id: n.id,
+            title: n.title,
+            notification_type: n.notification_type,
+            read: n.read?,
+            created_at: n.created_at
+          }
+        },
+        unread_count: @workspace.notifications.where(user: @user).unread.count
+      }
+    end
+
+    # ── Tool JSON Schema Definitions ──
+
+    def get_campaigns_definition
+      {
+        name: "get_campaigns",
+        description: "List campaigns in the workspace. Can filter by status, team, or limit results.",
+        parameters: {
+          type: "object",
+          properties: {
+            status: { type: "string", enum: %w[draft active completed archived], description: "Filter by campaign status" },
+            team_id: { type: "integer", description: "Filter by team ID" },
+            limit: { type: "integer", description: "Max number of campaigns to return (default: 20)" }
+          }
+        }
+      }
+    end
+
+    def create_campaign_definition
+      {
+        name: "create_campaign",
+        description: "Create a new campaign in the workspace.",
+        parameters: {
+          type: "object",
+          properties: {
+            title: { type: "string", description: "Campaign title (required)" },
+            description: { type: "string", description: "Campaign description" },
+            purpose: { type: "string", enum: %w[awareness conversion engagement other], description: "Campaign purpose" },
+            status: { type: "string", enum: %w[draft active], description: "Initial status (default: draft)" },
+            start_date: { type: "string", format: "date", description: "Campaign start date (YYYY-MM-DD)" },
+            end_date: { type: "string", format: "date", description: "Campaign end date (YYYY-MM-DD)" },
+            team_id: { type: "integer", description: "Assign to team by ID" }
+          },
+          required: ["title"]
+        }
+      }
+    end
+
+    def get_calendar_events_definition
+      {
+        name: "get_calendar_events",
+        description: "List scheduled content and calendar events. Can filter by platform, status, date range.",
+        parameters: {
+          type: "object",
+          properties: {
+            platform: { type: "string", enum: %w[linkedin twitter facebook instagram], description: "Filter by platform" },
+            status: { type: "string", enum: %w[scheduled published failed], description: "Filter by status" },
+            user_id: { type: "integer", description: "Filter by user ID" },
+            start_date: { type: "string", format: "date", description: "Start of date range" },
+            end_date: { type: "string", format: "date", description: "End of date range" },
+            upcoming: { type: "boolean", description: "Only show upcoming events" },
+            limit: { type: "integer", description: "Max results (default: 20)" }
+          }
+        }
+      }
+    end
+
+    def create_calendar_event_definition
+      {
+        name: "create_calendar_event",
+        description: "Schedule a new content post on the calendar.",
+        parameters: {
+          type: "object",
+          properties: {
+            title: { type: "string", description: "Post title (required)" },
+            content: { type: "string", description: "Post body content" },
+            platform: { type: "string", enum: %w[linkedin twitter facebook instagram], description: "Target platform (default: linkedin)" },
+            scheduled_for: { type: "string", format: "date-time", description: "When to publish (ISO 8601)" },
+            campaign_id: { type: "integer", description: "Associate with a campaign" }
+          },
+          required: ["title", "scheduled_for"]
+        }
+      }
+    end
+
+    def get_drafts_definition
+      {
+        name: "get_drafts",
+        description: "List content drafts in the workspace.",
+        parameters: {
+          type: "object",
+          properties: {
+            campaign_id: { type: "integer", description: "Filter by campaign ID" },
+            user_id: { type: "integer", description: "Filter by author user ID" },
+            limit: { type: "integer", description: "Max results (default: 20)" }
+          }
+        }
+      }
+    end
+
+    def create_draft_definition
+      {
+        name: "create_draft",
+        description: "Create a new content draft.",
+        parameters: {
+          type: "object",
+          properties: {
+            title: { type: "string", description: "Draft title (required)" },
+            content: { type: "string", description: "Draft body content" },
+            platform: { type: "string", enum: %w[linkedin twitter facebook instagram], description: "Target platform (default: linkedin)" },
+            campaign_id: { type: "integer", description: "Associate with a campaign" }
+          },
+          required: ["title"]
+        }
+      }
+    end
+
+    def get_analytics_definition
+      {
+        name: "get_analytics",
+        description: "Get workspace analytics summary including post performance, engagement metrics, and activity counts.",
+        parameters: {
+          type: "object",
+          properties: {
+            start_date: { type: "string", format: "date", description: "Start of analytics period (default: 30 days ago)" },
+            end_date: { type: "string", format: "date", description: "End of analytics period (default: today)" }
+          }
+        }
+      }
+    end
+
+    def get_icps_definition
+      {
+        name: "get_icps",
+        description: "List Ideal Customer Profiles (ICPs) configured for the workspace.",
+        parameters: {
+          type: "object",
+          properties: {
+            search: { type: "string", description: "Search ICPs by name" },
+            limit: { type: "integer", description: "Max results (default: 50)" }
+          }
+        }
+      }
+    end
+
+    def create_icp_definition
+      {
+        name: "create_icp",
+        description: "Create a new Ideal Customer Profile (ICP).",
+        parameters: {
+          type: "object",
+          properties: {
+            name: { type: "string", description: "ICP name (required)" },
+            description: { type: "string", description: "Detailed description of this ICP" },
+            job_titles: { type: "string", description: "Target job titles" },
+            company_size: { type: "string", description: "Target company size range" },
+            seniority_level: { type: "string", description: "Target seniority level" },
+            department: { type: "string", description: "Target department" },
+            pain_points: { type: "string", description: "Key pain points of this ICP" },
+            goals: { type: "string", description: "Goals of this ICP" }
+          },
+          required: ["name"]
+        }
+      }
+    end
+
+    def get_industries_definition
+      {
+        name: "get_industries",
+        description: "List industries configured for the workspace.",
+        parameters: {
+          type: "object",
+          properties: {
+            search: { type: "string", description: "Search industries by name" },
+            limit: { type: "integer", description: "Max results (default: 50)" }
+          }
+        }
+      }
+    end
+
+    def get_products_definition
+      {
+        name: "get_products",
+        description: "List products configured for the workspace.",
+        parameters: {
+          type: "object",
+          properties: {
+            search: { type: "string", description: "Search products by name" },
+            limit: { type: "integer", description: "Max results (default: 50)" }
+          }
+        }
+      }
+    end
+
+    def get_team_members_definition
+      {
+        name: "get_team_members",
+        description: "List workspace team members and their roles.",
+        parameters: {
+          type: "object",
+          properties: {
+            role: { type: "string", enum: %w[admin member], description: "Filter by workspace role" }
+          }
+        }
+      }
+    end
+
+    def get_assets_definition
+      {
+        name: "get_assets",
+        description: "List uploaded assets (images, documents, etc.) in the workspace.",
+        parameters: {
+          type: "object",
+          properties: {
+            type: { type: "string", description: "Filter by asset type (e.g. image, document, video)" },
+            limit: { type: "integer", description: "Max results (default: 20)" }
+          }
+        }
+      }
+    end
+
+    def generate_content_definition
+      {
+        name: "generate_content",
+        description: "Generate AI-powered social media content for a given topic and platform.",
+        parameters: {
+          type: "object",
+          properties: {
+            topic: { type: "string", description: "Topic or subject for the post (required)" },
+            platform: { type: "string", enum: %w[linkedin twitter facebook instagram], description: "Target platform (default: linkedin)" },
+            tone: { type: "string", enum: %w[professional casual friendly authoritative humorous], description: "Writing tone (default: professional)" },
+            length: { type: "string", enum: %w[short medium long], description: "Post length (default: medium)" }
+          },
+          required: ["topic"]
+        }
+      }
+    end
+
+    def get_visitor_sessions_definition
+      {
+        name: "get_visitor_sessions",
+        description: "Get recent website visitor sessions from the pixel tracking system (prospecting data).",
+        parameters: {
+          type: "object",
+          properties: {
+            since: { type: "string", format: "date", description: "Show sessions since this date (default: 7 days ago)" },
+            limit: { type: "integer", description: "Max results (default: 20)" }
+          }
+        }
+      }
+    end
+
+    def get_notifications_definition
+      {
+        name: "get_notifications",
+        description: "Get recent notifications for the current user.",
+        parameters: {
+          type: "object",
+          properties: {
+            unread_only: { type: "boolean", description: "Only show unread notifications" },
+            limit: { type: "integer", description: "Max results (default: 10)" }
+          }
+        }
+      }
+    end
+  end
+end
+

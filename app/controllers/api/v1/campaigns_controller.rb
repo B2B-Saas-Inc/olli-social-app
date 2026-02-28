@@ -1,8 +1,5 @@
 # frozen_string_literal: true
 
-# NOTE: This file includes PostHog tracking additions on top of the
-# notification wiring from Bundle 2. The full controller is provided.
-
 module Api
   module V1
     class CampaignsController < BaseController
@@ -10,14 +7,17 @@ module Api
 
       # GET /api/v1/workspaces/:workspace_id/campaigns
       def index
-        campaigns = current_workspace.campaigns.includes(:creator, :team, :assigned_users)
+        campaigns = current_workspace.campaigns
+                                     .includes(:creator, :teams, :products, :assigned_users,
+                                               :icps, :industries)
 
         if params[:my_campaigns].present?
           user_team_ids = current_user.team_ids
           direct_ids = Campaign.assigned_to(current_user).select(:id)
+          team_campaign_ids = Campaign.for_team(user_team_ids).select(:id) if user_team_ids.any?
           campaigns = campaigns
             .where(id: direct_ids)
-            .or(campaigns.where(team_id: user_team_ids))
+            .or(team_campaign_ids ? campaigns.where(id: team_campaign_ids) : campaigns.none)
             .distinct
             .where(status: :active)
         else
@@ -27,22 +27,25 @@ module Api
         end
 
         campaigns = campaigns.where("title ILIKE ?", "%#{Campaign.sanitize_sql_like(params[:q])}%") if params[:q].present?
+        campaigns = campaigns.order(created_at: :desc)
 
-        render_paginated(campaigns, CampaignSerializer, include: [:creator, :assigned_users, :team])
+        render_paginated(campaigns, CampaignSerializer,
+                         include: [:creator, :assigned_users, :teams, :products, :icps, :industries])
       end
 
       # GET /api/v1/workspaces/:workspace_id/campaigns/:id
       def show
         authorize @campaign
-        render_resource(@campaign, CampaignSerializer, include: [:creator, :assigned_users, :team])
+        render_resource(@campaign, CampaignSerializer,
+                        include: [:creator, :assigned_users, :teams, :products, :icps, :industries])
       end
 
       # POST /api/v1/workspaces/:workspace_id/campaigns
       def create
+        authorize Campaign.new(workspace: current_workspace), :create?
         result = CampaignService.new(current_user, current_workspace).create_campaign(campaign_params)
 
         if result[:success]
-          # PostHog tracking
           PosthogService.capture(
             distinct_id: current_user.id,
             event: "campaign_created",
@@ -53,10 +56,8 @@ module Api
             }
           )
 
-          # Notify assigned users about their new campaign assignment
-          notify_assigned_users(result[:campaign])
-
-          render_resource(result[:campaign], CampaignSerializer, status: :created)
+          render_resource(result[:campaign], CampaignSerializer, status: :created,
+                          include: [:creator, :assigned_users, :teams, :products, :icps, :industries])
         else
           render_error(result[:error], details: result[:details])
         end
@@ -80,7 +81,8 @@ module Api
             notify_campaign_users(result[:campaign], new_users)
           end
 
-          render_resource(result[:campaign], CampaignSerializer)
+          render_resource(result[:campaign], CampaignSerializer,
+                          include: [:creator, :assigned_users, :teams, :products, :icps, :industries])
         else
           render_error(result[:error], details: result[:details])
         end
@@ -100,34 +102,26 @@ module Api
       end
 
       def campaign_params
-        params.require(:campaign).permit(
+        p = params.require(:campaign).permit(
           :title, :description, :purpose, :status,
-          :team_id, :start_date, :end_date,
+          :campaign_length_type, :campaign_duration_days,
+          :start_date, :end_date,
+          platforms: [], tags: [],
+          team_ids: [], product_ids: [],
           assigned_user_ids: [], icp_ids: [], industry_ids: []
         )
-      end
-
-      def notify_assigned_users(campaign)
-        return unless campaign.respond_to?(:assigned_users)
-
-        campaign.assigned_users.each do |assigned_user|
-          next if assigned_user.id == current_user.id
-
-          NotificationService.new(workspace: current_workspace).campaign_assigned(
-            campaign: campaign,
-            user: assigned_user,
-            assigned_by: current_user
-          )
+        if params[:campaign][:messaging_snippets].present?
+          p[:messaging_snippets] = params[:campaign][:messaging_snippets].map do |s|
+            ActionController::Parameters.new(s).permit(:text).to_h
+          end
         end
-      rescue StandardError => e
-        Rails.logger.error("[CampaignsController] Failed to notify assigned users: #{e.message}")
+        p
       end
 
       def notify_campaign_users(campaign, users)
         notification_service = NotificationService.new(workspace: current_workspace)
         users.each do |user|
           next if user.id == current_user.id
-
           notification_service.campaign_assigned(
             campaign: campaign,
             user: user,

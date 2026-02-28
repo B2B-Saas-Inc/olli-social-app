@@ -1,0 +1,103 @@
+import { lazy, Suspense } from 'react'
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { AppLayout } from '@/components/layout/AppLayout'
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
+import { SuperadminRoute } from '@/components/auth/SuperadminRoute'
+import { WorkspaceRedirect } from '@/components/auth/WorkspaceRedirect'
+import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
+
+// Lazy-loaded pages
+const LoginPage = lazy(() => import('@/pages/auth/LoginPage'))
+const SignupPage = lazy(() => import('@/pages/auth/SignupPage'))
+const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'))
+const ResetPasswordPage = lazy(() => import('@/pages/auth/ResetPasswordPage'))
+const OnboardingPage = lazy(() => import('@/pages/onboarding/OnboardingPage'))
+const DashboardPage = lazy(() => import('@/pages/app/dashboard/DashboardPage'))
+const CampaignsPage = lazy(() => import('@/pages/app/campaigns/CampaignsPage'))
+const CampaignDetailPage = lazy(() => import('@/pages/app/campaigns/CampaignDetailPage'))
+const ComposePage = lazy(() => import('@/pages/app/compose/ComposePage'))
+const DraftsPage = lazy(() => import('@/pages/app/drafts/DraftsPage'))
+const CalendarPage = lazy(() => import('@/pages/app/calendar/CalendarPage'))
+const LibraryPage = lazy(() => import('@/pages/app/library/LibraryPage'))
+const AnalyticsPage = lazy(() => import('@/pages/app/analytics/AnalyticsPage'))
+const AmplificationPage = lazy(() => import('@/pages/app/amplification/AmplificationPage'))
+const LeaderboardPage = lazy(() => import('@/pages/app/leaderboard/LeaderboardPage'))
+const ProspectingPage = lazy(() => import('@/pages/app/prospecting/ProspectingPage'))
+const TeamPage = lazy(() => import('@/pages/app/team/TeamPage'))
+const ReferralsPage = lazy(() => import('@/pages/app/referrals/ReferralsPage'))
+const SettingsPage = lazy(() => import('@/pages/app/settings/SettingsPage'))
+const SupportPage = lazy(() => import('@/pages/app/support/SupportPage'))
+const SuperadminDashboard = lazy(() => import('@/pages/superadmin/SuperadminDashboard'))
+
+// Phase 5: New lazy-loaded pages
+const InboxPage = lazy(() => import('@/pages/app/inbox/InboxPage'))
+const HomeFeedPage = lazy(() => import('@/pages/app/home/HomeFeedPage'))
+const IncentivesPage = lazy(() => import('@/pages/app/incentives/IncentivesPage'))
+const InfluencerPage = lazy(() => import('@/pages/app/influencer/InfluencerPage'))
+const HelpPage = lazy(() => import('@/pages/app/help/HelpPage'))
+const BillingPage = lazy(() => import('@/pages/app/billing/BillingPage'))
+
+function AppSuspense({ children }: { children: React.ReactNode }) {
+  return <Suspense fallback={<LoadingSpinner />}>{children}</Suspense>
+}
+
+export default function App() {
+  return (
+    <Routes>
+          {/* Auth routes */}
+          <Route path="/login" element={<AppSuspense><LoginPage /></AppSuspense>} />
+          <Route path="/signup" element={<AppSuspense><SignupPage /></AppSuspense>} />
+          <Route path="/forgot-password" element={<AppSuspense><ForgotPasswordPage /></AppSuspense>} />
+          <Route path="/reset-password" element={<AppSuspense><ResetPasswordPage /></AppSuspense>} />
+
+          {/* Onboarding */}
+          <Route path="/onboarding" element={
+            <ProtectedRoute><AppSuspense><OnboardingPage /></AppSuspense></ProtectedRoute>
+          } />
+
+          {/* Workspace redirect — navigates to first workspace after login */}
+          <Route path="/app" element={
+            <ProtectedRoute><WorkspaceRedirect /></ProtectedRoute>
+          } />
+
+          {/* App routes */}
+          <Route path="/app/:workspaceSlug" element={
+            <ProtectedRoute><AppLayout /></ProtectedRoute>
+          }>
+            <Route index element={<Navigate to="dashboard" replace />} />
+            <Route path="dashboard" element={<AppSuspense><DashboardPage /></AppSuspense>} />
+            <Route path="campaigns" element={<AppSuspense><CampaignsPage /></AppSuspense>} />
+            <Route path="campaigns/:campaignId" element={<AppSuspense><CampaignDetailPage /></AppSuspense>} />
+            <Route path="compose" element={<AppSuspense><ComposePage /></AppSuspense>} />
+            <Route path="drafts" element={<AppSuspense><DraftsPage /></AppSuspense>} />
+            <Route path="calendar" element={<AppSuspense><CalendarPage /></AppSuspense>} />
+            <Route path="library" element={<AppSuspense><LibraryPage /></AppSuspense>} />
+            <Route path="analytics" element={<AppSuspense><AnalyticsPage /></AppSuspense>} />
+            <Route path="amplification" element={<AppSuspense><AmplificationPage /></AppSuspense>} />
+            <Route path="leaderboard" element={<AppSuspense><LeaderboardPage /></AppSuspense>} />
+            <Route path="prospecting" element={<AppSuspense><ProspectingPage /></AppSuspense>} />
+            <Route path="team" element={<AppSuspense><TeamPage /></AppSuspense>} />
+            <Route path="referrals" element={<AppSuspense><ReferralsPage /></AppSuspense>} />
+            <Route path="settings" element={<AppSuspense><SettingsPage /></AppSuspense>} />
+            <Route path="support" element={<AppSuspense><SupportPage /></AppSuspense>} />
+
+            {/* Phase 5: New routes */}
+            <Route path="inbox" element={<AppSuspense><InboxPage /></AppSuspense>} />
+            <Route path="home" element={<AppSuspense><HomeFeedPage /></AppSuspense>} />
+            <Route path="incentives" element={<AppSuspense><IncentivesPage /></AppSuspense>} />
+            <Route path="influencer" element={<AppSuspense><InfluencerPage /></AppSuspense>} />
+            <Route path="help" element={<AppSuspense><HelpPage /></AppSuspense>} />
+            <Route path="billing" element={<AppSuspense><BillingPage /></AppSuspense>} />
+          </Route>
+
+          {/* Superadmin */}
+          <Route path="/superadmin/*" element={
+            <SuperadminRoute><AppSuspense><SuperadminDashboard /></AppSuspense></SuperadminRoute>
+          } />
+
+          {/* Fallback */}
+          <Route path="/" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+  )
+}

@@ -3,18 +3,18 @@ include WorkspaceScoped
 
 belongs_to :user, optional: true
 
-Validations
+# Validations
 validates :feature, presence: true
 validates :period, presence: true
 validates :count, numericality: { greater_than_or_equal_to: 0 }
 validates :feature, uniqueness: { scope: [:workspace_id, :user_id, :period] }
 
-Scopes
+# Scopes
 scope :for_period, ->(period) { where(period: period) }
 scope :for_feature, ->(feature) { where(feature: feature) }
 scope :current_month, -> { where(period: Time.current.strftime("%Y-%m")) }
 
-Methods
+# Methods
 def self.current_period
 Time.current.strftime("%Y-%m")
 end

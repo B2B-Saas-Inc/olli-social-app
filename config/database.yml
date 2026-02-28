@@ -1,18 +1,17 @@
 default: &default
-adapter: postgresql
-encoding: unicode
-pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
-url: <%= ENV["DATABASE_URL"] %>
+  adapter: postgresql
+  encoding: unicode
+  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  username: <%= ENV.fetch("DB_USERNAME") { `whoami`.strip } %>
 
 development:
-<<: *default
-database: ollie_social_development
+  <<: *default
+  database: olli_social_development
 
 test:
-<<: *default
-database: ollie_social_test
+  <<: *default
+  database: olli_social_test
 
 production:
-<<: *default
-database: ollie_social_production
-
+  <<: *default
+  url: <%= ENV["DATABASE_URL"] %>

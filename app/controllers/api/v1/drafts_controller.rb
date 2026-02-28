@@ -1,79 +1,92 @@
+# frozen_string_literal: true
+
 module Api
-module V1
-class DraftsController < BaseController
-before_action :set_draft, only: [:show, :update, :destroy]
+  module V1
+    class DraftsController < BaseController
+      before_action :set_draft, only: [:show, :update, :destroy]
 
-  # GET /api/v1/workspaces/:workspace_id/drafts  
-  def index  
-    drafts = current_workspace.drafts.includes(:user, :campaign)
+      # GET /api/v1/workspaces/:workspace_id/drafts
+      def index
+        drafts = current_workspace.drafts.includes(:user, :campaign)
 
-    drafts = drafts.by_user(params[:user_id]) if params[:user_id].present?  
-    drafts = drafts.by_platform(params[:platform]) if params[:platform].present?  
-    drafts = drafts.search_content(params[:q]) if params[:q].present?
+        drafts = drafts.by_user(params[:user_id]) if params[:user_id].present?
+        drafts = drafts.by_platform(params[:platform]) if params[:platform].present?
+        drafts = drafts.search_content(params[:q]) if params[:q].present?
 
-    drafts = drafts.order(updated_at: :desc)
+        drafts = drafts.order(updated_at: :desc)
 
-    render_paginated(drafts, DraftSerializer)  
+        render_paginated(drafts, DraftSerializer)
+      end
+
+      # GET /api/v1/workspaces/:workspace_id/drafts/:id
+      def show
+        authorize @draft
+        render_resource(@draft, DraftSerializer, include: [:user, :campaign])
+      end
+
+      # POST /api/v1/workspaces/:workspace_id/drafts
+      def create
+        draft = current_workspace.drafts.build(draft_params)
+        draft.user = current_user
+
+        if draft.save
+          # PostHog tracking
+          PosthogService.capture(
+            distinct_id: current_user.id,
+            event: "draft_created",
+            properties: {
+              workspace_id: current_workspace.id,
+              platform: draft.platform
+            }
+          )
+
+          render_resource(draft, DraftSerializer, status: :created)
+        else
+          render json: {
+            error: {
+              code: "unprocessable_entity",
+              message: "Draft creation failed.",
+              details: draft.errors.full_messages
+            }
+          }, status: :unprocessable_entity
+        end
+      end
+
+      # PATCH /api/v1/workspaces/:workspace_id/drafts/:id
+      def update
+        authorize @draft
+
+        if @draft.update(draft_params)
+          render_resource(@draft, DraftSerializer)
+        else
+          render json: {
+            error: {
+              code: "unprocessable_entity",
+              message: "Update failed.",
+              details: @draft.errors.full_messages
+            }
+          }, status: :unprocessable_entity
+        end
+      end
+
+      # DELETE /api/v1/workspaces/:workspace_id/drafts/:id
+      def destroy
+        authorize @draft
+        @draft.destroy!
+        render json: { message: "Draft deleted successfully." }, status: :ok
+      end
+
+      private
+
+      def set_draft
+        @draft = current_workspace.drafts.find(params[:id])
+      end
+
+      def draft_params
+        params.require(:draft).permit(
+          :title, :content, :platform, :campaign_id, :status, :notes, :media_url
+        )
+      end
+    end
   end
-
-  # GET /api/v1/workspaces/:workspace_id/drafts/:id  
-  def show  
-    authorize @draft  
-    render_resource(@draft, DraftSerializer, include: [:user, :campaign])  
-  end
-
-  # POST /api/v1/workspaces/:workspace_id/drafts  
-  def create  
-    draft = current_workspace.drafts.build(draft_params)  
-    draft.user = current_user
-
-    if draft.save  
-      render_resource(draft, DraftSerializer, status: :created)  
-    else  
-      render json: {  
-        error: {  
-          code: "unprocessable_entity",  
-          message: "Draft creation failed.",  
-          details: draft.errors.full_messages  
-        }  
-      }, status: :unprocessable_entity  
-    end  
-  end
-
-  # PATCH /api/v1/workspaces/:workspace_id/drafts/:id  
-  def update  
-    authorize @draft
-
-    if @draft.update(draft_params)  
-      render_resource(@draft, DraftSerializer)  
-    else  
-      render json: {  
-        error: {  
-          code: "unprocessable_entity",  
-          message: "Update failed.",  
-          details: @draft.errors.full_messages  
-        }  
-      }, status: :unprocessable_entity  
-    end  
-  end
-
-  # DELETE /api/v1/workspaces/:workspace_id/drafts/:id  
-  def destroy  
-    authorize @draft  
-    @draft.destroy!  
-    render json: { message: "Draft deleted successfully." }, status: :ok  
-  end
-
-  private
-
-  def set_draft  
-    @draft = current_workspace.drafts.find(params[:id])  
-  end
-
-  def draft_params  
-    params.require(:draft).permit(:content, :platform, :campaign_id, :scheduled_for)  
-  end  
-end  
 end
-end
-

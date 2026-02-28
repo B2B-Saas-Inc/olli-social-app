@@ -1,4 +1,4 @@
-class CreateOauthTokens < ActiveRecord::Migration[8.0]
+class CreateOAuthTokens < ActiveRecord::Migration[8.0]
 def change
 create_table :oauth_tokens, id: :uuid do |t|
 t.references :user, null: false, foreign_key: true, type: :uuid

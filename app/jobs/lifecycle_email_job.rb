@@ -1,38 +1,72 @@
+
+# frozen_string_literal: true
 class LifecycleEmailJob < ApplicationJob
 queue_as :mailers
+retry_on StandardError, wait: :polynomially_longer, attempts: 3
 
-Sends lifecycle and transactional emails.
-Phase 2: Implement via ActionMailer + Resend.
-@param email_type [String] Type of email to send
-@param record_id [String] UUID of the associated record
-@param options [Hash] Additional options for the email
-def perform(email_type, record_id, options = {})
-Rails.logger.info("[LifecycleEmailJob] Sending #{email_type} for record #{record_id}")
+VALID_EVENTS = %w[
+user.registered
+user.confirmed
+onboarding.tip_1
+onboarding.tip_2
+onboarding.tip_3
+].freeze
 
-case email_type  
-when "workspace_invitation"  
-  # Phase 2: Send workspace invitation email  
-  # invitation = WorkspaceInvitation.find(record_id)  
-  # WorkspaceMailer.invitation(invitation).deliver_now  
-when "campaign_assigned"  
-  # Phase 2: Send campaign assignment notification  
-  # assignment = CampaignAssignment.find(record_id)  
-  # CampaignMailer.assigned(assignment).deliver_now  
-when "welcome"  
-  # Phase 2: Send welcome email  
-  # user = User.find(record_id)  
-  # UserMailer.welcome(user).deliver_now  
-when "password_reset"  
-  # Handled by Devise automatically  
-when "weekly_digest"  
-  # Phase 2: Send weekly activity digest  
-  # user = User.find(record_id)  
-  # DigestMailer.weekly(user, options[:workspace_id]).deliver_now  
-else  
-  Rails.logger.warn("[LifecycleEmailJob] Unknown email type: #{email_type}")  
+def perform(event:, user_id:)
+unless VALID_EVENTS.include?(event)
+Rails.logger.warn("[LifecycleEmail] Unknown event: #{event}")
+return
+end
+
+user = User.find(user_id)
+
+case event  
+when "user.registered"  
+  LifecycleMailer.welcome(user).deliver_now  
+when "user.confirmed"  
+  # Schedule first onboarding tip for 24 hours later  
+  LifecycleEmailJob.set(wait: 24.hours).perform_later(  
+    event: "onboarding.tip_1",  
+    user_id: user.id  
+  )  
+when "onboarding.tip_1"  
+  return if user_completed_onboarding?(user)
+
+  LifecycleMailer.onboarding_tips(user, 1).deliver_now
+
+  # Schedule next tip  
+  LifecycleEmailJob.set(wait: 3.days).perform_later(  
+    event: "onboarding.tip_2",  
+    user_id: user.id  
+  )  
+when "onboarding.tip_2"  
+  return if user_completed_onboarding?(user)
+
+  LifecycleMailer.onboarding_tips(user, 2).deliver_now
+
+  # Schedule next tip  
+  LifecycleEmailJob.set(wait: 3.days).perform_later(  
+    event: "onboarding.tip_3",  
+    user_id: user.id  
+  )  
+when "onboarding.tip_3"  
+  return if user_completed_onboarding?(user)
+
+  LifecycleMailer.onboarding_tips(user, 3).deliver_now  
 end  
-rescue ActiveRecord::RecordNotFound => e
-Rails.logger.warn("[LifecycleEmailJob] Record not found: #{record_id}")
-end
+rescue ActiveRecord::RecordNotFound
+Rails.logger.warn("[LifecycleEmail] User #{user_id} not found, skipping #{event}")
 end
 
+private
+
+def user_completed_onboarding?(user)
+# Consider onboarding complete if user has connected an integration
+# or has created at least one workspace with members
+workspace = user.workspaces.first
+return false unless workspace
+
+workspace.integrations.active_integrations.any? ||  
+  workspace.workspace_memberships.where(status: :active).count > 1  
+end
+end

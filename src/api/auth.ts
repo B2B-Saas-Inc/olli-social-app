@@ -1,0 +1,71 @@
+import { apiClient, setToken, clearToken } from './client'
+import type { LoginInput, SignupInput, User } from '@/types'
+
+export const authApi = {
+async login(data: LoginInput): Promise<User> {
+const response = await apiClient.post('/auth/sign_in', {
+user: { email: data.email, password: data.password },
+})
+// JWT is stored by the response interceptor from the Authorization header
+const authHeader = response.headers['authorization']
+if (authHeader) {
+setToken(authHeader.replace('Bearer ', ''))
+}
+return { id: response.data.data.id, ...response.data.data.attributes }
+},
+
+async signup(data: SignupInput): Promise<void> {
+await apiClient.post('/auth/sign_up', {
+user: {
+email: data.email,
+password: data.password,
+password_confirmation: data.password_confirmation,
+display_name: data.display_name,
+},
+})
+},
+
+async logout(): Promise<void> {
+try {
+await apiClient.delete('/auth/sign_out')
+} finally {
+clearToken()
+}
+},
+
+async forgotPassword(email: string): Promise<void> {
+await apiClient.post('/auth/password', { user: { email } })
+},
+
+async resetPassword(token: string, password: string, passwordConfirmation: string): Promise<void> {
+await apiClient.put('/auth/password', {
+user: {
+reset_password_token: token,
+password,
+password_confirmation: passwordConfirmation,
+},
+})
+},
+
+async confirmEmail(token: string): Promise<void> {
+await apiClient.get('/auth/confirmation', {
+params: { confirmation_token: token },
+})
+},
+
+async getProfile(): Promise<User> {
+const response = await apiClient.get('/profile')
+return { id: response.data.data.id, ...response.data.data.attributes }
+},
+
+async updateProfile(data: Partial<{ display_name: string; photo_url: string }>): Promise<User> {
+const response = await apiClient.put('/profile', { user: data })
+return { id: response.data.data.id, ...response.data.data.attributes }
+},
+
+googleOAuthUrl(): string {
+const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1'
+return `${baseUrl}/auth/google_oauth2`
+},
+}
+

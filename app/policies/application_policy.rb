@@ -1,61 +1,83 @@
+# frozen_string_literal: true
+
 class ApplicationPolicy
-attr_reader :user, :record
+  attr_reader :user, :record
 
-def initialize(user, record)
-@user = user
-@record = record
-end
+  def initialize(user, record)
+    @user = user
+    @record = record
+  end
 
-def index?
-true
-end
+  def index?
+    false
+  end
 
-def show?
-true
-end
+  def show?
+    false
+  end
 
-def create?
-true
-end
+  def create?
+    false
+  end
 
-def update?
-false
-end
+  def new?
+    create?
+  end
 
-def destroy?
-false
-end
+  def update?
+    false
+  end
 
-private
+  def edit?
+    update?
+  end
 
-def superadmin?
-user.superadmin?
-end
+  def destroy?
+    false
+  end
 
-def workspace_membership
-return nil unless record.respond_to?(:workspace)
-@workspace_membership ||= user.membership_for(record.workspace)
-end
+  private
 
-def workspace_admin?
-superadmin? || workspace_membership&.role_admin?
-end
+  def workspace
+    if record.respond_to?(:workspace)
+      record.workspace
+    elsif record.is_a?(Class) && @workspace_override
+      @workspace_override
+    else
+      nil
+    end
+  end
 
-def workspace_member?
-workspace_membership&.status_active?
-end
+  def current_membership
+    return nil unless workspace
+    @current_membership ||= user.workspace_memberships.find_by(workspace: workspace, status: :active)
+  end
 
-class Scope
-attr_reader :user, :scope
+  def admin?
+    current_membership&.role == "admin" || user.superadmin?
+  end
 
-def initialize(user, scope)  
-  @user = user  
-  @scope = scope  
-end
+  def member_or_above?
+    current_membership.present?
+  end
 
-def resolve  
-  scope.all  
-end  
-end
+  def owner?
+    workspace&.owner_id == user.id
+  end
+
+  class Scope
+    def initialize(user, scope)
+      @user = user
+      @scope = scope
+    end
+
+    def resolve
+      raise NoMethodError, "You must define #resolve in #{self.class}"
+    end
+
+    private
+
+    attr_reader :user, :scope
+  end
 end
 

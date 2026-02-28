@@ -15,7 +15,7 @@ workers ENV.fetch("WEB_CONCURRENCY", 2)
 preload_app!
 end
 
-Run Solid Queue in Puma if configured
+# Run Solid Queue in Puma if configured
 if ENV["SOLID_QUEUE_IN_PUMA"]
 plugin :solid_queue
 end

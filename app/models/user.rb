@@ -1,13 +1,13 @@
 class User < ApplicationRecord
 include Auditable
 
-Devise modules
+# Devise modules
 devise :database_authenticatable, :registerable,
 :recoverable, :rememberable, :validatable,
 :confirmable, :trackable,
-:jwt_authenticatable, jwt_revocation_strategy: JwtDenylist
+:jwt_authenticatable, jwt_revocation_strategy: ::JwtDenylist
 
-Associations
+# Associations
 has_many :workspace_memberships, dependent: :destroy
 has_many :workspaces, through: :workspace_memberships
 has_many :owned_workspaces, class_name: "Workspace", foreign_key: :owner_id, dependent: :restrict_with_error, inverse_of: :owner
@@ -39,19 +39,19 @@ has_many :amplification_participants, dependent: :destroy
 
 belongs_to :referrer, class_name: "User", foreign_key: :referred_by_id, optional: true, inverse_of: :referrals_made
 
-Validations
+# Validations
 validates :email, presence: true, uniqueness: { case_sensitive: false }
 validates :display_name, length: { maximum: 100 }, allow_blank: true
 validates :uid, uniqueness: true, allow_nil: true
 
-Scopes
+# Scopes
 scope :confirmed, -> { where.not(confirmed_at: nil) }
 scope :superadmins, -> { where(superadmin: true) }
 scope :non_superadmins, -> { where(superadmin: false) }
 scope :search_by_email, ->(query) { where("email ILIKE ?", "%#{sanitize_sql_like(query)}%") }
 scope :search_by_name, ->(query) { where("display_name ILIKE ?", "%#{sanitize_sql_like(query)}%") }
 
-Methods
+# Methods
 def admin_of?(workspace)
 workspace_memberships.exists?(workspace: workspace, role: :admin, status: :active)
 end

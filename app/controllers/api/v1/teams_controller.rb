@@ -9,13 +9,13 @@ before_action :set_team, only: [:show, :update, :destroy]
 
     teams = teams.search_by_name(params[:q]) if params[:q].present?
 
-    render_paginated(teams, TeamSerializer, include: [:members])  
+    render_paginated(teams, TeamSerializer)
   end
 
   # GET /api/v1/workspaces/:workspace_id/teams/:id  
   def show  
-    authorize @team  
-    render_resource(@team, TeamSerializer, include: [:members])  
+    authorize @team
+    render_resource(@team, TeamSerializer)
   end
 
   # POST /api/v1/workspaces/:workspace_id/teams  
@@ -59,9 +59,9 @@ before_action :set_team, only: [:show, :update, :destroy]
     @team = current_workspace.teams.find(params[:id])  
   end
 
-  def team_params  
-    params.require(:team).permit(:name)  
-  end  
+  def team_params
+    params.require(:team).permit(:name, :description, metadata: {})
+  end
 end  
 end
 end

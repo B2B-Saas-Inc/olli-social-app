@@ -14,6 +14,7 @@ skip_before_action :authenticate_user!
       end
 
       user = find_or_create_user_from_oauth(auth_data)
+      user.confirm unless user.confirmed?
 
       if user.persisted?  
         # Store OAuth tokens  
@@ -22,21 +23,8 @@ skip_before_action :authenticate_user!
         # Generate JWT token  
         token = Warden::JWTAuth::UserEncoder.new.call(user, :user, nil).first
 
-        render json: {  
-          data: {  
-            id: user.id,  
-            type: "user",  
-            attributes: {  
-              email: user.email,  
-              display_name: user.display_name,  
-              photo_url: user.photo_url,  
-              confirmed: user.confirmed_at.present?,  
-              created_at: user.created_at  
-            }  
-          },  
-          token: token,  
-          message: "Signed in with Google successfully."  
-        }, status: :ok  
+        frontend_url = ENV.fetch("FRONTEND_URL", "http://localhost:3001")
+        redirect_to "#{frontend_url}/auth/callback?token=#{token}", allow_other_host: true  
       else  
         render json: {  
           error: {  
@@ -66,7 +54,7 @@ skip_before_action :authenticate_user!
     private
 
     def find_or_create_user_from_oauth(auth_data)  
-      oauth_token = OauthToken.find_by(provider: auth_data.provider, uid: auth_data.uid)
+      oauth_token = OAuthToken.find_by(provider: auth_data.provider, uid: auth_data.uid)
 
       if oauth_token  
         return oauth_token.user  
@@ -74,22 +62,22 @@ skip_before_action :authenticate_user!
 
       user = User.find_by(email: auth_data.info.email)
 
-      unless user  
-        user = User.new(  
-          email: auth_data.info.email,  
-          display_name: auth_data.info.name,  
-          photo_url: auth_data.info.image,  
-          password: Devise.friendly_token(32),  
-          confirmed_at: Time.current # Auto-confirm Google users  
-        )  
-        user.save!  
+      unless user
+        user = User.new(
+          email: auth_data.info.email,
+          display_name: auth_data.info.name,
+          photo_url: auth_data.info.image,
+          password: Devise.friendly_token(32)
+        )
+        user.skip_confirmation!
+        user.save!
       end
 
       user  
     end
 
     def store_oauth_token(user, auth_data)  
-      oauth_token = OauthToken.find_or_initialize_by(  
+      oauth_token = OAuthToken.find_or_initialize_by(  
         user: user,  
         provider: auth_data.provider  
       )  

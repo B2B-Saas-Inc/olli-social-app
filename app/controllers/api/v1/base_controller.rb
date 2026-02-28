@@ -52,7 +52,7 @@ include Pagy::Backend
   def pagination_meta(pagy)  
     {  
       page: pagy.page,  
-      per_page: pagy.items,  
+      per_page: pagy.limit,  
       total_count: pagy.count,  
       total_pages: pagy.pages  
     }  

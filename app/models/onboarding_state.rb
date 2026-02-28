@@ -11,13 +11,13 @@ DEFAULT_STEPS = {
 "integration_connected" => false
 }.freeze
 
-Validations
+# Validations
 validates :user_id, uniqueness: { scope: :workspace_id }
 
-Callbacks
+# Callbacks
 before_create :initialize_steps
 
-Methods
+# Methods
 def step_completed?(step_key)
 steps.fetch(step_key.to_s, false)
 end

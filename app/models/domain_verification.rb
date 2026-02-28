@@ -2,19 +2,19 @@ class DomainVerification < ApplicationRecord
 include WorkspaceScoped
 include Auditable
 
-Validations
+# Validations
 validates :domain, presence: true
 validates :verification_token, presence: true, uniqueness: true
 validates :workspace_id, uniqueness: true
 
-Callbacks
+# Callbacks
 before_validation :generate_verification_token, on: :create
 
-Scopes
+# Scopes
 scope :verified, -> { where.not(verified_at: nil) }
 scope :unverified, -> { where(verified_at: nil) }
 
-Methods
+# Methods
 def verified?
 verified_at.present?
 end
@@ -27,7 +27,7 @@ end
 private
 
 def generate_verification_token
-self.verification_token ||= "ollie-verify-#{SecureRandom.hex(16)}"
+self.verification_token ||= "olli-verify-#{SecureRandom.hex(16)}"
 end
 end
 

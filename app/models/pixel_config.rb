@@ -4,14 +4,14 @@ include Auditable
 
 has_many :page_views, primary_key: :pixel_id, foreign_key: :pixel_id, dependent: :destroy, inverse_of: false
 
-Validations
+# Validations
 validates :domain, presence: true
 validates :pixel_id, presence: true, uniqueness: true
 
-Callbacks
+# Callbacks
 before_validation :generate_pixel_id, on: :create
 
-Scopes
+# Scopes
 scope :active, -> { where(is_active: true) }
 scope :by_domain, ->(domain) { where(domain: domain) }
 

@@ -1,7 +1,3 @@
-
-Global encryption key for attr_encrypted
-Must be a 32-byte hex string (64 hex characters)
-AttrEncrypted::Encryptor.default_options[:algorithm] = "aes-256-gcm"
-
-The key is loaded per-model from ENV["ENCRYPTION_KEY"]
-See Integration model for usage example
+# attr_encrypted configuration
+# Algorithm (aes-256-gcm) and key are set per-model via attr_encrypted :field, key: ENV["ENCRYPTION_KEY"]
+# See app/models/integration.rb and app/models/oauth_token.rb for usage.

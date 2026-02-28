@@ -1,0 +1,228 @@
+import { useParams, useNavigate } from 'react-router-dom'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import toast from 'react-hot-toast'
+import { ArrowLeft, Ban, CheckCircle, ShieldAlert, Mail } from 'lucide-react'
+import { adminApi } from '@/api/admin'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+
+function formatCents(cents: number): string {
+  return `$${(cents / 100).toFixed(2)}`
+}
+
+export default function UserDetailPage() {
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  const { data: user, isLoading } = useQuery({
+    queryKey: ['admin', 'user', id],
+    queryFn: () => adminApi.getUserDetail(id!),
+    enabled: !!id,
+  })
+
+  const disableMut = useMutation({
+    mutationFn: () => adminApi.disableUser(id!),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin', 'user', id] }); toast.success('User disabled') },
+  })
+
+  const enableMut = useMutation({
+    mutationFn: () => adminApi.enableUser(id!),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin', 'user', id] }); toast.success('User enabled') },
+  })
+
+  const resetPwMut = useMutation({
+    mutationFn: () => adminApi.resetUserPassword(id!),
+    onSuccess: () => toast.success('Password reset email sent'),
+  })
+
+  const toggleSuperadminMut = useMutation({
+    mutationFn: () => adminApi.toggleSuperadmin(id!),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin', 'user', id] }); toast.success('Superadmin status toggled') },
+  })
+
+  if (isLoading || !user) {
+    return <div className="flex items-center justify-center h-64"><p className="text-muted-foreground">Loading...</p></div>
+  }
+
+  return (
+    <div>
+      <button onClick={() => navigate('/superadmin/users')} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4">
+        <ArrowLeft className="h-4 w-4" /> Back to Users
+      </button>
+
+      <div className="flex items-start justify-between mb-6">
+        <div className="flex items-center gap-4">
+          {user.photo_url ? (
+            <img src={user.photo_url} alt="" className="h-14 w-14 rounded-full" />
+          ) : (
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gray-200 text-xl font-bold text-gray-500">
+              {(user.display_name || user.email)[0].toUpperCase()}
+            </div>
+          )}
+          <div>
+            <h1 className="text-2xl font-bold">{user.display_name || user.email.split('@')[0]}</h1>
+            <p className="text-sm text-muted-foreground">{user.email}</p>
+            <div className="flex gap-2 mt-1">
+              {user.superadmin && <Badge variant="destructive">Superadmin</Badge>}
+              {user.confirmed && <Badge variant="default">Confirmed</Badge>}
+              {!user.confirmed && <Badge variant="secondary">Unconfirmed</Badge>}
+              {user.disabled && <Badge variant="destructive">Disabled</Badge>}
+            </div>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          {user.disabled ? (
+            <Button variant="outline" size="sm" onClick={() => enableMut.mutate()} disabled={enableMut.isPending}>
+              <CheckCircle className="h-4 w-4 mr-1" /> Enable
+            </Button>
+          ) : (
+            <Button variant="destructive" size="sm" onClick={() => disableMut.mutate()} disabled={disableMut.isPending}>
+              <Ban className="h-4 w-4 mr-1" /> Disable
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={() => resetPwMut.mutate()} disabled={resetPwMut.isPending}>
+            <Mail className="h-4 w-4 mr-1" /> Reset Password
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => toggleSuperadminMut.mutate()} disabled={toggleSuperadminMut.isPending}>
+            <ShieldAlert className="h-4 w-4 mr-1" /> {user.superadmin ? 'Remove Superadmin' : 'Make Superadmin'}
+          </Button>
+        </div>
+      </div>
+
+      <Tabs defaultValue="overview">
+        <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="workspaces">Workspaces</TabsTrigger>
+          <TabsTrigger value="activity">Activity</TabsTrigger>
+          <TabsTrigger value="ai-usage">AI Usage</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="mt-4">
+          <Card>
+            <CardHeader><CardTitle>Profile Info</CardTitle></CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div><span className="text-muted-foreground">Email:</span> {user.email}</div>
+                <div><span className="text-muted-foreground">Display Name:</span> {user.display_name ?? 'Not set'}</div>
+                <div><span className="text-muted-foreground">Created:</span> {new Date(user.created_at).toLocaleDateString()}</div>
+                <div><span className="text-muted-foreground">Last Sign In:</span> {user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleDateString() : 'Never'}</div>
+                <div><span className="text-muted-foreground">Sign In Count:</span> {user.sign_in_count ?? 0}</div>
+                <div><span className="text-muted-foreground">Confirmed:</span> {user.confirmed_at ? new Date(user.confirmed_at).toLocaleDateString() : 'No'}</div>
+                <div><span className="text-muted-foreground">Disabled:</span> {user.disabled_at ? new Date(user.disabled_at).toLocaleDateString() : 'No'}</div>
+                <div><span className="text-muted-foreground">Superadmin:</span> {user.superadmin ? 'Yes' : 'No'}</div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="workspaces" className="mt-4">
+          <Card>
+            <CardHeader><CardTitle>Workspace Memberships ({user.memberships?.length ?? 0})</CardTitle></CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Workspace</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Joined</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(user.memberships || []).map((m) => (
+                    <TableRow key={m.id} className="cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/superadmin/workspaces/${m.workspace_id}`)}>
+                      <TableCell className="font-medium">{m.workspace_name ?? m.workspace_slug}</TableCell>
+                      <TableCell><Badge variant={m.role === 'owner' ? 'default' : 'secondary'}>{m.role}</Badge></TableCell>
+                      <TableCell><Badge variant={m.status === 'active' ? 'default' : 'secondary'}>{m.status}</Badge></TableCell>
+                      <TableCell>{new Date(m.joined_at).toLocaleDateString()}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="activity" className="mt-4">
+          <div className="space-y-4">
+            <Card>
+              <CardHeader><CardTitle>Admin Audit Log</CardTitle></CardHeader>
+              <CardContent>
+                {(user.recent_activity || []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No recent activity.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {(user.recent_activity || []).map((log) => (
+                      <div key={log.id} className="flex items-start justify-between border-b border-border pb-3 last:border-0">
+                        <div>
+                          <p className="text-sm font-medium">{log.action.replace(/_/g, ' ')}</p>
+                          <p className="text-xs text-muted-foreground">{log.resource_type} {log.resource_id ? `#${String(log.resource_id).slice(0, 8)}` : ''}</p>
+                        </div>
+                        <span className="text-xs text-muted-foreground">{new Date(log.created_at).toLocaleDateString()}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle>Recent Support Tickets</CardTitle></CardHeader>
+              <CardContent>
+                {(user.recent_tickets || []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No tickets.</p>
+                ) : (
+                  <Table>
+                    <TableHeader><TableRow><TableHead>Subject</TableHead><TableHead>Status</TableHead><TableHead>Date</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {(user.recent_tickets || []).map((t) => (
+                        <TableRow key={t.id} className="cursor-pointer hover:bg-muted/50" onClick={() => navigate('/superadmin/support')}>
+                          <TableCell className="font-medium">{t.subject}</TableCell>
+                          <TableCell><Badge variant={t.status === 'open' ? 'destructive' : 'secondary'}>{t.status}</Badge></TableCell>
+                          <TableCell>{new Date(t.created_at).toLocaleDateString()}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="ai-usage" className="mt-4">
+          <div className="grid gap-4 md:grid-cols-3 mb-6">
+            <Card><CardContent className="p-4"><p className="text-sm text-muted-foreground">Tokens (30d)</p><p className="text-2xl font-bold">{(user.ai_usage_30d?.total_tokens ?? 0).toLocaleString()}</p></CardContent></Card>
+            <Card><CardContent className="p-4"><p className="text-sm text-muted-foreground">Cost (30d)</p><p className="text-2xl font-bold">{formatCents(user.ai_usage_30d?.total_cost_cents ?? 0)}</p></CardContent></Card>
+            <Card><CardContent className="p-4"><p className="text-sm text-muted-foreground">Requests (30d)</p><p className="text-2xl font-bold">{user.ai_usage_30d?.total_requests ?? 0}</p></CardContent></Card>
+          </div>
+          <Card>
+            <CardHeader><CardTitle>By Feature</CardTitle></CardHeader>
+            <CardContent>
+              {(user.ai_usage_30d?.by_feature || []).length === 0 ? (
+                <p className="text-sm text-muted-foreground">No AI usage in the last 30 days.</p>
+              ) : (
+                <Table>
+                  <TableHeader><TableRow><TableHead>Feature</TableHead><TableHead>Tokens</TableHead><TableHead>Cost</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {(user.ai_usage_30d?.by_feature || []).map((f) => (
+                      <TableRow key={f.feature}>
+                        <TableCell className="font-medium capitalize">{f.feature}</TableCell>
+                        <TableCell>{f.tokens.toLocaleString()}</TableCell>
+                        <TableCell>{formatCents(f.cost_cents)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}
+

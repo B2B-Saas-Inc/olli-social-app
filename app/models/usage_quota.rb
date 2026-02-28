@@ -3,10 +3,10 @@ include WorkspaceScoped
 
 belongs_to :subscription_plan
 
-Validations
+# Validations
 validates :workspace_id, uniqueness: true
 
-Methods
+# Methods
 def limit_for(feature)
 limits.fetch(feature.to_s, 0)
 end

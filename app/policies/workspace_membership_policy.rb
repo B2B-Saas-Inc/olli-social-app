@@ -1,21 +1,20 @@
+# frozen_string_literal: true
+
 class WorkspaceMembershipPolicy < ApplicationPolicy
-def show?
-workspace_member? || superadmin?
-end
+  def index?
+    member_or_above?
+  end
 
-def update?
-workspace_admin?
-end
+  def show?
+    member_or_above?
+  end
 
-def destroy?
-# Admins can remove anyone, members can only remove themselves
-workspace_admin? || record.user_id == user.id
-end
+  def update?
+    admin? && record.user_id != user.id # Admins can update others, not themselves
+  end
 
-private
-
-def workspace_membership
-@workspace_membership ||= user.membership_for(record.workspace)
-end
+  def destroy?
+    admin? || record.user_id == user.id # Admins can remove others, users can leave
+  end
 end
 

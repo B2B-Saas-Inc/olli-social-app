@@ -1,0 +1,14 @@
+Payment Failed
+Hi <%= @owner.display_name || @owner.email %>,
+
+We were unable to process the payment for <%= @workspace.name %>. Please update your payment method to keep your account active.
+
+If your payment method is not updated, your account may be downgraded or suspended.
+
+Update your payment method:
+<%= @billing_url %>
+
+If you need help, contact us at support@olli.social.
+
+--
+olli - Social Media Management for Teams

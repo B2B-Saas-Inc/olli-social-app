@@ -1,7 +1,7 @@
 class CreateWorkspaceSubscriptions < ActiveRecord::Migration[8.0]
 def change
 create_table :workspace_subscriptions, id: :uuid do |t|
-t.references :workspace, null: false, foreign_key: true, type: :uuid
+t.references :workspace, null: false, foreign_key: true, type: :uuid, index: false
 t.references :subscription_plan, null: false, foreign_key: true, type: :uuid
 t.string :stripe_customer_id
 t.string :stripe_subscription_id

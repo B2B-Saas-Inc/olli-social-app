@@ -2,7 +2,7 @@ default: &default
 store_options:
 max_age: 604800 # 1 week
 max_size: 67108864 # 64 MB
-namespace: ollie_social
+namespace: olli_social
 
 development:
 <<: *default
@@ -15,5 +15,5 @@ production:
 store_options:
 max_age: 604800
 max_size: 268435456 # 256 MB
-namespace: ollie_social
+namespace: olli_social
 

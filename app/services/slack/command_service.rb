@@ -1,0 +1,215 @@
+
+# frozen_string_literal: true
+module Slack
+class CommandService
+def handle(command:, text:, team_id:, user_id:, channel_id:, response_url:, trigger_id:)
+subcommand, *args = text.to_s.strip.split(/\s+/)
+
+  case subcommand&.downcase  
+  when "help", nil, ""  
+    help_response  
+  when "schedule"  
+    schedule_response(args.join(" "), trigger_id, team_id)  
+  when "drafts"  
+    drafts_response(team_id, user_id)  
+  when "campaigns"  
+    campaigns_response(team_id)  
+  when "status"  
+    status_response(team_id)  
+  else  
+    unknown_command_response(subcommand)  
+  end  
+end
+
+private
+
+def help_response  
+  {  
+    response_type: "ephemeral",  
+    blocks: [  
+      {  
+        type: "section",  
+        text: {  
+          type: "mrkdwn",  
+          text: "*olli Commands*"  
+        }  
+      },  
+      { type: "divider" },  
+      {  
+        type: "section",  
+        text: {  
+          type: "mrkdwn",  
+          text: [  
+            "`/olli help` - Show this help message",  
+            "`/olli schedule <text>` - Schedule a social media post",  
+            "`/olli drafts` - View your recent drafts",  
+            "`/olli campaigns` - View active campaigns",  
+            "`/olli status` - Check integration status"  
+          ].join("\n")  
+        }  
+      }  
+    ]  
+  }  
+end
+
+def schedule_response(text, trigger_id, team_id)  
+  if text.blank?  
+    return {  
+      response_type: "ephemeral",  
+      text: "Please provide the post content. Usage: `/olli schedule Your post text here`"  
+    }  
+  end
+
+  integration = find_integration(team_id)  
+  return integration_not_found_response unless integration
+
+  workspace = integration.workspace
+
+  draft = workspace.drafts.create!(  
+    user: integration.user,  
+    content: text,  
+    platform: "linkedin",  
+    source: "slack"  
+  )
+
+  {  
+    response_type: "ephemeral",  
+    blocks: [  
+      {  
+        type: "section",  
+        text: {  
+          type: "mrkdwn",  
+          text: "Draft created! You can review and schedule it in the olli dashboard."  
+        }  
+      },  
+      {  
+        type: "section",  
+        fields: [  
+          { type: "mrkdwn", text: "*Content:*\n#{text.truncate(200)}" },  
+          { type: "mrkdwn", text: "*Draft ID:*\n#{draft.id}" }  
+        ]  
+      },  
+      {  
+        type: "actions",  
+        elements: [  
+          {  
+            type: "button",  
+            text: { type: "plain_text", text: "Open in olli" },  
+            url: "#{ENV.fetch('FRONTEND_URL')}/drafts/#{draft.id}",  
+            action_id: "open_draft"  
+          }  
+        ]  
+      }  
+    ]  
+  }  
+rescue StandardError => e  
+  Rails.logger.error("[SlackCommand] Error creating draft: #{e.message}")  
+  { response_type: "ephemeral", text: "Something went wrong creating your draft. Please try again." }  
+end
+
+def drafts_response(team_id, user_id)  
+  integration = find_integration(team_id)  
+  return integration_not_found_response unless integration
+
+  workspace = integration.workspace  
+  drafts = workspace.drafts.where(user: integration.user).order(created_at: :desc).limit(5)
+
+  if drafts.empty?  
+    return { response_type: "ephemeral", text: "You don't have any drafts yet. Create one with `/olli schedule <text>`" }  
+  end
+
+  blocks = [  
+    { type: "section", text: { type: "mrkdwn", text: "*Your Recent Drafts*" } },  
+    { type: "divider" }  
+  ]
+
+  drafts.each do |draft|  
+    blocks << {  
+      type: "section",  
+      text: {  
+        type: "mrkdwn",  
+        text: "#{draft.content&.truncate(150)}\n_#{draft.platform} - #{draft.created_at.strftime('%b %d, %Y')}_"  
+      },  
+      accessory: {  
+        type: "button",  
+        text: { type: "plain_text", text: "View" },  
+        url: "#{ENV.fetch('FRONTEND_URL')}/drafts/#{draft.id}",  
+        action_id: "view_draft_#{draft.id}"  
+      }  
+    }  
+  end
+
+  { response_type: "ephemeral", blocks: blocks }  
+end
+
+def campaigns_response(team_id)  
+  integration = find_integration(team_id)  
+  return integration_not_found_response unless integration
+
+  workspace = integration.workspace  
+  campaigns = workspace.campaigns.where(status: :active).order(start_date: :asc).limit(5)
+
+  if campaigns.empty?  
+    return { response_type: "ephemeral", text: "No active campaigns found." }  
+  end
+
+  blocks = [  
+    { type: "section", text: { type: "mrkdwn", text: "*Active Campaigns*" } },  
+    { type: "divider" }  
+  ]
+
+  campaigns.each do |campaign|  
+    blocks << {  
+      type: "section",  
+      text: {  
+        type: "mrkdwn",  
+        text: "*#{campaign.title}*\n#{campaign.description&.truncate(100)}\n_#{campaign.start_date&.strftime('%b %d')} - #{campaign.end_date&.strftime('%b %d, %Y')}_"  
+      }  
+    }  
+  end
+
+  { response_type: "ephemeral", blocks: blocks }  
+end
+
+def status_response(team_id)  
+  integration = find_integration(team_id)  
+  return integration_not_found_response unless integration
+
+  workspace = integration.workspace  
+  integrations = workspace.integrations.where(status: :active)
+
+  status_lines = integrations.map do |int|  
+    icon = int.token_expired? ? "[!]" : "[OK]"  
+    "#{icon} *#{int.platform.capitalize}* - Connected"  
+  end
+
+  {  
+    response_type: "ephemeral",  
+    blocks: [  
+      { type: "section", text: { type: "mrkdwn", text: "*Integration Status*" } },  
+      { type: "divider" },  
+      { type: "section", text: { type: "mrkdwn", text: status_lines.join("\n") } }  
+    ]  
+  }  
+end
+
+def unknown_command_response(subcommand)  
+  {  
+    response_type: "ephemeral",  
+    text: "Unknown command: `#{subcommand}`. Type `/olli help` for available commands."  
+  }  
+end
+
+def integration_not_found_response  
+  {  
+    response_type: "ephemeral",  
+    text: "olli is not connected to this Slack workspace. Please set it up at #{ENV.fetch('FRONTEND_URL')}/settings/integrations"  
+  }  
+end
+
+def find_integration(team_id)  
+  Integration.where(platform: "slack", status: :active)  
+             .find { |i| i.platform_settings&.dig("team_id") == team_id }  
+end  
+end
+end

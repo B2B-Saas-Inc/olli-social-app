@@ -1,0 +1,76 @@
+import axios from 'axios'
+import type { AxiosError, InternalAxiosRequestConfig } from 'axios'
+import { useAuthStore } from '@/stores/authStore'
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1'
+const TOKEN_KEY = 'olli_jwt'
+
+export const apiClient = axios.create({
+baseURL: API_URL,
+headers: {
+'Content-Type': 'application/json',
+Accept: 'application/json',
+},
+})
+
+// Request interceptor: attach JWT
+apiClient.interceptors.request.use(
+(config: InternalAxiosRequestConfig) => {
+const token = localStorage.getItem(TOKEN_KEY)
+if (token && config.headers) {
+config.headers.Authorization = `Bearer ${token}`}
+return config
+},
+(error) => Promise.reject(error)
+)
+
+// Response interceptor: handle 401, unwrap data
+apiClient.interceptors.response.use(
+(response) => {
+// Store JWT if returned in Authorization header (login/refresh)
+const authHeader = response.headers['authorization']
+if (authHeader) {
+const token = authHeader.replace('Bearer ', '')
+localStorage.setItem(TOKEN_KEY, token)
+}
+return response
+},
+(error: AxiosError) => {
+if (error.response?.status === 401) {
+localStorage.removeItem(TOKEN_KEY)
+// Clear Zustand auth state so it stays in sync with localStorage
+useAuthStore.getState().logout()
+// Only redirect if not already on auth pages
+if (!window.location.pathname.startsWith('/login') &&
+!window.location.pathname.startsWith('/signup') &&
+!window.location.pathname.startsWith('/forgot-password') &&
+!window.location.pathname.startsWith('/reset-password')) {
+window.location.href = '/login'
+}
+}
+return Promise.reject(error)
+}
+)
+
+// Helper to extract attributes from JSONAPI resource
+export function unwrapResource<T>(resource: { id: string; type: string; attributes: T; relationships?: Record<string, unknown> }): T & { id: string } {
+return { id: resource.id, ...resource.attributes }
+}
+
+// Helper to extract array of resources
+export function unwrapResources<T>(resources: { id: string; type: string; attributes: T }[]): (T & { id: string })[] {
+return resources.map((r) => ({ id: r.id, ...r.attributes }))
+}
+
+export function getToken(): string | null {
+return localStorage.getItem(TOKEN_KEY)
+}
+
+export function setToken(token: string): void {
+localStorage.setItem(TOKEN_KEY, token)
+}
+
+export function clearToken(): void {
+localStorage.removeItem(TOKEN_KEY)
+}
+

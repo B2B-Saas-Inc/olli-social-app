@@ -1,18 +1,30 @@
+# frozen_string_literal: true
+
 class DraftPolicy < ApplicationPolicy
-def show?
-workspace_member? || superadmin?
-end
+  def index?
+    member_or_above?
+  end
 
-def create?
-workspace_member?
-end
+  def show?
+    member_or_above?
+  end
 
-def update?
-workspace_admin? || record.user_id == user.id
-end
+  def create?
+    member_or_above?
+  end
 
-def destroy?
-workspace_admin? || record.user_id == user.id
-end
+  def update?
+    admin? || record.user_id == user.id
+  end
+
+  def destroy?
+    admin? || record.user_id == user.id
+  end
+
+  class Scope < Scope
+    def resolve
+      scope.all
+    end
+  end
 end
 

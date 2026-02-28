@@ -1,16 +1,16 @@
 class BillingEvent < ApplicationRecord
 include WorkspaceScoped
 
-Validations
+# Validations
 validates :event_type, presence: true
 
-Scopes
+# Scopes
 scope :unprocessed, -> { where(processed_at: nil) }
 scope :processed, -> { where.not(processed_at: nil) }
 scope :by_type, ->(type) { where(event_type: type) }
 scope :recent, -> { order(created_at: :desc) }
 
-Methods
+# Methods
 def processed?
 processed_at.present?
 end

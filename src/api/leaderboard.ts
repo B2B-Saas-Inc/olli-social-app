@@ -1,0 +1,37 @@
+import { apiClient } from './client'
+
+export interface LeaderboardEntry {
+  rank: number
+  user: {
+    id: string
+    display_name: string | null
+    photo_url: string | null
+    email: string
+  }
+  score: number
+  trend: 'up' | 'down' | 'same'
+  trend_delta: number
+  drafts_count: number
+  published_count: number
+  amplifications_count: number
+  engagement_breakdown: {
+    drafts: number
+    published: number
+    amplifications: number
+    linkedin_likes: number
+    linkedin_comments: number
+    linkedin_shares: number
+  }
+}
+
+export const leaderboardApi = {
+  async get(workspaceId: string, period?: string, teamId?: string): Promise<LeaderboardEntry[]> {
+    const response = await apiClient.get(`/workspaces/${workspaceId}/leaderboard`, {
+      params: {
+        ...(period ? { period } : {}),
+        ...(teamId ? { team_id: teamId } : {}),
+      },
+    })
+    return response.data.data || response.data
+  },
+}

@@ -1,0 +1,7 @@
+# Solid Queue recurring tasks configuration
+# These tasks run on a schedule via solid_queue
+
+calendar_reminder:
+  class: CalendarReminderJob
+  schedule: "every 5 minutes"
+  description: "Send 1-hour reminders for upcoming scheduled posts"

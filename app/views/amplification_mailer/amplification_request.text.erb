@@ -1,0 +1,20 @@
+Hi <%= @user.display_name || @user.email %>,
+
+A member of <%= @workspace.name %> has submitted a post for amplification and needs your help to boost its reach.
+
+== Post Details ==
+Platform: <%= @post.platform.capitalize %>
+<% if @post.content_preview.present? %>Content Preview: <%= @post.content_preview %><% end %>
+<% if @post.target_audience.present? %>Target Audience: <%= @post.target_audience %><% end %>
+
+== How You Can Help ==
+- Like the post to boost its visibility
+- Comment with a thoughtful response to drive engagement
+- Share/Repost to extend the reach to your network
+
+<% if @post_url.present? %>View Original Post: <%= @post_url %><% end %>
+Open Dashboard: <%= @dashboard_link %>
+
+---
+This email was sent by Olli Social on behalf of <%= @workspace.name %>.
+You can manage your notification preferences in your workspace settings.

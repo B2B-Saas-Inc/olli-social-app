@@ -1,19 +1,19 @@
 class EmailConfirmationToken < ApplicationRecord
 belongs_to :user
 
-Validations
+# Validations
 validates :token, presence: true, uniqueness: true
 validates :expires_at, presence: true
 
-Scopes
+# Scopes
 scope :valid, -> { where("expires_at > ? AND used_at IS NULL", Time.current) }
 scope :expired, -> { where("expires_at <= ?", Time.current) }
 
-Callbacks
+# Callbacks
 before_validation :generate_token, on: :create
 before_validation :set_expiration, on: :create
 
-Methods
+# Methods
 def expired?
 expires_at < Time.current
 end

@@ -1,9 +1,7 @@
 ActiveSupport::Inflector.inflections(:en) do |inflect|
-inflect.acronym "API"
-inflect.acronym "JWT"
-inflect.acronym "OAuth"
-inflect.acronym "SSO"
-inflect.acronym "AI"
-inflect.acronym "ICP"
+  inflect.irregular "quota", "quotas"
+  inflect.acronym "OAuth"
+  inflect.acronym "SSO"
+  inflect.acronym "ICP"
 end
 

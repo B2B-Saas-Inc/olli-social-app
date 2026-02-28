@@ -1,4 +1,5 @@
 class ApplicationController < ActionController::API
+include Devise::Controllers::Helpers
 include Pundit::Authorization
 include Pagy::Backend
 
@@ -76,10 +77,10 @@ body[:message] = message if message
 render json: body, status: status
 end
 
-Append user/workspace info to Lograge
+# Append user/workspace info to Lograge
 def append_info_to_payload(payload)
 super
-payload[:user_id] = current_user&.id
+payload[:user_id] = warden.user&.id rescue nil
 payload[:workspace_id] = @current_workspace&.id
 end
 end

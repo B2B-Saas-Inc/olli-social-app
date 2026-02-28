@@ -1,0 +1,108 @@
+# frozen_string_literal: true
+
+# NOTE: This is a consolidated version with PostHog wiring.
+# The full controller is provided in Bundle 1; PostHog tracking
+# is already included in that version. This file is provided for
+# completeness in the PostHog wiring bundle.
+
+module Api
+  module V1
+    class AmplificationPostsController < BaseController
+      before_action :set_post, only: [:show, :destroy]
+
+      # GET /api/v1/workspaces/:workspace_id/amplification_posts
+      def index
+        authorize AmplificationPost
+
+        posts = current_workspace.amplification_posts
+                                 .includes(:submitted_by, :amplification_participants)
+                                 .recent
+
+        posts = posts.by_platform(params[:platform]) if params[:platform].present?
+        posts = posts.submitted_by_user(params[:user_id]) if params[:user_id].present?
+
+        render_paginated(posts, AmplificationPostSerializer, params: { current_user: current_user })
+      end
+
+      # GET /api/v1/workspaces/:workspace_id/amplification_posts/:id
+      def show
+        authorize @post
+
+        participants = @post.amplification_participants.includes(:user).order(created_at: :desc)
+
+        participant_data = participants.map do |ap|
+          {
+            id: ap.id,
+            user_id: ap.user.id,
+            display_name: ap.user.display_name || ap.user.full_name,
+            photo_url: ap.user.photo_url,
+            participated_at: ap.created_at
+          }
+        end
+
+        post_data = AmplificationPostSerializer.new(
+          @post,
+          params: { current_user: current_user }
+        ).serializable_hash[:data]
+
+        render json: {
+          data: post_data,
+          included: {
+            participants: participant_data
+          }
+        }
+      end
+
+      # POST /api/v1/workspaces/:workspace_id/amplification_posts
+      def create
+        authorize AmplificationPost
+
+        service = AmplificationService.new(current_user, current_workspace)
+        result = service.submit_for_amplification(post_params)
+
+        if result[:success]
+          PosthogService.capture(
+            distinct_id: current_user.id,
+            event: "amplification_submitted",
+            properties: {
+              workspace_id: current_workspace.id,
+              platform: result[:post].platform,
+              amplification_post_id: result[:post].id
+            }
+          )
+
+          render_resource(result[:post], AmplificationPostSerializer,
+                          status: :created,
+                          params: { current_user: current_user })
+        else
+          render json: {
+            error: {
+              code: "unprocessable_entity",
+              message: result[:error],
+              details: result[:details] || []
+            }
+          }, status: :unprocessable_entity
+        end
+      end
+
+      # DELETE /api/v1/workspaces/:workspace_id/amplification_posts/:id
+      def destroy
+        authorize @post
+        @post.destroy!
+        render json: { message: "Amplification post deleted successfully." }, status: :ok
+      end
+
+      private
+
+      def set_post
+        @post = current_workspace.amplification_posts.find(params[:id])
+      end
+
+      def post_params
+        params.require(:amplification_post).permit(
+          :original_post_id, :platform, :content_preview, :target_audience, :post_url
+        )
+      end
+    end
+  end
+end

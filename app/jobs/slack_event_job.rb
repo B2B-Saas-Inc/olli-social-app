@@ -1,35 +1,19 @@
+
+# frozen_string_literal: true
 class SlackEventJob < ApplicationJob
-queue_as :integrations
+queue_as :default
+retry_on StandardError, wait: :polynomially_longer, attempts: 3
 
-Processes incoming Slack events asynchronously.
-Phase 2: Implement via slack-ruby-client gem.
-@param workspace_id [String] UUID of the workspace
-@param event_type [String] Slack event type
-@param payload [Hash] Raw Slack event payload
-def perform(workspace_id, event_type, payload = {})
-workspace = Workspace.find(workspace_id)
-
-Rails.logger.info("[SlackEventJob] Processing #{event_type} for workspace #{workspace.slug}")
+def perform(payload)
+event_type = payload["type"]
 
 case event_type  
-when "message"  
-  # Phase 2: Handle incoming Slack messages  
-  # SlackService.new(workspace).handle_message(payload)  
-when "app_mention"  
-  # Phase 2: Handle bot mentions  
-  # SlackService.new(workspace).handle_mention(payload)  
-when "member_joined_channel"  
-  # Phase 2: Handle channel join events  
-when "reaction_added"  
-  # Phase 2: Handle reaction events for engagement tracking  
+when "event_callback"  
+  ::Slack::EventService.new.process(payload)  
+when "app_rate_limited"  
+  Rails.logger.warn("[SlackEventJob] App rate limited for team: #{payload['team_id']}")  
 else  
-  Rails.logger.info("[SlackEventJob] Unhandled event type: #{event_type}")  
+  Rails.logger.info("[SlackEventJob] Unhandled payload type: #{event_type}")  
 end  
-rescue ActiveRecord::RecordNotFound => e
-Rails.logger.warn("[SlackEventJob] Workspace not found: #{workspace_id}")
-rescue => e
-Rails.logger.error("[SlackEventJob] Failed: #{e.message}")
-raise
 end
 end
-

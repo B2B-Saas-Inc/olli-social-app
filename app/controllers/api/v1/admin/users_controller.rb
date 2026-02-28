@@ -1,64 +1,235 @@
 module Api
-module V1
-module Admin
-class UsersController < BaseController
-before_action :require_superadmin!
-before_action :set_user, only: [:show, :update, :destroy]
-skip_before_action :set_current_workspace
+  module V1
+    module Admin
+      class UsersController < BaseController
+        before_action :require_superadmin!
+        before_action :set_user, only: [:show, :update, :destroy, :disable, :enable, :reset_password, :toggle_superadmin]
+        skip_before_action :set_current_workspace
 
-    # GET /api/v1/admin/users  
-    def index  
-      users = User.all
+        # GET /api/v1/admin/users
+        def index
+          users = User.all
 
-      users = users.search_by_email(params[:q]) if params[:q].present?  
-      users = users.superadmins if params[:superadmin] == "true"
+          if params[:q].present?
+            users = users.where("email ILIKE :q OR display_name ILIKE :q", q: "%#{User.sanitize_sql_like(params[:q])}%")
+          end
+          users = users.superadmins if params[:superadmin] == "true"
+          users = users.where.not(disabled_at: nil) if params[:disabled] == "true"
+          users = users.where(disabled_at: nil) if params[:active] == "true"
 
-      users = users.order(created_at: :desc)
+          users = users.order(created_at: :desc)
 
-      render_paginated(users, UserSerializer)  
-    end
+          render_paginated(users, UserSerializer)
+        end
 
-    # GET /api/v1/admin/users/:id  
-    def show  
-      render_resource(@user, UserSerializer)  
-    end
+        # GET /api/v1/admin/users/:id
+        def show
+          memberships = @user.workspace_memberships.includes(:workspace).map do |m|
+            {
+              id: m.id,
+              workspace_id: m.workspace_id,
+              workspace_name: m.workspace&.name,
+              workspace_slug: m.workspace&.slug,
+              role: m.role,
+              status: m.status,
+              joined_at: m.created_at
+            }
+          end
 
-    # PATCH /api/v1/admin/users/:id  
-    def update  
-      if @user.update(admin_user_params)  
-        render_resource(@user, UserSerializer)  
-      else  
-        render json: {  
-          error: {  
-            code: "unprocessable_entity",  
-            message: "Update failed.",  
-            details: @user.errors.full_messages  
-          }  
-        }, status: :unprocessable_entity  
-      end  
-    end
+          ai_usage_30d = @user.ai_usage_logs.where("created_at >= ?", 30.days.ago)
+          ai_by_feature = ai_usage_30d.group(:feature).select(
+            "feature",
+            "SUM(input_tokens + output_tokens) AS total_tokens",
+            "SUM(cost_cents) AS total_cost"
+          ).map do |row|
+            { feature: row.feature, tokens: row.total_tokens.to_i, cost_cents: row.total_cost.to_i }
+          end
 
-    # DELETE /api/v1/admin/users/:id  
-    def destroy  
-      if @user == current_user  
-        return render_error("Cannot delete your own account via admin.", status: :forbidden)  
+          recent_activity = AdminAuditLog
+            .where(resource_type: "User", resource_id: @user.id)
+            .or(AdminAuditLog.where(admin_id: @user.id))
+            .recent.limit(20).map do |log|
+            {
+              id: log.id,
+              action: log.action,
+              resource_type: log.resource_type,
+              resource_id: log.resource_id,
+              changes: log.changes,
+              admin_id: log.admin_id,
+              created_at: log.created_at
+            }
+          end
+
+          recent_tickets = @user.support_tickets.recent.limit(10).map do |ticket|
+            {
+              id: ticket.id,
+              subject: ticket.subject,
+              status: ticket.status,
+              created_at: ticket.created_at
+            }
+          end
+
+          render json: {
+            data: {
+              id: @user.id,
+              type: "user",
+              attributes: {
+                email: @user.email,
+                display_name: @user.display_name,
+                photo_url: @user.photo_url,
+                superadmin: @user.superadmin,
+                confirmed: @user.confirmed_at.present?,
+                confirmed_at: @user.confirmed_at,
+                disabled: @user.try(:disabled_at).present?,
+                disabled_at: @user.try(:disabled_at),
+                sign_in_count: @user.try(:sign_in_count),
+                current_sign_in_at: @user.try(:current_sign_in_at),
+                last_sign_in_at: @user.try(:last_sign_in_at),
+                created_at: @user.created_at,
+                updated_at: @user.updated_at,
+                memberships: memberships,
+                ai_usage_30d: {
+                  total_tokens: ai_usage_30d.sum(:input_tokens) + ai_usage_30d.sum(:output_tokens),
+                  total_cost_cents: ai_usage_30d.sum(:cost_cents),
+                  total_requests: ai_usage_30d.count,
+                  by_feature: ai_by_feature
+                },
+                recent_activity: recent_activity,
+                recent_tickets: recent_tickets
+              }
+            }
+          }
+        end
+
+        # PATCH /api/v1/admin/users/:id
+        def update
+          if @user.update(admin_user_params)
+            AdminAuditLog.create!(
+              admin: current_user,
+              action: "update_user",
+              resource_type: "User",
+              resource_id: @user.id,
+              changes: @user.previous_changes.except("updated_at")
+            )
+            render_resource(@user, UserSerializer)
+          else
+            render json: {
+              error: {
+                code: "unprocessable_entity",
+                message: "Update failed.",
+                details: @user.errors.full_messages
+              }
+            }, status: :unprocessable_entity
+          end
+        end
+
+        # DELETE /api/v1/admin/users/:id
+        def destroy
+          if @user == current_user
+            return render_error("Cannot delete your own account via admin.", status: :forbidden)
+          end
+
+          AdminAuditLog.create!(
+            admin: current_user,
+            action: "destroy_user",
+            resource_type: "User",
+            resource_id: @user.id,
+            changes: { email: @user.email, display_name: @user.display_name }
+          )
+
+          @user.destroy!
+          render json: { message: "User deleted by admin." }, status: :ok
+        end
+
+        # POST /api/v1/admin/users/:id/disable
+        def disable
+          if @user == current_user
+            return render_error("Cannot disable your own account.", status: :forbidden)
+          end
+
+          @user.update!(disabled_at: Time.current)
+
+          AdminAuditLog.create!(
+            admin: current_user,
+            action: "disable_user",
+            resource_type: "User",
+            resource_id: @user.id,
+            changes: { email: @user.email }
+          )
+
+          render json: {
+            message: "User account disabled.",
+            data: UserSerializer.new(@user.reload).serializable_hash[:data]
+          }
+        end
+
+        # POST /api/v1/admin/users/:id/enable
+        def enable
+          @user.update!(disabled_at: nil)
+
+          AdminAuditLog.create!(
+            admin: current_user,
+            action: "enable_user",
+            resource_type: "User",
+            resource_id: @user.id,
+            changes: { email: @user.email }
+          )
+
+          render json: {
+            message: "User account enabled.",
+            data: UserSerializer.new(@user.reload).serializable_hash[:data]
+          }
+        end
+
+        # POST /api/v1/admin/users/:id/reset_password
+        def reset_password
+          @user.send_reset_password_instructions
+
+          AdminAuditLog.create!(
+            admin: current_user,
+            action: "reset_password",
+            resource_type: "User",
+            resource_id: @user.id,
+            changes: { email: @user.email }
+          )
+
+          render json: { message: "Password reset email sent to #{@user.email}." }
+        end
+
+        # POST /api/v1/admin/users/:id/toggle_superadmin
+        def toggle_superadmin
+          if @user == current_user
+            return render_error("Cannot change your own superadmin status.", status: :forbidden)
+          end
+
+          new_status = !@user.superadmin
+          @user.update!(superadmin: new_status)
+
+          AdminAuditLog.create!(
+            admin: current_user,
+            action: "toggle_superadmin",
+            resource_type: "User",
+            resource_id: @user.id,
+            changes: { superadmin: new_status, email: @user.email }
+          )
+
+          render json: {
+            message: "User superadmin status set to #{new_status}.",
+            data: UserSerializer.new(@user.reload).serializable_hash[:data]
+          }
+        end
+
+        private
+
+        def set_user
+          @user = User.find(params[:id])
+        end
+
+        def admin_user_params
+          params.require(:user).permit(:display_name, :superadmin, :email)
+        end
       end
-
-      @user.destroy!  
-      render json: { message: "User deleted by admin." }, status: :ok  
     end
-
-    private
-
-    def set_user  
-      @user = User.find(params[:id])  
-    end
-
-    def admin_user_params  
-      params.require(:user).permit(:display_name, :superadmin, :email)  
-    end  
-  end  
-end  
-end
+  end
 end
 

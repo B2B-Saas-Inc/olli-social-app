@@ -1,45 +1,98 @@
-
-Ruby / Rails
-/.bundle
-/vendor/bundle
+# ============================================================
+# Rails
+# ============================================================
 /log/*
-/tmp/*
 !/log/.keep
+/tmp/*
 !/tmp/.keep
 /storage/*
 !/storage/.keep
-/db/.sqlite3
-/db/.sqlite3-*
+/public/assets
+/public/packs
+/public/packs-test
 
-Environment
+# Rails credentials
+config/master.key
+config/credentials/*.key
+
+# Bundler
+/.bundle
+/vendor/bundle
+/vendor/ruby
+
+# Spring
+/tmp/pids/*
+!/tmp/pids/.keep
+/.spring
+
+# Byebug
+.byebug_history
+
+# RSpec / coverage
+coverage/
+.rspec_status
+spec/reports/
+spec/examples.txt
+
+# Capybara
+capybara-*.html
+
+# Yard docs
+doc/api/
+
+# ============================================================
+# Node / Vite / React (frontend)
+# ============================================================
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+.cache/
+
+# ============================================================
+# Environment & secrets
+# ============================================================
 .env
-.env.local
-.env.*.local
+.env.*
 !.env.example
 
-Secrets
-/config/master.key
-/config/credentials/*.key
-
-OS
+# ============================================================
+# Editor / OS
+# ============================================================
 .DS_Store
+.AppleDouble
+.LSOverride
 Thumbs.db
-
-IDE
 .idea/
-.vscode/
+.vscode/*
+!.vscode/extensions.json
+*.suo
+*.ntvs
+*.njsproj
+*.sln
+*.sw?
 *.swp
 *.swo
-*~
-.byebug_history
-.irb_history
 
-Coverage
-/coverage/
+# ============================================================
+# Logs
+# ============================================================
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+firebase-debug.log
 
-Node (in case of any JS tooling)
-/node_modules/
+# ============================================================
+# Docker
+# ============================================================
+docker-compose.override.yml
 
-Docker
-.docker-sync/
-
+# ============================================================
+# Misc
+# ============================================================
+.bundle/
+.docs/
+"package.json (additions)"
+"src/App.tsx (superadmin routes addition)"

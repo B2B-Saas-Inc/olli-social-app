@@ -1,0 +1,11 @@
+Confirm your email address
+Hi <%= @user.display_name || @user.email %>,
+
+Thanks for signing up for olli! Please confirm your email address by visiting the link below:
+
+<%= @confirmation_url %>
+
+If you didn't create an account on olli, you can safely ignore this email.
+
+--
+olli - Social Media Management for Teams

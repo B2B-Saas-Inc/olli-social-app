@@ -10,13 +10,13 @@ before_action :set_membership, only: [:show, :update, :destroy]
     memberships = memberships.where(status: params[:status]) if params[:status].present?  
     memberships = memberships.where(role: params[:role]) if params[:role].present?
 
-    render_paginated(memberships, WorkspaceMembershipSerializer, include: [:user])  
+    render_paginated(memberships, WorkspaceMembershipSerializer)
   end
 
   # GET /api/v1/workspaces/:workspace_id/memberships/:id  
   def show  
     authorize @membership, policy_class: WorkspaceMembershipPolicy  
-    render_resource(@membership, WorkspaceMembershipSerializer, include: [:user])  
+    render_resource(@membership, WorkspaceMembershipSerializer)
   end
 
   # PATCH /api/v1/workspaces/:workspace_id/memberships/:id  
@@ -43,10 +43,17 @@ before_action :set_membership, only: [:show, :update, :destroy]
     render json: { message: "Member removed successfully." }, status: :ok  
   end
 
+  # GET /api/v1/workspaces/:workspace_id/memberships/my_teams
+  def my_teams
+    teams = current_user.teams.where(workspace_id: current_workspace.id)
+    serialized = TeamSerializer.new(teams).serializable_hash[:data] || []
+    render json: { data: serialized }
+  end
+
   private
 
-  def set_membership  
-    @membership = current_workspace.workspace_memberships.find(params[:id])  
+  def set_membership
+    @membership = current_workspace.workspace_memberships.find(params[:id])
   end
 
   def membership_params  

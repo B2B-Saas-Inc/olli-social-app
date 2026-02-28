@@ -1,0 +1,45 @@
+# Files and directories excluded from Claude's context indexing.
+# Keep AI context focused on source code, not generated/vendor/binary content.
+
+# Dependencies
+node_modules/
+.bundle/
+vendor/bundle/
+vendor/ruby/
+
+# Build output
+dist/
+dist-ssr/
+public/assets/
+public/packs/
+
+# Logs
+log/
+*.log
+firebase-debug.log
+
+# Temp / runtime
+tmp/
+storage/
+.spring/
+.vite/
+coverage/
+
+# Lock files (too large, low signal)
+Gemfile.lock
+package-lock.json
+
+# Git internals
+.git/
+
+# Test artifacts
+spec/reports/
+spec/examples.txt
+.rspec_status
+
+# Docs (auto-generated)
+doc/api/
+
+# Rails credentials (encrypted, unreadable)
+config/credentials/
+config/master.key

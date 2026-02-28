@@ -11,19 +11,19 @@ attr_encrypted :refresh_token, key: ENCRYPTION_KEY, algorithm: "aes-256-gcm"
 
 PLATFORMS = %w[linkedin twitter slack facebook instagram].freeze
 
-Enums
+# Enums
 enum :status, { active: 0, inactive: 1, error: 2, pending: 3 }, prefix: true
 
-Validations
+# Validations
 validates :platform, presence: true, inclusion: { in: PLATFORMS }
 validates :status, presence: true
 
-Scopes
+# Scopes
 scope :by_platform, ->(platform) { where(platform: platform) }
 scope :active_integrations, -> { where(status: :active) }
 scope :needs_refresh, -> { where("token_expires_at < ?", 5.minutes.from_now) }
 
-Methods
+# Methods
 def token_expired?
 token_expires_at.present? && token_expires_at < Time.current
 end

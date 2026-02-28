@@ -1,28 +1,61 @@
+# frozen_string_literal: true
+
 class LinkedinSyncJob < ApplicationJob
-queue_as :integrations
+  queue_as :default
 
-Syncs LinkedIn posts and metrics for a user's integration.
-Phase 2: Implement LinkedIn API calls via LinkedInService.
-@param integration_id [String] UUID of the Integration record
-@param sync_type [String] "posts", "metrics", "mentions", or "all"
-def perform(integration_id, sync_type = "all")
-integration = Integration.find(integration_id)
+  # Sync LinkedIn metrics for all published LinkedIn posts in a workspace
+  def perform(workspace_id)
+    workspace = Workspace.find_by(id: workspace_id)
+    return unless workspace
 
-return unless integration.status_active?  
-return if integration.token_expired?
+    integration = workspace.integrations.find_by(platform: "linkedin", status: :active)
+    return unless integration
 
-Rails.logger.info("[LinkedinSyncJob] Syncing #{sync_type} for integration #{integration_id}")
+    linkedin_service = LinkedinService.new(integration)
 
-# Phase 2: Implement actual LinkedIn API sync  
-# LinkedInService.new(integration).sync(sync_type)
+    # Find all published LinkedIn posts that have a linkedin_post_id
+    posts_to_sync = workspace.calendar_events
+      .where(platform: "linkedin", status: :published)
+      .where.not(linkedin_post_id: [nil, ""])
 
-integration.touch(:last_sync_at)  
-rescue ActiveRecord::RecordNotFound => e
-Rails.logger.warn("[LinkedinSyncJob] Integration not found: #{integration_id}")
-rescue => e
-Rails.logger.error("[LinkedinSyncJob] Failed: #{e.message}")
-integration&.update(status: :error) if integration
-raise # Re-raise to trigger retry
+    Rails.logger.info("[LinkedinSyncJob] Syncing metrics for #{posts_to_sync.count} posts in workspace #{workspace_id}")
+
+    posts_to_sync.find_each do |event|
+      sync_post_metrics(event, linkedin_service)
+    end
+
+    # Update the integration's last_sync_at timestamp
+    integration.update(last_sync_at: Time.current)
+  rescue StandardError => e
+    Rails.logger.error("[LinkedinSyncJob] Failed to sync workspace #{workspace_id}: #{e.message}")
+    raise if retries_remaining?
+  end
+
+  private
+
+  def sync_post_metrics(event, linkedin_service)
+    response = linkedin_service.fetch_post_metrics(event.linkedin_post_id)
+
+    return unless response[:success]
+
+    metrics_data = response[:data]
+    event.update!(
+      linkedin_metrics: {
+        "impressions" => metrics_data[:impressions].to_i,
+        "likes" => metrics_data[:likes].to_i,
+        "comments" => metrics_data[:comments].to_i,
+        "shares" => metrics_data[:shares].to_i,
+        "clicks" => metrics_data[:clicks].to_i,
+        "synced_at" => Time.current.iso8601
+      }
+    )
+
+    Rails.logger.debug("[LinkedinSyncJob] Updated metrics for event #{event.id}: #{event.linkedin_metrics}")
+  rescue StandardError => e
+    Rails.logger.error("[LinkedinSyncJob] Failed to sync metrics for event #{event.id}: #{e.message}")
+  end
+
+  def retries_remaining?
+    executions < 3
+  end
 end
-end
-

@@ -17,7 +17,8 @@ config.log_tags = [:request_id]
 config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
 
 config.action_mailer.perform_caching = false
-config.action_mailer.default_url_options = { host: "api.ollie.social", protocol: "https" }
+config.action_mailer.delivery_method = :resend
+config.action_mailer.default_url_options = { host: "api.olli.social", protocol: "https" }
 
 config.i18n.fallbacks = true
 

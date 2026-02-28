@@ -4,25 +4,25 @@ include Auditable
 
 belongs_to :inviter, class_name: "User", foreign_key: :invited_by_id, inverse_of: false
 
-Enums
+# Enums
 enum :role, { admin: 0, member: 1, influencer: 2, vip: 3 }, prefix: true
 
-Validations
+# Validations
 validates :email, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP }
 validates :token, presence: true, uniqueness: true
 validates :role, presence: true
 validates :expires_at, presence: true
 
-Callbacks
+# Callbacks
 before_validation :generate_token, on: :create
 before_validation :set_expiration, on: :create
 
-Scopes
+# Scopes
 scope :pending, -> { where(accepted_at: nil).where("expires_at > ?", Time.current) }
 scope :expired, -> { where("expires_at <= ?", Time.current) }
 scope :accepted, -> { where.not(accepted_at: nil) }
 
-Methods
+# Methods
 def expired?
 expires_at < Time.current
 end

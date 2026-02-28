@@ -1,0 +1,41 @@
+# Files excluded from Cursor's AI indexing and codebase search.
+
+# Dependencies
+node_modules/
+.bundle/
+vendor/bundle/
+vendor/ruby/
+
+# Build output
+dist/
+dist-ssr/
+public/assets/
+public/packs/
+
+# Logs
+log/
+*.log
+firebase-debug.log
+
+# Temp / runtime
+tmp/
+storage/
+.spring/
+.vite/
+coverage/
+
+# Lock files
+Gemfile.lock
+package-lock.json
+
+# Git internals
+.git/
+
+# Test artifacts
+spec/reports/
+spec/examples.txt
+.rspec_status
+
+# Rails credentials
+config/credentials/
+config/master.key

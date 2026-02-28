@@ -1,10 +1,10 @@
 class NightlyAggregationJob < ApplicationJob
 queue_as :analytics
 
-Runs nightly to aggregate analytics data across all workspaces.
-Phase 2: Implement engagement scoring, workspace health calculation,
-and usage metric rollups.
-@param date [String] ISO date string for the aggregation date (default: yesterday)
+# Runs nightly to aggregate analytics data across all workspaces.
+# Phase 2: Implement engagement scoring, workspace health calculation,
+# and usage metric rollups.
+# @param date [String] ISO date string for the aggregation date (default: yesterday)
 def perform(date = nil)
 target_date = date ? Date.parse(date) : Date.yesterday
 

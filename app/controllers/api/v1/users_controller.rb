@@ -29,9 +29,9 @@ end
 
   private
 
-  def user_params  
-    params.require(:user).permit(:display_name, :photo_url)  
-  end  
+  def user_params
+    params.require(:user).permit(:display_name, :photo_url, :job_title, :ai_instructions)
+  end
 end  
 end
 end

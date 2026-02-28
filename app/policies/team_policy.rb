@@ -1,18 +1,30 @@
+# frozen_string_literal: true
+
 class TeamPolicy < ApplicationPolicy
-def show?
-workspace_member? || superadmin?
-end
+  def index?
+    member_or_above?
+  end
 
-def create?
-workspace_admin?
-end
+  def show?
+    member_or_above?
+  end
 
-def update?
-workspace_admin?
-end
+  def create?
+    admin?
+  end
 
-def destroy?
-workspace_admin?
-end
+  def update?
+    admin?
+  end
+
+  def destroy?
+    admin?
+  end
+
+  class Scope < Scope
+    def resolve
+      scope.all
+    end
+  end
 end
 

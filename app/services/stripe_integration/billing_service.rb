@@ -1,0 +1,226 @@
+
+# frozen_string_literal: true
+module StripeIntegration
+class BillingService
+class BillingError < StandardError; end
+
+def initialize(workspace)  
+  @workspace = workspace  
+  ::Stripe.api_key = ENV.fetch("STRIPE_SECRET_KEY")  
+end
+
+# Create or retrieve Stripe customer  
+def ensure_customer  
+  subscription = @workspace.workspace_subscription
+
+  if subscription&.stripe_customer_id.present?  
+    return subscription.stripe_customer_id  
+  end
+
+  customer = ::Stripe::Customer.create(  
+    name: @workspace.name,  
+    email: @workspace.owner.email,  
+    metadata: {  
+      workspace_id: @workspace.id,  
+      workspace_slug: @workspace.slug  
+    }  
+  )
+
+  if subscription  
+    subscription.update!(stripe_customer_id: customer.id)  
+  else  
+    plan = SubscriptionPlan.find_by(slug: "free") || SubscriptionPlan.active.free.first  
+    raise BillingError, "No free plan configured" unless plan
+
+    @workspace.create_workspace_subscription!(  
+      subscription_plan: plan,  
+      stripe_customer_id: customer.id,  
+      status: :active,  
+      user_count: @workspace.active_member_count,  
+      price_per_user_cents: 0  
+    )  
+  end
+
+  customer.id  
+end
+
+# Create a Stripe Checkout Session for upgrading  
+def create_checkout_session(price_id:, success_url:, cancel_url:)  
+  customer_id = ensure_customer
+
+  ::Stripe::Checkout::Session.create(  
+    customer: customer_id,  
+    mode: "subscription",  
+    payment_method_types: ["card"],  
+    line_items: [  
+      {  
+        price: price_id,  
+        quantity: [@workspace.active_member_count, 1].max  
+      }  
+    ],  
+    success_url: "#{success_url}&session_id={CHECKOUT_SESSION_ID}",  
+    cancel_url: cancel_url,  
+    subscription_data: {  
+      metadata: {  
+        workspace_id: @workspace.id  
+      }  
+    },  
+    metadata: {  
+      workspace_id: @workspace.id  
+    },  
+    allow_promotion_codes: true  
+  )  
+rescue ::Stripe::StripeError => e  
+  raise BillingError, e.message  
+end
+
+# Create a Stripe Customer Portal session  
+def create_portal_session(return_url:)  
+  customer_id = ensure_customer
+
+  ::Stripe::BillingPortal::Session.create(  
+    customer: customer_id,  
+    return_url: return_url  
+  )  
+rescue ::Stripe::StripeError => e  
+  raise BillingError, e.message  
+end
+
+# Start a trial subscription  
+def start_trial(price_id:, trial_days: 14)  
+  customer_id = ensure_customer  
+  subscription = @workspace.workspace_subscription
+
+  if subscription&.stripe_subscription_id.present?  
+    raise BillingError, "Workspace already has an active subscription"  
+  end
+
+  stripe_sub = ::Stripe::Subscription.create(  
+    customer: customer_id,  
+    items: [  
+      { price: price_id, quantity: [@workspace.active_member_count, 1].max }  
+    ],  
+    trial_period_days: trial_days,  
+    metadata: {  
+      workspace_id: @workspace.id  
+    }  
+  )
+
+  plan = find_plan_for_price(price_id)
+
+  subscription.update!(  
+    subscription_plan: plan,  
+    stripe_subscription_id: stripe_sub.id,  
+    status: :trialing,  
+    trial_ends_at: Time.at(stripe_sub.trial_end),  
+    current_period_start: Time.at(stripe_sub.current_period_start),  
+    current_period_end: Time.at(stripe_sub.current_period_end),  
+    user_count: @workspace.active_member_count,  
+    price_per_user_cents: plan.price_per_user_cents  
+  )
+
+  subscription  
+rescue ::Stripe::StripeError => e  
+  raise BillingError, e.message  
+end
+
+# Sync subscription state from Stripe webhook data  
+def sync_subscription(stripe_subscription_data)  
+  stripe_sub_id = stripe_subscription_data["id"]  
+  customer_id = stripe_subscription_data["customer"]  
+  status = stripe_subscription_data["status"]
+
+  subscription = WorkspaceSubscription.find_by(stripe_subscription_id: stripe_sub_id) ||  
+                 WorkspaceSubscription.find_by(stripe_customer_id: customer_id)
+
+  unless subscription  
+    Rails.logger.warn("[StripeBilling] No workspace subscription found for #{stripe_sub_id} / #{customer_id}")  
+    return nil  
+  end
+
+  price_id = stripe_subscription_data.dig("items", "data", 0, "price", "id") ||  
+             stripe_subscription_data.dig("items", "data", 0, "plan", "id")
+
+  plan = find_plan_for_price(price_id) if price_id
+
+  attrs = {  
+    stripe_subscription_id: stripe_sub_id,  
+    status: map_stripe_status(status),  
+    current_period_start: safe_time(stripe_subscription_data["current_period_start"]),  
+    current_period_end: safe_time(stripe_subscription_data["current_period_end"]),  
+    cancel_at_period_end: stripe_subscription_data["cancel_at_period_end"] || false  
+  }
+
+  attrs[:subscription_plan] = plan if plan  
+  attrs[:trial_ends_at] = safe_time(stripe_subscription_data["trial_end"]) if stripe_subscription_data["trial_end"]
+
+  quantity = stripe_subscription_data.dig("items", "data", 0, "quantity")  
+  attrs[:user_count] = quantity if quantity
+
+  subscription.update!(attrs)
+
+  log_billing_event(subscription.workspace, "subscription.synced", {  
+    stripe_subscription_id: stripe_sub_id,  
+    status: status  
+  })
+
+  subscription  
+end
+
+# Handle subscription deletion  
+def cancel_subscription(stripe_subscription_data)  
+  subscription = sync_subscription(stripe_subscription_data)  
+  return unless subscription
+
+  subscription.update!(status: :canceled)
+
+  log_billing_event(subscription.workspace, "subscription.canceled", {  
+    stripe_subscription_id: stripe_subscription_data["id"]  
+  })
+
+  # Send cancellation email  
+  BillingMailer.subscription_canceled(subscription.workspace).deliver_later
+
+  subscription  
+end
+
+private
+
+def find_plan_for_price(price_id)  
+  case price_id  
+  when ENV["STRIPE_FREE_PRICE_ID"]  
+    SubscriptionPlan.find_by(slug: "free")  
+  when ENV["STRIPE_TEAM_PRICE_ID"]  
+    SubscriptionPlan.find_by(slug: "team")  
+  else  
+    SubscriptionPlan.find_by(stripe_price_id: price_id) if SubscriptionPlan.column_names.include?("stripe_price_id")  
+  end  
+end
+
+def map_stripe_status(status)  
+  case status  
+  when "active" then :active  
+  when "past_due" then :past_due  
+  when "canceled" then :canceled  
+  when "trialing" then :trialing  
+  when "incomplete", "incomplete_expired" then :incomplete  
+  else :active  
+  end  
+end
+
+def safe_time(timestamp)  
+  return nil unless timestamp
+
+  Time.at(timestamp.to_i)  
+end
+
+def log_billing_event(workspace, event_type, data)  
+  workspace.billing_events.create!(  
+    event_type: event_type,  
+    data: data  
+  )  
+rescue StandardError => e  
+  Rails.logger.error("[StripeBilling] Failed to log billing event: #{e.message}")  
+end  
+end
+end

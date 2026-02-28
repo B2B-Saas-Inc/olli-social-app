@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_28_180246) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_28_181025) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -188,9 +188,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_180246) do
     t.index ["industry_id"], name: "index_campaign_industries_on_industry_id"
   end
 
-  create_table "campaign_teams", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+  create_table "campaign_products", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "campaign_id", null: false
     t.datetime "created_at", null: false
+    t.uuid "product_id", null: false
     t.datetime "updated_at", null: false
+    t.index ["campaign_id", "product_id"], name: "index_campaign_products_on_campaign_id_and_product_id", unique: true
+    t.index ["campaign_id"], name: "index_campaign_products_on_campaign_id"
+    t.index ["product_id"], name: "index_campaign_products_on_product_id"
+  end
+
+  create_table "campaign_teams", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "campaign_id", null: false
+    t.datetime "created_at", null: false
+    t.uuid "team_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campaign_id", "team_id"], name: "index_campaign_teams_on_campaign_id_and_team_id", unique: true
+    t.index ["campaign_id"], name: "index_campaign_teams_on_campaign_id"
+    t.index ["team_id"], name: "index_campaign_teams_on_team_id"
   end
 
   create_table "campaigns", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -202,18 +217,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_180246) do
     t.date "end_date"
     t.jsonb "messaging_snippets", default: []
     t.text "platforms", default: [], array: true
-    t.uuid "product_id"
     t.integer "purpose", default: 0, null: false
     t.date "start_date"
     t.integer "status", default: 0, null: false
     t.text "tags", default: [], array: true
-    t.uuid "team_id"
     t.string "title", null: false
     t.datetime "updated_at", null: false
     t.uuid "workspace_id", null: false
     t.index ["created_by_id"], name: "index_campaigns_on_created_by_id"
-    t.index ["product_id"], name: "index_campaigns_on_product_id"
-    t.index ["team_id"], name: "index_campaigns_on_team_id"
     t.index ["workspace_id", "status"], name: "index_campaigns_on_workspace_id_and_status"
     t.index ["workspace_id"], name: "index_campaigns_on_workspace_id"
   end
@@ -795,8 +806,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_180246) do
   add_foreign_key "campaign_icps", "icps"
   add_foreign_key "campaign_industries", "campaigns"
   add_foreign_key "campaign_industries", "industries"
-  add_foreign_key "campaigns", "products"
-  add_foreign_key "campaigns", "teams"
+  add_foreign_key "campaign_products", "campaigns"
+  add_foreign_key "campaign_products", "products"
+  add_foreign_key "campaign_teams", "campaigns"
+  add_foreign_key "campaign_teams", "teams"
   add_foreign_key "campaigns", "users", column: "created_by_id"
   add_foreign_key "campaigns", "workspaces"
   add_foreign_key "checklist_items", "users"

@@ -1,9 +1,9 @@
 class ProspectEnrichmentJob < ApplicationJob
 queue_as :enrichment
 
-Enriches visitor session data with third-party data providers.
-Phase 2: Implement with Clearbit, Hunter.io, or similar.
-@param visitor_session_id [String] UUID of the VisitorSession record
+# Enriches visitor session data with third-party data providers.
+# Phase 2: Implement with Clearbit, Hunter.io, or similar.
+# @param visitor_session_id [String] UUID of the VisitorSession record
 def perform(visitor_session_id)
 session = VisitorSession.find(visitor_session_id)
 

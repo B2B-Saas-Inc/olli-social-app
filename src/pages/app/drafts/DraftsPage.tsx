@@ -1,0 +1,124 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import toast from 'react-hot-toast'
+import { FileText, Plus, Edit, Trash2 } from 'lucide-react'
+import { useWorkspace } from '@/hooks/useWorkspace'
+import { usePagination } from '@/hooks/usePagination'
+import { draftsApi } from '@/api/drafts'
+import { PageHeader } from '@/components/shared/PageHeader'
+import { EmptyState } from '@/components/shared/EmptyState'
+import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
+import { Pagination } from '@/components/shared/Pagination'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { formatDate, platformColor, truncate } from '@/lib/utils'
+
+export default function DraftsPage() {
+const { workspaceId, workspaceSlug } = useWorkspace()
+const navigate = useNavigate()
+const queryClient = useQueryClient()
+const { page, goToPage, paginationParams } = usePagination()
+const [deleteId, setDeleteId] = useState<string | null>(null)
+
+const query = useQuery({
+queryKey: ['drafts', workspaceId, paginationParams],
+queryFn: () => draftsApi.list(workspaceId, paginationParams),
+enabled: !!workspaceId,
+})
+
+const deleteMutation = useMutation({
+mutationFn: (id: string) => draftsApi.destroy(workspaceId, id),
+onSuccess: () => {
+queryClient.invalidateQueries({ queryKey: ['drafts', workspaceId] })
+toast.success('Draft deleted')
+setDeleteId(null)
+},
+})
+
+const drafts = query.data?.drafts || []
+
+return (
+<div>
+<PageHeader
+title="Drafts"
+description="Your saved drafts ready to publish"
+action={
+<Button onClick={() => navigate(`/app/${workspaceSlug}/compose`)}>
+<Plus className="mr-2 h-4 w-4" /> New Draft
+</Button>
+}
+/>
+
+  {query.isLoading ? (  
+    <LoadingSpinner />  
+  ) : drafts.length === 0 ? (  
+    <EmptyState  
+      icon={FileText}  
+      title="No drafts"  
+      description="Create your first draft to get started with content creation."  
+      actionLabel="Create Draft"  
+      onAction={() => navigate(`/app/${workspaceSlug}/compose`)}  
+    />  
+  ) : (  
+    <>  
+      <div className="space-y-3">  
+        {drafts.map((draft) => (  
+          <Card key={draft.id} className="hover:shadow-sm transition-shadow">  
+            <CardContent className="flex items-center justify-between p-4">  
+              <div className="min-w-0 flex-1 mr-4">  
+                <p className="text-sm line-clamp-2">{truncate(draft.content, 200)}</p>  
+                <div className="flex items-center gap-3 mt-2">  
+                  <Badge variant="secondary" className={platformColor(draft.platform)}>  
+                    {draft.platform}  
+                  </Badge>  
+                  {draft.scheduled_for && (  
+                    <span className="text-xs text-muted-foreground">  
+                      Scheduled: {formatDate(draft.scheduled_for, 'MMM d, yyyy h:mm a')}  
+                    </span>  
+                  )}  
+                  <span className="text-xs text-muted-foreground">  
+                    Created: {formatDate(draft.created_at)}  
+                  </span>  
+                </div>  
+              </div>  
+              <div className="flex items-center gap-1 shrink-0">  
+                <Button  
+                  variant="ghost"  
+                  size="icon"  
+                  onClick={() => navigate(`/app/${workspaceSlug}/compose?draft=${draft.id}`)}  
+                >  
+                  <Edit className="h-4 w-4" />  
+                </Button>  
+                <Button  
+                  variant="ghost"  
+                  size="icon"  
+                  className="hover:text-destructive"  
+                  onClick={() => setDeleteId(draft.id)}  
+                >  
+                  <Trash2 className="h-4 w-4" />  
+                </Button>  
+              </div>  
+            </CardContent>  
+          </Card>  
+        ))}  
+      </div>  
+      <Pagination meta={query.data?.meta} page={page} onPageChange={goToPage} />  
+    </>  
+  )}
+
+  <ConfirmDialog  
+    open={!!deleteId}  
+    onOpenChange={() => setDeleteId(null)}  
+    title="Delete Draft"  
+    description="Are you sure you want to delete this draft? This action cannot be undone."  
+    confirmLabel="Delete"  
+    onConfirm={() => deleteId && deleteMutation.mutate(deleteId)}  
+    loading={deleteMutation.isPending}  
+  />  
+</div>  
+)
+}
+

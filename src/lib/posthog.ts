@@ -1,0 +1,60 @@
+import posthog from 'posthog-js'
+
+const POSTHOG_KEY = import.meta.env.VITE_POSTHOG_KEY as string | undefined
+const POSTHOG_HOST = (import.meta.env.VITE_POSTHOG_HOST as string) || '/ingest'
+
+export function initPostHog() {
+  if (!POSTHOG_KEY) return
+
+  posthog.init(POSTHOG_KEY, {
+    api_host: POSTHOG_HOST,
+    ui_host: 'https://app.posthog.com',
+    capture_pageview: true,
+    capture_pageleave: true,
+    session_recording: {
+      maskAllInputs: false,
+      maskInputOptions: { password: true },
+    },
+    loaded: (ph) => {
+      if (import.meta.env.DEV) ph.opt_out_capturing()
+    },
+  })
+}
+
+export function identifyUser(user: {
+  id: string
+  email: string
+  display_name: string | null
+  superadmin: boolean
+}) {
+  if (!POSTHOG_KEY) return
+  posthog.identify(user.id, {
+    email: user.email,
+    name: user.display_name,
+    superadmin: user.superadmin,
+  })
+}
+
+export function setWorkspaceGroup(
+  workspaceId: string,
+  workspaceName: string,
+  plan: string | null
+) {
+  if (!POSTHOG_KEY) return
+  posthog.group('workspace', workspaceId, {
+    name: workspaceName,
+    plan: plan || 'free',
+  })
+}
+
+export function trackEvent(event: string, properties?: Record<string, unknown>) {
+  if (!POSTHOG_KEY) return
+  posthog.capture(event, properties)
+}
+
+export function resetPostHog() {
+  if (!POSTHOG_KEY) return
+  posthog.reset()
+}
+
+export { posthog }

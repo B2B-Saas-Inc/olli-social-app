@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**ollie.social API** — Rails 8 API-only backend for a multi-tenant B2B social media management platform. Users belong to workspaces, workspaces have subscriptions and feature flags, and content flows through campaigns → drafts/calendar events → social integrations.
+**olli.social API** — Rails 8 API-only backend for a multi-tenant B2B social media management platform. Users belong to workspaces, workspaces have subscriptions and feature flags, and content flows through campaigns → drafts/calendar events → social integrations.
 
 ## Stack
 
@@ -118,9 +118,9 @@ All endpoints use consistent JSON shapes via `render_resource` / `render_paginat
 ### Seed Data (Development)
 
 After `db:seed`:
-- Admin: `admin@ollie.social` / `password123!` (superadmin)
-- Member: `member@ollie.social` / `password123!`
-- Workspace slug: `ollie-demo`
+- Admin: `admin@olli.social` / `password123!` (superadmin)
+- Member: `member@olli.social` / `password123!`
+- Workspace slug: `olli-demo`
 - Plans: Free, Team ($29/user/month), Custom ($49/user/month)
 - 16 feature flags enabled by default
 

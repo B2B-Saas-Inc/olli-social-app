@@ -1,72 +1,82 @@
 
-frozen_string_literal: true
+# frozen_string_literal: true
 puts "Seeding database..."
 
-── Subscription Plans ──
-free_plan = SubscriptionPlan.find_or_create_by!(slug: "free") do |plan|
-plan.name = "Free"
-plan.price_per_user_cents = 0
-plan.features = ["basic_campaigns", "basic_drafts", "basic_calendar", "asset_library"]
-plan.limits = {
-"members" => 3,
-"campaigns" => 5,
-"drafts" => 50,
-"assets" => 100,
-"ai_generations" => 10,
-"storage_mb" => 500
-}
-plan.active = true
-end
+# ── Subscription Plans ──
+free_plan = SubscriptionPlan.find_or_initialize_by(slug: "free")
+free_plan.assign_attributes(
+  name: "Free",
+  price_per_user_cents: 0,
+  features: ["basic_campaigns", "basic_drafts", "basic_calendar", "asset_library"],
+  limits: {
+    "members" => 3,
+    "campaigns" => 5,
+    "drafts" => 50,
+    "assets" => 100,
+    "ai_generations" => 50,
+    "storage_mb" => 500
+  },
+  active: true
+)
+free_plan.save!
 
-team_plan = SubscriptionPlan.find_or_create_by!(slug: "team") do |plan|
-plan.name = "Team"
-plan.stripe_price_id = "price_team_monthly"
-plan.stripe_product_id = "prod_team"
-plan.price_per_user_cents = 2900
-plan.features = [
-"basic_campaigns", "basic_drafts", "basic_calendar", "asset_library",
-"advanced_campaigns", "team_management", "analytics", "integrations",
-"amplification", "leaderboard", "ai_content_generation", "prospecting_basic"
-]
-plan.limits = {
-"members" => 25,
-"campaigns" => 50,
-"drafts" => 500,
-"assets" => 1000,
-"ai_generations" => 200,
-"storage_mb" => 5000,
-"integrations" => 5
-}
-plan.active = true
-end
+# Team: $99/month base (includes 3 users), +$29/user for users 4-10 (max 10 seats)
+team_plan = SubscriptionPlan.find_or_initialize_by(slug: "team")
+team_plan.assign_attributes(
+  name: "Team",
+  stripe_price_id: ENV.fetch("STRIPE_TEAM_PRICE_ID", "price_team_monthly"),
+  stripe_product_id: ENV.fetch("STRIPE_TEAM_PRODUCT_ID", "prod_team"),
+  price_per_user_cents: 9900,
+  features: [
+    "basic_campaigns", "basic_drafts", "basic_calendar", "asset_library",
+    "advanced_campaigns", "team_management", "analytics", "integrations",
+    "amplification", "leaderboard", "ai_content_generation", "prospecting_basic",
+    "compose", "social_inbox", "incentives", "influencers"
+  ],
+  limits: {
+    "members" => 10,
+    "campaigns" => 50,
+    "drafts" => 500,
+    "assets" => 1000,
+    "ai_generations" => 2000,
+    "storage_mb" => 5000,
+    "integrations" => 5
+  },
+  active: true
+)
+team_plan.save!
 
-custom_plan = SubscriptionPlan.find_or_create_by!(slug: "custom") do |plan|
-plan.name = "Custom"
-plan.stripe_price_id = "price_custom_monthly"
-plan.stripe_product_id = "prod_custom"
-plan.price_per_user_cents = 4900
-plan.features = [
-"basic_campaigns", "basic_drafts", "basic_calendar", "asset_library",
-"advanced_campaigns", "team_management", "analytics", "integrations",
-"amplification", "leaderboard", "ai_content_generation", "prospecting_basic",
-"prospecting_advanced", "custom_domain", "priority_support", "api_access",
-"sso", "advanced_ai", "white_label"
-]
-plan.limits = {
-"members" => 999,
-"campaigns" => 999,
-"drafts" => 9999,
-"assets" => 9999,
-"ai_generations" => 999,
-"storage_mb" => 50000,
-"integrations" => 99
-}
-plan.active = true
-end
+# Custom: contact sales for 10+ users
+custom_plan = SubscriptionPlan.find_or_initialize_by(slug: "custom")
+custom_plan.assign_attributes(
+  name: "Custom",
+  stripe_price_id: ENV.fetch("STRIPE_CUSTOM_PRICE_ID", "price_custom_monthly"),
+  stripe_product_id: ENV.fetch("STRIPE_CUSTOM_PRODUCT_ID", "prod_custom"),
+  price_per_user_cents: 0,
+  features: [
+    "basic_campaigns", "basic_drafts", "basic_calendar", "asset_library",
+    "advanced_campaigns", "team_management", "analytics", "integrations",
+    "amplification", "leaderboard", "ai_content_generation", "prospecting_basic",
+    "prospecting_advanced", "custom_domain", "priority_support", "api_access",
+    "sso", "advanced_ai", "white_label", "compose", "social_inbox",
+    "incentives", "influencers"
+  ],
+  limits: {
+    "members" => 999,
+    "campaigns" => 999,
+    "drafts" => 9999,
+    "assets" => 9999,
+    "ai_generations" => 999,
+    "storage_mb" => 50000,
+    "integrations" => 99
+  },
+  active: true
+)
+custom_plan.save!
 
 puts " Created #{SubscriptionPlan.count} subscription plans"
 
-── Feature Flags ──
+# ── Feature Flags ──
 default_flags = %w[
 ai_content_generation
 ai_avatar_chat
@@ -92,11 +102,11 @@ end
 
 puts " Enabled #{default_flags.length} feature flags"
 
-── Development Seed Data ──
+# ── Development Seed Data ──
 if Rails.env.development? || Rails.env.test?
 
-Create admin user
-admin = User.find_or_initialize_by(email: "admin@ollie.social")
+# Create admin user
+admin = User.find_or_initialize_by(email: "admin@olli.social")
 admin.assign_attributes(
 display_name: "Admin User",
 password: "password123!",
@@ -106,8 +116,8 @@ confirmed_at: Time.current
 )
 admin.save!
 
-Create regular user
-member = User.find_or_initialize_by(email: "member@ollie.social")
+# Create regular user
+member = User.find_or_initialize_by(email: "member@olli.social")
 member.assign_attributes(
 display_name: "Team Member",
 password: "password123!",
@@ -116,10 +126,10 @@ confirmed_at: Time.current
 )
 member.save!
 
-Create test workspace
-workspace = Workspace.find_or_initialize_by(slug: "ollie-demo")
+# Create test workspace
+workspace = Workspace.find_or_initialize_by(slug: "olli-demo")
 workspace.assign_attributes(
-name: "Ollie Demo Workspace",
+name: "olli Demo Workspace",
 owner: admin,
 description: "A demonstration workspace for development and testing.",
 settings: {
@@ -130,14 +140,14 @@ settings: {
 )
 workspace.save!
 
-Admin membership
+# Admin membership
 WorkspaceMembership.find_or_create_by!(user: admin, workspace: workspace) do |m|
 m.role = :admin
 m.status = :active
 m.joined_at = Time.current
 end
 
-Member membership
+# Member membership
 WorkspaceMembership.find_or_create_by!(user: member, workspace: workspace) do |m|
 m.role = :member
 m.status = :active
@@ -145,7 +155,7 @@ m.joined_at = Time.current
 m.invited_by_id = admin.id
 end
 
-Workspace subscription (free plan)
+# Workspace subscription (free plan)
 WorkspaceSubscription.find_or_create_by!(workspace: workspace) do |sub|
 sub.subscription_plan = free_plan
 sub.status = :active
@@ -155,13 +165,13 @@ sub.user_count = 2
 sub.price_per_user_cents = 0
 end
 
-Usage quota
+# Usage quota
 UsageQuota.find_or_create_by!(workspace: workspace) do |quota|
 quota.subscription_plan = free_plan
 quota.limits = free_plan.limits
 end
 
-Create a team
+# Create a team
 team = Team.find_or_create_by!(workspace: workspace, name: "Marketing") do |t|
 t.created_by_id = admin.id
 end
@@ -169,7 +179,7 @@ end
 TeamMembership.find_or_create_by!(team: team, user: admin)
 TeamMembership.find_or_create_by!(team: team, user: member)
 
-Create sample campaign
+# Create sample campaign
 campaign = Campaign.find_or_create_by!(workspace: workspace, title: "Q1 Product Launch") do |c|
 c.description = "Coordinate social media push for Q1 product launch"
 c.purpose = :awareness
@@ -183,13 +193,13 @@ end
 CampaignAssignment.find_or_create_by!(campaign: campaign, user: admin)
 CampaignAssignment.find_or_create_by!(campaign: campaign, user: member)
 
-Create sample draft
+# Create sample draft
 Draft.find_or_create_by!(workspace: workspace, user: member, content: "Excited to share our latest product update! #innovation #tech") do |d|
 d.platform = "linkedin"
 d.campaign = campaign
 end
 
-Create sample calendar event
+# Create sample calendar event
 CalendarEvent.find_or_create_by!(workspace: workspace, user: member, title: "Product Launch Post") do |e|
 e.content = "Big announcement coming today!"
 e.platform = "linkedin"
@@ -198,7 +208,7 @@ e.status = :scheduled
 e.campaign = campaign
 end
 
-Create onboarding state
+# Create onboarding state
 OnboardingState.find_or_create_by!(user: admin, workspace: workspace) do |o|
 o.steps = {
 "profile_complete" => true,
@@ -210,10 +220,9 @@ o.steps = {
 end
 
 puts " Created development seed data"
-puts " Admin: admin@ollie.social / password123!"
-puts " Member: member@ollie.social / password123!"
-puts " Workspace: ollie-demo"
+puts " Admin: admin@olli.social / password123!"
+puts " Member: member@olli.social / password123!"
+puts " Workspace: olli-demo"
 end
 
 puts "Seeding complete!"
-

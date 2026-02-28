@@ -1,12 +1,12 @@
 class PageView < ApplicationRecord
 include WorkspaceScoped
 
-Validations
+# Validations
 validates :pixel_id, presence: true
 validates :visitor_id, presence: true
 validates :url, presence: true
 
-Scopes
+# Scopes
 scope :by_pixel, ->(pixel_id) { where(pixel_id: pixel_id) }
 scope :by_visitor, ->(visitor_id) { where(visitor_id: visitor_id) }
 scope :recent, -> { order(created_at: :desc) }

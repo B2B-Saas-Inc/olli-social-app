@@ -1,7 +1,7 @@
 class CreateDomainVerifications < ActiveRecord::Migration[8.0]
 def change
 create_table :domain_verifications, id: :uuid do |t|
-t.references :workspace, null: false, foreign_key: true, type: :uuid
+t.references :workspace, null: false, foreign_key: true, type: :uuid, index: false
 t.string :domain, null: false
 t.string :verification_token, null: false
 t.datetime :verified_at

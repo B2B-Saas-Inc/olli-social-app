@@ -14,18 +14,18 @@ billing_alert
 system_announcement
 ].freeze
 
-Validations
+# Validations
 validates :notification_type, presence: true, inclusion: { in: TYPES }
 validates :title, presence: true
 
-Scopes
+# Scopes
 scope :unread, -> { where(read_at: nil) }
 scope :read, -> { where.not(read_at: nil) }
 scope :by_type, ->(type) { where(notification_type: type) }
 scope :recent, -> { order(created_at: :desc) }
 scope :for_user, ->(user_id) { where(user_id: user_id) }
 
-Methods
+# Methods
 def read?
 read_at.present?
 end

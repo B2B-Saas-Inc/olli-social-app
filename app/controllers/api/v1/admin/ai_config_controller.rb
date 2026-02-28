@@ -1,0 +1,202 @@
+module Api
+  module V1
+    module Admin
+      class AiConfigController < BaseController
+        before_action :require_superadmin!
+        skip_before_action :set_current_workspace
+
+        # GET /api/v1/admin/ai_config
+        def show
+          config = current_ai_config
+
+          status = "healthy"
+          begin
+            status = "not_configured" unless config[:primary_api_key].present?
+          rescue StandardError
+            status = "unknown"
+          end
+
+          render json: {
+            data: {
+              primary_provider: config[:primary_provider],
+              primary_model: config[:primary_model],
+              primary_configured: config[:primary_api_key].present?,
+              fallback_provider: config[:fallback_provider],
+              fallback_model: config[:fallback_model],
+              fallback_configured: config[:fallback_api_key].present?,
+              fallback_enabled: config[:fallback_enabled],
+              rate_limit_rpm: config[:rate_limit_rpm],
+              rate_limit_tpm: config[:rate_limit_tpm],
+              status: status
+            }
+          }
+        end
+
+        # PATCH /api/v1/admin/ai_config
+        def update
+          updatable_keys = %w[
+            primary_provider primary_model
+            fallback_provider fallback_model fallback_enabled
+            rate_limit_rpm rate_limit_tpm
+          ]
+
+          changes = {}
+          updatable_keys.each do |key|
+            if params.key?(key)
+              changes[key] = params[key]
+              Rails.cache.write("ai_config:#{key}", params[key])
+            end
+          end
+
+          AdminAuditLog.create!(
+            admin: current_user,
+            action: "update_ai_config",
+            resource_type: "AiConfig",
+            resource_id: "global",
+            changes: changes
+          )
+
+          render json: {
+            message: "AI configuration updated.",
+            data: changes
+          }
+        end
+
+        # POST /api/v1/admin/ai_config/test
+        def test
+          config = current_ai_config
+          provider = config[:primary_provider]
+          model = config[:primary_model]
+
+          start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+          begin
+            response_text = case provider
+            when "gemini"
+              test_gemini(model, config[:primary_api_key])
+            when "anthropic"
+              test_anthropic(model, config[:primary_api_key])
+            when "openai"
+              test_openai(model, config[:primary_api_key])
+            else
+              raise "Unknown provider: #{provider}"
+            end
+
+            elapsed = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time) * 1000).round
+
+            render json: {
+              data: {
+                success: true,
+                provider: provider,
+                model: model,
+                latency_ms: elapsed,
+                response_preview: response_text.to_s.truncate(200)
+              }
+            }
+          rescue => e
+            elapsed = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time) * 1000).round
+
+            render json: {
+              data: {
+                success: false,
+                provider: provider,
+                model: model,
+                latency_ms: elapsed,
+                error: e.message.truncate(500)
+              }
+            }
+          end
+        end
+
+        private
+
+        def current_ai_config
+          {
+            primary_provider: cached_or_env("primary_provider", "GEMINI_API_KEY".present? ? "gemini" : "anthropic"),
+            primary_model: cached_or_env("primary_model", "gemini-2.0-flash"),
+            primary_api_key: resolve_api_key(cached_or_env("primary_provider", "gemini")),
+            fallback_provider: cached_or_env("fallback_provider", "anthropic"),
+            fallback_model: cached_or_env("fallback_model", "claude-3-haiku-20240307"),
+            fallback_api_key: resolve_api_key(cached_or_env("fallback_provider", "anthropic")),
+            fallback_enabled: cached_or_env("fallback_enabled", "true") == "true",
+            rate_limit_rpm: cached_or_env("rate_limit_rpm", "60").to_i,
+            rate_limit_tpm: cached_or_env("rate_limit_tpm", "100000").to_i
+          }
+        end
+
+        def cached_or_env(key, default)
+          Rails.cache.read("ai_config:#{key}") || default
+        end
+
+        def resolve_api_key(provider)
+          case provider.to_s
+          when "gemini" then ENV["GEMINI_API_KEY"]
+          when "anthropic" then ENV["ANTHROPIC_API_KEY"]
+          when "openai" then ENV["OPENAI_API_KEY"]
+          else nil
+          end
+        end
+
+        def test_gemini(model, api_key)
+          return "Not configured: GEMINI_API_KEY missing" unless api_key.present?
+
+          uri = URI("https://generativelanguage.googleapis.com/v1beta/models/#{model}:generateContent?key=#{api_key}")
+          body = { contents: [{ parts: [{ text: "Reply with: OK. This is a connectivity test." }] }] }.to_json
+          http = Net::HTTP.new(uri.host, uri.port)
+          http.use_ssl = true
+          http.read_timeout = 15
+          request = Net::HTTP::Post.new(uri)
+          request["Content-Type"] = "application/json"
+          request.body = body
+          response = http.request(request)
+          parsed = JSON.parse(response.body)
+          parsed.dig("candidates", 0, "content", "parts", 0, "text") || parsed.to_s.truncate(200)
+        end
+
+        def test_anthropic(model, api_key)
+          return "Not configured: ANTHROPIC_API_KEY missing" unless api_key.present?
+
+          uri = URI("https://api.anthropic.com/v1/messages")
+          body = {
+            model: model,
+            max_tokens: 50,
+            messages: [{ role: "user", content: "Reply with: OK. This is a connectivity test." }]
+          }.to_json
+          http = Net::HTTP.new(uri.host, uri.port)
+          http.use_ssl = true
+          http.read_timeout = 15
+          request = Net::HTTP::Post.new(uri)
+          request["Content-Type"] = "application/json"
+          request["x-api-key"] = api_key
+          request["anthropic-version"] = "2023-06-01"
+          request.body = body
+          response = http.request(request)
+          parsed = JSON.parse(response.body)
+          parsed.dig("content", 0, "text") || parsed.to_s.truncate(200)
+        end
+
+        def test_openai(model, api_key)
+          return "Not configured: OPENAI_API_KEY missing" unless api_key.present?
+
+          uri = URI("https://api.openai.com/v1/chat/completions")
+          body = {
+            model: model,
+            max_tokens: 50,
+            messages: [{ role: "user", content: "Reply with: OK. This is a connectivity test." }]
+          }.to_json
+          http = Net::HTTP.new(uri.host, uri.port)
+          http.use_ssl = true
+          http.read_timeout = 15
+          request = Net::HTTP::Post.new(uri)
+          request["Content-Type"] = "application/json"
+          request["Authorization"] = "Bearer #{api_key}"
+          request.body = body
+          response = http.request(request)
+          parsed = JSON.parse(response.body)
+          parsed.dig("choices", 0, "message", "content") || parsed.to_s.truncate(200)
+        end
+      end
+    end
+  end
+end
+

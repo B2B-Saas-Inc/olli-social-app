@@ -1,0 +1,125 @@
+import { useState } from 'react'
+import { Outlet } from 'react-router-dom'
+import { Sidebar } from './Sidebar'
+import { Topbar } from './Topbar'
+import { TrialBanner } from '@/components/shared/TrialBanner'
+import { FeatureGate } from '@/components/shared/FeatureGate'
+import { AvatarChat } from '@/components/ai/AvatarChat'
+import { ConversationList } from '@/components/ai/ConversationList'
+import { useAvatarChat } from '@/hooks/useAvatarChat'
+import { Bot, X, MessageSquare } from 'lucide-react'
+import { cn } from '@/lib/utils'
+
+function AvatarSlideOver({
+  isOpen,
+  onClose,
+}: {
+  isOpen: boolean
+  onClose: () => void
+}) {
+  const { conversationId, loadConversation, startNewConversation } = useAvatarChat()
+  const [showHistory, setShowHistory] = useState(false)
+
+  return (
+    <>
+      {/* Backdrop */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 bg-black/30 z-40 transition-opacity"
+          onClick={onClose}
+        />
+      )}
+
+      {/* Slide-over Panel */}
+      <div
+        className={cn(
+          'fixed inset-y-0 right-0 z-50 flex transition-transform duration-300 ease-in-out',
+          isOpen ? 'translate-x-0' : 'translate-x-full'
+        )}
+      >
+        {/* Conversation History Sidebar (optional) */}
+        {showHistory && (
+          <div className="w-64 bg-white border-l shadow-lg">
+            <ConversationList
+              activeConversationId={conversationId}
+              onSelectConversation={(id) => {
+                loadConversation(id)
+                setShowHistory(false)
+              }}
+              onNewConversation={() => {
+                startNewConversation()
+                setShowHistory(false)
+              }}
+            />
+          </div>
+        )}
+
+        {/* Main Chat Panel */}
+        <div className="w-96 bg-white border-l shadow-lg flex flex-col">
+          {/* Panel Header */}
+          <div className="flex items-center justify-between px-4 py-3 border-b bg-white">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowHistory(!showHistory)}
+                className="p-1.5 rounded hover:bg-muted transition-colors"
+                title="Toggle conversation history"
+              >
+                <MessageSquare className="h-4 w-4 text-muted-foreground" />
+              </button>
+            </div>
+            <button
+              onClick={onClose}
+              className="p-1.5 rounded hover:bg-muted transition-colors"
+            >
+              <X className="h-4 w-4 text-muted-foreground" />
+            </button>
+          </div>
+
+          {/* Chat Content */}
+          <div className="flex-1 overflow-hidden">
+            <AvatarChat />
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
+export function AppLayout() {
+  const [isAvatarOpen, setIsAvatarOpen] = useState(false)
+
+  return (
+    <div className="flex h-screen overflow-hidden">
+      <Sidebar />
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <TrialBanner />
+        <Topbar />
+        <main className="flex-1 overflow-y-auto bg-background p-6">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Floating "Ask Olli" Button */}
+      <FeatureGate feature="avatar_chat">
+        <button
+          onClick={() => setIsAvatarOpen(true)}
+          className={cn(
+            'fixed bottom-6 right-6 z-30 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-white shadow-lg hover:bg-primary/90 transition-all hover:scale-105',
+            isAvatarOpen && 'hidden'
+          )}
+        >
+          <Bot className="h-5 w-5" />
+          <span className="text-sm font-medium">Ask Olli</span>
+        </button>
+      </FeatureGate>
+
+      {/* Avatar Slide-Over */}
+      <FeatureGate feature="avatar_chat">
+        <AvatarSlideOver
+          isOpen={isAvatarOpen}
+          onClose={() => setIsAvatarOpen(false)}
+        />
+      </FeatureGate>
+    </div>
+  )
+}

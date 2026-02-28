@@ -1,0 +1,45 @@
+// Add these imports at the top of App.tsx:
+import SuperadminLayout from '@/pages/superadmin/SuperadminLayout'
+import SuperadminDashboard from '@/pages/superadmin/SuperadminDashboard'
+import WorkspacesAdminPage from '@/pages/superadmin/WorkspacesAdminPage'
+import WorkspaceDetailPage from '@/pages/superadmin/WorkspaceDetailPage'
+import UsersAdminPage from '@/pages/superadmin/UsersAdminPage'
+import UserDetailPage from '@/pages/superadmin/UserDetailPage'
+import SupportQueuePage from '@/pages/superadmin/SupportQueuePage'
+import AdminNotificationsPage from '@/pages/superadmin/AdminNotificationsPage'
+import AIDashboardPage from '@/pages/superadmin/AIDashboardPage'
+import AIConfigPage from '@/pages/superadmin/AIConfigPage'
+import FeatureFlagsPage from '@/pages/superadmin/FeatureFlagsPage'
+
+// Add this route group inside your <Routes>:
+// (Requires user.superadmin === true to access)
+
+{/* Superadmin Routes */}
+<Route path="/superadmin" element={<RequireSuperadmin><SuperadminLayout /></RequireSuperadmin>}>
+  <Route index element={<SuperadminDashboard />} />
+  <Route path="workspaces" element={<WorkspacesAdminPage />} />
+  <Route path="workspaces/:id" element={<WorkspaceDetailPage />} />
+  <Route path="users" element={<UsersAdminPage />} />
+  <Route path="users/:id" element={<UserDetailPage />} />
+  <Route path="support" element={<SupportQueuePage />} />
+  <Route path="notifications" element={<AdminNotificationsPage />} />
+  <Route path="ai-dashboard" element={<AIDashboardPage />} />
+  <Route path="ai-config" element={<AIConfigPage />} />
+  <Route path="feature-flags" element={<FeatureFlagsPage />} />
+</Route>
+
+// RequireSuperadmin component:
+function RequireSuperadmin({ children }: { children: React.ReactNode }) {
+  const { user, isAuthenticated } = useAuthStore()
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />
+  }
+
+  if (!user?.superadmin) {
+    return <Navigate to="/app" replace />
+  }
+
+  return <>{children}</>
+}
+
