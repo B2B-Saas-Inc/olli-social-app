@@ -7,7 +7,7 @@ module Api
 
       # GET /api/v1/workspaces/:workspace_id/icps
       def index
-        icps = current_workspace.icps.includes(:creator)
+        icps = current_workspace.icps
         icps = icps.search_by_name(params[:q]) if params[:q].present?
         icps = icps.order(created_at: :desc)
         render_paginated(icps, IcpSerializer)
