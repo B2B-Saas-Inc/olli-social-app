@@ -4,7 +4,9 @@ import { ChevronLeft } from 'lucide-react'
 import { campaignsApi } from '@/api/campaigns'
 import { aiApi } from '@/api/ai'
 import type { CampaignGenerateInput, CampaignRecommendation } from '@/api/ai'
-import type { Campaign, MessagingSnippet } from '@/types'
+import type { Campaign } from '@/types'
+
+type MessagingSnippet = string
 import { useWorkspace } from '@/hooks/useWorkspace'
 
 // ── Types ──
