@@ -139,7 +139,7 @@ export interface Campaign {
   teams?: Team[]
   products?: Product[]
   assigned_users?: User[]
-  icps?: Icp[]
+  icps?: ICP[]
   industries?: Industry[]
   created_at: string
   updated_at: string
@@ -295,14 +295,6 @@ export interface PixelConfig {
   domain: string
   pixel_id: string
   is_active: boolean
-  created_at: string
-  updated_at: string
-}
-
-export interface Icp {
-  id: string
-  name: string
-  criteria: Record<string, unknown>
   created_at: string
   updated_at: string
 }
