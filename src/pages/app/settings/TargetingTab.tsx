@@ -132,6 +132,7 @@ export function TargetingTab() {
       queryClient.invalidateQueries({ queryKey: ['icps', workspaceId] })
       toast.success('ICP created')
       setIcpDialogOpen(false)
+      icpForm.reset({ name: '', criteria: [] })
     },
     onError: () => toast.error('Failed to create ICP'),
   })
