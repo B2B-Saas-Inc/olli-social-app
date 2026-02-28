@@ -1,58 +1,79 @@
+# frozen_string_literal: true
+
 class NotificationService
-class << self
-def notify(user: nil, user_id: nil, workspace:, type:, title:, body: nil, data: {})
-target_user = user || User.find(user_id)
+  def initialize(workspace:)
+    @workspace = workspace
+  end
 
-  notification = Notification.create!(  
-    user: target_user,  
-    workspace: workspace,  
-    notification_type: type,  
-    title: title,  
-    body: body,  
-    data: data  
-  )
+  # Create and deliver a notification through all configured channels
+  def notify(user:, title:, notification_type:, body: nil, link: nil, metadata: {})
+    notification = @workspace.notifications.create!(
+      user: user,
+      title: title,
+      body: body,
+      notification_type: notification_type,
+      data: metadata.merge(link: link).compact
+    )
 
-  # Broadcast via ActionCable if available  
-  broadcast_to_user(target_user, workspace, notification)
+    # Use the orchestrator to deliver through all channels
+    NotificationOrchestratorService.new(
+      workspace: @workspace,
+      user: user,
+      notification: notification
+    ).deliver!
 
-  notification  
-end
+    notification
+  end
 
-def notify_workspace_members(workspace:, type:, title:, body: nil, data: {}, exclude_user: nil)  
-  workspace.workspace_memberships.active_members.find_each do |membership|  
-    next if exclude_user && membership.user_id == exclude_user.id
+  # Notify multiple users (e.g., all team members)
+  def notify_users(users:, title:, notification_type:, body: nil, link: nil, metadata: {})
+    users.each do |user|
+      notify(
+        user: user,
+        title: title,
+        notification_type: notification_type,
+        body: body,
+        link: link,
+        metadata: metadata
+      )
+    end
+  end
 
-    notify(  
-      user: membership.user,  
-      workspace: workspace,  
-      type: type,  
-      title: title,  
-      body: body,  
-      data: data  
-    )  
-  end  
-end
+  # Notify all workspace admins
+  def notify_admins(title:, notification_type:, body: nil, link: nil, metadata: {})
+    admin_users = @workspace.admin_members
+    notify_users(
+      users: admin_users,
+      title: title,
+      notification_type: notification_type,
+      body: body,
+      link: link,
+      metadata: metadata
+    )
+  end
 
-private
+  # Convenience method: campaign assignment notification
+  def campaign_assigned(campaign:, user:, assigned_by:)
+    notify(
+      user: user,
+      title: "You have been assigned to campaign: #{campaign.title}",
+      notification_type: "campaign_assigned",
+      body: "#{assigned_by.display_name || assigned_by.email} assigned you to the campaign '#{campaign.title}'.",
+      link: "/campaigns/#{campaign.id}",
+      metadata: { campaign_id: campaign.id, assigned_by_id: assigned_by.id }
+    )
+  end
 
-def broadcast_to_user(user, workspace, notification)  
-  ActionCable.server.broadcast(  
-    "notifications_#{user.id}_#{workspace.id}",  
-    {  
-      type: "new_notification",  
-      notification: {  
-        id: notification.id,  
-        notification_type: notification.notification_type,  
-        title: notification.title,  
-        body: notification.body,  
-        data: notification.data,  
-        created_at: notification.created_at  
-      }  
-    }  
-  )  
-rescue => e  
-  Rails.logger.warn("Failed to broadcast notification: #{e.message}")  
-end  
-end
+  # Convenience method: amplification request notification
+  def amplification_request(amplification_post:, user:, submitted_by:)
+    notify(
+      user: user,
+      title: "New amplification request",
+      notification_type: "amplification_request",
+      body: "#{submitted_by.display_name || submitted_by.email} submitted a post for amplification. Please engage!",
+      link: "/amplification/#{amplification_post.id}",
+      metadata: { amplification_post_id: amplification_post.id, submitted_by_id: submitted_by.id }
+    )
+  end
 end
 
