@@ -8,6 +8,10 @@ require "pundit/matchers"
 
 Dir[Rails.root.join("spec/support/**/*.rb")].sort.each { |f| require f }
 
+# Rails 8 lazy route loading defers Devise helper method definitions (authenticate_user! etc.)
+# Force routes to load now so Devise helpers are available in request specs.
+Rails.application.reload_routes!
+
 begin
   ActiveRecord::Migration.maintain_test_schema!
 rescue ActiveRecord::PendingMigrationError => e

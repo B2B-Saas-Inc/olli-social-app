@@ -1,6 +1,9 @@
 require "active_support/core_ext/integer/time"
 
 Rails.application.configure do
+# OmniAuth requires rack.session; add a minimal session store for request specs
+config.middleware.use ActionDispatch::Session::CookieStore, key: "_olli_test_session"
+
 config.enable_reloading = false
 config.eager_load = ENV["CI"].present?
 

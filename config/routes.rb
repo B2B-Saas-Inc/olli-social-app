@@ -16,6 +16,7 @@ Rails.application.routes.draw do
       # -- Authentication --
       devise_for :users,
         path: "auth",
+        singular: :user,
         path_names: {
           sign_in: "sign_in",
           sign_out: "sign_out",
