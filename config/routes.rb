@@ -58,6 +58,15 @@ Rails.application.routes.draw do
           resources :assignments, controller: "campaign_assignments", only: [:index, :create, :destroy]
         end
 
+        # ── Phase 5: ICPs, Industries, Products ──
+        resources :icps do
+          collection { post :import }
+        end
+        resources :industries do
+          collection { post :import }
+        end
+        resources :products
+
         # AI
         namespace :ai do
           post :generate,   controller: "workspaces", action: :generate

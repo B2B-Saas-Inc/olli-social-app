@@ -1,0 +1,178 @@
+# frozen_string_literal: true
+module Ai
+  class CampaignGenerationService < BaseService
+    POST_PROMPT = <<~PROMPT.freeze
+      CONTEXT: You are an expert social media content creator and copywriter with strong skills in crafting engaging, educational, and semi-casual %<target_platform>s posts. You specialize in captivating people's attention.
+
+      # Task
+      Transform the provided campaign details into %<target_platform>s posts that increase engagement and educate the audience.
+
+      # Context
+      Target Platform: %<target_platform>s
+      Format: %<is_dm>s
+      Core Message: %<snippet>s
+      User Role: %<user_role>s
+      User Job Title: %<requester_title>s
+      Users Team(s): %<requester_teams>s
+      Campaign Name: %<campaign_name>s
+      Campaign Description: %<campaign_description>s
+      Campaign Purpose: %<campaign_purpose>s
+      Campaign Asset: %<campaign_asset>s
+      Product: %<product_name>s - %<product_description>s
+      Target ICP(s): %<target_icps>s
+      Target Industry(s): %<target_industries>s
+
+      # Custom Instructions
+      Company Instructions (highest priority): %<company_instructions>s
+      User Instructions (medium priority): %<user_instructions>s
+      Per-request Prompt (lowest priority): %<optional_prompt>s
+
+      # Guidelines
+      - **Tone**: Based your tone on the campaign purpose (%<campaign_purpose>s). Readers should not be able to detect that the output is written by AI.
+      - **Content**: Base the posts on the campaign, company, user, team, and product details provided.
+      - **Keywords**: Incorporate keywords from the target ICP, industry, and product information.
+      - **IMPORTANT**: The requester's title, team name, and product name are CONTEXT ONLY. DO NOT explicitly mention them. DO NOT use emojis. DO NOT use cliche phrases, terms, or em dashes.
+
+      # Requirements
+      - Posts should be 250 words or less, depending on %<target_platform>s norms.
+      - Engaging, informative, educational, and unique.
+      - Tailored to the %<target_platform>s style and audience.
+      - Use first person to address the audience.
+      - When available assets are provided, suggest which would work well and explain why.
+      - Never use cliches like "stayed relentless", "made a statement", "the throughline..."
+
+      # Chain of Thought
+      1. **Analyze**: Identify key insights from the campaign brief, messaging, and custom instructions.
+      2. **Hook**: Craft a hook to grab the reader's attention.
+      3. **Summarize**: Explain benefits concisely and engagingly.
+      4. **Engage**: Encourage interaction by asking a question or prompting discussion.
+
+      **Generate 3-5 distinct posts** based on all provided context. Each post should be tailored to %<target_platform>s.
+
+      # CRITICAL: Respond with valid JSON only in this format:
+      {
+        "recommendations": [
+          {
+            "content": "Your post content here",
+            "platform": "%<target_platform>s",
+            "explanation": "Brief explanation of creative choices",
+            "suggestedAssets": []
+          }
+        ]
+      }
+
+      Do not include any text before or after the JSON.
+    PROMPT
+
+    DM_PROMPT = <<~PROMPT.freeze
+      You are an expert in crafting personalized, conversational direct messages that get responses. You specialize in creating warm, authentic DM openers that feel natural and build genuine connections.
+
+      # Task
+      Transform the provided campaign details into compelling %<target_platform>s direct message openers that start meaningful conversations and drive engagement.
+
+      # Context
+      Target Platform: %<target_platform>s
+      Core Message: %<snippet>s
+      User Role: %<user_role>s
+      Campaign Purpose: %<campaign_purpose>s
+      Product: %<product_name>s - %<product_description>s
+
+      # Custom Instructions
+      Company Instructions (highest priority): %<company_instructions>s
+      User Instructions (medium priority): %<user_instructions>s
+      Per-request Prompt (lowest priority): %<optional_prompt>s
+
+      # DM Opener Guidelines
+      - Keep messages conversational and authentic, not salesy
+      - Start with a genuine connection point or shared interest
+      - Be brief but engaging (2-3 sentences max per opener)
+      - Include a clear but soft call-to-action or conversation starter
+      - Personalize based on the recipient's likely interests or role
+      - Avoid overly formal language - sound human and approachable
+      - Create intrigue without being misleading
+      - Do not mention the company name, product name, or your job title/role
+      - The user's role, team, and product info are CONTEXT ONLY - do NOT explicitly reference them
+
+      # Goal
+      Generate 3-5 distinct conversational DM openers.
+
+      # CRITICAL: Respond with valid JSON only in this format:
+      {
+        "recommendations": [
+          {
+            "content": "Your DM opener here",
+            "platform": "%<target_platform>s",
+            "explanation": "Brief explanation of the approach and why this opener works",
+            "suggestedAssets": []
+          }
+        ]
+      }
+
+      Do not include any text before or after the JSON.
+    PROMPT
+
+    def generate_for_campaign(campaign:, snippet_body:, is_dm:, platform:, optional_prompt: nil, user:, workspace:)
+      feature = "campaign_generate"
+      check_quota!(workspace: workspace, feature: feature)
+
+      membership  = user.workspace_memberships.find_by(workspace: workspace, status: :active)
+      user_role   = membership&.role || "member"
+      user_teams  = user.teams.where(workspace: workspace).pluck(:name).join(", ").presence || "None"
+      product     = campaign.products.first
+
+      vars = {
+        target_platform:      platform.to_s.capitalize,
+        is_dm:                is_dm ? "Direct Message" : "Post",
+        snippet:              snippet_body.to_s,
+        user_role:            user_role.to_s.humanize,
+        requester_title:      "Not specified",
+        requester_teams:      user_teams,
+        campaign_name:        campaign.title,
+        campaign_description: campaign.description.presence || "Not specified",
+        campaign_purpose:     campaign.purpose.to_s.humanize,
+        campaign_asset:       "None",
+        product_name:         product&.name.presence || "Not specified",
+        product_description:  product&.description.presence || "Not specified",
+        target_icps:          campaign.icps.map(&:name).join(", ").presence || "Not specified",
+        target_industries:    campaign.industries.map(&:name).join(", ").presence || "Not specified",
+        company_instructions: workspace.settings&.dig("ai_instructions").presence || "None",
+        user_instructions:    "None",
+        optional_prompt:      optional_prompt.presence || "None",
+      }
+
+      template = is_dm ? DM_PROMPT : POST_PROMPT
+      prompt   = format(template, vars)
+
+      schema = {
+        type: "object",
+        properties: {
+          recommendations: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                content:         { type: "string" },
+                platform:        { type: "string" },
+                explanation:     { type: "string" },
+                suggestedAssets: { type: "array", items: { type: "string" } }
+              }
+            }
+          }
+        }
+      }
+
+      result = with_fallback do |service|
+        service.generate_json(prompt: prompt, schema: schema)
+      end
+
+      recommendations = Array(result["recommendations"]).first(5)
+
+      input_tokens  = estimate_tokens(prompt)
+      output_tokens = estimate_tokens(result.to_json)
+      log_usage(user: user, workspace: workspace, feature: feature,
+                input_tokens: input_tokens, output_tokens: output_tokens)
+
+      { recommendations: recommendations, tokens_used: input_tokens + output_tokens }
+    end
+  end
+end
