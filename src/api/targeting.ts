@@ -1,5 +1,5 @@
 import { apiClient, unwrapResource, unwrapResources } from './client'
-import type { ICP, Industry, CreateICPInput, CreateIndustryInput } from '@/types'
+import type { ICP, Industry, CreateICPInput, CreateIndustryInput, ImportResult } from '@/types'
 
 export const icpsApi = {
   async list(workspaceId: string): Promise<ICP[]> {
@@ -25,6 +25,15 @@ export const icpsApi = {
   async destroy(workspaceId: string, id: string): Promise<void> {
     await apiClient.delete(`/workspaces/${workspaceId}/icps/${id}`)
   },
+
+  async import(workspaceId: string, file: File): Promise<ImportResult> {
+    const formData = new FormData()
+    formData.append('file', file)
+    const response = await apiClient.post(`/workspaces/${workspaceId}/icps/import`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return response.data
+  },
 }
 
 export const industriesApi = {
@@ -38,7 +47,21 @@ export const industriesApi = {
     return unwrapResource(response.data.data)
   },
 
+  async update(workspaceId: string, id: string, data: Partial<CreateIndustryInput>): Promise<Industry> {
+    const response = await apiClient.patch(`/workspaces/${workspaceId}/industries/${id}`, { industry: data })
+    return unwrapResource(response.data.data)
+  },
+
   async destroy(workspaceId: string, id: string): Promise<void> {
     await apiClient.delete(`/workspaces/${workspaceId}/industries/${id}`)
+  },
+
+  async import(workspaceId: string, file: File): Promise<ImportResult> {
+    const formData = new FormData()
+    formData.append('file', file)
+    const response = await apiClient.post(`/workspaces/${workspaceId}/industries/import`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return response.data
   },
 }
