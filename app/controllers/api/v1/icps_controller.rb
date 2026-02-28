@@ -7,7 +7,7 @@ module Api
 
       # GET /api/v1/workspaces/:workspace_id/icps
       def index
-        authorize ICP, :index?
+        authorize current_workspace.icps.build, :index?
         icps = current_workspace.icps.includes(:creator)
         icps = icps.search_by_name(params[:q]) if params[:q].present?
         icps = icps.order(created_at: :desc)
@@ -22,9 +22,9 @@ module Api
 
       # POST /api/v1/workspaces/:workspace_id/icps
       def create
-        authorize ICP
         @icp = current_workspace.icps.build(icp_params)
         @icp.creator = current_user
+        authorize @icp
         if @icp.save
           render_resource(@icp, IcpSerializer, status: :created)
         else
