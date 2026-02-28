@@ -144,7 +144,7 @@ Rails.application.routes.draw do
         # Integrations
         namespace :integrations do
           # LinkedIn
-          namespace :linkedin do
+          scope path: "linkedin", controller: "linkedin" do
             get    :authorize
             get    :callback
             delete :disconnect
@@ -152,8 +152,9 @@ Rails.application.routes.draw do
             get    :organizations
             get    :analytics
             get    :mentions
+            patch  :select_organization
 
-            namespace :messaging do
+            scope path: "messaging", controller: "linkedin/messaging" do
               get  "/",                          action: :conversations
               get  ":conversation_id/messages",  action: :messages
               post ":conversation_id/reply",     action: :reply
@@ -161,7 +162,7 @@ Rails.application.routes.draw do
           end
 
           # Slack
-          namespace :slack do
+          scope path: "slack", controller: "slack" do
             get    :authorize
             get    :callback
             delete :disconnect
@@ -169,7 +170,7 @@ Rails.application.routes.draw do
           end
 
           # Twitter/X
-          namespace :twitter do
+          scope path: "twitter", controller: "twitter" do
             get    :authorize
             get    :callback
             delete :disconnect
