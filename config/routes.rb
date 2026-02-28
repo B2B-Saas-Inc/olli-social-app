@@ -35,7 +35,9 @@ Rails.application.routes.draw do
       post "auth/google_oauth2/callback", to: "auth/omniauth_callbacks#google_oauth2"
 
       # -- Current User Profile --
-      resource :profile, controller: "users", only: [:show, :update, :destroy]
+      resource :profile, controller: "users", only: [:show, :update, :destroy] do
+        resources :api_keys, only: [:index, :create, :destroy]
+      end
 
       # -- Workspaces --
       resources :workspaces do
