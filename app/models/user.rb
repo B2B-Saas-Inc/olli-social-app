@@ -13,6 +13,7 @@ has_many :workspaces, through: :workspace_memberships
 has_many :owned_workspaces, class_name: "Workspace", foreign_key: :owner_id, dependent: :restrict_with_error, inverse_of: :owner
 
 has_many :oauth_tokens, dependent: :destroy
+has_many :api_keys, dependent: :destroy
 has_many :email_confirmation_tokens, dependent: :destroy
 
 has_many :campaigns_created, class_name: "Campaign", foreign_key: :created_by_id, dependent: :nullify, inverse_of: :creator

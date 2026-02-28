@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_28_181025) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_28_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -107,6 +107,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_181025) do
     t.index ["original_post_id"], name: "index_amplification_posts_on_original_post_id"
     t.index ["workspace_id", "platform"], name: "index_amplification_posts_on_workspace_id_and_platform"
     t.index ["workspace_id"], name: "index_amplification_posts_on_workspace_id"
+  end
+
+  create_table "api_keys", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "last_used_at"
+    t.string "name", null: false
+    t.string "token_digest", null: false
+    t.string "token_prefix", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.index ["token_prefix"], name: "index_api_keys_on_token_prefix"
+    t.index ["user_id", "token_prefix"], name: "index_api_keys_on_user_id_and_token_prefix"
+    t.index ["user_id"], name: "index_api_keys_on_user_id"
   end
 
   create_table "assets", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -793,6 +806,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_181025) do
   add_foreign_key "amplification_participants", "amplification_posts"
   add_foreign_key "amplification_participants", "users"
   add_foreign_key "amplification_posts", "workspaces"
+  add_foreign_key "api_keys", "users"
   add_foreign_key "assets", "users", column: "uploaded_by_id"
   add_foreign_key "assets", "workspaces"
   add_foreign_key "billing_events", "workspaces"
