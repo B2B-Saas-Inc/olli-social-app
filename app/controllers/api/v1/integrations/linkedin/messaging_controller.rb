@@ -86,6 +86,11 @@ module Api
 
           private
 
+          # Override platform detection — this controller is nested under linkedin/
+          def controller_platform
+            "linkedin"
+          end
+
           # Find the LinkedIn integration for the current user (not workspace-level)
           def current_user_integration
             @current_user_integration ||= current_workspace.integrations.find_by!(
