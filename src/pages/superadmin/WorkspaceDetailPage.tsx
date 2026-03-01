@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { WorkspaceDetail } from '@/types/admin'
 
@@ -34,6 +36,7 @@ export default function WorkspaceDetailPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [selectedPlanId, setSelectedPlanId] = useState<string>('')
+  const [memberLimit, setMemberLimit] = useState<string>('')
 
   const { data: ws, isLoading } = useQuery({
     queryKey: ['admin', 'workspace', id],
@@ -67,8 +70,16 @@ export default function WorkspaceDetailPage() {
   })
 
   const overridePlanMut = useMutation({
-    mutationFn: (planId: string) => adminApi.updateWorkspaceSubscription(id!, planId),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin', 'workspace', id] }); toast.success('Subscription updated') },
+    mutationFn: ({ planId, userCount }: { planId: string; userCount?: number }) =>
+      adminApi.updateWorkspaceSubscription(id!, planId, userCount),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'workspace', id] })
+      toast.success('Subscription updated')
+    },
+    onError: (err: any) => {
+      const message = err?.response?.data?.error?.message || 'Failed to update subscription'
+      toast.error(message)
+    },
   })
 
   if (isLoading || !ws) {
@@ -195,15 +206,35 @@ export default function WorkspaceDetailPage() {
               <CardHeader><CardTitle>Override Plan</CardTitle></CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  <Select value={selectedPlanId} onValueChange={setSelectedPlanId}>
-                    <SelectTrigger><SelectValue placeholder="Select a plan..." /></SelectTrigger>
-                    <SelectContent>
-                      {(plansQ.data || []).map((plan: any) => (
-                        <SelectItem key={plan.id} value={plan.id}>{plan.name} ({formatCents(plan.price_per_user_cents)}/user)</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button onClick={() => selectedPlanId && overridePlanMut.mutate(selectedPlanId)} disabled={!selectedPlanId || overridePlanMut.isPending} className="w-full">
+                  <div className="space-y-1">
+                    <Label className="text-sm text-muted-foreground">Plan</Label>
+                    <Select value={selectedPlanId} onValueChange={setSelectedPlanId}>
+                      <SelectTrigger><SelectValue placeholder="Select a plan..." /></SelectTrigger>
+                      <SelectContent>
+                        {(plansQ.data || []).map((plan: any) => (
+                          <SelectItem key={plan.id} value={plan.id}>{plan.name} ({formatCents(plan.price_per_user_cents)}/user)</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-sm text-muted-foreground">Allowed Members (blank = plan default)</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      placeholder={`Current: ${ws.subscription?.user_count ?? '—'}`}
+                      value={memberLimit}
+                      onChange={(e) => setMemberLimit(e.target.value)}
+                    />
+                  </div>
+                  <Button
+                    onClick={() => selectedPlanId && overridePlanMut.mutate({
+                      planId: selectedPlanId,
+                      userCount: memberLimit ? parseInt(memberLimit, 10) : undefined,
+                    })}
+                    disabled={!selectedPlanId || overridePlanMut.isPending}
+                    className="w-full"
+                  >
                     Override Plan
                   </Button>
                 </div>

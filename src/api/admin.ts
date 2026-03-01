@@ -50,8 +50,10 @@ export const adminApi = {
     return response.data
   },
 
-  async updateWorkspaceSubscription(id: string, planId: string): Promise<void> {
-    await apiClient.patch(`/admin/workspaces/${id}/update_subscription`, { plan_id: planId })
+  async updateWorkspaceSubscription(id: string, planId: string, userCount?: number): Promise<void> {
+    const body: Record<string, unknown> = { plan_id: planId }
+    if (userCount !== undefined) body.user_count = userCount
+    await apiClient.patch(`/admin/workspaces/${id}/update_subscription`, body)
   },
 
   // ── Users ──

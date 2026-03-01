@@ -265,24 +265,29 @@ module Api
         # PATCH /api/v1/admin/workspaces/:id/update_subscription
         def update_subscription
           plan = SubscriptionPlan.find(params[:plan_id])
+          user_count = params[:user_count].present? ? params[:user_count].to_i : nil
+
           subscription = @workspace.workspace_subscription || @workspace.build_workspace_subscription(
             status: :active,
-            user_count: @workspace.workspace_memberships.where(status: :active).count,
+            user_count: user_count || @workspace.workspace_memberships.where(status: :active).count,
             price_per_user_cents: plan.price_per_user_cents
           )
 
-          subscription.update!(
+          update_attrs = {
             subscription_plan: plan,
             manual_override: true,
             price_per_user_cents: plan.price_per_user_cents
-          )
+          }
+          update_attrs[:user_count] = user_count if user_count
+
+          subscription.update!(update_attrs)
 
           AdminAuditLog.create!(
             admin: current_user,
             action: "update_subscription",
             resource_type: "Workspace",
             resource_id: @workspace.id,
-            metadata: { plan_name: plan.name, plan_id: plan.id }
+            metadata: { plan_name: plan.name, plan_id: plan.id, user_count: subscription.user_count }
           )
 
           render json: {
@@ -294,7 +299,8 @@ module Api
                 name: @workspace.name,
                 current_plan_name: plan.name,
                 subscription_status: subscription.status,
-                manual_override: true
+                manual_override: true,
+                user_count: subscription.user_count
               }
             }
           }
