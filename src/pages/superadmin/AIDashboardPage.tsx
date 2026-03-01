@@ -17,13 +17,22 @@ const COLORS = ['#6366f1', '#22c55e', '#f59e0b', '#ef4444', '#3b82f6', '#a855f7'
 export default function AIDashboardPage() {
   const navigate = useNavigate()
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ['admin', 'ai_dashboard'],
     queryFn: () => adminApi.getAIDashboard(),
   })
 
-  if (isLoading || !data) {
+  if (isLoading) {
     return <div className="flex items-center justify-center h-64"><p className="text-muted-foreground">Loading AI metrics...</p></div>
+  }
+
+  if (isError || !data) {
+    return (
+      <div className="flex items-center justify-center h-64 flex-col gap-2">
+        <p className="text-muted-foreground">Failed to load AI dashboard.</p>
+        <p className="text-xs text-muted-foreground">{(error as any)?.response?.data?.error?.message || String(error)}</p>
+      </div>
+    )
   }
 
   const { summary, by_model, by_feature, top_workspaces, daily_trend } = data

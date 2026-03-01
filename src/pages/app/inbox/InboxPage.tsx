@@ -147,7 +147,7 @@ function formatTime(dateString: string): string {
 export default function InboxPage() {
   const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
-  const { data: conversationsData, isLoading: conversationsLoading } = useConversations()
+  const { data: conversationsData, isLoading: conversationsLoading, isError: conversationsError } = useConversations()
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
   const { data: conversationData, isLoading: messagesLoading } = useConversation(selectedConversationId)
   const replyMutation = useReplyToConversation()
@@ -156,6 +156,7 @@ export default function InboxPage() {
 
   const conversations = conversationsData?.conversations || []
   const messages = conversationData?.messages || []
+  const selectedConversation = conversations.find(c => c.id === selectedConversationId) ?? null
 
   // Subscribe to real-time message events
   const handleRealtime = useCallback(
@@ -203,10 +204,10 @@ export default function InboxPage() {
     [handleSendReply]
   )
 
-  // LinkedIn not connected empty state
-  const hasLinkedIn = true // This would be derived from integrations check in real usage
+  // Show connect state if the LinkedIn messaging endpoint returned a 404/403 (not connected)
+  const linkedInNotConnected = conversationsError
 
-  if (!hasLinkedIn && !conversationsLoading && conversations.length === 0) {
+  if (linkedInNotConnected && !conversationsLoading) {
     return (
       <div className="flex flex-col h-full">
         <PageHeader title="Inbox" description="Manage your LinkedIn messages" />
@@ -274,24 +275,24 @@ export default function InboxPage() {
             <>
               {/* Thread Header */}
               <div className="p-4 border-b flex items-center gap-3">
-                {conversationData?.conversation && (
+                {selectedConversation && (
                   <>
                     <Avatar className="h-9 w-9">
                       <AvatarImage
-                        src={conversationData.conversation.participants[0]?.avatar_url || undefined}
-                        alt={conversationData.conversation.participants[0]?.name}
+                        src={selectedConversation.participants[0]?.avatar_url || undefined}
+                        alt={selectedConversation.participants[0]?.name}
                       />
                       <AvatarFallback className="text-xs">
-                        {getInitials(conversationData.conversation.participants[0]?.name || '')}
+                        {getInitials(selectedConversation.participants[0]?.name || '')}
                       </AvatarFallback>
                     </Avatar>
                     <div>
                       <p className="text-sm font-medium text-foreground">
-                        {conversationData.conversation.participants[0]?.name}
+                        {selectedConversation.participants[0]?.name}
                       </p>
-                      {conversationData.conversation.participants[0]?.linkedin_url && (
+                      {selectedConversation.participants[0]?.linkedin_url && (
                         <a
-                          href={conversationData.conversation.participants[0].linkedin_url}
+                          href={selectedConversation.participants[0].linkedin_url}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-xs text-primary hover:underline"

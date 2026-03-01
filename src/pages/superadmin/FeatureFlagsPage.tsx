@@ -164,7 +164,7 @@ export default function FeatureFlagsPage() {
                   <TableHead>Status</TableHead>
                   <TableHead>Rollout</TableHead>
                   <TableHead>Overrides</TableHead>
-                  <TableHead>Actions</TableHead>
+                  <TableHead>Enabled</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -182,10 +182,12 @@ export default function FeatureFlagsPage() {
                       <TableCell>{getStatusBadge(flag)}</TableCell>
                       <TableCell>{flag.percentage != null ? `${flag.percentage}%` : flag.enabled ? '100%' : '0%'}</TableCell>
                       <TableCell>{flag.workspace_overrides_count ?? 0}</TableCell>
-                      <TableCell>
-                        <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); if (confirm('Delete this flag?')) deleteMut.mutate(flag.id || flag.name) }}>
-                          <Trash2 className="h-4 w-4 text-red-500" />
-                        </Button>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <Switch
+                          checked={flag.enabled}
+                          onCheckedChange={(v) => updateMut.mutate({ id: flag.id || flag.name, data: { enabled: v } })}
+                          disabled={updateMut.isPending}
+                        />
                       </TableCell>
                     </TableRow>
                   ))

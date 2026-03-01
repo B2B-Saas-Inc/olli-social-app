@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { AITestResult } from '@/types/admin'
 
 const PROVIDERS = [
@@ -17,6 +19,21 @@ const PROVIDERS = [
   { value: 'anthropic', label: 'Anthropic Claude' },
   { value: 'openai', label: 'OpenAI GPT' },
 ]
+
+const PROMPT_LABELS: Record<string, string> = {
+  system_prompt: 'System Prompt',
+  generate_prompt: 'Content Generation',
+  improve_prompt: 'Content Improvement',
+  hashtag_prompt: 'Hashtag Generation',
+  avatar_prompt: 'AI Avatar / Coach',
+}
+
+// Build model options ensuring the current saved value is always present
+function buildModelOptions(fetchedModels: string[], currentModel: string): string[] {
+  if (!currentModel) return fetchedModels
+  if (fetchedModels.includes(currentModel)) return fetchedModels
+  return fetchedModels.length > 0 ? [currentModel, ...fetchedModels] : [currentModel]
+}
 
 export default function AIConfigPage() {
   const queryClient = useQueryClient()
@@ -26,10 +43,23 @@ export default function AIConfigPage() {
     queryFn: () => adminApi.getAIConfig(),
   })
 
+  const { data: promptsData, isLoading: promptsLoading } = useQuery({
+    queryKey: ['admin', 'ai_prompts'],
+    queryFn: () => adminApi.getAIPrompts(),
+  })
+
   const [primaryProvider, setPrimaryProvider] = useState('')
   const [primaryModel, setPrimaryModel] = useState('')
   const [fallbackProvider, setFallbackProvider] = useState('')
   const [fallbackModel, setFallbackModel] = useState('')
+  const [fallbackEnabled, setFallbackEnabled] = useState(false)
+  const [rateLimitRpm, setRateLimitRpm] = useState(60)
+  const [rateLimitTpm, setRateLimitTpm] = useState(100000)
+  const [isDirty, setIsDirty] = useState(false)
+  const [testResult, setTestResult] = useState<AITestResult | null>(null)
+
+  const [prompts, setPrompts] = useState<Record<string, string>>({})
+  const [promptsDirty, setPromptsDirty] = useState(false)
 
   const { data: primaryModels = [], isFetching: primaryModelsFetching } = useQuery({
     queryKey: ['admin', 'ai_models', primaryProvider],
@@ -44,11 +74,6 @@ export default function AIConfigPage() {
     enabled: !!fallbackProvider,
     staleTime: 5 * 60 * 1000,
   })
-  const [fallbackEnabled, setFallbackEnabled] = useState(false)
-  const [rateLimitRpm, setRateLimitRpm] = useState(60)
-  const [rateLimitTpm, setRateLimitTpm] = useState(100000)
-  const [isDirty, setIsDirty] = useState(false)
-  const [testResult, setTestResult] = useState<AITestResult | null>(null)
 
   useEffect(() => {
     if (config) {
@@ -62,6 +87,10 @@ export default function AIConfigPage() {
     }
   }, [config])
 
+  useEffect(() => {
+    if (promptsData) setPrompts(promptsData)
+  }, [promptsData])
+
   const updateMut = useMutation({
     mutationFn: (data: Record<string, unknown>) => adminApi.updateAIConfig(data as any),
     onSuccess: () => {
@@ -70,6 +99,16 @@ export default function AIConfigPage() {
       setIsDirty(false)
     },
     onError: () => toast.error('Failed to save configuration'),
+  })
+
+  const updatePromptsMut = useMutation({
+    mutationFn: (data: Record<string, string>) => adminApi.updateAIPrompts(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'ai_prompts'] })
+      toast.success('Prompts saved')
+      setPromptsDirty(false)
+    },
+    onError: () => toast.error('Failed to save prompts'),
   })
 
   const testMut = useMutation({
@@ -85,19 +124,10 @@ export default function AIConfigPage() {
     onError: () => toast.error('Test request failed'),
   })
 
-  const handleSave = () => {
-    updateMut.mutate({
-      primary_provider: primaryProvider,
-      primary_model: primaryModel,
-      fallback_provider: fallbackProvider,
-      fallback_model: fallbackModel,
-      fallback_enabled: fallbackEnabled,
-      rate_limit_rpm: rateLimitRpm,
-      rate_limit_tpm: rateLimitTpm,
-    })
-  }
-
   const markDirty = () => setIsDirty(true)
+
+  const primaryModelOptions = buildModelOptions(primaryModels, primaryModel)
+  const fallbackModelOptions = buildModelOptions(fallbackModels, fallbackModel)
 
   if (isLoading || !config) {
     return <div className="flex items-center justify-center h-64"><p className="text-muted-foreground">Loading AI config...</p></div>
@@ -113,118 +143,172 @@ export default function AIConfigPage() {
           <span className={`inline-block h-3 w-3 rounded-full ${statusColor}`} />
           <span className="text-sm text-muted-foreground capitalize">{config.status}</span>
         </div>
-        {isDirty && <Badge variant="outline">Unsaved changes</Badge>}
+        {(isDirty || promptsDirty) && <Badge variant="outline">Unsaved changes</Badge>}
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 mb-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between">
-              Primary Provider
-              {config.primary_configured ? (
-                <Badge variant="default" className="flex items-center gap-1"><CheckCircle className="h-3 w-3" /> Connected</Badge>
-              ) : (
-                <Badge variant="destructive" className="flex items-center gap-1"><XCircle className="h-3 w-3" /> Not Configured</Badge>
-              )}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <Label>Provider</Label>
-              <Select value={primaryProvider} onValueChange={(v) => { setPrimaryProvider(v); setPrimaryModel(''); markDirty() }}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {PROVIDERS.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>Model</Label>
-              <Select value={primaryModel} onValueChange={(v) => { setPrimaryModel(v); markDirty() }} disabled={primaryModelsFetching}>
-                <SelectTrigger>
-                  {primaryModelsFetching ? <span className="text-muted-foreground text-sm">Loading models...</span> : <SelectValue placeholder="Select a model" />}
-                </SelectTrigger>
-                <SelectContent>
-                  {primaryModels.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <Button variant="outline" onClick={() => testMut.mutate()} disabled={testMut.isPending} className="w-full">
-              {testMut.isPending ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Testing...</> : 'Test Connection'}
-            </Button>
-            {testResult && (
-              <div className={`p-3 rounded-lg text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
-                <p className="font-medium">{testResult.success ? 'Success' : 'Failed'} - {testResult.latency_ms}ms</p>
-                {testResult.response_preview && <p className="mt-1 text-xs">{testResult.response_preview}</p>}
-                {testResult.error && <p className="mt-1 text-xs">{testResult.error}</p>}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      <Tabs defaultValue="providers">
+        <TabsList className="mb-6">
+          <TabsTrigger value="providers">Providers & Models</TabsTrigger>
+          <TabsTrigger value="prompts">Prompts</TabsTrigger>
+          <TabsTrigger value="limits">Rate Limits</TabsTrigger>
+        </TabsList>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between">
-              Fallback Provider
-              <div className="flex items-center gap-2">
-                <Label htmlFor="fallback-toggle" className="text-sm font-normal">Enabled</Label>
-                <Switch id="fallback-toggle" checked={fallbackEnabled} onCheckedChange={(v) => { setFallbackEnabled(v); markDirty() }} />
-              </div>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className={`space-y-4 ${!fallbackEnabled ? 'opacity-50 pointer-events-none' : ''}`}>
-            <div>
-              <Label>Provider</Label>
-              <Select value={fallbackProvider} onValueChange={(v) => { setFallbackProvider(v); setFallbackModel(''); markDirty() }}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {PROVIDERS.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>Model</Label>
-              <Select value={fallbackModel} onValueChange={(v) => { setFallbackModel(v); markDirty() }} disabled={fallbackModelsFetching}>
-                <SelectTrigger>
-                  {fallbackModelsFetching ? <span className="text-muted-foreground text-sm">Loading models...</span> : <SelectValue placeholder="Select a model" />}
-                </SelectTrigger>
-                <SelectContent>
-                  {fallbackModels.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <p className="text-xs text-muted-foreground">Fallback activates automatically when the primary provider fails.</p>
-            {config.fallback_configured ? (
-              <Badge variant="default" className="flex items-center gap-1 w-fit"><CheckCircle className="h-3 w-3" /> API Key Set</Badge>
-            ) : (
-              <Badge variant="destructive" className="flex items-center gap-1 w-fit"><XCircle className="h-3 w-3" /> Not Configured</Badge>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+        <TabsContent value="providers">
+          <div className="grid gap-6 md:grid-cols-2 mb-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between">
+                  Primary Provider
+                  {config.primary_configured ? (
+                    <Badge variant="default" className="flex items-center gap-1"><CheckCircle className="h-3 w-3" /> Connected</Badge>
+                  ) : (
+                    <Badge variant="destructive" className="flex items-center gap-1"><XCircle className="h-3 w-3" /> Not Configured</Badge>
+                  )}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <Label>Provider</Label>
+                  <Select value={primaryProvider} onValueChange={(v) => { setPrimaryProvider(v); setPrimaryModel(''); markDirty() }}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {PROVIDERS.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Model</Label>
+                  <Select value={primaryModel} onValueChange={(v) => { setPrimaryModel(v); markDirty() }} disabled={primaryModelsFetching}>
+                    <SelectTrigger>
+                      {primaryModelsFetching
+                        ? <span className="text-muted-foreground text-sm">Loading models...</span>
+                        : <SelectValue placeholder="Select a model" />}
+                    </SelectTrigger>
+                    <SelectContent>
+                      {primaryModelOptions.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button variant="outline" onClick={() => testMut.mutate()} disabled={testMut.isPending} className="w-full">
+                  {testMut.isPending ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Testing...</> : 'Test Connection'}
+                </Button>
+                {testResult && (
+                  <div className={`p-3 rounded-lg text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+                    <p className="font-medium">{testResult.success ? 'Success' : 'Failed'} — {testResult.latency_ms}ms</p>
+                    {testResult.response_preview && <p className="mt-1 text-xs">{testResult.response_preview}</p>}
+                    {testResult.error && <p className="mt-1 text-xs">{testResult.error}</p>}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
-      <Card className="mb-6">
-        <CardHeader><CardTitle>Rate Limits</CardTitle></CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <Label>Requests Per Minute (RPM)</Label>
-              <Input type="number" value={rateLimitRpm} onChange={(e) => { setRateLimitRpm(parseInt(e.target.value) || 0); markDirty() }} />
-            </div>
-            <div>
-              <Label>Tokens Per Minute (TPM)</Label>
-              <Input type="number" value={rateLimitTpm} onChange={(e) => { setRateLimitTpm(parseInt(e.target.value) || 0); markDirty() }} />
-            </div>
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between">
+                  Fallback Provider
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="fallback-toggle" className="text-sm font-normal">Enabled</Label>
+                    <Switch id="fallback-toggle" checked={fallbackEnabled} onCheckedChange={(v) => { setFallbackEnabled(v); markDirty() }} />
+                  </div>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className={`space-y-4 ${!fallbackEnabled ? 'opacity-50 pointer-events-none' : ''}`}>
+                <div>
+                  <Label>Provider</Label>
+                  <Select value={fallbackProvider} onValueChange={(v) => { setFallbackProvider(v); setFallbackModel(''); markDirty() }}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {PROVIDERS.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Model</Label>
+                  <Select value={fallbackModel} onValueChange={(v) => { setFallbackModel(v); markDirty() }} disabled={fallbackModelsFetching}>
+                    <SelectTrigger>
+                      {fallbackModelsFetching
+                        ? <span className="text-muted-foreground text-sm">Loading models...</span>
+                        : <SelectValue placeholder="Select a model" />}
+                    </SelectTrigger>
+                    <SelectContent>
+                      {fallbackModelOptions.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <p className="text-xs text-muted-foreground">Activates automatically when the primary provider fails.</p>
+                {config.fallback_configured ? (
+                  <Badge variant="default" className="flex items-center gap-1 w-fit"><CheckCircle className="h-3 w-3" /> API Key Set</Badge>
+                ) : (
+                  <Badge variant="destructive" className="flex items-center gap-1 w-fit"><XCircle className="h-3 w-3" /> Not Configured</Badge>
+                )}
+              </CardContent>
+            </Card>
           </div>
-        </CardContent>
-      </Card>
 
-      <div className="flex justify-end">
-        <Button onClick={handleSave} disabled={!isDirty || updateMut.isPending} size="lg">
-          {updateMut.isPending ? 'Saving...' : 'Save Changes'}
-        </Button>
-      </div>
+          <div className="flex justify-end">
+            <Button onClick={() => updateMut.mutate({ primary_provider: primaryProvider, primary_model: primaryModel, fallback_provider: fallbackProvider, fallback_model: fallbackModel, fallback_enabled: fallbackEnabled, rate_limit_rpm: rateLimitRpm, rate_limit_tpm: rateLimitTpm })} disabled={!isDirty || updateMut.isPending} size="lg">
+              {updateMut.isPending ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="prompts">
+          {promptsLoading ? (
+            <div className="flex items-center justify-center h-40"><p className="text-muted-foreground">Loading prompts...</p></div>
+          ) : (
+            <div className="space-y-6">
+              <p className="text-sm text-muted-foreground">
+                Customize the system prompts used for each AI feature. These prompts guide model behavior and tone.
+              </p>
+              {Object.entries(PROMPT_LABELS).map(([key, label]) => (
+                <Card key={key}>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">{label}</CardTitle>
+                    <p className="text-xs text-muted-foreground font-mono">{key}</p>
+                  </CardHeader>
+                  <CardContent>
+                    <Textarea
+                      value={prompts[key] || ''}
+                      onChange={(e) => { setPrompts(p => ({ ...p, [key]: e.target.value })); setPromptsDirty(true) }}
+                      rows={4}
+                      className="font-mono text-sm resize-y"
+                      placeholder={`Enter the ${label.toLowerCase()} prompt...`}
+                    />
+                  </CardContent>
+                </Card>
+              ))}
+              <div className="flex justify-end">
+                <Button onClick={() => updatePromptsMut.mutate(prompts)} disabled={!promptsDirty || updatePromptsMut.isPending} size="lg">
+                  {updatePromptsMut.isPending ? 'Saving...' : 'Save Prompts'}
+                </Button>
+              </div>
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="limits">
+          <Card className="mb-6">
+            <CardHeader><CardTitle>Rate Limits</CardTitle></CardHeader>
+            <CardContent>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <Label>Requests Per Minute (RPM)</Label>
+                  <Input type="number" value={rateLimitRpm} onChange={(e) => { setRateLimitRpm(parseInt(e.target.value) || 0); markDirty() }} />
+                </div>
+                <div>
+                  <Label>Tokens Per Minute (TPM)</Label>
+                  <Input type="number" value={rateLimitTpm} onChange={(e) => { setRateLimitTpm(parseInt(e.target.value) || 0); markDirty() }} />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <div className="flex justify-end">
+            <Button onClick={() => updateMut.mutate({ rate_limit_rpm: rateLimitRpm, rate_limit_tpm: rateLimitTpm })} disabled={!isDirty || updateMut.isPending} size="lg">
+              {updateMut.isPending ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }
-

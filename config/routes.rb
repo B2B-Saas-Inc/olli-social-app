@@ -228,8 +228,10 @@ Rails.application.routes.draw do
         end
 
         resource  :ai_config,   controller: "ai_config",   only: [:show, :update] do
-          post :test,   on: :collection
-          get  :models, on: :collection
+          post  :test,           on: :collection
+          get   :models,         on: :collection
+          get   :prompts,        on: :collection
+          patch :update_prompts, on: :collection
         end
 
         resource  :ai_dashboard, controller: "ai_dashboard", only: [:show] do

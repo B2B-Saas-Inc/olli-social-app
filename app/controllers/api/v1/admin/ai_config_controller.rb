@@ -62,6 +62,50 @@ module Api
           }
         end
 
+        PROMPT_KEYS = %w[
+          system_prompt
+          generate_prompt
+          improve_prompt
+          hashtag_prompt
+          avatar_prompt
+        ].freeze
+
+        DEFAULT_PROMPTS = {
+          "system_prompt"    => "You are a helpful AI assistant for a B2B social media platform. Be concise, professional, and focused on helping users create effective LinkedIn content.",
+          "generate_prompt"  => "Generate professional LinkedIn content based on the provided context. Focus on authenticity, value delivery, and engagement. Keep the tone conversational yet authoritative.",
+          "improve_prompt"   => "Improve the provided content to make it more engaging, clear, and impactful for a LinkedIn audience. Preserve the original intent while enhancing readability.",
+          "hashtag_prompt"   => "Generate relevant, high-value hashtags for LinkedIn based on the provided content. Return a mix of broad and niche hashtags. Avoid generic or overused tags.",
+          "avatar_prompt"    => "You are a personalized AI content coach. Help the user craft their unique voice and develop content strategies tailored to their industry and audience."
+        }.freeze
+
+        # GET /api/v1/admin/ai_config/prompts
+        def prompts
+          data = PROMPT_KEYS.each_with_object({}) do |key, h|
+            h[key] = Rails.cache.read("ai_prompt:#{key}") || DEFAULT_PROMPTS[key]
+          end
+          render json: { data: data }
+        end
+
+        # PATCH /api/v1/admin/ai_config/update_prompts
+        def update_prompts
+          updated = {}
+          PROMPT_KEYS.each do |key|
+            next unless params.key?(key)
+            Rails.cache.write("ai_prompt:#{key}", params[key])
+            updated[key] = params[key]
+          end
+
+          AdminAuditLog.create!(
+            admin: current_user,
+            action: "update_ai_prompts",
+            resource_type: "AiConfig",
+            resource_id: "global",
+            metadata: updated
+          )
+
+          render json: { message: "Prompts updated.", data: updated }
+        end
+
         # GET /api/v1/admin/ai_config/models?provider=gemini
         def models
           provider = params[:provider].to_s

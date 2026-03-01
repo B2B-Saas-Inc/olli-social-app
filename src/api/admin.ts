@@ -193,6 +193,15 @@ export const adminApi = {
     return response.data.data || []
   },
 
+  async getAIPrompts(): Promise<Record<string, string>> {
+    const response = await apiClient.get('/admin/ai_config/prompts')
+    return response.data.data || {}
+  },
+
+  async updateAIPrompts(data: Record<string, string>): Promise<void> {
+    await apiClient.patch('/admin/ai_config/update_prompts', data)
+  },
+
   // ── Feature Flags ──
 
   async listFeatureFlags(): Promise<any[]> {
