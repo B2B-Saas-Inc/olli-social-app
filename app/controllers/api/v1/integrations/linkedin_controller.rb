@@ -76,7 +76,7 @@ before_action :require_integration, only: %i[disconnect sync organizations selec
 
     # POST /api/v1/workspaces/:workspace_id/integrations/linkedin/sync  
     def sync  
-      LinkedinSyncJob.perform_later(current_integration.id)
+      LinkedinSyncJob.perform_later(current_workspace.id)
 
       render json: {  
         data: { syncing: true },  

@@ -20,6 +20,9 @@ class PublishLinkedinPostJob < ApplicationJob
       status: :published,
       linkedin_post_id: response["id"]
     )
+
+    # Queue a metrics sync after a short delay so LinkedIn has time to compute stats
+    LinkedinSyncJob.set(wait: 5.minutes).perform_later(event.workspace_id)
   rescue StandardError => e
     Rails.logger.error("[PublishLinkedinPostJob] Failed for CalendarEvent #{calendar_event_id}: #{e.message}")
 

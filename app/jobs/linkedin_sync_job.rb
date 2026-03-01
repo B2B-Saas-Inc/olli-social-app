@@ -11,9 +11,8 @@ class LinkedinSyncJob < ApplicationJob
     integration = workspace.integrations.find_by(platform: "linkedin", status: :active)
     return unless integration
 
-    linkedin_service = LinkedinService.new(integration)
+    post_service = Linkedin::PostService.new(integration)
 
-    # Find all published LinkedIn posts that have a linkedin_post_id
     posts_to_sync = workspace.calendar_events
       .where(platform: "linkedin", status: :published)
       .where.not(linkedin_post_id: [nil, ""])
@@ -21,10 +20,9 @@ class LinkedinSyncJob < ApplicationJob
     Rails.logger.info("[LinkedinSyncJob] Syncing metrics for #{posts_to_sync.count} posts in workspace #{workspace_id}")
 
     posts_to_sync.find_each do |event|
-      sync_post_metrics(event, linkedin_service)
+      sync_post_metrics(event, post_service)
     end
 
-    # Update the integration's last_sync_at timestamp
     integration.update(last_sync_at: Time.current)
   rescue StandardError => e
     Rails.logger.error("[LinkedinSyncJob] Failed to sync workspace #{workspace_id}: #{e.message}")
@@ -33,8 +31,8 @@ class LinkedinSyncJob < ApplicationJob
 
   private
 
-  def sync_post_metrics(event, linkedin_service)
-    response = linkedin_service.fetch_post_metrics(event.linkedin_post_id)
+  def sync_post_metrics(event, post_service)
+    response = post_service.fetch_post_metrics(event.linkedin_post_id)
 
     return unless response[:success]
 

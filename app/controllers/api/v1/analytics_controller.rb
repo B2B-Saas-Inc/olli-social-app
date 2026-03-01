@@ -8,6 +8,9 @@ module Api
         period = params[:period] || "current_month"
         start_date, end_date = resolve_period(period)
 
+        # Trigger a background metrics sync if LinkedIn is connected and stale (>1 hour)
+        trigger_linkedin_sync_if_stale
+
         analytics = {
           workspace: workspace_stats,
           campaigns: campaign_stats(start_date, end_date),
@@ -167,6 +170,14 @@ module Api
                 (engagement.to_f / impressions * 100).round(2) : 0.0
             }
           end
+      end
+
+      def trigger_linkedin_sync_if_stale
+        integration = current_workspace.integrations.find_by(platform: "linkedin", status: :active)
+        return unless integration
+        return if integration.last_sync_at.present? && integration.last_sync_at > 1.hour.ago
+
+        LinkedinSyncJob.perform_later(current_workspace.id)
       end
 
       def resolve_period(period)

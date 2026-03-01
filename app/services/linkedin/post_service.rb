@@ -78,6 +78,60 @@ def fetch_analytics(organization_id: nil, start_date: nil, end_date: nil)
   normalize_analytics(data)  
 end
 
+# Fetch metrics for a single post by its URN/ID
+# LinkedIn's socialActions endpoint provides likes, comments, and shares.
+# For impressions we fall back to the shareStatistics endpoint if the post
+# belongs to an organization (personal posts don't expose impressions).
+def fetch_post_metrics(post_urn)
+  encoded_urn = ERB::Util.url_encode(post_urn)
+
+  data = @client.get("#{SOCIAL_ACTIONS_ENDPOINT}/#{encoded_urn}")
+
+  likes = data.dig("likesSummary", "totalLikes").to_i
+  comments = data.dig("commentsSummary", "totalFirstLevelComments").to_i
+
+  # socialActions doesn't expose shares directly — use the aggregatedTotalShareStatistics
+  shares = data.dig("sharesSummary", "totalShares").to_i
+
+  # Impressions require the shareStatistics endpoint (org posts only)
+  impressions = 0
+  clicks = 0
+  if post_urn.include?("organization")
+    org_id = @integration.platform_settings&.dig("selected_organization_id")
+    if org_id
+      stats = fetch_single_post_statistics(post_urn, org_id)
+      impressions = stats[:impressions]
+      clicks = stats[:clicks]
+    end
+  end
+
+  { success: true, data: { impressions: impressions, likes: likes, comments: comments, shares: shares, clicks: clicks } }
+rescue Faraday::ResourceNotFound
+  { success: false, error: "Post not found" }
+rescue StandardError => e
+  { success: false, error: e.message }
+end
+
+# Fetch share statistics for a single post within an organization
+def fetch_single_post_statistics(share_urn, organization_id)
+  data = @client.get(SHARE_STATISTICS_ENDPOINT, params: {
+    q: "organizationalEntity",
+    organizationalEntity: "urn:li:organization:#{organization_id}",
+    shares: "List(#{share_urn})"
+  })
+
+  element = (data["elements"] || []).first
+  stats = element&.dig("totalShareStatistics") || {}
+
+  {
+    impressions: stats["impressionCount"].to_i,
+    clicks: stats["clickCount"].to_i
+  }
+rescue StandardError => e
+  Rails.logger.warn("[Linkedin::PostService] Could not fetch share statistics: #{e.message}")
+  { impressions: 0, clicks: 0 }
+end
+
 private
 
 def build_ugc_post_body(text:, author_urn:, visibility:, media_ids:)  
