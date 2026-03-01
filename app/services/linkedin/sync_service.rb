@@ -19,31 +19,41 @@ end
 
 private
 
-def sync_user_posts  
-  post_service = PostService.new(@integration)  
+def sync_user_posts
+  post_service = PostService.new(@integration)
   posts = post_service.fetch_user_posts(count: 50)
 
-  posts.each do |post|  
-    sync_post_to_calendar(post, author_type: "user")  
-  end  
-rescue StandardError => e  
-  Rails.logger.error("[LinkedinSync] Error syncing user posts: #{e.message}")  
+  Rails.logger.info("[LinkedinSync] Fetched #{posts.size} user posts")
+
+  posts.each do |post|
+    sync_post_to_calendar(post, author_type: "user")
+  end
+rescue StandardError => e
+  Rails.logger.error("[LinkedinSync] Error syncing user posts: #{e.class}: #{e.message}")
+  Rails.logger.error(e.backtrace&.first(5)&.join("\n"))
 end
 
-def sync_organization_posts  
-  org_service = OrganizationService.new(@integration)  
+def sync_organization_posts
+  org_service = OrganizationService.new(@integration)
   organizations = org_service.fetch_organizations
+
+  Rails.logger.info("[LinkedinSync] Found #{organizations.size} organizations")
 
   post_service = PostService.new(@integration)
 
-  organizations.each do |org|  
-    posts = post_service.fetch_organization_posts(organization_id: org[:id], count: 50)  
-    posts.each do |post|  
-      sync_post_to_calendar(post, author_type: "organization", organization: org)  
-    end  
-  rescue StandardError => e  
-    Rails.logger.error("[LinkedinSync] Error syncing org #{org[:id]} posts: #{e.message}")  
-  end  
+  organizations.each do |org|
+    posts = post_service.fetch_organization_posts(organization_id: org[:id], count: 50)
+    Rails.logger.info("[LinkedinSync] Fetched #{posts.size} posts for org #{org[:id]} (#{org[:name]})")
+    posts.each do |post|
+      sync_post_to_calendar(post, author_type: "organization", organization: org)
+    end
+  rescue StandardError => e
+    Rails.logger.error("[LinkedinSync] Error syncing org #{org[:id]} posts: #{e.class}: #{e.message}")
+    Rails.logger.error(e.backtrace&.first(5)&.join("\n"))
+  end
+rescue StandardError => e
+  Rails.logger.error("[LinkedinSync] Error fetching organizations: #{e.class}: #{e.message}")
+  Rails.logger.error(e.backtrace&.first(5)&.join("\n"))
 end
 
 def sync_post_to_calendar(post, author_type:, organization: nil)  

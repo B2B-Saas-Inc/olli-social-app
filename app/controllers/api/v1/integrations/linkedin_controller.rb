@@ -74,14 +74,14 @@ before_action :require_integration, only: %i[disconnect sync organizations selec
       }, status: :ok  
     end
 
-    # POST /api/v1/workspaces/:workspace_id/integrations/linkedin/sync  
-    def sync  
-      LinkedinSyncJob.perform_later(current_workspace.id)
+    # POST /api/v1/workspaces/:workspace_id/integrations/linkedin/sync
+    def sync
+      LinkedinSyncJob.perform_now(current_workspace.id)
 
-      render json: {  
-        data: { syncing: true },  
-        meta: { message: "LinkedIn sync has been queued" }  
-      }, status: :accepted  
+      render json: {
+        data: { synced: true },
+        meta: { message: "LinkedIn sync completed" }
+      }, status: :ok
     end
 
     # GET /api/v1/workspaces/:workspace_id/integrations/linkedin/organizations  

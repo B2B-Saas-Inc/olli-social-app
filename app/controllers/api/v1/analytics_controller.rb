@@ -96,50 +96,56 @@ module Api
         }
       end
 
-      def linkedin_stats(start_date, end_date)
-        linkedin_posts = current_workspace.calendar_events
-          .where(platform: "linkedin", status: :published, created_at: start_date..end_date)
+      def linkedin_stats(_start_date, _end_date)
+        integration = current_workspace.integrations.find_by(platform: "linkedin", status: :active)
+        return empty_linkedin_stats unless integration
 
-        total_impressions = 0
-        total_likes = 0
-        total_comments = 0
-        total_shares = 0
+        org_id = integration.platform_settings&.dig("selected_organization_id")
+        return empty_linkedin_stats unless org_id
 
-        linkedin_posts.each do |post|
-          metrics = post.linkedin_metrics || {}
-          total_impressions += metrics["impressions"].to_i
-          total_likes += metrics["likes"].to_i
-          total_comments += metrics["comments"].to_i
-          total_shares += metrics["shares"].to_i
-        end
+        post_service = Linkedin::PostService.new(integration)
+        analytics = post_service.fetch_analytics(organization_id: org_id)
 
-        total_engagement = total_likes + total_comments + total_shares
+        total_engagement = analytics[:total_likes].to_i + analytics[:total_comments].to_i + analytics[:total_shares].to_i
+        total_impressions = analytics[:total_impressions].to_i
         engagement_rate = total_impressions > 0 ?
           (total_engagement.to_f / total_impressions * 100).round(2) : 0.0
+
+        linkedin_posts = current_workspace.calendar_events
+          .where(platform: "linkedin", status: :published)
 
         {
           total_posts: linkedin_posts.count,
           total_impressions: total_impressions,
-          total_likes: total_likes,
-          total_comments: total_comments,
-          total_shares: total_shares,
+          total_likes: analytics[:total_likes].to_i,
+          total_comments: analytics[:total_comments].to_i,
+          total_shares: analytics[:total_shares].to_i,
+          total_clicks: analytics[:total_clicks].to_i,
           total_engagement: total_engagement,
           engagement_rate: engagement_rate
         }
+      rescue StandardError => e
+        Rails.logger.error("[Analytics] LinkedIn stats failed: #{e.message}")
+        empty_linkedin_stats
+      end
+
+      def empty_linkedin_stats
+        { total_posts: 0, total_impressions: 0, total_likes: 0, total_comments: 0,
+          total_shares: 0, total_clicks: 0, total_engagement: 0, engagement_rate: 0.0 }
       end
 
       def content_by_day(start_date, end_date)
         current_workspace.calendar_events
-          .where(created_at: start_date..end_date)
-          .group("DATE(created_at)")
-          .order("DATE(created_at)")
+          .where(scheduled_for: start_date..end_date)
+          .group("DATE(scheduled_for)")
+          .order("DATE(scheduled_for)")
           .count
           .map { |date, count| { date: date.to_s, count: count } }
       end
 
       def top_published_posts(start_date, end_date)
         current_workspace.calendar_events
-          .where(platform: "linkedin", status: :published, created_at: start_date..end_date)
+          .where(platform: "linkedin", status: :published, scheduled_for: start_date..end_date)
           .includes(:user)
           .sort_by { |p| -(p.linkedin_metrics&.dig("impressions").to_i) }
           .first(5)
@@ -177,7 +183,8 @@ module Api
         return unless integration
         return if integration.last_sync_at.present? && integration.last_sync_at > 1.hour.ago
 
-        LinkedinSyncJob.perform_later(current_workspace.id)
+        # Run synchronously so the current request has fresh data
+        LinkedinSyncJob.perform_now(current_workspace.id)
       end
 
       def resolve_period(period)

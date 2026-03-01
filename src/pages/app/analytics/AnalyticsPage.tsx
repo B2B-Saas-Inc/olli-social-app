@@ -323,25 +323,25 @@ export default function AnalyticsPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <OverviewCard
               title="Active Campaigns"
-              value={data.active_campaigns}
+              value={data.campaigns.active}
               icon={Target}
               color="bg-blue-100 text-blue-600"
             />
             <OverviewCard
               title="Content Published"
-              value={data.published_count}
+              value={data.content.events_published}
               icon={FileText}
               color="bg-green-100 text-green-600"
             />
             <OverviewCard
               title="Assets"
-              value={data.total_assets}
+              value={data.assets.total}
               icon={Image}
               color="bg-amber-100 text-amber-600"
             />
             <OverviewCard
               title="AI Requests"
-              value={data.ai_requests}
+              value={data.ai_usage.total_requests}
               icon={Zap}
               color="bg-purple-100 text-purple-600"
             />
@@ -361,13 +361,13 @@ export default function AnalyticsPage() {
 
           {/* Section 5: AI Usage */}
           <AIUsageSection
-            tokensUsed={data.ai_tokens_used}
-            costCents={data.ai_cost_cents}
-            usageByFeature={data.ai_usage_by_feature}
+            tokensUsed={data.ai_usage.total_tokens}
+            costCents={data.ai_usage.total_cost_cents}
+            usageByFeature={{}}
           />
 
           {/* Section 6: Asset Breakdown */}
-          <AssetBreakdownSection assetsByType={data.assets_by_type} />
+          <AssetBreakdownSection assetsByType={data.assets.by_type} />
         </>
       )}
     </div>

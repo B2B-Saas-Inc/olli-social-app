@@ -1,30 +1,61 @@
 import { apiClient } from './client'
 
 export interface AnalyticsData {
-  active_campaigns: number
-  total_drafts: number
-  published_count: number
-  total_assets: number
-  ai_requests: number
-  ai_tokens_used: number
-  ai_cost_cents: number
-  ai_usage_by_feature: Record<string, number>
-  assets_by_type: Record<string, number>
+  workspace: {
+    id: string
+    name: string
+    active_members: number
+    total_members: number
+  }
+  campaigns: {
+    total: number
+    active: number
+    completed: number
+    created_in_period: number
+  }
+  content: {
+    drafts_created: number
+    events_scheduled: number
+    events_published: number
+    events_failed: number
+  }
+  assets: {
+    total: number
+    uploaded_in_period: number
+    by_type: Record<string, number>
+  }
+  amplification: {
+    posts: number
+    total_participants: number
+  }
+  ai_usage: {
+    total_requests: number
+    total_tokens: number
+    total_cost_cents: number
+  }
   linkedin: {
+    total_posts: number
     total_impressions: number
     total_likes: number
     total_comments: number
     total_shares: number
+    total_engagement: number
     engagement_rate: number
-  } | null
+  }
   content_by_day: Array<{ date: string; count: number }>
   top_posts: Array<{
     id: string
     title: string
+    content_preview: string
     platform: string
-    impressions: number
-    engagement_rate: number
     scheduled_for: string
+    published_by: { id: string; display_name: string }
+    impressions: number
+    likes: number
+    comments: number
+    shares: number
+    engagement: number
+    engagement_rate: number
   }>
 }
 
