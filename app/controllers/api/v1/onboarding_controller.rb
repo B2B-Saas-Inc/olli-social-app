@@ -1,11 +1,12 @@
 module Api
 module V1
 class OnboardingController < BaseController
-# GET /api/v1/workspaces/:workspace_id/onboarding
-def show
+  # GET /api/v1/workspaces/:workspace_id/onboarding
+  def show
     onboarding = find_or_initialize_onboarding
+    sync_auto_completable_steps(onboarding)
 
-    render json: {  
+    render json: {
       data: {  
         id: onboarding.id,  
         type: "onboarding_state",  
@@ -52,6 +53,41 @@ def show
         state.steps = OnboardingState::DEFAULT_STEPS.merge("workspace_created" => true)
       end
     end
+  end
+
+  def sync_auto_completable_steps(state)
+    changed = false
+
+    unless state.step_completed?("workspace_created")
+      state.steps["workspace_created"] = true
+      changed = true
+    end
+
+    unless state.step_completed?("first_member_invited")
+      if current_workspace.workspace_memberships.active_members.where.not(user_id: current_user.id).exists?
+        state.steps["first_member_invited"] = true
+        changed = true
+      end
+    end
+
+    unless state.step_completed?("first_campaign_created")
+      if current_workspace.campaigns.exists?
+        state.steps["first_campaign_created"] = true
+        changed = true
+      end
+    end
+
+    unless state.step_completed?("integration_connected")
+      if current_workspace.integrations.where(status: :active, user: current_user).exists?
+        state.steps["integration_connected"] = true
+        changed = true
+      end
+    end
+
+    return unless changed
+
+    state.completed_at = Time.current if state.steps.values.all?(true) && state.completed_at.nil?
+    state.save!
   end
 end
 end
