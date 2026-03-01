@@ -130,7 +130,7 @@ export default function HelpPage() {
         title="Help & Support"
         description="Find answers, tutorials, and contact our support team"
         action={
-          <Button onClick={() => navigate('../support')}>
+          <Button onClick={() => navigate('/support')}>
             Open Support Ticket
           </Button>
         }

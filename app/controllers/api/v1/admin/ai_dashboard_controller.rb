@@ -14,77 +14,89 @@ module Api
           total_cost = this_month.sum(:cost_cents)
           total_requests = this_month.count
 
-          by_model = this_month.group(:model_name).select(
-            "model_name",
-            "SUM(input_tokens) AS sum_input",
-            "SUM(output_tokens) AS sum_output",
-            "SUM(cost_cents) AS sum_cost",
-            "COUNT(*) AS request_count"
-          ).map do |row|
-            {
-              model: row.model_name,
-              tokens: row.sum_input.to_i + row.sum_output.to_i,
-              cost_cents: row.sum_cost.to_i,
-              requests: row.request_count
-            }
-          end
-
-          by_feature = this_month.group(:feature).select(
-            "feature",
-            "SUM(input_tokens) AS sum_input",
-            "SUM(output_tokens) AS sum_output",
-            "SUM(cost_cents) AS sum_cost",
-            "COUNT(*) AS request_count"
-          ).map do |row|
-            {
-              feature: row.feature,
-              tokens: row.sum_input.to_i + row.sum_output.to_i,
-              cost_cents: row.sum_cost.to_i,
-              requests: row.request_count
-            }
-          end
-
-          top_workspaces = this_month
-            .joins("INNER JOIN workspaces ON workspaces.id = ai_usage_logs.workspace_id")
-            .group("workspaces.id", "workspaces.name")
-            .select(
-              "workspaces.id AS ws_id",
-              "workspaces.name AS ws_name",
+          by_model_rows = ActiveRecord::Base.connection.select_all(
+            this_month.group(:model_name).select(
+              "model_name",
               "SUM(input_tokens) AS sum_input",
               "SUM(output_tokens) AS sum_output",
               "SUM(cost_cents) AS sum_cost",
               "COUNT(*) AS request_count"
-            )
-            .order("sum_cost DESC")
-            .limit(10)
-            .map do |row|
-              {
-                workspace_id: row.ws_id,
-                workspace_name: row.ws_name,
-                tokens: row.sum_input.to_i + row.sum_output.to_i,
-                cost_cents: row.sum_cost.to_i,
-                requests: row.request_count
-              }
-            end
+            ).to_sql
+          )
+          by_model = by_model_rows.map do |row|
+            {
+              model: row["model_name"],
+              tokens: row["sum_input"].to_i + row["sum_output"].to_i,
+              cost_cents: row["sum_cost"].to_i,
+              requests: row["request_count"].to_i
+            }
+          end
 
-          daily_trend = AiUsageLog
-            .where("created_at >= ?", 30.days.ago.beginning_of_day)
-            .group("DATE(created_at)")
-            .select(
-              "DATE(created_at) AS date",
-              "SUM(input_tokens + output_tokens) AS total_tokens",
-              "SUM(cost_cents) AS total_cost",
+          by_feature_rows = ActiveRecord::Base.connection.select_all(
+            this_month.group(:feature).select(
+              "feature",
+              "SUM(input_tokens) AS sum_input",
+              "SUM(output_tokens) AS sum_output",
+              "SUM(cost_cents) AS sum_cost",
               "COUNT(*) AS request_count"
-            )
-            .order("date ASC")
-            .map do |row|
-              {
-                date: row.date.to_s,
-                tokens: row.total_tokens.to_i,
-                cost_cents: row.total_cost.to_i,
-                requests: row.request_count
-              }
-            end
+            ).to_sql
+          )
+          by_feature = by_feature_rows.map do |row|
+            {
+              feature: row["feature"],
+              tokens: row["sum_input"].to_i + row["sum_output"].to_i,
+              cost_cents: row["sum_cost"].to_i,
+              requests: row["request_count"].to_i
+            }
+          end
+
+          top_ws_rows = ActiveRecord::Base.connection.select_all(
+            this_month
+              .joins("INNER JOIN workspaces ON workspaces.id = ai_usage_logs.workspace_id")
+              .group("workspaces.id", "workspaces.name")
+              .select(
+                "workspaces.id AS ws_id",
+                "workspaces.name AS ws_name",
+                "SUM(input_tokens) AS sum_input",
+                "SUM(output_tokens) AS sum_output",
+                "SUM(cost_cents) AS sum_cost",
+                "COUNT(*) AS request_count"
+              )
+              .order("sum_cost DESC")
+              .limit(10)
+              .to_sql
+          )
+          top_workspaces = top_ws_rows.map do |row|
+            {
+              workspace_id: row["ws_id"],
+              workspace_name: row["ws_name"],
+              tokens: row["sum_input"].to_i + row["sum_output"].to_i,
+              cost_cents: row["sum_cost"].to_i,
+              requests: row["request_count"].to_i
+            }
+          end
+
+          daily_rows = ActiveRecord::Base.connection.select_all(
+            AiUsageLog
+              .where("created_at >= ?", 30.days.ago.beginning_of_day)
+              .group("DATE(created_at)")
+              .select(
+                "DATE(created_at) AS date",
+                "SUM(input_tokens + output_tokens) AS total_tokens",
+                "SUM(cost_cents) AS total_cost",
+                "COUNT(*) AS request_count"
+              )
+              .order("date ASC")
+              .to_sql
+          )
+          daily_trend = daily_rows.map do |row|
+            {
+              date: row["date"].to_s,
+              tokens: row["total_tokens"].to_i,
+              cost_cents: row["total_cost"].to_i,
+              requests: row["request_count"].to_i
+            }
+          end
 
           render json: {
             data: {
@@ -108,39 +120,48 @@ module Api
           workspace = Workspace.find(params[:workspace_id])
           logs = workspace.ai_usage_logs.this_month
 
-          by_feature = logs.group(:feature).select(
-            "feature",
-            "SUM(input_tokens + output_tokens) AS total_tokens",
-            "SUM(cost_cents) AS total_cost",
-            "COUNT(*) AS request_count"
-          ).map do |row|
-            { feature: row.feature, tokens: row.total_tokens.to_i, cost_cents: row.total_cost.to_i, requests: row.request_count }
+          by_feature_rows = ActiveRecord::Base.connection.select_all(
+            logs.group(:feature).select(
+              "feature",
+              "SUM(input_tokens + output_tokens) AS total_tokens",
+              "SUM(cost_cents) AS total_cost",
+              "COUNT(*) AS request_count"
+            ).to_sql
+          )
+          by_feature = by_feature_rows.map do |row|
+            { feature: row["feature"], tokens: row["total_tokens"].to_i, cost_cents: row["total_cost"].to_i, requests: row["request_count"].to_i }
           end
 
-          by_model = logs.group(:model_name).select(
-            "model_name",
-            "SUM(input_tokens + output_tokens) AS total_tokens",
-            "SUM(cost_cents) AS total_cost",
-            "COUNT(*) AS request_count"
-          ).map do |row|
-            { model: row.model_name, tokens: row.total_tokens.to_i, cost_cents: row.total_cost.to_i, requests: row.request_count }
+          by_model_rows = ActiveRecord::Base.connection.select_all(
+            logs.group(:model_name).select(
+              "model_name",
+              "SUM(input_tokens + output_tokens) AS total_tokens",
+              "SUM(cost_cents) AS total_cost",
+              "COUNT(*) AS request_count"
+            ).to_sql
+          )
+          by_model = by_model_rows.map do |row|
+            { model: row["model_name"], tokens: row["total_tokens"].to_i, cost_cents: row["total_cost"].to_i, requests: row["request_count"].to_i }
           end
 
-          by_user = logs.joins(:user).group("users.id", "users.email", "users.display_name").select(
-            "users.id AS user_id",
-            "users.email AS user_email",
-            "users.display_name AS user_name",
-            "SUM(input_tokens + output_tokens) AS total_tokens",
-            "SUM(cost_cents) AS total_cost",
-            "COUNT(*) AS request_count"
-          ).order("total_cost DESC").limit(20).map do |row|
+          by_user_rows = ActiveRecord::Base.connection.select_all(
+            logs.joins(:user).group("users.id", "users.email", "users.display_name").select(
+              "users.id AS user_id",
+              "users.email AS user_email",
+              "users.display_name AS user_name",
+              "SUM(input_tokens + output_tokens) AS total_tokens",
+              "SUM(cost_cents) AS total_cost",
+              "COUNT(*) AS request_count"
+            ).order("total_cost DESC").limit(20).to_sql
+          )
+          by_user = by_user_rows.map do |row|
             {
-              user_id: row.user_id,
-              user_email: row.user_email,
-              user_name: row.user_name,
-              tokens: row.total_tokens.to_i,
-              cost_cents: row.total_cost.to_i,
-              requests: row.request_count
+              user_id: row["user_id"],
+              user_email: row["user_email"],
+              user_name: row["user_name"],
+              tokens: row["total_tokens"].to_i,
+              cost_cents: row["total_cost"].to_i,
+              requests: row["request_count"].to_i
             }
           end
 
