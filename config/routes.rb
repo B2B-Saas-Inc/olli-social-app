@@ -98,6 +98,7 @@ Rails.application.routes.draw do
         end
         resources :assets, only: [:index, :show, :create, :update, :destroy]
         resources :calendar_events, only: [:index, :show, :create, :update, :destroy]
+        resource  :plan_features, only: [:show], controller: "plan_features"
 
         # Notifications
         resources :notifications, only: [:index, :update, :destroy] do
