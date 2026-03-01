@@ -3,9 +3,9 @@
 FactoryBot.define do
   factory :campaign do
     association :workspace
+    association :creator, factory: :user
     sequence(:title) { |n| "Campaign #{n}" }
     status { :draft }
     purpose { :awareness }
-    created_by_id { create(:user).id }
   end
 end
