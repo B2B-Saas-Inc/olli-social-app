@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_01_181415) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_01_182552) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -806,6 +806,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_181415) do
     t.datetime "created_at", null: false
     t.datetime "current_period_end"
     t.datetime "current_period_start"
+    t.boolean "manual_override", default: false, null: false
     t.integer "price_per_user_cents", default: 0, null: false
     t.integer "status", default: 0, null: false
     t.string "stripe_customer_id"
