@@ -30,8 +30,9 @@ return (
 <div className="flex min-h-screen items-center justify-center bg-background px-4">
 <Card className="w-full max-w-md">
 <CardHeader className="text-center">
-<div className="mx-auto mb-4">
-<span className="text-3xl font-bold text-primary">olli.social</span>
+<div className="mx-auto mb-4 flex items-center justify-center gap-2">
+<img src="/logo.png" alt="Olli Social" className="h-10 w-auto" />
+<span className="text-3xl font-bold text-primary">Olli Social</span>
 </div>
 <CardTitle className="text-xl">Welcome back</CardTitle>
 <CardDescription>Sign in to your account</CardDescription>

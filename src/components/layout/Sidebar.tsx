@@ -66,8 +66,9 @@ export function Sidebar() {
   return (
     <aside className="flex h-screen w-64 flex-col bg-sidebar text-sidebar-foreground">
       {/* Logo */}
-      <div className="flex h-16 items-center px-6">
-        <span className="text-xl font-bold text-white">olli.social</span>
+      <div className="flex h-16 items-center gap-2 px-6">
+        <img src="/logo.png" alt="Olli Social" className="h-8 w-auto" />
+        <span className="text-xl font-bold text-white">Olli Social</span>
       </div>
 
       {/* Workspace Switcher */}
