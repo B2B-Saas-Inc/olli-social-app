@@ -3,10 +3,19 @@
 module Api
   module V1
     class PlanFeaturesController < BaseController
+      MODULE_FLAGS = %w[
+        amplify analytics incentives influencers
+        leaderboard prospecting referrals social_inbox
+      ].freeze
+
       # GET /api/v1/workspaces/:workspace_id/plan_features
       def show
         service = PlanFeatureService.new(current_workspace)
         raw_features = service.features
+
+        flags = MODULE_FLAGS.each_with_object({}) do |flag, hash|
+          hash[flag] = Flipper.enabled?(flag, current_workspace)
+        end
 
         render json: {
           data: {
@@ -24,7 +33,8 @@ module Api
               max_ai_tokens_per_month: raw_features[:max_ai_tokens_per_month],
               max_campaigns: raw_features[:max_campaigns]
             },
-            usage: service.usage_summary
+            usage: service.usage_summary,
+            flags: flags
           }
         }
       end
