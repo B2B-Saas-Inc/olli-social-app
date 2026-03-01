@@ -89,7 +89,7 @@ module Api
             action: "send_announcement",
             resource_type: "Notification",
             resource_id: "broadcast",
-            changes: {
+            metadata: {
               title: title,
               target: target,
               channels: channels,

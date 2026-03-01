@@ -23,7 +23,7 @@ module Api
                 action: log.action,
                 resource_type: log.resource_type,
                 resource_id: log.resource_id,
-                changes: log.changes,
+                changes: log.metadata,
                 admin_id: log.admin_id,
                 admin_email: log.admin&.email,
                 admin_name: log.admin&.display_name,

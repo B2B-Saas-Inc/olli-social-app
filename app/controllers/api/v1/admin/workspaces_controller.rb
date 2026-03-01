@@ -157,7 +157,7 @@ module Api
               action: "update_workspace",
               resource_type: "Workspace",
               resource_id: @workspace.id,
-              changes: @workspace.previous_changes.except("updated_at")
+              metadata: @workspace.previous_changes.except("updated_at")
             )
             render_resource(@workspace, WorkspaceSerializer)
           else
@@ -178,7 +178,7 @@ module Api
             action: "destroy_workspace",
             resource_type: "Workspace",
             resource_id: @workspace.id,
-            changes: { name: @workspace.name, slug: @workspace.slug }
+            metadata: { name: @workspace.name, slug: @workspace.slug }
           )
           @workspace.destroy!
           render json: { message: "Workspace deleted by admin." }, status: :ok
@@ -197,7 +197,7 @@ module Api
             action: "suspend_workspace",
             resource_type: "Workspace",
             resource_id: @workspace.id,
-            changes: { reason: params[:reason] }
+            metadata: { reason: params[:reason] }
           )
 
           render json: {
@@ -219,7 +219,7 @@ module Api
             action: "unsuspend_workspace",
             resource_type: "Workspace",
             resource_id: @workspace.id,
-            changes: { workspace_name: @workspace.name }
+            metadata: { workspace_name: @workspace.name }
           )
 
           render json: {
@@ -243,7 +243,7 @@ module Api
             action: "impersonate",
             resource_type: "Workspace",
             resource_id: @workspace.id,
-            changes: {
+            metadata: {
               workspace_name: @workspace.name,
               owner_email: owner.email,
               impersonated_user_id: owner.id
@@ -282,7 +282,7 @@ module Api
             action: "update_subscription",
             resource_type: "Workspace",
             resource_id: @workspace.id,
-            changes: { plan_name: plan.name, plan_id: plan.id }
+            metadata: { plan_name: plan.name, plan_id: plan.id }
           )
 
           render json: {

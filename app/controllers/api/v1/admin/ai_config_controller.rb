@@ -53,7 +53,7 @@ module Api
             action: "update_ai_config",
             resource_type: "AiConfig",
             resource_id: "global",
-            changes: changes
+            metadata: changes
           )
 
           render json: {

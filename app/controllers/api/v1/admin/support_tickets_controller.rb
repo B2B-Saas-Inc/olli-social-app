@@ -100,7 +100,7 @@ module Api
               action: "update_support_ticket",
               resource_type: "SupportTicket",
               resource_id: @ticket.id,
-              changes: @ticket.previous_changes.except("updated_at")
+              metadata: @ticket.previous_changes.except("updated_at")
             )
 
             render json: {
@@ -137,7 +137,7 @@ module Api
               action: "reply_support_ticket",
               resource_type: "SupportTicket",
               resource_id: @ticket.id,
-              changes: { message_id: message.id }
+              metadata: { message_id: message.id }
             )
 
             render json: {

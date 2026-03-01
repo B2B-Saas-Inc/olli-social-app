@@ -47,7 +47,7 @@ module Api
               id: log.id,
               action: log.action,
               admin_id: log.admin_id,
-              changes: log.changes,
+              changes: log.metadata,
               created_at: log.created_at
             }
           end
@@ -94,7 +94,7 @@ module Api
             action: "create_feature_flag",
             resource_type: "FeatureFlag",
             resource_id: flag_name,
-            changes: { name: flag_name, enabled: enabled, percentage: percentage, description: description }
+            metadata: { name: flag_name, enabled: enabled, percentage: percentage, description: description }
           )
 
           render json: {
@@ -152,7 +152,7 @@ module Api
             action: "update_feature_flag",
             resource_type: "FeatureFlag",
             resource_id: @flag_name,
-            changes: changes
+            metadata: changes
           )
 
           render json: {
@@ -181,7 +181,7 @@ module Api
             action: "destroy_feature_flag",
             resource_type: "FeatureFlag",
             resource_id: @flag_name,
-            changes: { name: @flag_name }
+            metadata: { name: @flag_name }
           )
 
           render json: { message: "Feature flag removed." }, status: :ok
@@ -196,7 +196,7 @@ module Api
               id: log.id,
               action: log.action,
               admin_id: log.admin_id,
-              changes: log.changes,
+              changes: log.metadata,
               created_at: log.created_at
             }
           end

@@ -54,7 +54,7 @@ module Api
               action: log.action,
               resource_type: log.resource_type,
               resource_id: log.resource_id,
-              changes: log.changes,
+              changes: log.metadata,
               admin_id: log.admin_id,
               created_at: log.created_at
             }
@@ -109,7 +109,7 @@ module Api
               action: "update_user",
               resource_type: "User",
               resource_id: @user.id,
-              changes: @user.previous_changes.except("updated_at")
+              metadata: @user.previous_changes.except("updated_at")
             )
             render_resource(@user, UserSerializer)
           else
@@ -134,7 +134,7 @@ module Api
             action: "destroy_user",
             resource_type: "User",
             resource_id: @user.id,
-            changes: { email: @user.email, display_name: @user.display_name }
+            metadata: { email: @user.email, display_name: @user.display_name }
           )
 
           @user.destroy!
@@ -154,7 +154,7 @@ module Api
             action: "disable_user",
             resource_type: "User",
             resource_id: @user.id,
-            changes: { email: @user.email }
+            metadata: { email: @user.email }
           )
 
           render json: {
@@ -172,7 +172,7 @@ module Api
             action: "enable_user",
             resource_type: "User",
             resource_id: @user.id,
-            changes: { email: @user.email }
+            metadata: { email: @user.email }
           )
 
           render json: {
@@ -190,7 +190,7 @@ module Api
             action: "reset_password",
             resource_type: "User",
             resource_id: @user.id,
-            changes: { email: @user.email }
+            metadata: { email: @user.email }
           )
 
           render json: { message: "Password reset email sent to #{@user.email}." }
@@ -210,7 +210,7 @@ module Api
             action: "toggle_superadmin",
             resource_type: "User",
             resource_id: @user.id,
-            changes: { superadmin: new_status, email: @user.email }
+            metadata: { superadmin: new_status, email: @user.email }
           )
 
           render json: {

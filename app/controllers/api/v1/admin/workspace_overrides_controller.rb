@@ -23,7 +23,7 @@ module Api
             action: "create_workspace_override",
             resource_type: "FeatureFlag",
             resource_id: flag_name,
-            changes: { workspace_id: workspace.id, workspace_name: workspace.name, enabled: enabled }
+            metadata: { workspace_id: workspace.id, workspace_name: workspace.name, enabled: enabled }
           )
 
           render json: {
@@ -54,7 +54,7 @@ module Api
             action: "destroy_workspace_override",
             resource_type: "FeatureFlag",
             resource_id: flag_name,
-            changes: { workspace_id: params[:id], workspace_name: workspace_name }
+            metadata: { workspace_id: params[:id], workspace_name: workspace_name }
           )
 
           render json: { message: "Override removed." }, status: :ok
