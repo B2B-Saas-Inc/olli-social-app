@@ -39,8 +39,15 @@ class PlanFeatureService
   end
 
   def features
-    plan_slug = current_plan_slug
-    PLAN_FEATURES[plan_slug] || PLAN_FEATURES["free"]
+    plan_features = PLAN_FEATURES[current_plan_slug] || PLAN_FEATURES["free"]
+
+    # When manually overridden, user_count on the subscription acts as the enforced member cap
+    sub = @workspace.workspace_subscription
+    if sub&.manual_override? && sub.user_count > 0
+      plan_features = plan_features.merge(max_members: sub.user_count)
+    end
+
+    plan_features
   end
 
   def feature_enabled?(feature)

@@ -34,10 +34,20 @@ export function useWorkspace() {
     }
   }, [workspaceSlug, workspaces, currentWorkspace?.id, setCurrentWorkspace])
 
+  // Once workspaces are loaded, resolve strictly against the URL slug.
+  // If the slug doesn't match any workspace the user has access to, return
+  // null so callers (AppLayout) can redirect rather than silently rendering
+  // stale store state for an arbitrary/guessed slug.
+  const resolvedWorkspace = workspacesQuery.isLoading
+    ? currentWorkspace
+    : workspaceSlug
+      ? (workspaces.find((w) => w.slug === workspaceSlug) ?? null)
+      : currentWorkspace
+
   return {
-    workspace: currentWorkspace,
-    workspaceId: currentWorkspace?.id || '',
-    workspaceSlug: workspaceSlug || currentWorkspace?.slug || '',
+    workspace: resolvedWorkspace,
+    workspaceId: resolvedWorkspace?.id || '',
+    workspaceSlug: resolvedWorkspace?.slug || workspaceSlug || '',
     workspaces,
     isLoading: workspacesQuery.isLoading,
     error: workspacesQuery.error,
