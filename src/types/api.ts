@@ -110,6 +110,12 @@ export interface TeamMembership {
   created_at: string
 }
 
+export interface ProductMembership {
+  id: string
+  user?: { id: string; email: string; display_name: string | null; photo_url: string | null }
+  created_at: string
+}
+
 export interface MessagingSnippet {
   text: string
 }
@@ -184,8 +190,9 @@ export interface CalendarEvent {
   content: string | null
   platform: string | null
   scheduled_for: string
-  status: 'scheduled' | 'published' | 'cancelled'
-  user?: User
+  status: 'scheduled' | 'published' | 'failed'
+  creator?: { id: string; email: string; display_name: string | null; photo_url: string | null }
+  assigned_to?: { id: string; email: string; display_name: string | null; photo_url: string | null }
   campaign?: Campaign
   created_at: string
   updated_at: string
@@ -666,6 +673,7 @@ export interface CreateCalendarEventInput {
   scheduled_for: string
   status?: string
   campaign_id?: string
+  assigned_to_id?: string
 }
 
 export interface UpdateCalendarEventInput extends Partial<CreateCalendarEventInput> {}

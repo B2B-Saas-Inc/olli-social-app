@@ -1,18 +1,22 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Plus, Pencil, Trash2, X } from 'lucide-react'
+import { Plus, Pencil, Trash2, X, UserPlus, Users } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { productsApi } from '@/api/products'
+import { workspacesApi } from '@/api/workspaces'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { getInitials } from '@/lib/utils'
 import type { Product, CreateProductInput } from '@/types'
 
 interface MetadataEntry {
@@ -106,12 +110,149 @@ function ProductForm({ initial, onSubmit, loading, onCancel }: ProductFormProps)
   )
 }
 
+interface ProductMembersDialogProps {
+  product: Product
+  workspaceId: string
+  open: boolean
+  onClose: () => void
+}
+
+function ProductMembersDialog({ product, workspaceId, open, onClose }: ProductMembersDialogProps) {
+  const queryClient = useQueryClient()
+  const [addUserId, setAddUserId] = useState('')
+  const [removeMembershipId, setRemoveMembershipId] = useState<string | null>(null)
+
+  const membersQuery = useQuery({
+    queryKey: ['product_memberships', workspaceId, product.id],
+    queryFn: () => productsApi.listMembers(workspaceId, product.id),
+    enabled: open,
+  })
+
+  const workspaceMembersQuery = useQuery({
+    queryKey: ['memberships', workspaceId],
+    queryFn: () => workspacesApi.listMemberships(workspaceId),
+    enabled: open,
+  })
+
+  const addMutation = useMutation({
+    mutationFn: (userId: string) => productsApi.addMember(workspaceId, product.id, userId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['product_memberships', workspaceId, product.id] })
+      toast.success('Member added!')
+      setAddUserId('')
+    },
+    onError: () => toast.error('Failed to add member'),
+  })
+
+  const removeMutation = useMutation({
+    mutationFn: (membershipId: string) => productsApi.removeMember(workspaceId, product.id, membershipId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['product_memberships', workspaceId, product.id] })
+      toast.success('Member removed')
+      setRemoveMembershipId(null)
+    },
+    onError: () => toast.error('Failed to remove member'),
+  })
+
+  const productMembers = membersQuery.data || []
+  const productMemberUserIds = new Set(productMembers.map((m) => m.user?.id).filter(Boolean))
+  const availableMembers = (workspaceMembersQuery.data || []).filter(
+    (m) => m.user?.id && !productMemberUserIds.has(m.user.id)
+  )
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={onClose}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Members — {product.name}</DialogTitle>
+          </DialogHeader>
+
+          {membersQuery.isLoading ? (
+            <LoadingSpinner />
+          ) : (
+            <div className="space-y-4">
+              {/* Add member */}
+              {availableMembers.length > 0 && (
+                <div className="flex gap-2">
+                  <Select value={addUserId} onValueChange={setAddUserId}>
+                    <SelectTrigger className="flex-1">
+                      <SelectValue placeholder="Add a workspace member..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableMembers.map((m) => (
+                        <SelectItem key={m.id} value={m.user?.id || m.id}>
+                          {m.user?.display_name || m.user?.email || 'Unknown'}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    size="icon"
+                    disabled={!addUserId || addMutation.isPending}
+                    onClick={() => addUserId && addMutation.mutate(addUserId)}
+                  >
+                    <UserPlus className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+
+              {/* Current members */}
+              {productMembers.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-4">No members assigned yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {productMembers.map((membership) => (
+                    <div key={membership.id} className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Avatar className="h-7 w-7">
+                          <AvatarImage src={membership.user?.photo_url || undefined} />
+                          <AvatarFallback className="text-xs">
+                            {getInitials(membership.user?.display_name || membership.user?.email)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <p className="text-sm font-medium">{membership.user?.display_name || 'User'}</p>
+                          <p className="text-xs text-muted-foreground">{membership.user?.email}</p>
+                        </div>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 hover:text-destructive"
+                        onClick={() => setRemoveMembershipId(membership.id)}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={!!removeMembershipId}
+        onOpenChange={() => setRemoveMembershipId(null)}
+        title="Remove Member"
+        description="Remove this member from the product?"
+        confirmLabel="Remove"
+        onConfirm={() => removeMembershipId && removeMutation.mutate(removeMembershipId)}
+        loading={removeMutation.isPending}
+      />
+    </>
+  )
+}
+
 export function ProductsTab() {
   const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
   const [createOpen, setCreateOpen] = useState(false)
   const [editProduct, setEditProduct] = useState<Product | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [membersProduct, setMembersProduct] = useState<Product | null>(null)
 
   const query = useQuery({
     queryKey: ['products', workspaceId],
@@ -159,7 +300,7 @@ export function ProductsTab() {
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-lg font-semibold">Products</h3>
-          <p className="text-sm text-muted-foreground">Manage products that can be linked to campaigns.</p>
+          <p className="text-sm text-muted-foreground">Manage products and assign team members.</p>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
           <Plus className="mr-2 h-4 w-4" /> New Product
@@ -188,6 +329,9 @@ export function ProductsTab() {
                     )}
                   </div>
                   <div className="flex gap-1 shrink-0">
+                    <Button variant="ghost" size="icon" className="h-7 w-7" title="Manage members" onClick={() => setMembersProduct(product)}>
+                      <Users className="h-3.5 w-3.5" />
+                    </Button>
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditProduct(product)}>
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
@@ -237,6 +381,16 @@ export function ProductsTab() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Members Dialog */}
+      {membersProduct && (
+        <ProductMembersDialog
+          product={membersProduct}
+          workspaceId={workspaceId}
+          open={!!membersProduct}
+          onClose={() => setMembersProduct(null)}
+        />
+      )}
 
       <ConfirmDialog
         open={!!deleteId}

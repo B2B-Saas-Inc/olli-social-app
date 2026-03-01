@@ -71,7 +71,7 @@ module Api
             )
           end
 
-          render_resource(@calendar_event, CalendarEventSerializer)
+          render_resource(@calendar_event, CalendarEventSerializer, include: [:user, :assigned_to, :campaign])
         else
           render json: {
             error: {

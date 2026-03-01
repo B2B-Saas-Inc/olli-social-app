@@ -5,14 +5,16 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
 import {
-format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth,
-isSameDay, addMonths, subMonths, isToday, parseISO,
+  format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth,
+  isSameDay, addMonths, subMonths, isToday, parseISO,
 } from 'date-fns'
-import { Calendar as CalIcon, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2 } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { calendarApi } from '@/api/calendar'
+import { workspacesApi } from '@/api/workspaces'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -22,243 +24,452 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { cn, platformColor, formatDate } from '@/lib/utils'
-import type { CalendarEvent } from '@/types'
+import { cn, platformColor, formatDate, getInitials } from '@/lib/utils'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import type { CalendarEvent, UpdateCalendarEventInput } from '@/types'
 
-const createSchema = z.object({
-title: z.string().min(1, 'Title is required'),
-content: z.string().optional(),
-platform: z.string().optional(),
-scheduled_for: z.string().min(1, 'Date is required'),
-status: z.string().default('scheduled'),
+const eventSchema = z.object({
+  title: z.string().min(1, 'Title is required'),
+  content: z.string().optional(),
+  platform: z.string().optional(),
+  scheduled_for: z.string().min(1, 'Date is required'),
+  status: z.string().default('scheduled'),
+  assigned_to_id: z.string().optional(),
 })
 
-type CreateForm = z.infer<typeof createSchema>
+type EventForm = z.infer<typeof eventSchema>
 
 export default function CalendarPage() {
-const { workspaceId } = useWorkspace()
-const queryClient = useQueryClient()
-const [currentMonth, setCurrentMonth] = useState(new Date())
-const [createOpen, setCreateOpen] = useState(false)
-const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
+  const { workspaceId } = useWorkspace()
+  const queryClient = useQueryClient()
+  const [currentMonth, setCurrentMonth] = useState(new Date())
+  const [createOpen, setCreateOpen] = useState(false)
+  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
+  const [editMode, setEditMode] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
 
-const monthStart = startOfMonth(currentMonth)
-const monthEnd = endOfMonth(currentMonth)
+  const monthStart = startOfMonth(currentMonth)
+  const monthEnd = endOfMonth(currentMonth)
 
-const query = useQuery({
-queryKey: ['calendar_events', workspaceId, format(monthStart, 'yyyy-MM-dd'), format(monthEnd, 'yyyy-MM-dd')],
-queryFn: () => calendarApi.list(workspaceId, {
-start_date: format(monthStart, 'yyyy-MM-dd'),
-end_date: format(monthEnd, 'yyyy-MM-dd'),
-}),
-enabled: !!workspaceId,
-})
+  const query = useQuery({
+    queryKey: ['calendar_events', workspaceId, format(monthStart, 'yyyy-MM-dd'), format(monthEnd, 'yyyy-MM-dd')],
+    queryFn: () => calendarApi.list(workspaceId, {
+      start_date: format(monthStart, 'yyyy-MM-dd'),
+      end_date: format(monthEnd, 'yyyy-MM-dd'),
+    }),
+    enabled: !!workspaceId,
+  })
 
-const form = useForm<CreateForm>({ resolver: zodResolver(createSchema), defaultValues: { status: 'scheduled' } })
+  const membersQuery = useQuery({
+    queryKey: ['memberships', workspaceId],
+    queryFn: () => workspacesApi.listMemberships(workspaceId),
+    enabled: !!workspaceId,
+  })
 
-const createMutation = useMutation({
-mutationFn: (data: CreateForm) => calendarApi.create(workspaceId, data),
-onSuccess: () => {
-queryClient.invalidateQueries({ queryKey: ['calendar_events', workspaceId] })
-toast.success('Event created!')
-setCreateOpen(false)
-form.reset()
-},
-onError: () => toast.error('Failed to create event'),
-})
+  const createForm = useForm<EventForm>({ resolver: zodResolver(eventSchema), defaultValues: { status: 'scheduled' } })
+  const editForm = useForm<EventForm>({ resolver: zodResolver(eventSchema) })
 
-const events = query.data?.events || []
+  const createMutation = useMutation({
+    mutationFn: (data: EventForm) => calendarApi.create(workspaceId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['calendar_events', workspaceId] })
+      toast.success('Event created!')
+      setCreateOpen(false)
+      createForm.reset()
+    },
+    onError: () => toast.error('Failed to create event'),
+  })
 
-const days = useMemo(() => {
-const start = startOfMonth(currentMonth)
-const end = endOfMonth(currentMonth)
-const allDays = eachDayOfInterval({ start, end })
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: UpdateCalendarEventInput }) =>
+      calendarApi.update(workspaceId, id, data),
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({ queryKey: ['calendar_events', workspaceId] })
+      toast.success('Event updated!')
+      setSelectedEvent(updated)
+      setEditMode(false)
+    },
+    onError: () => toast.error('Failed to update event'),
+  })
 
-// Pad the start to align with weekday  
-const startDay = start.getDay()  
-const padBefore = Array.from({ length: startDay }, (_, i) => {  
-  const d = new Date(start)  
-  d.setDate(d.getDate() - (startDay - i))  
-  return d  
-})
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => calendarApi.destroy(workspaceId, id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['calendar_events', workspaceId] })
+      toast.success('Event deleted')
+      setDeleteId(null)
+      setSelectedEvent(null)
+    },
+    onError: () => toast.error('Failed to delete event'),
+  })
 
-// Pad end to fill grid  
-const endDay = end.getDay()  
-const padAfter = Array.from({ length: 6 - endDay }, (_, i) => {  
-  const d = new Date(end)  
-  d.setDate(d.getDate() + i + 1)  
-  return d  
-})
+  const events = query.data?.events || []
+  const members = membersQuery.data || []
 
-return [...padBefore, ...allDays, ...padAfter]  
-}, [currentMonth])
+  const days = useMemo(() => {
+    const start = startOfMonth(currentMonth)
+    const end = endOfMonth(currentMonth)
+    const allDays = eachDayOfInterval({ start, end })
 
-const getEventsForDay = (day: Date) =>
-events.filter((e) => {
-try {
-return isSameDay(parseISO(e.scheduled_for), day)
-} catch {
-return false
+    // Pad the start to align with weekday
+    const startDay = start.getDay()
+    const padBefore = Array.from({ length: startDay }, (_, i) => {
+      const d = new Date(start)
+      d.setDate(d.getDate() - (startDay - i))
+      return d
+    })
+
+    // Pad end to fill grid
+    const endDay = end.getDay()
+    const padAfter = Array.from({ length: 6 - endDay }, (_, i) => {
+      const d = new Date(end)
+      d.setDate(d.getDate() + i + 1)
+      return d
+    })
+
+    return [...padBefore, ...allDays, ...padAfter]
+  }, [currentMonth])
+
+  const getEventsForDay = (day: Date) =>
+    events.filter((e) => {
+      try {
+        return isSameDay(parseISO(e.scheduled_for), day)
+      } catch {
+        return false
+      }
+    })
+
+  const openDetail = (event: CalendarEvent) => {
+    setSelectedEvent(event)
+    setEditMode(false)
+  }
+
+  const openEdit = () => {
+    if (!selectedEvent) return
+    editForm.reset({
+      title: selectedEvent.title,
+      content: selectedEvent.content || '',
+      platform: selectedEvent.platform || '',
+      scheduled_for: selectedEvent.scheduled_for.slice(0, 16), // datetime-local format
+      status: selectedEvent.status,
+      assigned_to_id: selectedEvent.assigned_to?.id || '',
+    })
+    setEditMode(true)
+  }
+
+  const closeDetail = () => {
+    setSelectedEvent(null)
+    setEditMode(false)
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="Content Calendar"
+        description="Plan and schedule your content"
+        action={
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="mr-2 h-4 w-4" /> New Event
+          </Button>
+        }
+      />
+
+      {query.isLoading ? (
+        <LoadingSpinner />
+      ) : (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Button variant="outline" size="icon" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <CardTitle className="text-lg">{format(currentMonth, 'MMMM yyyy')}</CardTitle>
+              <Button variant="outline" size="icon" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setCurrentMonth(new Date())}>Today</Button>
+          </CardHeader>
+          <CardContent>
+            {/* Weekday headers */}
+            <div className="grid grid-cols-7 mb-1">
+              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                <div key={d} className="p-2 text-center text-xs font-medium text-muted-foreground">{d}</div>
+              ))}
+            </div>
+
+            {/* Calendar grid */}
+            <div className="grid grid-cols-7 border-t border-l">
+              {days.map((day, idx) => {
+                const dayEvents = getEventsForDay(day)
+                const inMonth = isSameMonth(day, currentMonth)
+
+                return (
+                  <div
+                    key={idx}
+                    className={cn(
+                      'min-h-[100px] border-b border-r p-1',
+                      !inMonth && 'bg-muted/30',
+                      isToday(day) && 'bg-primary/5'
+                    )}
+                  >
+                    <div className={cn(
+                      'mb-1 text-sm',
+                      isToday(day) ? 'font-bold text-primary' : inMonth ? 'text-foreground' : 'text-muted-foreground'
+                    )}>
+                      {format(day, 'd')}
+                    </div>
+                    <div className="space-y-0.5">
+                      {dayEvents.slice(0, 3).map((event) => (
+                        <button
+                          key={event.id}
+                          onClick={() => openDetail(event)}
+                          className={cn(
+                            'w-full text-left rounded px-1 py-0.5 text-[11px] truncate',
+                            event.platform ? platformColor(event.platform) : 'bg-primary/10 text-primary'
+                          )}
+                        >
+                          {event.title}
+                        </button>
+                      ))}
+                      {dayEvents.length > 3 && (
+                        <p className="text-[10px] text-muted-foreground pl-1">+{dayEvents.length - 3} more</p>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Create Dialog */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create Calendar Event</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={createForm.handleSubmit((d) => createMutation.mutate(d))} className="space-y-4">
+            <div className="space-y-2">
+              <Label>Title</Label>
+              <Input placeholder="Event title" {...createForm.register('title')} />
+              {createForm.formState.errors.title && <p className="text-sm text-destructive">{createForm.formState.errors.title.message}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label>Content</Label>
+              <Textarea placeholder="Event content..." {...createForm.register('content')} />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Platform</Label>
+                <Select onValueChange={(v) => createForm.setValue('platform', v)}>
+                  <SelectTrigger><SelectValue placeholder="Select platform" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="linkedin">LinkedIn</SelectItem>
+                    <SelectItem value="twitter">Twitter</SelectItem>
+                    <SelectItem value="facebook">Facebook</SelectItem>
+                    <SelectItem value="instagram">Instagram</SelectItem>
+                    <SelectItem value="slack">Slack</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Date & Time</Label>
+                <Input type="datetime-local" {...createForm.register('scheduled_for')} />
+                {createForm.formState.errors.scheduled_for && <p className="text-sm text-destructive">{createForm.formState.errors.scheduled_for.message}</p>}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Assign to</Label>
+              <Select onValueChange={(v) => createForm.setValue('assigned_to_id', v === 'none' ? '' : v)}>
+                <SelectTrigger><SelectValue placeholder="Select member (optional)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Unassigned</SelectItem>
+                  {members.map((m) => (
+                    <SelectItem key={m.id} value={m.user?.id || m.id}>
+                      {m.user?.display_name || m.user?.email || 'Unknown'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={createMutation.isPending}>
+                {createMutation.isPending ? 'Creating...' : 'Create Event'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Event Detail / Edit Dialog */}
+      <Dialog open={!!selectedEvent} onOpenChange={closeDetail}>
+        <DialogContent>
+          {selectedEvent && !editMode && (
+            <>
+              <DialogHeader>
+                <div className="flex items-start justify-between gap-2">
+                  <DialogTitle>{selectedEvent.title}</DialogTitle>
+                  <div className="flex gap-1 shrink-0">
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={openEdit}>
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 hover:text-destructive"
+                      onClick={() => setDeleteId(selectedEvent.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </DialogHeader>
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <StatusBadge status={selectedEvent.status} />
+                  {selectedEvent.platform && (
+                    <Badge variant="secondary" className={platformColor(selectedEvent.platform)}>
+                      {selectedEvent.platform}
+                    </Badge>
+                  )}
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Scheduled for</p>
+                  <p className="text-sm font-medium">{formatDate(selectedEvent.scheduled_for, 'MMM d, yyyy h:mm a')}</p>
+                </div>
+                {selectedEvent.assigned_to && (
+                  <div>
+                    <p className="text-sm text-muted-foreground">Assigned to</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Avatar className="h-6 w-6">
+                        <AvatarImage src={selectedEvent.assigned_to.photo_url || undefined} />
+                        <AvatarFallback className="text-xs">
+                          {getInitials(selectedEvent.assigned_to.display_name || selectedEvent.assigned_to.email)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <p className="text-sm font-medium">
+                        {selectedEvent.assigned_to.display_name || selectedEvent.assigned_to.email}
+                      </p>
+                    </div>
+                  </div>
+                )}
+                {selectedEvent.content && (
+                  <div>
+                    <p className="text-sm text-muted-foreground">Content</p>
+                    <p className="text-sm whitespace-pre-wrap">{selectedEvent.content}</p>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {selectedEvent && editMode && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Edit Event</DialogTitle>
+              </DialogHeader>
+              <form
+                onSubmit={editForm.handleSubmit((d) => {
+                  const payload: UpdateCalendarEventInput = {
+                    title: d.title,
+                    content: d.content,
+                    platform: d.platform,
+                    scheduled_for: d.scheduled_for,
+                    status: d.status,
+                    assigned_to_id: d.assigned_to_id || undefined,
+                  }
+                  updateMutation.mutate({ id: selectedEvent.id, data: payload })
+                })}
+                className="space-y-4"
+              >
+                <div className="space-y-2">
+                  <Label>Title</Label>
+                  <Input {...editForm.register('title')} />
+                  {editForm.formState.errors.title && <p className="text-sm text-destructive">{editForm.formState.errors.title.message}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label>Content</Label>
+                  <Textarea {...editForm.register('content')} />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Platform</Label>
+                    <Select
+                      defaultValue={selectedEvent.platform || ''}
+                      onValueChange={(v) => editForm.setValue('platform', v === 'none' ? '' : v)}
+                    >
+                      <SelectTrigger><SelectValue placeholder="Select platform" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        <SelectItem value="linkedin">LinkedIn</SelectItem>
+                        <SelectItem value="twitter">Twitter</SelectItem>
+                        <SelectItem value="facebook">Facebook</SelectItem>
+                        <SelectItem value="instagram">Instagram</SelectItem>
+                        <SelectItem value="slack">Slack</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Status</Label>
+                    <Select
+                      defaultValue={selectedEvent.status}
+                      onValueChange={(v) => editForm.setValue('status', v)}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="scheduled">Scheduled</SelectItem>
+                        <SelectItem value="published">Published</SelectItem>
+                        <SelectItem value="failed">Failed</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label>Date & Time</Label>
+                  <Input type="datetime-local" {...editForm.register('scheduled_for')} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Assign to</Label>
+                  <Select
+                    defaultValue={selectedEvent.assigned_to?.id || 'none'}
+                    onValueChange={(v) => editForm.setValue('assigned_to_id', v === 'none' ? '' : v)}
+                  >
+                    <SelectTrigger><SelectValue placeholder="Select member (optional)" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Unassigned</SelectItem>
+                      {members.map((m) => (
+                        <SelectItem key={m.id} value={m.user?.id || m.id}>
+                          {m.user?.display_name || m.user?.email || 'Unknown'}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setEditMode(false)}>Cancel</Button>
+                  <Button type="submit" disabled={updateMutation.isPending}>
+                    {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation */}
+      <ConfirmDialog
+        open={!!deleteId}
+        onOpenChange={() => setDeleteId(null)}
+        title="Delete Event"
+        description="Are you sure you want to delete this calendar event? This action cannot be undone."
+        confirmLabel="Delete"
+        onConfirm={() => deleteId && deleteMutation.mutate(deleteId)}
+        loading={deleteMutation.isPending}
+      />
+    </div>
+  )
 }
-})
-
-return (
-<div>
-<PageHeader
-title="Content Calendar"
-description="Plan and schedule your content"
-action={
-<Button onClick={() => setCreateOpen(true)}>
-<Plus className="mr-2 h-4 w-4" /> New Event
-</Button>
-}
-/>
-
-  {query.isLoading ? (  
-    <LoadingSpinner />  
-  ) : (  
-    <Card>  
-      <CardHeader className="flex flex-row items-center justify-between">  
-        <div className="flex items-center gap-4">  
-          <Button variant="outline" size="icon" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>  
-            <ChevronLeft className="h-4 w-4" />  
-          </Button>  
-          <CardTitle className="text-lg">{format(currentMonth, 'MMMM yyyy')}</CardTitle>  
-          <Button variant="outline" size="icon" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}>  
-            <ChevronRight className="h-4 w-4" />  
-          </Button>  
-        </div>  
-        <Button variant="outline" size="sm" onClick={() => setCurrentMonth(new Date())}>Today</Button>  
-      </CardHeader>  
-      <CardContent>  
-        {/* Weekday headers */}  
-        <div className="grid grid-cols-7 mb-1">  
-          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (  
-            <div key={d} className="p-2 text-center text-xs font-medium text-muted-foreground">{d}</div>  
-          ))}  
-        </div>
-
-        {/* Calendar grid */}  
-        <div className="grid grid-cols-7 border-t border-l">  
-          {days.map((day, idx) => {  
-            const dayEvents = getEventsForDay(day)  
-            const inMonth = isSameMonth(day, currentMonth)
-
-            return (  
-              <div  
-                key={idx}  
-                className={cn(  
-                  'min-h-[100px] border-b border-r p-1',  
-                  !inMonth && 'bg-muted/30',  
-                  isToday(day) && 'bg-primary/5'  
-                )}  
-              >  
-                <div className={cn(  
-                  'mb-1 text-sm',  
-                  isToday(day) ? 'font-bold text-primary' : inMonth ? 'text-foreground' : 'text-muted-foreground'  
-                )}>  
-                  {format(day, 'd')}  
-                </div>  
-                <div className="space-y-0.5">  
-                  {dayEvents.slice(0, 3).map((event) => (  
-                    <button  
-                      key={event.id}  
-                      onClick={() => setSelectedEvent(event)}  
-                      className={cn(  
-                        'w-full text-left rounded px-1 py-0.5 text-[11px] truncate',  
-                        event.platform ? platformColor(event.platform) : 'bg-primary/10 text-primary'  
-                      )}  
-                    >  
-                      {event.title}  
-                    </button>  
-                  ))}  
-                  {dayEvents.length > 3 && (  
-                    <p className="text-[10px] text-muted-foreground pl-1">+{dayEvents.length - 3} more</p>  
-                  )}  
-                </div>  
-              </div>  
-            )  
-          })}  
-        </div>  
-      </CardContent>  
-    </Card>  
-  )}
-
-  {/* Create Dialog */}  
-  <Dialog open={createOpen} onOpenChange={setCreateOpen}>  
-    <DialogContent>  
-      <DialogHeader>  
-        <DialogTitle>Create Calendar Event</DialogTitle>  
-      </DialogHeader>  
-      <form onSubmit={form.handleSubmit((d) => createMutation.mutate(d))} className="space-y-4">  
-        <div className="space-y-2">  
-          <Label>Title</Label>  
-          <Input placeholder="Event title" {...form.register('title')} />  
-          {form.formState.errors.title && <p className="text-sm text-destructive">{form.formState.errors.title.message}</p>}  
-        </div>  
-        <div className="space-y-2">  
-          <Label>Content</Label>  
-          <Textarea placeholder="Event content..." {...form.register('content')} />  
-        </div>  
-        <div className="grid grid-cols-2 gap-4">  
-          <div className="space-y-2">  
-            <Label>Platform</Label>  
-            <Select onValueChange={(v) => form.setValue('platform', v)}>  
-              <SelectTrigger><SelectValue placeholder="Select platform" /></SelectTrigger>  
-              <SelectContent>  
-                <SelectItem value="linkedin">LinkedIn</SelectItem>  
-                <SelectItem value="twitter">Twitter</SelectItem>  
-                <SelectItem value="slack">Slack</SelectItem>  
-              </SelectContent>  
-            </Select>  
-          </div>  
-          <div className="space-y-2">  
-            <Label>Date & Time</Label>  
-            <Input type="datetime-local" {...form.register('scheduled_for')} />  
-            {form.formState.errors.scheduled_for && <p className="text-sm text-destructive">{form.formState.errors.scheduled_for.message}</p>}  
-          </div>  
-        </div>  
-        <DialogFooter>  
-          <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>  
-          <Button type="submit" disabled={createMutation.isPending}>  
-            {createMutation.isPending ? 'Creating...' : 'Create Event'}  
-          </Button>  
-        </DialogFooter>  
-      </form>  
-    </DialogContent>  
-  </Dialog>
-
-  {/* Event Detail Dialog */}  
-  <Dialog open={!!selectedEvent} onOpenChange={() => setSelectedEvent(null)}>  
-    <DialogContent>  
-      <DialogHeader>  
-        <DialogTitle>{selectedEvent?.title}</DialogTitle>  
-      </DialogHeader>  
-      {selectedEvent && (  
-        <div className="space-y-3">  
-          <div className="flex items-center gap-2">  
-            <StatusBadge status={selectedEvent.status} />  
-            {selectedEvent.platform && (  
-              <Badge variant="secondary" className={platformColor(selectedEvent.platform)}>  
-                {selectedEvent.platform}  
-              </Badge>  
-            )}  
-          </div>  
-          <div>  
-            <p className="text-sm text-muted-foreground">Scheduled for</p>  
-            <p className="text-sm font-medium">{formatDate(selectedEvent.scheduled_for, 'MMM d, yyyy h:mm a')}</p>  
-          </div>  
-          {selectedEvent.content && (  
-            <div>  
-              <p className="text-sm text-muted-foreground">Content</p>  
-              <p className="text-sm whitespace-pre-wrap">{selectedEvent.content}</p>  
-            </div>  
-          )}  
-        </div>  
-      )}  
-    </DialogContent>  
-  </Dialog>  
-</div>  
-)
-}
-
