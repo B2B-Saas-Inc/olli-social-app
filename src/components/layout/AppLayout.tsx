@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, Navigate } from 'react-router-dom'
+import { useWorkspace } from '@/hooks/useWorkspace'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { TrialBanner } from '@/components/shared/TrialBanner'
@@ -87,6 +88,12 @@ function AvatarSlideOver({
 
 export function AppLayout() {
   const [isAvatarOpen, setIsAvatarOpen] = useState(false)
+  const { workspace, isLoading } = useWorkspace()
+
+  // Slug in URL doesn't match any workspace this user has access to
+  if (!isLoading && !workspace) {
+    return <Navigate to="/app" replace />
+  }
 
   return (
     <div className="flex h-screen overflow-hidden">
