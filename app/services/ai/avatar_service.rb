@@ -121,14 +121,6 @@ module Ai
           system_prompt: SYSTEM_PROMPT
         )
       end
-    rescue NoMethodError
-      # Fallback if provider doesn't support generate_with_tools yet
-      user_message = messages.reverse.find { |m| m[:role] == "user" }
-      content = @ai_service.provider_service.generate_text(
-        prompt: user_message&.dig(:content) || messages.last[:content],
-        system_prompt: SYSTEM_PROMPT
-      )
-      { content: content, tool_calls: [], input_tokens: 0, output_tokens: 0 }
     end
 
     def execute_tools(tool_calls, conversation)
@@ -162,7 +154,7 @@ module Ai
     def log_usage(response)
       return unless response[:input_tokens].present? || response[:output_tokens].present?
 
-      @ai_service.send(:log_usage,
+      @ai_service.log_usage(
         user: @user,
         workspace: @workspace,
         feature: "avatar_chat",

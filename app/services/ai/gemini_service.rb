@@ -25,6 +25,27 @@ module Ai
       extract_text(response)
     end
 
+    # Generate a response with function calling support.
+    # Returns { content:, tool_calls:, input_tokens:, output_tokens: }
+    def generate_with_tools(messages:, tools:, system_prompt: nil)
+      contents = build_chat_contents(messages, system_prompt: system_prompt)
+      gemini_tools = build_gemini_tools(tools)
+
+      body = {
+        contents: contents,
+        generationConfig: { maxOutputTokens: 4096, temperature: 0.7 }
+      }
+      body[:tools] = gemini_tools if gemini_tools.any?
+
+      # Gemini uses systemInstruction for system prompts
+      if system_prompt.present?
+        body[:systemInstruction] = { parts: [{ text: system_prompt }] }
+      end
+
+      response = request_with_backoff(body: body)
+      parse_tool_response(response)
+    end
+
     def generate_json(prompt:, schema:)
       json_prompt = <<~PROMPT
         #{prompt}
@@ -44,6 +65,79 @@ module Ai
     end
 
     private
+
+    def build_chat_contents(messages, system_prompt: nil)
+      contents = []
+
+      messages.each do |msg|
+        case msg[:role]
+        when "user"
+          contents << { role: "user", parts: [{ text: msg[:content] }] }
+        when "assistant"
+          parts = []
+          parts << { text: msg[:content] } if msg[:content].present?
+          if msg[:tool_calls].present?
+            msg[:tool_calls].each do |tc|
+              parts << { functionCall: { name: tc[:name], args: tc[:input] || {} } }
+            end
+          end
+          contents << { role: "model", parts: parts } if parts.any?
+        when "tool"
+          contents << {
+            role: "user",
+            parts: [{
+              functionResponse: {
+                name: msg[:tool_name],
+                response: { result: msg[:content] }
+              }
+            }]
+          }
+        when "system"
+          # Handled via systemInstruction in body, skip here
+          next
+        end
+      end
+
+      contents
+    end
+
+    def build_gemini_tools(tool_defs)
+      declarations = tool_defs.map do |t|
+        decl = { name: t[:name], description: t[:description] }
+        if t[:parameters].present?
+          decl[:parameters] = t[:parameters]
+        end
+        decl
+      end
+      [{ functionDeclarations: declarations }]
+    end
+
+    def parse_tool_response(response)
+      candidates = response.dig("candidates")
+      usage = response.dig("usageMetadata") || {}
+
+      result = {
+        content: nil,
+        tool_calls: [],
+        input_tokens: usage["promptTokenCount"] || 0,
+        output_tokens: usage["candidatesTokenCount"] || 0
+      }
+
+      return result if candidates.blank?
+
+      parts = candidates.first.dig("content", "parts") || []
+
+      parts.each do |part|
+        if part["text"].present?
+          result[:content] = [result[:content], part["text"]].compact.join("")
+        elsif part["functionCall"].present?
+          fc = part["functionCall"]
+          result[:tool_calls] << { name: fc["name"], input: fc["args"] || {} }
+        end
+      end
+
+      result
+    end
 
     def build_contents(prompt:, system_prompt: nil)
       parts = []

@@ -7,7 +7,7 @@ module Ai
 
     PROVIDER_CONFIGS = {
       gemini: {
-        model: "gemini-1.5-pro",
+        model: "gemini-2.0-flash",
         input_cost_per_1k: 0.125,   # cents per 1K tokens
         output_cost_per_1k: 0.375
       },
@@ -33,17 +33,25 @@ module Ai
       raise NotImplementedError, "Subclasses must implement #generate_json"
     end
 
-    protected
-
-    def estimate_tokens(text)
-      # Rough estimation: ~4 characters per token
-      (text.to_s.length / 4.0).ceil
+    def provider_service
+      @provider_service ||= case provider
+                            when :gemini
+                              Ai::GeminiService.new
+                            when :anthropic
+                              Ai::AnthropicService.new
+                            else
+                              raise ProviderError, "Unknown AI provider: #{provider}"
+                            end
     end
 
-    def estimate_cost(input_tokens:, output_tokens:)
-      input_cost = (input_tokens / 1000.0) * config[:input_cost_per_1k]
-      output_cost = (output_tokens / 1000.0) * config[:output_cost_per_1k]
-      (input_cost + output_cost).ceil
+    def with_fallback(&block)
+      block.call(provider_service)
+    rescue ProviderError, RateLimitError, Faraday::Error => e
+      Rails.logger.warn("[AI] Primary provider #{provider} failed: #{e.message}. Trying fallback.")
+      fallback = fallback_provider_service
+      raise e unless fallback
+
+      block.call(fallback)
     end
 
     def log_usage(user:, workspace:, feature:, input_tokens:, output_tokens:)
@@ -71,15 +79,16 @@ module Ai
       end
     end
 
-    def provider_service
-      @provider_service ||= case provider
-                            when :gemini
-                              Ai::GeminiService.new
-                            when :anthropic
-                              Ai::AnthropicService.new
-                            else
-                              raise ProviderError, "Unknown AI provider: #{provider}"
-                            end
+    protected
+
+    def estimate_tokens(text)
+      (text.to_s.length / 4.0).ceil
+    end
+
+    def estimate_cost(input_tokens:, output_tokens:)
+      input_cost = (input_tokens / 1000.0) * config[:input_cost_per_1k]
+      output_cost = (output_tokens / 1000.0) * config[:output_cost_per_1k]
+      (input_cost + output_cost).ceil
     end
 
     def fallback_provider_service
@@ -91,16 +100,6 @@ module Ai
                                      else
                                        nil
                                      end
-    end
-
-    def with_fallback(&block)
-      block.call(provider_service)
-    rescue ProviderError, RateLimitError, Faraday::Error => e
-      Rails.logger.warn("[AI] Primary provider #{provider} failed: #{e.message}. Trying fallback.")
-      fallback = fallback_provider_service
-      raise e unless fallback
-
-      block.call(fallback)
     end
   end
 end

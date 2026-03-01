@@ -34,6 +34,7 @@ has_many :pixel_configs, dependent: :destroy
 has_many :page_views, dependent: :destroy
 has_many :visitor_sessions, dependent: :destroy
 has_many :ai_usage_logs, dependent: :destroy
+has_many :ai_conversations, dependent: :destroy
 
 has_many :onboarding_states, dependent: :destroy
 has_many :checklist_items, dependent: :destroy

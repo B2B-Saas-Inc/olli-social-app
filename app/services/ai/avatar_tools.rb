@@ -59,7 +59,7 @@ module Ai
     # ── Tool Implementations ──
 
     def get_campaigns(input)
-      campaigns = @workspace.campaigns.includes(:creator, :team, :icps, :industries)
+      campaigns = @workspace.campaigns.includes(:creator, :teams, :icps, :industries)
       campaigns = campaigns.by_status(input["status"]) if input["status"].present?
       campaigns = campaigns.for_team(input["team_id"]) if input["team_id"].present?
       campaigns = campaigns.limit(input["limit"] || 20)
@@ -74,7 +74,7 @@ module Ai
             purpose: c.purpose,
             start_date: c.start_date,
             end_date: c.end_date,
-            team: c.team&.name,
+            teams: c.teams.pluck(:name),
             created_by: c.creator&.display_name || c.creator&.email,
             icps: c.icps.pluck(:name),
             industries: c.industries.pluck(:name),
@@ -95,11 +95,13 @@ module Ai
         status: input["status"] || "draft",
         start_date: input["start_date"],
         end_date: input["end_date"],
-        team_id: input["team_id"],
         created_by_id: @user.id
       )
 
       if campaign.save
+        if input["team_id"].present?
+          CampaignTeam.create(campaign: campaign, team_id: input["team_id"])
+        end
         { success: true, campaign: { id: campaign.id, title: campaign.title, status: campaign.status } }
       else
         { success: false, errors: campaign.errors.full_messages }
