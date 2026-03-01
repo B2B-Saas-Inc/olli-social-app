@@ -45,8 +45,8 @@ module Api
         service = ::StripeIntegration::BillingService.new(current_workspace)
         session = service.create_checkout_session(
           price_id: price_id,
-          success_url: "#{frontend_url}/app/#{current_workspace.slug}/billing?status=success",
-          cancel_url: "#{frontend_url}/app/#{current_workspace.slug}/billing"
+          success_url: "#{frontend_url}/billing?status=success",
+          cancel_url: "#{frontend_url}/billing"
         )
 
         render json: { data: { checkout_url: session.url } }
@@ -58,7 +58,7 @@ module Api
       def portal
         service = ::StripeIntegration::BillingService.new(current_workspace)
         session = service.create_portal_session(
-          return_url: "#{frontend_url}/app/#{current_workspace.slug}/billing"
+          return_url: "#{frontend_url}/billing"
         )
 
         render json: { data: { portal_url: session.url } }
@@ -129,7 +129,7 @@ module Api
       end
 
       def team_usage_data
-        memberships = current_workspace.workspace_memberships.active.includes(:user)
+        memberships = current_workspace.workspace_memberships.active_members.includes(:user)
         memberships.map do |membership|
           user_logs = current_workspace.ai_usage_logs.this_month.where(user: membership.user)
           {

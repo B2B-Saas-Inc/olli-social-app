@@ -10,13 +10,13 @@ module Api
         icps = current_workspace.icps
         icps = icps.search_by_name(params[:q]) if params[:q].present?
         icps = icps.order(created_at: :desc)
-        render_paginated(icps, ICPSerializer)
+        render_paginated(icps, ::ICPSerializer)
       end
 
       # GET /api/v1/workspaces/:workspace_id/icps/:id
       def show
         authorize @icp
-        render_resource(@icp, ICPSerializer)
+        render_resource(@icp, ::ICPSerializer)
       end
 
       # POST /api/v1/workspaces/:workspace_id/icps
@@ -26,7 +26,7 @@ module Api
         @icp.creator = current_user
         authorize @icp
         if @icp.save
-          render_resource(@icp, ICPSerializer, status: :created)
+          render_resource(@icp, ::ICPSerializer, status: :created)
         else
           render_error("Validation failed", details: @icp.errors.full_messages)
         end
@@ -36,7 +36,7 @@ module Api
       def update
         authorize @icp
         if @icp.update(icp_params)
-          render_resource(@icp, ICPSerializer)
+          render_resource(@icp, ::ICPSerializer)
         else
           render_error("Validation failed", details: @icp.errors.full_messages)
         end

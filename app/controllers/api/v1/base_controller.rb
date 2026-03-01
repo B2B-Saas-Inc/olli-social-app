@@ -38,7 +38,7 @@ include Pagy::Backend
 
   # Pagination helper  
   def paginate(collection)  
-    pagy, records = pagy(collection, items: pagination_params[:per_page])  
+    pagy, records = pagy(collection, limit: pagination_params[:per_page])  
     [pagy, records]  
   end
 
