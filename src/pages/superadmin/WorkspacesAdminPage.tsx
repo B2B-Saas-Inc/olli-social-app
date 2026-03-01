@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { type ColumnDef } from '@tanstack/react-table'
 import toast from 'react-hot-toast'
@@ -16,6 +17,7 @@ import { formatDate } from '@/lib/utils'
 import type { Workspace } from '@/types'
 
 export default function WorkspacesAdminPage() {
+const navigate = useNavigate()
 const queryClient = useQueryClient()
 const { page, goToPage, paginationParams } = usePagination()
 const [search, setSearch] = useState('')
@@ -77,7 +79,7 @@ cell: ({ row }) => formatDate(row.original.created_at),
 id: 'actions',
 header: '',
 cell: ({ row }) => (
-<div className="flex gap-1">
+<div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
 {row.original.suspended ? (
 <Button
 variant="ghost"
@@ -114,7 +116,7 @@ return (
     <LoadingSpinner />  
   ) : (  
     <>  
-      <DataTable columns={columns} data={query.data?.workspaces || []} />  
+      <DataTable columns={columns} data={query.data?.workspaces || []} onRowClick={(ws) => navigate(`/superadmin/workspaces/${ws.id}`)} />  
       <Pagination meta={query.data?.meta} page={page} onPageChange={goToPage} />  
     </>  
   )}  

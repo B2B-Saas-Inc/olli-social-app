@@ -1,13 +1,31 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { ChevronLeft } from 'lucide-react'
 import { campaignsApi } from '@/api/campaigns'
 import { aiApi } from '@/api/ai'
 import type { CampaignGenerateInput, CampaignRecommendation } from '@/api/ai'
-import type { Campaign } from '@/types'
-
-type MessagingSnippet = string
+import type { Campaign, MessagingSnippet } from '@/types'
 import { useWorkspace } from '@/hooks/useWorkspace'
+
+const VAR_REGEX = /\{\{\s*([^}]+?)\s*\}\}/g
+
+function extractVariables(text: string): string[] {
+  const vars: string[] = []
+  let match
+  while ((match = VAR_REGEX.exec(text)) !== null) {
+    const name = match[1].trim()
+    if (!vars.includes(name)) vars.push(name)
+  }
+  VAR_REGEX.lastIndex = 0
+  return vars
+}
+
+function substituteVariables(text: string, values: Record<string, string>): string {
+  return text.replace(VAR_REGEX, (_, name) => {
+    const trimmed = name.trim()
+    return values[trimmed] || `{{${trimmed}}}`
+  })
+}
 
 // ── Types ──
 
@@ -131,6 +149,19 @@ function GenerationForm({
   const { workspaceId } = useWorkspace()
   const [isDm, setIsDm] = useState(false)
   const [prompt, setPrompt] = useState('')
+  const [varValues, setVarValues] = useState<Record<string, string>>({})
+
+  const variables = useMemo(
+    () => snippet.variables?.length ? snippet.variables : extractVariables(snippet.text),
+    [snippet.text, snippet.variables],
+  )
+
+  const resolvedSnippet = useMemo(
+    () => variables.length > 0 ? substituteVariables(snippet.text, varValues) : snippet.text,
+    [snippet.text, variables, varValues],
+  )
+
+  const allVarsFilled = variables.length === 0 || variables.every((v) => varValues[v]?.trim())
 
   const generateMutation = useMutation({
     mutationFn: (input: CampaignGenerateInput) =>
@@ -140,12 +171,12 @@ function GenerationForm({
   const handleGenerate = useCallback(() => {
     generateMutation.mutate({
       campaign_id: campaign.id,
-      snippet_body: snippet.text,
+      snippet_body: resolvedSnippet,
       is_dm: isDm,
       platform,
       prompt: prompt.trim() || undefined,
     })
-  }, [campaign.id, snippet.text, isDm, platform, prompt, generateMutation])
+  }, [campaign.id, resolvedSnippet, isDm, platform, prompt, generateMutation])
 
   return (
     <div className="space-y-4">
@@ -161,6 +192,33 @@ function GenerationForm({
           Change snippet
         </button>
       </div>
+
+      {/* Variable inputs */}
+      {variables.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-gray-700">Fill in variables</p>
+          {variables.map((varName) => (
+            <div key={varName}>
+              <label className="block text-xs font-medium text-gray-500 mb-0.5">
+                {`{{${varName}}}`}
+              </label>
+              <input
+                type="text"
+                value={varValues[varName] ?? ''}
+                onChange={(e) => setVarValues((prev) => ({ ...prev, [varName]: e.target.value }))}
+                placeholder={varName}
+                className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+              />
+            </div>
+          ))}
+          {allVarsFilled && (
+            <div className="px-3 py-2 bg-indigo-50 rounded-lg border border-indigo-200">
+              <p className="text-xs font-medium text-indigo-600 mb-0.5">Preview</p>
+              <p className="text-xs text-indigo-800">{resolvedSnippet}</p>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Post / DM toggle */}
       <div>
@@ -210,7 +268,7 @@ function GenerationForm({
       <button
         type="button"
         onClick={handleGenerate}
-        disabled={generateMutation.isPending}
+        disabled={generateMutation.isPending || !allVarsFilled}
         className="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
       >
         {generateMutation.isPending ? 'Generating...' : 'Generate'}

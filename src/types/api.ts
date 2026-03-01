@@ -118,6 +118,7 @@ export interface ProductMembership {
 
 export interface MessagingSnippet {
   text: string
+  variables?: string[]
 }
 
 export type CampaignLengthType =
