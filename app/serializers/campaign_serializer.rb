@@ -3,8 +3,15 @@ class CampaignSerializer
 
   attributes :title, :description, :purpose, :status,
              :campaign_length_type, :campaign_duration_days,
-             :messaging_snippets, :platforms, :tags,
+             :platforms, :tags,
              :start_date, :end_date, :created_at, :updated_at
+
+  attribute :messaging_snippets do |campaign|
+    Array(campaign.messaging_snippets).map do |snippet|
+      text = snippet["text"].to_s
+      { "text" => text, "variables" => Campaign.extract_variables(text) }
+    end
+  end
 
   attribute :assigned_user_count do |campaign|
     campaign.campaign_assignments.count
