@@ -2,10 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { planFeaturesApi } from '@/api/planFeatures'
 import { usePlanStore } from '@/stores/planStore'
 import { useEffect } from 'react'
+import { useWorkspace } from './useWorkspace'
 import type { PlanFeatures, PlanUsage } from '@/types'
 
 export function usePlanFeatures(workspaceSlug: string) {
-  const { setFeatures, setUsage, setPlan, features, usage, plan } = usePlanStore()
+  const { setFeatures, setUsage, setPlan, setFlags, features, usage, plan, flags } = usePlanStore()
 
   const query = useQuery({
     queryKey: ['plan-features', workspaceSlug],
@@ -19,13 +20,15 @@ export function usePlanFeatures(workspaceSlug: string) {
       setFeatures(query.data.features)
       setUsage(query.data.usage)
       setPlan(query.data.plan)
+      if (query.data.flags) setFlags(query.data.flags)
     }
-  }, [query.data, setFeatures, setUsage, setPlan])
+  }, [query.data, setFeatures, setUsage, setPlan, setFlags])
 
   return {
     features: query.data?.features || features,
     usage: query.data?.usage || usage,
     plan: query.data?.plan || plan,
+    flags: query.data?.flags || flags,
     isLoading: query.isLoading,
     error: query.error,
     refetch: query.refetch,
@@ -93,4 +96,15 @@ export function useWithinLimit(workspaceSlug: string, feature: string): boolean 
 
   const used = usage[mapping.usageKey]
   return (used as number) < (limit as number)
+}
+
+// Returns true if module flag is enabled (fail-open: true while loading or unknown)
+export function useModuleFlag(flag: string): boolean {
+  const { workspaceSlug } = useWorkspace()
+  const { flags, isLoading } = usePlanFeatures(workspaceSlug)
+
+  if (isLoading || !flags) return true
+
+  const value = (flags as Record<string, boolean>)[flag]
+  return value !== false // unknown flags default to visible
 }
