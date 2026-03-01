@@ -98,8 +98,7 @@ old_flags = %w[
   advanced_analytics team_management calendar asset_library
 ]
 old_flags.each do |flag|
-  feature = Flipper::Adapters::ActiveRecord::Feature.find_by(key: flag)
-  feature&.destroy
+  Flipper.remove(flag) if Flipper.exist?(flag)
 end
 
 module_flags.each do |flag|
