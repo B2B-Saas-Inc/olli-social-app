@@ -1,12 +1,8 @@
+# frozen_string_literal: true
+
 class Campaign < ApplicationRecord
   include WorkspaceScoped
   include Auditable
-
-  SNIPPET_VAR_REGEX = /\{\{\s*(\w+)\s*\}\}/
-
-  def self.extract_variables(text)
-    text.to_s.scan(SNIPPET_VAR_REGEX).flatten.uniq
-  end
 
   belongs_to :creator, class_name: "User", foreign_key: :created_by_id, inverse_of: :campaigns_created
 
@@ -53,6 +49,13 @@ class Campaign < ApplicationRecord
   scope :for_team, ->(team_id) { joins(:campaign_teams).where(campaign_teams: { team_id: team_id }) }
   scope :upcoming, -> { where("start_date > ?", Date.current) }
   scope :current, -> { where("start_date <= ? AND (end_date IS NULL OR end_date >= ?)", Date.current, Date.current) }
+
+  # Class Methods
+  SNIPPET_VAR_REGEX = /\{\{\s*(\w+)\s*\}\}/
+
+  def self.extract_variables(text)
+    text.to_s.scan(SNIPPET_VAR_REGEX).flatten.uniq
+  end
 
   private
 
