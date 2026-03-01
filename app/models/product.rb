@@ -4,6 +4,8 @@ include Auditable
 
 belongs_to :creator, class_name: "User", foreign_key: :created_by_id, inverse_of: false
 
+has_many :product_memberships, dependent: :destroy
+has_many :members, through: :product_memberships, source: :user
 has_many :campaigns, dependent: :nullify, foreign_key: :product_id
 
 # Validations
