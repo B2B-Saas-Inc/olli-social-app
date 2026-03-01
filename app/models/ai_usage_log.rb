@@ -20,7 +20,7 @@ validates :cost_cents, numericality: { greater_than_or_equal_to: 0 }
 scope :by_model, ->(model) { where(model_name: model) }
 scope :by_feature, ->(feature) { where(feature: feature) }
 scope :recent, -> { order(created_at: :desc) }
-scope :this_month, -> { where("created_at >= ?", Time.current.beginning_of_month) }
+scope :this_month, -> { where("ai_usage_logs.created_at >= ?", Time.current.beginning_of_month) }
 
 # Methods
 def total_tokens
