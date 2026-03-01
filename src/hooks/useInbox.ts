@@ -10,7 +10,8 @@ export function useConversations() {
     queryKey: ['conversations', workspaceId],
     queryFn: () => inboxApi.listConversations(workspaceId),
     enabled: !!workspaceId,
-    refetchInterval: 30000,
+    retry: 1,
+    refetchInterval: (query) => query.state.error ? false : 30000,
   })
 }
 
