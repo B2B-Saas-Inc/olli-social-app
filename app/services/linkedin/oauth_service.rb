@@ -4,7 +4,20 @@ module Linkedin
 class OAuthService
 AUTHORIZATION_URL = "https://www.linkedin.com/oauth/v2/authorization"
 TOKEN_URL = "https://www.linkedin.com/oauth/v2/accessToken"
-SCOPES = "r_basicprofile w_member_social rw_organization_admin r_organization_social"
+SCOPES = [
+  "r_basicprofile",
+  "w_member_social",
+  "r_member_postAnalytics",
+  "r_member_profileAnalytics",
+  "r_organization_social",
+  "r_organization_social_feed",
+  "r_organization_followers",
+  "rw_organization_admin",
+  "w_organization_social",
+  "w_organization_social_feed",
+  "w_member_social_feed",
+  "r_1st_connections_size"
+].join(" ")
 
 def initialize  
   @client_id = ENV.fetch("LINKEDIN_CLIENT_ID")  
