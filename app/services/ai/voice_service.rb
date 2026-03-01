@@ -3,7 +3,7 @@
 module Ai
   class VoiceService
     ELEVENLABS_API_URL = "https://api.elevenlabs.io/v1"
-    DEFAULT_VOICE_ID = ENV.fetch("ELEVENLABS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM")
+    DEFAULT_VOICE_ID = ENV.fetch("ELEVENLABS_OLLI_VOICE_ID") { ENV.fetch("ELEVENLABS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM") }
     MODEL_ID = "eleven_turbo_v2_5"
 
     class VoiceServiceError < StandardError; end

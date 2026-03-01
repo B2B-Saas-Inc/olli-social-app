@@ -50,7 +50,7 @@ sm: 'calc(0.5rem - 4px)',
 },
 },
 },
-plugins: [require('tailwindcss-animate')],
+plugins: [require('tailwindcss-animate'), require('@tailwindcss/typography')],
 }
 
 export default config

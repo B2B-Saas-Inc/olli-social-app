@@ -24,8 +24,10 @@ export const avatarApi = {
     workspaceId: string
   ): Promise<{ conversations: AvatarConversation[] }> {
     const response = await apiClient.get(`/workspaces/${workspaceId}/ai/avatar/conversations`)
+    // Backend returns { data: { conversations: [...] } }
+    const payload = response.data.data || response.data
     return {
-      conversations: response.data.conversations || response.data.data || [],
+      conversations: payload.conversations || [],
     }
   },
 
@@ -36,9 +38,11 @@ export const avatarApi = {
     const response = await apiClient.get(
       `/workspaces/${workspaceId}/ai/avatar/conversations/${conversationId}`
     )
+    // Backend returns { data: { conversation: { ..., messages: [...] } } }
+    const payload = response.data.data?.conversation || response.data.data || {}
     return {
-      conversation: response.data.conversation,
-      messages: response.data.messages || [],
+      conversation: payload,
+      messages: payload.messages || [],
     }
   },
 

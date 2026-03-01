@@ -15,7 +15,8 @@ module Ai
         .where(user: @user)
         .active
         .recent
-        .page_offset(page, per_page)
+        .limit(per_page)
+        .offset((page - 1) * per_page)
 
       conversations.map { |c| conversation_summary(c) }
     end

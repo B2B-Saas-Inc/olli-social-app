@@ -11,6 +11,8 @@ module Ai
       [
         get_campaigns_definition,
         create_campaign_definition,
+        update_campaign_definition,
+        delete_campaign_definition,
         get_calendar_events_definition,
         create_calendar_event_definition,
         get_drafts_definition,
@@ -32,6 +34,8 @@ module Ai
       case tool_name
       when "get_campaigns" then get_campaigns(input)
       when "create_campaign" then create_campaign(input)
+      when "update_campaign" then update_campaign(input)
+      when "delete_campaign" then delete_campaign(input)
       when "get_calendar_events" then get_calendar_events(input)
       when "create_calendar_event" then create_calendar_event(input)
       when "get_drafts" then get_drafts(input)
@@ -108,6 +112,30 @@ module Ai
       end
     end
 
+    def update_campaign(input)
+      campaign = @workspace.campaigns.find(input["id"])
+
+      attrs = {}
+      attrs[:title] = input["title"] if input["title"].present?
+      attrs[:description] = input["description"] if input.key?("description")
+      attrs[:purpose] = input["purpose"] if input["purpose"].present?
+      attrs[:status] = input["status"] if input["status"].present?
+      attrs[:start_date] = input["start_date"] if input.key?("start_date")
+      attrs[:end_date] = input["end_date"] if input.key?("end_date")
+
+      if campaign.update(attrs)
+        { success: true, campaign: { id: campaign.id, title: campaign.title, status: campaign.status } }
+      else
+        { success: false, errors: campaign.errors.full_messages }
+      end
+    end
+
+    def delete_campaign(input)
+      campaign = @workspace.campaigns.find(input["id"])
+      campaign.update!(status: :archived)
+      { success: true, message: "Campaign '#{campaign.title}' archived." }
+    end
+
     def get_calendar_events(input)
       events = @workspace.calendar_events
       events = events.by_platform(input["platform"]) if input["platform"].present?
@@ -166,11 +194,11 @@ module Ai
         drafts: drafts.map { |d|
           {
             id: d.id,
-            title: d.title,
+            content: d.content&.truncate(200),
             platform: d.platform,
-            status: d.status,
             user: d.user&.display_name || d.user&.email,
             campaign_id: d.campaign_id,
+            scheduled_for: d.scheduled_for,
             updated_at: d.updated_at
           }
         },
@@ -180,16 +208,15 @@ module Ai
 
     def create_draft(input)
       draft = @workspace.drafts.new(
-        title: input["title"],
-        body: input["content"],
+        content: input["content"],
         platform: input["platform"] || "linkedin",
-        status: "draft",
         campaign_id: input["campaign_id"],
+        scheduled_for: input["scheduled_for"],
         user: @user
       )
 
       if draft.save
-        { success: true, draft: { id: draft.id, title: draft.title } }
+        { success: true, draft: { id: draft.id, platform: draft.platform } }
       else
         { success: false, errors: draft.errors.full_messages }
       end
@@ -203,9 +230,9 @@ module Ai
         .where(status: :published)
         .where(scheduled_for: period_start..period_end)
 
-      total_likes = posts.sum("COALESCE((metadata->>'likes')::int, 0)")
-      total_comments = posts.sum("COALESCE((metadata->>'comments')::int, 0)")
-      total_shares = posts.sum("COALESCE((metadata->>'shares')::int, 0)")
+      total_likes = posts.sum("COALESCE((linkedin_metrics->>'likes')::int, 0)")
+      total_comments = posts.sum("COALESCE((linkedin_metrics->>'comments')::int, 0)")
+      total_shares = posts.sum("COALESCE((linkedin_metrics->>'shares')::int, 0)")
 
       {
         period: { start: period_start.iso8601, end: period_end.iso8601 },
@@ -216,7 +243,7 @@ module Ai
         total_engagement: total_likes + total_comments + total_shares,
         active_campaigns: @workspace.campaigns.where(status: :active).count,
         team_members: @workspace.workspace_memberships.where(status: :active).count,
-        drafts_in_progress: @workspace.drafts.where(status: "draft").count,
+        drafts_count: @workspace.drafts.count,
         upcoming_events: @workspace.calendar_events.upcoming.count
       }
     end
@@ -432,6 +459,40 @@ module Ai
       }
     end
 
+    def update_campaign_definition
+      {
+        name: "update_campaign",
+        description: "Update an existing campaign. Can change title, description, purpose, status, or dates.",
+        parameters: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "Campaign ID (required)" },
+            title: { type: "string", description: "New campaign title" },
+            description: { type: "string", description: "New campaign description" },
+            purpose: { type: "string", enum: %w[awareness conversion engagement nurture], description: "Campaign purpose" },
+            status: { type: "string", enum: %w[draft active completed archived], description: "Campaign status" },
+            start_date: { type: "string", format: "date", description: "Campaign start date (YYYY-MM-DD)" },
+            end_date: { type: "string", format: "date", description: "Campaign end date (YYYY-MM-DD)" }
+          },
+          required: ["id"]
+        }
+      }
+    end
+
+    def delete_campaign_definition
+      {
+        name: "delete_campaign",
+        description: "Archive (soft-delete) a campaign by ID.",
+        parameters: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "Campaign ID to archive (required)" }
+          },
+          required: ["id"]
+        }
+      }
+    end
+
     def get_calendar_events_definition
       {
         name: "get_calendar_events",
@@ -491,12 +552,12 @@ module Ai
         parameters: {
           type: "object",
           properties: {
-            title: { type: "string", description: "Draft title (required)" },
-            content: { type: "string", description: "Draft body content" },
+            content: { type: "string", description: "Draft body content (required)" },
             platform: { type: "string", enum: %w[linkedin twitter facebook instagram], description: "Target platform (default: linkedin)" },
-            campaign_id: { type: "integer", description: "Associate with a campaign" }
+            campaign_id: { type: "string", description: "Associate with a campaign" },
+            scheduled_for: { type: "string", format: "date-time", description: "When to publish (ISO 8601)" }
           },
-          required: ["title"]
+          required: ["content"]
         }
       }
     end

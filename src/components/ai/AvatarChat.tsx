@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import ReactMarkdown from 'react-markdown'
 import { useAvatarChat } from '@/hooks/useAvatarChat'
 import { useVoiceRecording, useVoiceTranscription, useVoiceSynthesis } from '@/hooks/useVoice'
 import { AvatarVoice } from './AvatarVoice'
@@ -112,7 +113,13 @@ function MessageItem({ message }: MessageItemProps) {
             isUser ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'
           )}
         >
-          <div className="whitespace-pre-wrap">{message.content}</div>
+          {isUser ? (
+            <div className="whitespace-pre-wrap">{message.content}</div>
+          ) : (
+            <div className="prose prose-sm prose-gray max-w-none [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&_ul]:my-1 [&_ol]:my-1 [&_li]:my-0 [&_p]:my-1">
+              <ReactMarkdown>{message.content}</ReactMarkdown>
+            </div>
+          )}
         </div>
         <p
           className={cn(
