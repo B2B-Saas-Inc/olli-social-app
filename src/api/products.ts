@@ -1,5 +1,5 @@
 import { apiClient, unwrapResource, unwrapResources } from './client'
-import type { Product, CreateProductInput, PaginationMeta } from '@/types'
+import type { Product, CreateProductInput, ProductMembership, PaginationMeta } from '@/types'
 
 export const productsApi = {
   async list(workspaceId: string): Promise<{ products: Product[]; meta?: PaginationMeta }> {
@@ -27,5 +27,19 @@ export const productsApi = {
 
   async destroy(workspaceId: string, productId: string): Promise<void> {
     await apiClient.delete(`/workspaces/${workspaceId}/products/${productId}`)
+  },
+
+  async listMembers(workspaceId: string, productId: string): Promise<ProductMembership[]> {
+    const response = await apiClient.get(`/workspaces/${workspaceId}/products/${productId}/memberships`)
+    return unwrapResources(response.data.data)
+  },
+
+  async addMember(workspaceId: string, productId: string, userId: string): Promise<ProductMembership> {
+    const response = await apiClient.post(`/workspaces/${workspaceId}/products/${productId}/memberships`, { user_id: userId })
+    return unwrapResource(response.data.data)
+  },
+
+  async removeMember(workspaceId: string, productId: string, membershipId: string): Promise<void> {
+    await apiClient.delete(`/workspaces/${workspaceId}/products/${productId}/memberships/${membershipId}`)
   },
 }

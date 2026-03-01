@@ -22,25 +22,23 @@ workspace = Workspace.new(params.merge(owner: user))
     joined_at: Time.current  
   )
 
-  # Create default usage quota from free plan  
-  free_plan = SubscriptionPlan.find_by(slug: "free")  
-  if free_plan  
-    WorkspaceSubscription.create!(  
-      workspace: workspace,  
-      subscription_plan: free_plan,  
-      status: :active,  
-      current_period_start: Time.current.beginning_of_month,  
-      current_period_end: Time.current.end_of_month,  
-      user_count: 1,  
-      price_per_user_cents: 0  
-    )
+  # Every workspace must have a subscription — raise if free plan is missing (seeds not run)
+  free_plan = SubscriptionPlan.find_by!(slug: "free")
+  WorkspaceSubscription.create!(
+    workspace: workspace,
+    subscription_plan: free_plan,
+    status: :active,
+    current_period_start: Time.current.beginning_of_month,
+    current_period_end: Time.current.end_of_month,
+    user_count: 1,
+    price_per_user_cents: 0
+  )
 
-    UsageQuota.create!(  
-      workspace: workspace,  
-      subscription_plan: free_plan,  
-      limits: free_plan.limits  
-    )  
-  end
+  UsageQuota.create!(
+    workspace: workspace,
+    subscription_plan: free_plan,
+    limits: free_plan.limits
+  )
 
   # Initialize onboarding  
   OnboardingState.create!(  
