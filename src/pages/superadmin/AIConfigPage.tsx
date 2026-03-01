@@ -22,10 +22,16 @@ const PROVIDERS = [
 
 const PROMPT_LABELS: Record<string, string> = {
   system_prompt: 'System Prompt',
-  generate_prompt: 'Content Generation',
+  post_prompt: 'Campaign Post Generation',
+  dm_prompt: 'Campaign DM Generation',
   improve_prompt: 'Content Improvement',
   hashtag_prompt: 'Hashtag Generation',
   avatar_prompt: 'AI Avatar / Coach',
+}
+
+const PROMPT_VARS: Record<string, string> = {
+  post_prompt: '{{targetPlatform}}, {{snippet}}, {{userRole}}, {{requesterTitle}}, {{requesterTeams}}, {{campaignName}}, {{campaignDescription}}, {{campaignPurpose}}, {{product.name}}, {{product.description}}, {{targetIcps}}, {{targetIndustries}}, {{companyInstructions}}, {{userInstructions}}, {{optionalPrompt}}',
+  dm_prompt: '{{targetPlatform}}, {{snippet}}, {{userRole}}, {{campaignPurpose}}, {{product.name}}, {{product.description}}, {{companyInstructions}}, {{userInstructions}}, {{optionalPrompt}}',
 }
 
 // Build model options ensuring the current saved value is always present
@@ -265,12 +271,18 @@ export default function AIConfigPage() {
                   <CardHeader className="pb-2">
                     <CardTitle className="text-base">{label}</CardTitle>
                     <p className="text-xs text-muted-foreground font-mono">{key}</p>
+                    {PROMPT_VARS[key] && (
+                      <p className="text-xs text-muted-foreground mt-1">
+                        <span className="font-medium">Available variables:</span>{' '}
+                        <span className="font-mono">{PROMPT_VARS[key]}</span>
+                      </p>
+                    )}
                   </CardHeader>
                   <CardContent>
                     <Textarea
                       value={prompts[key] || ''}
                       onChange={(e) => { setPrompts(p => ({ ...p, [key]: e.target.value })); setPromptsDirty(true) }}
-                      rows={4}
+                      rows={8}
                       className="font-mono text-sm resize-y"
                       placeholder={`Enter the ${label.toLowerCase()} prompt...`}
                     />

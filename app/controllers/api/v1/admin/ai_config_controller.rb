@@ -64,7 +64,8 @@ module Api
 
         PROMPT_KEYS = %w[
           system_prompt
-          generate_prompt
+          post_prompt
+          dm_prompt
           improve_prompt
           hashtag_prompt
           avatar_prompt
@@ -72,7 +73,8 @@ module Api
 
         DEFAULT_PROMPTS = {
           "system_prompt"    => "You are a helpful AI assistant for a B2B social media platform. Be concise, professional, and focused on helping users create effective LinkedIn content.",
-          "generate_prompt"  => "Generate professional LinkedIn content based on the provided context. Focus on authenticity, value delivery, and engagement. Keep the tone conversational yet authoritative.",
+          "post_prompt"      => Ai::CampaignGenerationService::POST_PROMPT,
+          "dm_prompt"        => Ai::CampaignGenerationService::DM_PROMPT,
           "improve_prompt"   => "Improve the provided content to make it more engaging, clear, and impactful for a LinkedIn audience. Preserve the original intent while enhancing readability.",
           "hashtag_prompt"   => "Generate relevant, high-value hashtags for LinkedIn based on the provided content. Return a mix of broad and niche hashtags. Avoid generic or overused tags.",
           "avatar_prompt"    => "You are a personalized AI content coach. Help the user craft their unique voice and develop content strategies tailored to their industry and audience."

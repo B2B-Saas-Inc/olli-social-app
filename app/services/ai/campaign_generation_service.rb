@@ -125,7 +125,7 @@ module Ai
         is_dm:                is_dm ? "Direct Message" : "Post",
         snippet:              snippet_body.to_s,
         user_role:            user_role.to_s.humanize,
-        requester_title:      "Not specified",
+        requester_title:      user.job_title.presence || "Not specified",
         requester_teams:      user_teams,
         campaign_name:        campaign.title,
         campaign_description: campaign.description.presence || "Not specified",
@@ -136,12 +136,14 @@ module Ai
         target_icps:          campaign.icps.map(&:name).join(", ").presence || "Not specified",
         target_industries:    campaign.industries.map(&:name).join(", ").presence || "Not specified",
         company_instructions: workspace.settings&.dig("ai_instructions").presence || "None",
-        user_instructions:    "None",
+        user_instructions:    user.ai_instructions.presence || "None",
         optional_prompt:      optional_prompt.presence || "None",
       }
 
-      template = is_dm ? DM_PROMPT : POST_PROMPT
-      prompt   = format(template, vars)
+      cache_key = is_dm ? "ai_prompt:dm_prompt" : "ai_prompt:post_prompt"
+      default   = is_dm ? DM_PROMPT : POST_PROMPT
+      template  = Rails.cache.read(cache_key).presence || default
+      prompt    = render_prompt(template, vars)
 
       schema = {
         type: "object",
@@ -173,6 +175,49 @@ module Ai
                 input_tokens: input_tokens, output_tokens: output_tokens)
 
       { recommendations: recommendations, tokens_used: input_tokens + output_tokens }
+    end
+
+    private
+
+    # Supports both {{camelCase}} Handlebars-style and %<snake_case>s Ruby-format templates.
+    # Handlebars keys map to snake_case vars; dot-notation (e.g. {{product.name}}) is also resolved.
+    TEMPLATE_VAR_MAP = {
+      "targetPlatform"      => :target_platform,
+      "isDm"                => :is_dm,
+      "snippet"             => :snippet,
+      "userRole"            => :user_role,
+      "requesterTitle"      => :requester_title,
+      "requesterTeams"      => :requester_teams,
+      "campaignName"        => :campaign_name,
+      "campaignDescription" => :campaign_description,
+      "campaignPurpose"     => :campaign_purpose,
+      "campaignAsset"       => :campaign_asset,
+      "product.name"        => :product_name,
+      "product.description" => :product_description,
+      "productName"         => :product_name,
+      "productDescription"  => :product_description,
+      "targetIcps"          => :target_icps,
+      "targetIndustries"    => :target_industries,
+      "companyInstructions" => :company_instructions,
+      "userInstructions"    => :user_instructions,
+      "optionalPrompt"      => :optional_prompt,
+    }.freeze
+
+    def render_prompt(template, vars)
+      result = template.dup
+      # Replace {{variable}} Handlebars-style tokens
+      TEMPLATE_VAR_MAP.each do |handle, key|
+        result.gsub!("{{#{handle}}}", vars[key].to_s)
+      end
+      # Also support {{snake_case}} directly
+      vars.each do |key, value|
+        result.gsub!("{{#{key}}}", value.to_s)
+      end
+      # Fall back to Ruby %<name>s format if any remain
+      result = format(result, vars) if result.include?("%<")
+      result
+    rescue KeyError
+      format(template, vars) rescue template
     end
   end
 end
