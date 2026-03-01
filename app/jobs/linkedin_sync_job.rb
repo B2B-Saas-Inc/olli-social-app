@@ -3,7 +3,7 @@
 class LinkedinSyncJob < ApplicationJob
   queue_as :default
 
-  # Sync LinkedIn metrics for all published LinkedIn posts in a workspace
+  # Import LinkedIn posts (including natively posted ones) and sync their metrics
   def perform(workspace_id)
     workspace = Workspace.find_by(id: workspace_id)
     return unless workspace
@@ -11,6 +11,10 @@ class LinkedinSyncJob < ApplicationJob
     integration = workspace.integrations.find_by(platform: "linkedin", status: :active)
     return unless integration
 
+    # Step 1: Import posts from LinkedIn (includes natively posted content)
+    Linkedin::SyncService.new(integration).sync!
+
+    # Step 2: Fetch metrics for all published LinkedIn posts
     post_service = Linkedin::PostService.new(integration)
 
     posts_to_sync = workspace.calendar_events

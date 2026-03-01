@@ -49,25 +49,19 @@ end
 def sync_post_to_calendar(post, author_type:, organization: nil)  
   return unless post[:id].present?
 
-  event = @workspace.calendar_events.find_or_initialize_by(  
-    platform: "linkedin",  
-    platform_post_id: post[:id]  
+  event = @workspace.calendar_events.find_or_initialize_by(
+    platform: "linkedin",
+    linkedin_post_id: post[:id]
   )
 
-  event.assign_attributes(  
-    user: @integration.user,  
-    title: truncate_title(post[:text]),  
-    content: post[:text],  
-    scheduled_for: post[:created_at] || Time.current,  
-    status: post[:lifecycle_state] == "PUBLISHED" ? :published : :scheduled,  
-    platform_data: {  
-      urn: post[:urn],  
-      author: post[:author],  
-      author_type: author_type,  
-      organization_id: organization&.dig(:id),  
-      organization_name: organization&.dig(:name),  
-      visibility: post[:visibility]  
-    }  
+  event.assign_attributes(
+    user: @integration.user,
+    integration: @integration,
+    title: truncate_title(post[:text]),
+    content: post[:text],
+    author_type: author_type == "organization" ? "organization" : "personal",
+    scheduled_for: post[:created_at] || Time.current,
+    status: post[:lifecycle_state] == "PUBLISHED" ? :published : :scheduled
   )
 
   event.save!  
