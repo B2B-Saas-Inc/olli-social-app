@@ -1,41 +1,41 @@
 # Files excluded from Vercel deployments.
 # The Rails API is deployed to Fly.io — Vercel serves the Vite/React frontend only.
+# Paths prefixed with / are anchored to the project root.
 
 # Rails backend (deployed to Fly.io)
-app/
-bin/
-config/
-db/
-lib/
-spec/
-log/
-storage/
-tmp/
-vendor/
+/app/
+/bin/
+/config/
+/db/
+/lib/
+/spec/
+/log/
+/storage/
+/tmp/
+/vendor/
 
 # Ruby
-Gemfile
-Gemfile.lock
-Rakefile
-*.rb
+/Gemfile
+/Gemfile.lock
+/Rakefile
 *.gemspec
-.ruby-version
-.bundle/
-.rspec
-.rspec_status
+/.ruby-version
+/.bundle/
+/.rspec
+/.rspec_status
 
 # Docker / Fly.io
-Dockerfile
-docker-compose.yml
-docker-compose.override.yml
-fly.toml
-Procfile
+/Dockerfile
+/docker-compose.yml
+/docker-compose.override.yml
+/fly.toml
+/Procfile
 
 # Docs
-README.md
-CLAUDE.md
-doc/
-.docs/
+/README.md
+/CLAUDE.md
+/doc/
+/.docs/
 
 # Secrets
 .env
@@ -43,9 +43,8 @@ doc/
 !.env.example
 
 # Test artifacts
-coverage/
-spec/reports/
+/coverage/
+/spec/reports/
 
 # Git internals
 .git/
-.gitignore
