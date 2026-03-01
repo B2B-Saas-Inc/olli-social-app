@@ -1,19 +1,16 @@
 default: &default
-store_options:
-max_age: 604800 # 1 week
-max_size: 67108864 # 64 MB
-namespace: olli_social
+  store_options:
+    # Cap age of oldest cache entry to fulfill retention policies
+    # max_age: <%= 60.days.to_i %>
+    max_size: <%= 256.megabytes %>
+    namespace: <%= Rails.env %>
 
 development:
-<<: *default
+  <<: *default
 
 test:
-<<: *default
+  <<: *default
 
 production:
-<<: *default
-store_options:
-max_age: 604800
-max_size: 268435456 # 256 MB
-namespace: olli_social
-
+  database: cache
+  <<: *default

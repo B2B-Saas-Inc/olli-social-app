@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_28_200003) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_01_020000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -523,6 +523,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_200003) do
     t.index ["referrer_id"], name: "index_referrals_on_referrer_id"
   end
 
+  create_table "solid_cache_entries", force: :cascade do |t|
+    t.integer "byte_size", null: false
+    t.datetime "created_at", null: false
+    t.binary "key", null: false
+    t.bigint "key_hash", null: false
+    t.binary "value", null: false
+    t.index ["byte_size"], name: "index_solid_cache_entries_on_byte_size"
+    t.index ["key_hash", "byte_size"], name: "index_solid_cache_entries_on_key_hash_and_byte_size"
+    t.index ["key_hash"], name: "index_solid_cache_entries_on_key_hash", unique: true
+  end
+
   create_table "solid_queue_blocked_executions", force: :cascade do |t|
     t.string "concurrency_key", null: false
     t.datetime "created_at", null: false
@@ -703,6 +714,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_200003) do
     t.datetime "created_at", null: false
     t.datetime "current_sign_in_at"
     t.string "current_sign_in_ip"
+    t.datetime "disabled_at"
     t.string "display_name"
     t.citext "email", default: "", null: false
     t.string "encrypted_password", default: "", null: false
@@ -720,6 +732,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_200003) do
     t.citext "unconfirmed_email"
     t.datetime "updated_at", null: false
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
+    t.index ["disabled_at"], name: "index_users_on_disabled_at", where: "(disabled_at IS NOT NULL)"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["referred_by_id"], name: "index_users_on_referred_by_id"
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
