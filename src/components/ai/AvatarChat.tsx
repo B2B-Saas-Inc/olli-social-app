@@ -139,9 +139,11 @@ function MessageItem({ message }: MessageItemProps) {
 
 interface AvatarChatProps {
   className?: string
+  chatState?: ReturnType<typeof useAvatarChat>
 }
 
-export function AvatarChat({ className }: AvatarChatProps) {
+export function AvatarChat({ className, chatState }: AvatarChatProps) {
+  const internalChat = useAvatarChat()
   const {
     messages,
     conversationId,
@@ -149,7 +151,7 @@ export function AvatarChat({ className }: AvatarChatProps) {
     isLoading,
     error,
     startNewConversation,
-  } = useAvatarChat()
+  } = chatState ?? internalChat
 
   const [inputText, setInputText] = useState('')
   const [voiceEnabled, setVoiceEnabled] = useState(false)

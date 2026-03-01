@@ -18,7 +18,8 @@ function AvatarSlideOver({
   isOpen: boolean
   onClose: () => void
 }) {
-  const { conversationId, loadConversation, startNewConversation } = useAvatarChat()
+  const chatState = useAvatarChat()
+  const { conversationId, loadConversation, startNewConversation } = chatState
   const [showHistory, setShowHistory] = useState(false)
 
   return (
@@ -78,7 +79,7 @@ function AvatarSlideOver({
 
           {/* Chat Content */}
           <div className="flex-1 overflow-hidden">
-            <AvatarChat />
+            <AvatarChat chatState={chatState} />
           </div>
         </div>
       </div>
