@@ -9,10 +9,11 @@ end
 def complete_step(step_key)
 return { success: false, error: "Step key is required." } if step_key.blank?
 
-onboarding = OnboardingState.find_or_create_by!(  
-  user: user,  
-  workspace: workspace  
-)
+    onboarding = OnboardingState.find_or_create_by!(user: user, workspace: workspace) do |state|
+      unless workspace.owner_id == user.id
+        state.steps = OnboardingState::DEFAULT_STEPS.merge("workspace_created" => true)
+      end
+    end
 
 unless onboarding.steps.key?(step_key.to_s)  
   return { success: false, error: "Unknown onboarding step: #{step_key}" }  

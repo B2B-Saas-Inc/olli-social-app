@@ -55,6 +55,7 @@ before_action :require_integration, only: [:disconnect]
       )
 
       integration.save!
+      OnboardingService.new(user, workspace).complete_step("integration_connected")
 
       redirect_to "#{ENV.fetch('FRONTEND_URL')}/settings/integrations?platform=twitter&status=connected",  
                   allow_other_host: true  

@@ -52,6 +52,7 @@ before_action :require_integration, only: %i[disconnect sync organizations selec
       )
 
       integration.save!
+      OnboardingService.new(user, workspace).complete_step("integration_connected")
 
       redirect_to "#{ENV.fetch('FRONTEND_URL')}/app/#{workspace.slug}/settings?tab=integrations&platform=linkedin&status=connected",
                   allow_other_host: true

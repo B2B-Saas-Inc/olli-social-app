@@ -3,10 +3,7 @@ module V1
 class OnboardingController < BaseController
 # GET /api/v1/workspaces/:workspace_id/onboarding
 def show
-onboarding = OnboardingState.find_or_create_by!(
-user: current_user,
-workspace: current_workspace
-)
+    onboarding = find_or_initialize_onboarding
 
     render json: {  
       data: {  
@@ -22,12 +19,9 @@ workspace: current_workspace
     }  
   end
 
-  # PATCH /api/v1/workspaces/:workspace_id/onboarding  
-  def update  
-    onboarding = OnboardingState.find_or_create_by!(  
-      user: current_user,  
-      workspace: current_workspace  
-    )
+  # PATCH /api/v1/workspaces/:workspace_id/onboarding
+  def update
+    onboarding = find_or_initialize_onboarding
 
     result = OnboardingService.new(current_user, current_workspace)  
                               .complete_step(params[:step])
@@ -50,7 +44,16 @@ workspace: current_workspace
       render_error(result[:error])  
     end  
   end  
-end  
+  private
+
+  def find_or_initialize_onboarding
+    OnboardingState.find_or_create_by!(user: current_user, workspace: current_workspace) do |state|
+      unless current_workspace.owner_id == current_user.id
+        state.steps = OnboardingState::DEFAULT_STEPS.merge("workspace_created" => true)
+      end
+    end
+  end
+end
 end
 end
 
