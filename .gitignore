@@ -102,3 +102,4 @@ docker-compose.override.yml
 .docs/
 "package.json (additions)"
 "src/App.tsx (superadmin routes addition)"
+.vercel
