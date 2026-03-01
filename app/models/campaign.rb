@@ -2,6 +2,12 @@ class Campaign < ApplicationRecord
   include WorkspaceScoped
   include Auditable
 
+  SNIPPET_VAR_REGEX = /\{\{\s*(\w+)\s*\}\}/
+
+  def self.extract_variables(text)
+    text.to_s.scan(SNIPPET_VAR_REGEX).flatten.uniq
+  end
+
   belongs_to :creator, class_name: "User", foreign_key: :created_by_id, inverse_of: :campaigns_created
 
   has_many :campaign_assignments, dependent: :destroy
