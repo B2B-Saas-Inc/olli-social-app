@@ -63,6 +63,13 @@ class OnboardingController < BaseController
       changed = true
     end
 
+    unless state.step_completed?("profile_complete")
+      if current_user.display_name.present?
+        state.steps["profile_complete"] = true
+        changed = true
+      end
+    end
+
     unless state.step_completed?("first_member_invited")
       if current_workspace.workspace_memberships.active_members.where.not(user_id: current_user.id).exists?
         state.steps["first_member_invited"] = true

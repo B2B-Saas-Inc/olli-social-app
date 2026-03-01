@@ -12,6 +12,14 @@ class HealOnboardingStates < ActiveRecord::Migration[8.0]
         changed = true
       end
 
+      # profile_complete: user has set a display name
+      unless steps["profile_complete"]
+        if User.where(id: state.user_id).where.not(display_name: [nil, ""]).exists?
+          steps["profile_complete"] = true
+          changed = true
+        end
+      end
+
       # first_member_invited: workspace has members other than this user
       unless steps["first_member_invited"]
         has_other_members = WorkspaceMembership
