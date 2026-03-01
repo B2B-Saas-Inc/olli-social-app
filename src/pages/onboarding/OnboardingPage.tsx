@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { workspacesApi } from '@/api/workspaces'
 import { integrationsApi } from '@/api/integrations'
@@ -38,6 +38,17 @@ const [step, setStep] = useState(0)
 const navigate = useNavigate()
 const { setCurrentWorkspace, setWorkspaces } = useWorkspaceStore()
 const [createdWorkspace, setCreatedWorkspace] = useState<{ id: string; slug: string } | null>(null)
+
+// If the user already has a workspace, skip onboarding entirely
+const { data: existingWorkspaces } = useQuery({
+  queryKey: ['workspaces'],
+  queryFn: () => workspacesApi.list(),
+})
+useEffect(() => {
+  if (existingWorkspaces && existingWorkspaces.workspaces.length > 0) {
+    navigate(`/app/${existingWorkspaces.workspaces[0].slug}/dashboard`, { replace: true })
+  }
+}, [existingWorkspaces, navigate])
 
 const workspaceForm = useForm<WorkspaceForm>({ resolver: zodResolver(workspaceSchema) })
 const inviteForm = useForm<InviteForm>({ resolver: zodResolver(inviteSchema) })
