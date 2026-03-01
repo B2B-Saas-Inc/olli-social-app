@@ -43,4 +43,10 @@ RSpec.describe CampaignSerializer do
       "variables" => ["name"]
     )
   end
+
+  it "returns an empty array when messaging_snippets is nil" do
+    campaign_nil = create(:campaign, workspace: workspace, created_by_id: user.id, messaging_snippets: nil)
+    result = CampaignSerializer.new(campaign_nil).serializable_hash.dig(:data, :attributes, :messaging_snippets)
+    expect(result).to eq([])
+  end
 end

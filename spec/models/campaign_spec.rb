@@ -24,5 +24,9 @@ RSpec.describe Campaign, type: :model do
     it "returns empty array for nil input" do
       expect(Campaign.extract_variables(nil)).to eq([])
     end
+
+    it "returns empty array for empty string input" do
+      expect(Campaign.extract_variables("")).to eq([])
+    end
   end
 end

@@ -50,9 +50,10 @@ class Campaign < ApplicationRecord
   scope :upcoming, -> { where("start_date > ?", Date.current) }
   scope :current, -> { where("start_date <= ? AND (end_date IS NULL OR end_date >= ?)", Date.current, Date.current) }
 
-  # Class Methods
+  # Constants
   SNIPPET_VAR_REGEX = /\{\{\s*(\w+)\s*\}\}/
 
+  # Class Methods
   def self.extract_variables(text)
     text.to_s.scan(SNIPPET_VAR_REGEX).flatten.uniq
   end
