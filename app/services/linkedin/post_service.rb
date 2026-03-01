@@ -132,6 +132,8 @@ def fetch_post_metrics(post_urn)
   { success: true, data: { impressions: impressions, likes: likes, comments: comments, shares: shares, clicks: clicks } }
 rescue Faraday::ResourceNotFound
   { success: false, error: "Post not found" }
+rescue Faraday::TooManyRequestsError
+  raise # Let caller handle rate limiting
 rescue StandardError => e
   { success: false, error: e.message }
 end

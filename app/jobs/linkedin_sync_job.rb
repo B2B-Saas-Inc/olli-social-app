@@ -14,19 +14,37 @@ class LinkedinSyncJob < ApplicationJob
     # Step 1: Import posts from LinkedIn (includes natively posted content)
     Linkedin::SyncService.new(integration).sync!
 
-    # Step 2: Fetch metrics for all published LinkedIn posts
+    # Step 2: Fetch per-post metrics for published posts missing metrics
     post_service = Linkedin::PostService.new(integration)
 
     posts_to_sync = workspace.calendar_events
       .where(platform: "linkedin", status: :published)
       .where.not(linkedin_post_id: [nil, ""])
+      .where("linkedin_metrics = '{}' OR linkedin_metrics IS NULL OR linkedin_metrics->>'synced_at' IS NULL OR linkedin_metrics->>'synced_at' < ?", 1.hour.ago.iso8601)
+      .order(scheduled_for: :desc)
 
     Rails.logger.info("[LinkedinSyncJob] Syncing metrics for #{posts_to_sync.count} posts in workspace #{workspace_id}")
 
+    synced = 0
+    failed = 0
+
     posts_to_sync.find_each do |event|
-      sync_post_metrics(event, post_service)
+      result = sync_post_metrics(event, post_service)
+      if result
+        synced += 1
+      else
+        failed += 1
+      end
+
+      # Rate limit: LinkedIn allows ~100 calls/day for socialActions.
+      # Pause briefly between calls to avoid 429.
+      sleep(0.5)
+    rescue Faraday::TooManyRequestsError => e
+      Rails.logger.warn("[LinkedinSyncJob] Rate limited after #{synced} posts, stopping. #{e.message}")
+      break
     end
 
+    Rails.logger.info("[LinkedinSyncJob] Completed: #{synced} synced, #{failed} failed")
     integration.update(last_sync_at: Time.current)
   rescue StandardError => e
     Rails.logger.error("[LinkedinSyncJob] Failed to sync workspace #{workspace_id}: #{e.message}")
@@ -38,7 +56,7 @@ class LinkedinSyncJob < ApplicationJob
   def sync_post_metrics(event, post_service)
     response = post_service.fetch_post_metrics(event.linkedin_post_id)
 
-    return unless response[:success]
+    return false unless response[:success]
 
     metrics_data = response[:data]
     event.update!(
@@ -51,10 +69,10 @@ class LinkedinSyncJob < ApplicationJob
         "synced_at" => Time.current.iso8601
       }
     )
-
-    Rails.logger.debug("[LinkedinSyncJob] Updated metrics for event #{event.id}: #{event.linkedin_metrics}")
+    true
   rescue StandardError => e
     Rails.logger.error("[LinkedinSyncJob] Failed to sync metrics for event #{event.id}: #{e.message}")
+    false
   end
 
   def retries_remaining?
