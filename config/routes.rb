@@ -141,6 +141,9 @@ Rails.application.routes.draw do
           get  :invoices
         end
 
+        # Integrations index (list all connected integrations for workspace)
+        get :integrations, to: "integrations#index"
+
         # Integrations
         namespace :integrations do
           # LinkedIn

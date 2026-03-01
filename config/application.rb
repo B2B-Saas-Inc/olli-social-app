@@ -18,6 +18,10 @@ module Olli
     config.autoload_lib(ignore: %w[assets tasks])
     config.api_only = true
 
+    # Session middleware required by OmniAuth (API-only mode strips it by default)
+    config.middleware.use ActionDispatch::Cookies
+    config.middleware.use ActionDispatch::Session::CookieStore, key: "_olli_session"
+
     # Active Job queue adapter
     config.active_job.queue_adapter = :solid_queue
 

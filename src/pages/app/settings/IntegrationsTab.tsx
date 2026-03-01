@@ -69,11 +69,12 @@ export function IntegrationsTab() {
     if (platform && status) {
       if (status === 'connected') {
         toast.success(`${platform.charAt(0).toUpperCase() + platform.slice(1)} connected successfully!`)
-        queryClient.invalidateQueries({ queryKey: ['integrations', workspaceId] })
+        queryClient.invalidateQueries({ queryKey: ['integrations'] })
       } else if (status === 'error') {
         toast.error(message ? `Connection failed: ${decodeURIComponent(message)}` : `Failed to connect ${platform}`)
       }
-      setSearchParams({}, { replace: true })
+      // Preserve the tab param so the page stays on integrations after OAuth redirect
+      setSearchParams({ tab: 'integrations' }, { replace: true })
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -136,7 +137,7 @@ export function IntegrationsTab() {
     }
   }
 
-  if (query.isLoading) return <LoadingSpinner />
+  if (!workspaceId || query.isLoading) return <LoadingSpinner />
 
   return (
     <div className="space-y-4">
