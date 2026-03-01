@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
 import { SuperadminRoute } from '@/components/auth/SuperadminRoute'
+import { FlaggedRoute } from '@/components/auth/FlaggedRoute'
 import { WorkspaceRedirect } from '@/components/auth/WorkspaceRedirect'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 
@@ -84,20 +85,36 @@ export default function App() {
             <Route path="drafts" element={<AppSuspense><DraftsPage /></AppSuspense>} />
             <Route path="calendar" element={<AppSuspense><CalendarPage /></AppSuspense>} />
             <Route path="library" element={<AppSuspense><LibraryPage /></AppSuspense>} />
-            <Route path="analytics" element={<AppSuspense><AnalyticsPage /></AppSuspense>} />
-            <Route path="amplification" element={<AppSuspense><AmplificationPage /></AppSuspense>} />
-            <Route path="leaderboard" element={<AppSuspense><LeaderboardPage /></AppSuspense>} />
-            <Route path="prospecting" element={<AppSuspense><ProspectingPage /></AppSuspense>} />
+            <Route path="analytics" element={
+              <FlaggedRoute flag="analytics"><AppSuspense><AnalyticsPage /></AppSuspense></FlaggedRoute>
+            } />
+            <Route path="amplification" element={
+              <FlaggedRoute flag="amplify"><AppSuspense><AmplificationPage /></AppSuspense></FlaggedRoute>
+            } />
+            <Route path="leaderboard" element={
+              <FlaggedRoute flag="leaderboard"><AppSuspense><LeaderboardPage /></AppSuspense></FlaggedRoute>
+            } />
+            <Route path="prospecting" element={
+              <FlaggedRoute flag="prospecting"><AppSuspense><ProspectingPage /></AppSuspense></FlaggedRoute>
+            } />
             <Route path="team" element={<Navigate to="settings?tab=team" replace />} />
-            <Route path="referrals" element={<AppSuspense><ReferralsPage /></AppSuspense>} />
+            <Route path="referrals" element={
+              <FlaggedRoute flag="referrals"><AppSuspense><ReferralsPage /></AppSuspense></FlaggedRoute>
+            } />
             <Route path="settings" element={<AppSuspense><SettingsPage /></AppSuspense>} />
             <Route path="support" element={<AppSuspense><SupportPage /></AppSuspense>} />
 
             {/* Phase 5: New routes */}
-            <Route path="inbox" element={<AppSuspense><InboxPage /></AppSuspense>} />
+            <Route path="inbox" element={
+              <FlaggedRoute flag="social_inbox"><AppSuspense><InboxPage /></AppSuspense></FlaggedRoute>
+            } />
             <Route path="home" element={<AppSuspense><HomeFeedPage /></AppSuspense>} />
-            <Route path="incentives" element={<AppSuspense><IncentivesPage /></AppSuspense>} />
-            <Route path="influencer" element={<AppSuspense><InfluencerPage /></AppSuspense>} />
+            <Route path="incentives" element={
+              <FlaggedRoute flag="incentives"><AppSuspense><IncentivesPage /></AppSuspense></FlaggedRoute>
+            } />
+            <Route path="influencer" element={
+              <FlaggedRoute flag="influencers"><AppSuspense><InfluencerPage /></AppSuspense></FlaggedRoute>
+            } />
             <Route path="help" element={<AppSuspense><HelpPage /></AppSuspense>} />
             <Route path="billing" element={<AppSuspense><BillingPage /></AppSuspense>} />
           </Route>
