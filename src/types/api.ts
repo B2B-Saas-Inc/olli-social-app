@@ -455,10 +455,22 @@ export interface PlanUsage {
   campaigns: number
 }
 
+export type ModuleFlags = {
+  amplify: boolean
+  analytics: boolean
+  incentives: boolean
+  influencers: boolean
+  leaderboard: boolean
+  prospecting: boolean
+  referrals: boolean
+  social_inbox: boolean
+}
+
 export interface PlanFeaturesResponse {
   plan: string
   features: PlanFeatures
   usage: PlanUsage
+  flags: ModuleFlags
 }
 
 export interface QuotaStatus {
