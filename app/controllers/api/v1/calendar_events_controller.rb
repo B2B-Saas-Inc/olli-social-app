@@ -7,7 +7,7 @@ module Api
 
       # GET /api/v1/workspaces/:workspace_id/calendar_events
       def index
-        events = current_workspace.calendar_events.includes(:user, :campaign)
+        events = current_workspace.calendar_events.includes(:user, :assigned_to, :campaign)
 
         events = events.by_platform(params[:platform]) if params[:platform].present?
         events = events.by_status(params[:status]) if params[:status].present?
@@ -25,7 +25,7 @@ module Api
       # GET /api/v1/workspaces/:workspace_id/calendar_events/:id
       def show
         authorize @calendar_event
-        render_resource(@calendar_event, CalendarEventSerializer, include: [:user, :campaign])
+        render_resource(@calendar_event, CalendarEventSerializer, include: [:user, :assigned_to, :campaign])
       end
 
       # POST /api/v1/workspaces/:workspace_id/calendar_events
@@ -99,7 +99,7 @@ module Api
       def calendar_event_params
         params.require(:calendar_event).permit(
           :title, :content, :platform, :scheduled_for,
-          :campaign_id, :status, :notes
+          :campaign_id, :assigned_to_id, :status
         )
       end
     end

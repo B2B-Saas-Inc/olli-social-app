@@ -2,7 +2,8 @@ class CalendarEvent < ApplicationRecord
 include WorkspaceScoped
 include Auditable
 
-belongs_to :user
+belongs_to :user                          # creator/owner
+belongs_to :assigned_to, class_name: "User", optional: true  # optional assignee
 belongs_to :campaign, optional: true
 belongs_to :integration, optional: true
 

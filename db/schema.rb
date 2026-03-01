@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_01_020000) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_01_182552) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -167,6 +167,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_020000) do
   end
 
   create_table "calendar_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "assigned_to_id"
     t.string "author_type"
     t.uuid "campaign_id"
     t.text "content"
@@ -181,6 +182,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_020000) do
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
     t.uuid "workspace_id", null: false
+    t.index ["assigned_to_id"], name: "index_calendar_events_on_assigned_to_id"
     t.index ["campaign_id"], name: "index_calendar_events_on_campaign_id"
     t.index ["integration_id"], name: "index_calendar_events_on_integration_id"
     t.index ["linkedin_post_id"], name: "index_calendar_events_on_linkedin_post_id"
@@ -498,6 +500,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_020000) do
     t.index ["workspace_id"], name: "index_pixel_configs_on_workspace_id"
   end
 
+  create_table "product_memberships", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.uuid "product_id", null: false
+    t.uuid "user_id", null: false
+    t.index ["product_id", "user_id"], name: "index_product_memberships_on_product_id_and_user_id", unique: true
+    t.index ["user_id"], name: "index_product_memberships_on_user_id"
+  end
+
   create_table "products", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.uuid "created_by_id", null: false
@@ -796,6 +806,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_020000) do
     t.datetime "created_at", null: false
     t.datetime "current_period_end"
     t.datetime "current_period_start"
+    t.boolean "manual_override", default: false, null: false
     t.integer "price_per_user_cents", default: 0, null: false
     t.integer "status", default: 0, null: false
     t.string "stripe_customer_id"
@@ -852,6 +863,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_020000) do
   add_foreign_key "calendar_events", "campaigns"
   add_foreign_key "calendar_events", "integrations"
   add_foreign_key "calendar_events", "users"
+  add_foreign_key "calendar_events", "users", column: "assigned_to_id"
   add_foreign_key "calendar_events", "workspaces"
   add_foreign_key "campaign_assignments", "campaigns"
   add_foreign_key "campaign_assignments", "users"
@@ -891,6 +903,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_020000) do
   add_foreign_key "onboarding_states", "workspaces"
   add_foreign_key "page_views", "workspaces"
   add_foreign_key "pixel_configs", "workspaces"
+  add_foreign_key "product_memberships", "products"
+  add_foreign_key "product_memberships", "users"
   add_foreign_key "products", "users", column: "created_by_id"
   add_foreign_key "products", "workspaces"
   add_foreign_key "referrals", "users", column: "referred_user_id"

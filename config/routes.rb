@@ -68,7 +68,9 @@ Rails.application.routes.draw do
         resources :industries do
           collection { post :import }
         end
-        resources :products
+        resources :products do
+          resources :memberships, controller: "product_memberships", only: [:index, :create, :destroy]
+        end
 
         # AI
         namespace :ai do
