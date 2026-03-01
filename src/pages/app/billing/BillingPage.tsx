@@ -185,26 +185,34 @@ export default function BillingPage() {
                   </div>
                 </div>
 
-                {/* Upgrade options */}
-                {!isCustom && plans.filter(p => p.slug !== 'free' && p.slug !== currentPlanSlug).length > 0 && (
+                {/* Upgrade / Subscribe options */}
+                {!isCustom && (
                   <div className="border-t pt-4 space-y-2">
-                    {plans.filter(p => !p.free && p.slug !== currentPlanSlug).map(plan => (
-                      <Button
-                        key={plan.id}
-                        className="w-full"
-                        variant={plan.slug === 'custom' ? 'outline' : 'default'}
-                        onClick={() => {
-                          if (plan.slug === 'custom') {
-                            window.location.href = 'mailto:sales@olli.social'
-                          } else if (plan.stripe_price_id) {
-                            checkoutMutation.mutate(plan.stripe_price_id)
-                          }
-                        }}
-                        disabled={checkoutMutation.isPending}
-                      >
-                        {plan.slug === 'custom' ? 'Contact Sales' : `Upgrade to ${plan.name} – ${planPrice(plan)}`}
-                      </Button>
-                    ))}
+                    {plans.filter(p => !p.free && p.slug !== 'custom').map(plan => {
+                      const isCurrent = plan.slug === currentPlanSlug
+                      const hasStripeSubscription = !!billing?.stripe_customer_id && !!billing?.current_period_end
+                      if (isCurrent && hasStripeSubscription) return null
+
+                      return (
+                        <Button
+                          key={plan.id}
+                          className="w-full"
+                          onClick={() => plan.stripe_price_id && checkoutMutation.mutate(plan.stripe_price_id)}
+                          disabled={checkoutMutation.isPending || !plan.stripe_price_id}
+                        >
+                          {isCurrent
+                            ? `Subscribe to ${plan.name} – ${planPrice(plan)}`
+                            : `Upgrade to ${plan.name} – ${planPrice(plan)}`}
+                        </Button>
+                      )
+                    })}
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => { window.location.href = 'mailto:sales@olli.social' }}
+                    >
+                      Contact Sales for Custom Plan
+                    </Button>
                   </div>
                 )}
               </CardContent>

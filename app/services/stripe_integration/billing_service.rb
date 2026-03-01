@@ -74,16 +74,17 @@ rescue ::Stripe::StripeError => e
   raise BillingError, e.message  
 end
 
-# Create a Stripe Customer Portal session  
-def create_portal_session(return_url:)  
+# Create a Stripe Customer Portal session with subscription management enabled
+def create_portal_session(return_url:)
   customer_id = ensure_customer
 
-  ::Stripe::BillingPortal::Session.create(  
-    customer: customer_id,  
-    return_url: return_url  
-  )  
-rescue ::Stripe::StripeError => e  
-  raise BillingError, e.message  
+  config = ensure_portal_configuration
+  params = { customer: customer_id, return_url: return_url }
+  params[:configuration] = config.id if config
+
+  ::Stripe::BillingPortal::Session.create(params)
+rescue ::Stripe::StripeError => e
+  raise BillingError, e.message
 end
 
 # Start a trial subscription  
@@ -185,6 +186,42 @@ def cancel_subscription(stripe_subscription_data)
 end
 
 private
+
+def ensure_portal_configuration
+  # Collect active price IDs for plans that have Stripe prices
+  products = SubscriptionPlan.active.where.not(stripe_price_id: [nil, ""])
+    .reject { |p| p.stripe_price_id&.start_with?("price_custom") }
+    .map { |p| { product: price_to_product(p.stripe_price_id), prices: [p.stripe_price_id] } }
+
+  return nil if products.empty?
+
+  ::Stripe::BillingPortal::Configuration.create(
+    business_profile: {
+      headline: "Manage your Olli Social subscription"
+    },
+    features: {
+      subscription_update: {
+        enabled: true,
+        default_allowed_updates: ["price", "quantity"],
+        proration_behavior: "create_prorations",
+        products: products
+      },
+      subscription_cancel: { enabled: true },
+      payment_method_update: { enabled: true },
+      invoice_history: { enabled: true }
+    }
+  )
+rescue ::Stripe::StripeError => e
+  Rails.logger.warn("[StripeBilling] Could not create portal config: #{e.message}")
+  nil
+end
+
+def price_to_product(price_id)
+  price = ::Stripe::Price.retrieve(price_id)
+  price.product
+rescue ::Stripe::StripeError
+  nil
+end
 
 def find_plan_for_price(price_id)  
   case price_id  
