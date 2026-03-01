@@ -64,7 +64,7 @@ function SocialPerformanceSection({ linkedin }: { linkedin: AnalyticsData['linke
             Link your LinkedIn account to track impressions, engagement, and more.
           </p>
           <Button variant="outline" asChild>
-            <a href="/app/settings?tab=integrations">Connect LinkedIn</a>
+            <a href="/settings?tab=integrations">Connect LinkedIn</a>
           </Button>
         </CardContent>
       </Card>

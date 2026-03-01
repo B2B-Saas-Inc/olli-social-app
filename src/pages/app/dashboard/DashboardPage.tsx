@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { formatRelative, statusColor } from '@/lib/utils'
 
 export default function DashboardPage() {
-const { workspaceId, workspaceSlug } = useWorkspace()
+const { workspaceId } = useWorkspace()
 
 const campaignsQuery = useQuery({
 queryKey: ['campaigns', workspaceId, { per_page: 5 }],
@@ -54,12 +54,12 @@ description="Welcome back! Here is an overview of your workspace."
 action={
 <div className="flex gap-2">
 <Button asChild variant="outline">
-<Link to={`/app/${workspaceSlug}/compose`}>
+<Link to="/compose">
 <Plus className="mr-2 h-4 w-4" /> New Draft
 </Link>
 </Button>
 <Button asChild>
-<Link to={`/app/${workspaceSlug}/campaigns`}>
+<Link to="/campaigns">
 <Plus className="mr-2 h-4 w-4" /> New Campaign
 </Link>
 </Button>
@@ -92,7 +92,7 @@ action={
       <CardHeader className="flex flex-row items-center justify-between">  
         <CardTitle className="text-lg">Recent Campaigns</CardTitle>  
         <Button variant="ghost" size="sm" asChild>  
-          <Link to={`/app/${workspaceSlug}/campaigns`}>  
+          <Link to="/campaigns">  
             View all <ArrowRight className="ml-1 h-4 w-4" />  
           </Link>  
         </Button>  
@@ -107,7 +107,7 @@ action={
             {campaigns.map((campaign) => (  
               <Link  
                 key={campaign.id}  
-                to={`/app/${workspaceSlug}/campaigns`}  
+                to="/campaigns"  
                 className="flex items-center justify-between rounded-lg border p-3 hover:bg-muted/50 transition-colors"  
               >  
                 <div>  

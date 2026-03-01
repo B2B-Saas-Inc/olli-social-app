@@ -13,7 +13,7 @@ const navigate = useNavigate()
 const handleSwitch = (workspace: typeof currentWorkspace) => {
 if (workspace) {
 setCurrentWorkspace(workspace)
-navigate(`/app/${workspace.slug}/dashboard`)
+navigate('/')
 }
 }
 
@@ -53,4 +53,3 @@ New Workspace
 </DropdownMenu>
 )
 }
-

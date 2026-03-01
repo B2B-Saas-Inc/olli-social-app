@@ -216,7 +216,7 @@ export default function InboxPage() {
           title="Connect LinkedIn to access your inbox"
           description="Link your LinkedIn account to view and respond to your messages directly from Olli."
           actionLabel="Connect LinkedIn"
-          onAction={() => window.location.href = '/app/settings?tab=integrations'}
+          onAction={() => window.location.href = '/settings?tab=integrations'}
         />
       </div>
     )

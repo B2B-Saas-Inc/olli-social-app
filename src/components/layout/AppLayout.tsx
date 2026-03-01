@@ -91,9 +91,9 @@ export function AppLayout() {
   const [isAvatarOpen, setIsAvatarOpen] = useState(false)
   const { workspace, isLoading } = useWorkspace()
 
-  // Slug in URL doesn't match any workspace this user has access to
+  // No workspace available — redirect to onboarding
   if (!isLoading && !workspace) {
-    return <Navigate to="/app" replace />
+    return <Navigate to="/onboarding" replace />
   }
 
   return (

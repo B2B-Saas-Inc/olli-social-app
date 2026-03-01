@@ -82,7 +82,7 @@ function SnippetCard({ snippet }: { snippet: MessagingSnippet }) {
 
 export default function CampaignDetailPage() {
   const { campaignId } = useParams<{ campaignId: string }>()
-  const { workspaceId, workspaceSlug } = useWorkspace()
+  const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
   const [editOpen, setEditOpen] = useState(false)
 
@@ -135,7 +135,7 @@ export default function CampaignDetailPage() {
     <div>
       <div className="mb-4">
         <Link
-          to={`/app/${workspaceSlug}/campaigns`}
+          to={'/campaigns'}
           className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1"
         >
           <ArrowLeft className="h-4 w-4" /> Back to Campaigns
@@ -261,7 +261,7 @@ export default function CampaignDetailPage() {
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-lg">Drafts</CardTitle>
               <Button variant="outline" size="sm" asChild>
-                <Link to={`/app/${workspaceSlug}/compose`}>New Draft</Link>
+                <Link to={'/compose'}>New Draft</Link>
               </Button>
             </CardHeader>
             <CardContent>

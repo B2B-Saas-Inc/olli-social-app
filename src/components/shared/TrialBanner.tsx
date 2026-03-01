@@ -46,7 +46,7 @@ export function TrialBanner() {
   }
 
   const handleUpgrade = () => {
-    navigate(`/app/${workspace?.slug}/billing`)
+    navigate('/billing')
   }
 
   const urgencyClass =

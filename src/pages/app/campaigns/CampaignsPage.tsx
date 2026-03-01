@@ -36,7 +36,7 @@ const PURPOSE_COLORS: Record<string, string> = {
 }
 
 export default function CampaignsPage() {
-  const { workspaceId, workspaceSlug } = useWorkspace()
+  const { workspaceId } = useWorkspace()
   const { track } = usePostHog()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -122,7 +122,7 @@ export default function CampaignsPage() {
               <CampaignCard
                 key={campaign.id}
                 campaign={campaign}
-                workspaceSlug={workspaceSlug}
+
                 onDelete={() => setDeleteId(campaign.id)}
               />
             ))}
@@ -160,11 +160,9 @@ export default function CampaignsPage() {
 
 function CampaignCard({
   campaign,
-  workspaceSlug,
   onDelete,
 }: {
   campaign: Campaign
-  workspaceSlug: string
   onDelete: () => void
 }) {
   const navigate = useNavigate()
@@ -172,7 +170,7 @@ function CampaignCard({
   return (
     <Card
       className="cursor-pointer hover:border-primary/50 transition-colors"
-      onClick={() => navigate(`/app/${workspaceSlug}/campaigns/${campaign.id}`)}
+      onClick={() => navigate(`/campaigns/${campaign.id}`)}
     >
       <CardContent className="p-5 space-y-3">
         <div className="flex items-start justify-between">
@@ -192,7 +190,7 @@ function CampaignCard({
               <DropdownMenuItem
                 onClick={(e) => {
                   e.stopPropagation()
-                  navigate(`/app/${workspaceSlug}/campaigns/${campaign.id}`)
+                  navigate(`/campaigns/${campaign.id}`)
                 }}
               >
                 <Pencil className="h-4 w-4 mr-2" />

@@ -21,7 +21,7 @@ type ReplyForm = z.infer<typeof replySchema>
 
 export default function TicketDetailPage() {
 const { ticketId } = useParams<{ ticketId: string }>()
-const { workspaceId, workspaceSlug } = useWorkspace()
+const { workspaceId } = useWorkspace()
 const currentUser = useAuthStore((s) => s.user)
 const queryClient = useQueryClient()
 
@@ -58,7 +58,7 @@ if (ticketQuery.isLoading) return <LoadingSpinner />
 return (
 <div className="max-w-3xl mx-auto">
 <div className="mb-4">
-<Link to={`/app/${workspaceSlug}/support`} className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1">
+<Link to="/support" className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1">
 <ArrowLeft className="h-4 w-4" /> Back to Support
 </Link>
 </div>

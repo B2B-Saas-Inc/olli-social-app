@@ -138,7 +138,7 @@ function InlineUpgradePrompt({
       <Button
         className="mt-4"
         size="sm"
-        onClick={() => navigate(`/app/${workspace?.slug}/billing`)}
+        onClick={() => navigate('/billing')}
       >
         <Sparkles className="h-4 w-4 mr-1" />
         Upgrade Now
@@ -170,7 +170,7 @@ function ModalUpgradePrompt({
 
   const handleUpgrade = () => {
     onOpenChange(false)
-    navigate(`/app/${workspace?.slug}/billing`)
+    navigate('/billing')
   }
 
   const plans = ['free', 'team', 'custom']

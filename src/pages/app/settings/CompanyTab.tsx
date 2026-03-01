@@ -126,7 +126,7 @@ export function CompanyTab() {
             <Label>Slug</Label>
             <Input value={workspace?.slug || ''} disabled />
             <p className="text-xs text-muted-foreground">
-              Your workspace URL: olli.social/app/{workspace?.slug}
+              Your workspace URL: app.olli.social
             </p>
           </div>
           <Button onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending}>

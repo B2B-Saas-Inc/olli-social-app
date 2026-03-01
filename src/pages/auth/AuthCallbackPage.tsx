@@ -23,7 +23,7 @@ export default function AuthCallbackPage() {
     authApi.getProfile()
       .then((user) => {
         setAuth(user, token)
-        navigate('/app', { replace: true })
+        navigate('/', { replace: true })
       })
       .catch(() => {
         navigate('/login', { replace: true })

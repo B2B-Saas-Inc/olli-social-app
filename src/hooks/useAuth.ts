@@ -35,7 +35,7 @@ export function useAuth() {
         superadmin: loggedInUser.superadmin,
       })
       toast.success('Welcome back!')
-      navigate('/app')
+      navigate('/')
     },
     onError: () => {
       toast.error('Invalid email or password')

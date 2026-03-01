@@ -4,7 +4,6 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
 import { SuperadminRoute } from '@/components/auth/SuperadminRoute'
 import { FlaggedRoute } from '@/components/auth/FlaggedRoute'
-import { WorkspaceRedirect } from '@/components/auth/WorkspaceRedirect'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 
 // Lazy-loaded pages
@@ -43,7 +42,6 @@ const FeatureFlagsPage = lazy(() => import('@/pages/superadmin/FeatureFlagsPage'
 
 // Phase 5: New lazy-loaded pages
 const InboxPage = lazy(() => import('@/pages/app/inbox/InboxPage'))
-const HomeFeedPage = lazy(() => import('@/pages/app/home/HomeFeedPage'))
 const IncentivesPage = lazy(() => import('@/pages/app/incentives/IncentivesPage'))
 const InfluencerPage = lazy(() => import('@/pages/app/influencer/InfluencerPage'))
 const HelpPage = lazy(() => import('@/pages/app/help/HelpPage'))
@@ -68,16 +66,11 @@ export default function App() {
             <ProtectedRoute><AppSuspense><OnboardingPage /></AppSuspense></ProtectedRoute>
           } />
 
-          {/* Workspace redirect — navigates to first workspace after login */}
-          <Route path="/app" element={
-            <ProtectedRoute><WorkspaceRedirect /></ProtectedRoute>
-          } />
-
-          {/* App routes */}
-          <Route path="/app/:workspaceSlug" element={
+          {/* App routes — workspace resolved from store, not URL */}
+          <Route path="/" element={
             <ProtectedRoute><AppLayout /></ProtectedRoute>
           }>
-            <Route index element={<Navigate to="dashboard" replace />} />
+            <Route index element={<AppSuspense><DashboardPage /></AppSuspense>} />
             <Route path="dashboard" element={<AppSuspense><DashboardPage /></AppSuspense>} />
             <Route path="campaigns" element={<AppSuspense><CampaignsPage /></AppSuspense>} />
             <Route path="campaigns/:campaignId" element={<AppSuspense><CampaignDetailPage /></AppSuspense>} />
@@ -108,7 +101,6 @@ export default function App() {
             <Route path="inbox" element={
               <FlaggedRoute flag="social_inbox"><AppSuspense><InboxPage /></AppSuspense></FlaggedRoute>
             } />
-            <Route path="home" element={<AppSuspense><HomeFeedPage /></AppSuspense>} />
             <Route path="incentives" element={
               <FlaggedRoute flag="incentives"><AppSuspense><IncentivesPage /></AppSuspense></FlaggedRoute>
             } />
@@ -118,6 +110,10 @@ export default function App() {
             <Route path="help" element={<AppSuspense><HelpPage /></AppSuspense>} />
             <Route path="billing" element={<AppSuspense><BillingPage /></AppSuspense>} />
           </Route>
+
+          {/* Legacy redirects — preserve bookmarks */}
+          <Route path="/app" element={<Navigate to="/" replace />} />
+          <Route path="/app/:workspaceSlug/*" element={<LegacyRedirect />} />
 
           {/* Superadmin */}
           <Route path="/superadmin" element={
@@ -136,8 +132,13 @@ export default function App() {
           </Route>
 
           {/* Fallback */}
-          <Route path="/" element={<Navigate to="/login" replace />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
   )
+}
+
+// Redirects /app/:workspaceSlug/campaigns → /campaigns etc.
+function LegacyRedirect() {
+  const rest = window.location.pathname.replace(/^\/app\/[^/]+\/?/, '')
+  return <Navigate to={`/${rest}${window.location.search}`} replace />
 }

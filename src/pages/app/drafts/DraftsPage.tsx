@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { formatDate, platformColor, truncate } from '@/lib/utils'
 
 export default function DraftsPage() {
-const { workspaceId, workspaceSlug } = useWorkspace()
+const { workspaceId } = useWorkspace()
 const navigate = useNavigate()
 const queryClient = useQueryClient()
 const { page, goToPage, paginationParams } = usePagination()
@@ -46,7 +46,7 @@ return (
 title="Drafts"
 description="Your saved drafts ready to publish"
 action={
-<Button onClick={() => navigate(`/app/${workspaceSlug}/compose`)}>
+<Button onClick={() => navigate('/compose')}>
 <Plus className="mr-2 h-4 w-4" /> New Draft
 </Button>
 }
@@ -60,7 +60,7 @@ action={
       title="No drafts"  
       description="Create your first draft to get started with content creation."  
       actionLabel="Create Draft"  
-      onAction={() => navigate(`/app/${workspaceSlug}/compose`)}  
+      onAction={() => navigate('/compose')}  
     />  
   ) : (  
     <>  
@@ -88,7 +88,7 @@ action={
                 <Button  
                   variant="ghost"  
                   size="icon"  
-                  onClick={() => navigate(`/app/${workspaceSlug}/compose?draft=${draft.id}`)}  
+                  onClick={() => navigate(`/compose?draft=${draft.id}`)}  
                 >  
                   <Edit className="h-4 w-4" />  
                 </Button>  

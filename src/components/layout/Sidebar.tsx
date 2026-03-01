@@ -1,8 +1,8 @@
-import { NavLink, useParams } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, Megaphone, FolderOpen, BarChart3, Calendar,
   PenSquare, FileText, Trophy, Search, Gift, Settings,
-  HelpCircle, Zap, Inbox, Home, UserCheck, CreditCard, Share2,
+  HelpCircle, Zap, Inbox, UserCheck, CreditCard, Share2,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
@@ -16,7 +16,6 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { label: 'Home',          icon: Home,            path: 'home' },
   { label: 'Dashboard',     icon: LayoutDashboard, path: 'dashboard' },
   { label: 'Campaigns',     icon: Megaphone,       path: 'campaigns' },
   { label: 'Compose',       icon: PenSquare,       path: 'compose' },
@@ -39,14 +38,14 @@ const bottomItems: NavItem[] = [
   { label: 'Help',     icon: HelpCircle, path: 'help' },
 ]
 
-function NavItemLink({ item, basePath }: { item: NavItem; basePath: string }) {
+function NavItemLink({ item }: { item: NavItem }) {
   const enabled = useModuleFlag(item.flag ?? '__always_enabled__')
   if (!enabled) return null
 
   return (
     <li>
       <NavLink
-        to={`${basePath}/${item.path}`}
+        to={`/${item.path}`}
         className={({ isActive }) =>
           cn(
             'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
@@ -64,9 +63,6 @@ function NavItemLink({ item, basePath }: { item: NavItem; basePath: string }) {
 }
 
 export function Sidebar() {
-  const { workspaceSlug } = useParams<{ workspaceSlug: string }>()
-  const basePath = `/app/${workspaceSlug}`
-
   return (
     <aside className="flex h-screen w-64 flex-col bg-sidebar text-sidebar-foreground">
       {/* Logo */}
@@ -83,7 +79,7 @@ export function Sidebar() {
       <nav className="flex-1 overflow-y-auto px-3 py-2">
         <ul className="space-y-1">
           {navItems.map((item) => (
-            <NavItemLink key={item.path} item={item} basePath={basePath} />
+            <NavItemLink key={item.path} item={item} />
           ))}
         </ul>
       </nav>
@@ -92,7 +88,7 @@ export function Sidebar() {
       <div className="border-t border-white/10 px-3 py-2">
         <ul className="space-y-1">
           {bottomItems.map((item) => (
-            <NavItemLink key={item.path} item={item} basePath={basePath} />
+            <NavItemLink key={item.path} item={item} />
           ))}
         </ul>
       </div>

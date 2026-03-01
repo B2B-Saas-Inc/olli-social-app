@@ -5,7 +5,6 @@ import {
   Check, X,
 } from 'lucide-react'
 import { useNotifications } from '@/hooks/useNotifications'
-import { useWorkspace } from '@/hooks/useWorkspace'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -31,15 +30,14 @@ function getTypeConfig(type: string) {
   return TYPE_CONFIG[type] || TYPE_CONFIG.system
 }
 
-function getNotificationLink(notification: Notification, workspaceSlug: string): string | null {
+function getNotificationLink(notification: Notification): string | null {
   const data = notification.data as Record<string, unknown> | null
   if (data?.link && typeof data.link === 'string') return data.link
-  const base = `/app/${workspaceSlug}`
   const type = notification.notification_type
-  if (type === 'campaign' || type?.startsWith('campaign_')) return `${base}/campaigns`
-  if (type === 'amplification' || type?.startsWith('amplification_')) return `${base}/amplification`
-  if (type === 'support' || type?.startsWith('support_')) return `${base}/support`
-  if (type === 'calendar' || type?.startsWith('calendar_')) return `${base}/calendar`
+  if (type === 'campaign' || type?.startsWith('campaign_')) return '/campaigns'
+  if (type === 'amplification' || type?.startsWith('amplification_')) return '/amplification'
+  if (type === 'support' || type?.startsWith('support_')) return '/support'
+  if (type === 'calendar' || type?.startsWith('calendar_')) return '/calendar'
   return null
 }
 
@@ -102,7 +100,6 @@ function NotificationItem({
 
 export function NotificationBell() {
   const { notifications, unreadCount, markAsRead, markAllRead } = useNotifications()
-  const { workspaceSlug } = useWorkspace()
   const navigate = useNavigate()
   const [filter, setFilter] = useState<NotificationFilter>('all')
   const [open, setOpen] = useState(false)
@@ -114,7 +111,7 @@ export function NotificationBell() {
     if (!notification.read) {
       markAsRead(notification.id)
     }
-    const link = getNotificationLink(notification, workspaceSlug)
+    const link = getNotificationLink(notification)
     if (link) {
       setOpen(false)
       navigate(link)
@@ -123,7 +120,7 @@ export function NotificationBell() {
 
   const handleViewAll = () => {
     setOpen(false)
-    navigate(`/app/${workspaceSlug}/settings?tab=notifications`)
+    navigate('/settings?tab=notifications')
   }
 
   return (

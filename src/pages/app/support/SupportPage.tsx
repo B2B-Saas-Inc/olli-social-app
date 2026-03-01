@@ -30,7 +30,7 @@ body: z.string().min(1, 'Message is required'),
 type CreateForm = z.infer<typeof createSchema>
 
 export default function SupportPage() {
-const { workspaceId, workspaceSlug } = useWorkspace()
+const { workspaceId } = useWorkspace()
 const navigate = useNavigate()
 const queryClient = useQueryClient()
 const { page, goToPage, paginationParams } = usePagination()
@@ -86,7 +86,7 @@ action={
           <Card  
             key={ticket.id}  
             className="cursor-pointer hover:shadow-sm transition-shadow"  
-            onClick={() => navigate(`/app/${workspaceSlug}/support/${ticket.id}`)}  
+            onClick={() => navigate(`/support/${ticket.id}`)}  
           >  
             <CardContent className="flex items-center justify-between p-4">  
               <div className="min-w-0 flex-1">  

@@ -46,7 +46,7 @@ const { data: existingWorkspaces } = useQuery({
 })
 useEffect(() => {
   if (existingWorkspaces && existingWorkspaces.workspaces.length > 0) {
-    navigate(`/app/${existingWorkspaces.workspaces[0].slug}/dashboard`, { replace: true })
+    navigate('/', { replace: true })
   }
 }, [existingWorkspaces, navigate])
 
@@ -87,11 +87,7 @@ toast.error('Failed to start LinkedIn connection')
 }
 
 const handleFinish = () => {
-if (createdWorkspace) {
-navigate(`/app/${createdWorkspace.slug}/dashboard`)
-} else {
-navigate('/app')
-}
+navigate('/')
 }
 
 return (

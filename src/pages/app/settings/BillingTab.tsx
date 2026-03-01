@@ -25,7 +25,7 @@ export function BillingTab() {
               <Badge variant="secondary">{workspace?.current_plan_name || 'Free'}</Badge>
             </div>
           </div>
-          <Button onClick={() => navigate(`/app/${workspace?.slug}/billing`)}>
+          <Button onClick={() => navigate('/billing')}>
             <ExternalLink className="mr-2 h-4 w-4" />
             Manage Billing
           </Button>
