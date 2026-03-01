@@ -11,7 +11,7 @@ module Linkedin
 
     def initialize(integration:)
       @integration = integration
-      @access_token = integration.decrypted_access_token
+      @access_token = integration.access_token
     end
 
     # List conversations for the authenticated LinkedIn user
@@ -19,7 +19,7 @@ module Linkedin
     def list_conversations(start: 0, count: 20)
       response = connection.get("messaging/conversations") do |req|
         req.headers["Authorization"] = "Bearer #{@access_token}"
-        req.headers["LinkedIn-Version"] = "202401"
+        req.headers["LinkedIn-Version"] = 1.month.ago.strftime("%Y%m")
         req.headers["X-Restli-Protocol-Version"] = "2.0.0"
         req.params["start"] = start
         req.params["count"] = count
@@ -45,7 +45,7 @@ module Linkedin
     def get_messages(conversation_id:, start: 0, count: 20)
       response = connection.get("messaging/conversations/#{conversation_id}/events") do |req|
         req.headers["Authorization"] = "Bearer #{@access_token}"
-        req.headers["LinkedIn-Version"] = "202401"
+        req.headers["LinkedIn-Version"] = 1.month.ago.strftime("%Y%m")
         req.headers["X-Restli-Protocol-Version"] = "2.0.0"
         req.params["start"] = start
         req.params["count"] = count
@@ -84,7 +84,7 @@ module Linkedin
       response = connection.post("messaging/conversations/#{conversation_id}/events") do |req|
         req.headers["Authorization"] = "Bearer #{@access_token}"
         req.headers["Content-Type"] = "application/json"
-        req.headers["LinkedIn-Version"] = "202401"
+        req.headers["LinkedIn-Version"] = 1.month.ago.strftime("%Y%m")
         req.headers["X-Restli-Protocol-Version"] = "2.0.0"
         req.body = body.to_json
       end
@@ -119,7 +119,7 @@ module Linkedin
       response = connection.post("messaging/conversations") do |req|
         req.headers["Authorization"] = "Bearer #{@access_token}"
         req.headers["Content-Type"] = "application/json"
-        req.headers["LinkedIn-Version"] = "202401"
+        req.headers["LinkedIn-Version"] = 1.month.ago.strftime("%Y%m")
         req.headers["X-Restli-Protocol-Version"] = "2.0.0"
         req.body = body.to_json
       end

@@ -8,6 +8,15 @@ module Api
           before_action :require_integration
           before_action :check_messaging_access!
 
+          rescue_from ::Linkedin::MessagingService::MessagingError do |e|
+            render json: { error: { code: "messaging_error", message: e.message } }, status: :bad_gateway
+          end
+
+          rescue_from Faraday::Error do |e|
+            Rails.logger.error("[Inbox] LinkedIn API error: #{e.class}: #{e.message}")
+            render json: { error: { code: "linkedin_api_error", message: "LinkedIn API is temporarily unavailable." } }, status: :bad_gateway
+          end
+
           # GET /api/v1/workspaces/:workspace_id/integrations/linkedin/messaging
           # Lists LinkedIn DM conversations for the connected user
           def conversations
