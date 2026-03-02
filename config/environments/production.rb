@@ -8,7 +8,7 @@ config.consider_all_requests_local = false
 
 config.action_controller.perform_caching = true
 
-config.active_storage.service = :amazon
+config.active_storage.service = ENV["AWS_BUCKET"].present? ? :amazon : :local
 
 config.force_ssl = true
 
