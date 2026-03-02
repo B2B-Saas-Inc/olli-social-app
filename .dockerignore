@@ -1,0 +1,9 @@
+.env
+.env.*
+.git
+log/*
+tmp/*
+storage/*
+node_modules
+.bundle
+vendor/bundle

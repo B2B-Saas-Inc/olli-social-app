@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-class IcpPolicy < ApplicationPolicy
+class ICPPolicy < ApplicationPolicy
   def index?
     member_or_above?
   end

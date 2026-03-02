@@ -1,8 +1,8 @@
+# syntax=docker/dockerfile:1
+# Multi-stage Dockerfile for olli-social-api
 
-syntax=docker/dockerfile:1
-Multi-stage Dockerfile for olli-social-api
-Stage 1: Build
-FROM ruby:3.4.0-slim AS builder
+# Stage 1: Build
+FROM ruby:3.4.1-slim AS builder
 
 RUN apt-get update -qq && \
 apt-get install --no-install-recommends -y \
@@ -24,8 +24,8 @@ rm -rf ~/.bundle/ "${BUNDLE_PATH}"/ruby/*/cache
 COPY . .
 RUN bundle exec bootsnap precompile --gemfile app/ lib/
 
-Stage 2: Runtime
-FROM ruby:3.4.0-slim AS runtime
+# Stage 2: Runtime
+FROM ruby:3.4.1-slim AS runtime
 
 RUN apt-get update -qq && \
 apt-get install --no-install-recommends -y \
@@ -60,4 +60,3 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 CMD curl -f http://localhost:3000/up || exit 1
 
 CMD ["bundle", "exec", "puma", "-C", "config/puma.rb"]
-

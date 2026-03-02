@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+module Recurring
 class CleanupExpiredTokensJob < ApplicationJob
   queue_as :default
 
@@ -30,4 +31,5 @@ class CleanupExpiredTokensJob < ApplicationJob
       "#{cleaned[:stale_page_views]} stale page views"
     )
   end
+end
 end

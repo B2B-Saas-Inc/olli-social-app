@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+module Recurring
 class NightlyAnalyticsJob < ApplicationJob
   queue_as :default
 
@@ -53,4 +54,5 @@ class NightlyAnalyticsJob < ApplicationJob
       "#{stats[:total_new_visitors]} new visitors"
     )
   end
+end
 end
