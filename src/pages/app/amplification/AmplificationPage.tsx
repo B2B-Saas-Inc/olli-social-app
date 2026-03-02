@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import {
-  Zap, Users, TrendingUp, ExternalLink, Plus, Heart, MessageSquare,
-  Share2, Check, LogOut, Linkedin, Twitter, Facebook, Instagram,
+  Zap, Users, ExternalLink, Plus, Heart, MessageSquare,
+  Share2, Check, LogOut, Linkedin, Twitter, Facebook, Instagram, Loader2, AlertCircle, Link,
 } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { useAuthStore } from '@/stores/authStore'
@@ -12,11 +12,13 @@ import {
   useJoinAmplification,
   useLeaveAmplification,
 } from '@/hooks/useAmplification'
-import type { AmplificationPost, CreateAmplificationPostInput } from '@/api/amplification'
+import type { AmplificationPost, CreateAmplificationPostInput, OgPreview } from '@/api/amplification'
+import { amplificationApi } from '@/api/amplification'
+import { parseSocialUrl } from '@/lib/socialUrlParser'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -27,17 +29,21 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog'
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select'
 import { cn, formatRelative, formatNumber, getInitials, platformColor } from '@/lib/utils'
 
-const PLATFORM_OPTIONS = [
-  { value: 'linkedin', label: 'LinkedIn', icon: Linkedin },
-  { value: 'twitter', label: 'Twitter / X', icon: Twitter },
-  { value: 'facebook', label: 'Facebook', icon: Facebook },
-  { value: 'instagram', label: 'Instagram', icon: Instagram },
-]
+const PLATFORM_ICONS: Record<string, React.ElementType> = {
+  linkedin: Linkedin,
+  twitter: Twitter,
+  facebook: Facebook,
+  instagram: Instagram,
+}
+
+const PLATFORM_LABELS: Record<string, string> = {
+  linkedin: 'LinkedIn',
+  twitter: 'Twitter / X',
+  facebook: 'Facebook',
+  instagram: 'Instagram',
+}
 
 function StatCard({ title, value, icon: Icon, color }: {
   title: string
@@ -119,7 +125,8 @@ function AmplificationCard({
   leaveLoading: boolean
 }) {
   const participated = post.current_user_participated
-  const currentParticipant = post.participants.find((p) => p.id === currentUserId)
+  const participants = post.participants || []
+  const currentParticipant = participants.find((p) => p.id === currentUserId)
 
   return (
     <Card className="flex flex-col">
@@ -173,8 +180,8 @@ function AmplificationCard({
 
         <div className="flex items-center gap-3 mb-3">
           <Users className="h-4 w-4 text-muted-foreground shrink-0" />
-          {post.participants.length > 0 ? (
-            <ParticipantAvatars participants={post.participants} />
+          {participants.length > 0 ? (
+            <ParticipantAvatars participants={participants} />
           ) : (
             <span className="text-xs text-muted-foreground">No participants yet</span>
           )}
@@ -227,95 +234,168 @@ function AmplificationCard({
   )
 }
 
+function OgPreviewCard({ preview }: { preview: OgPreview }) {
+  return (
+    <div className="rounded-lg border bg-muted/40 overflow-hidden">
+      {preview.image_url && (
+        <img
+          src={preview.image_url}
+          alt=""
+          className="w-full h-32 object-cover"
+          onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
+        />
+      )}
+      <div className="p-3 space-y-1">
+        {preview.title && (
+          <p className="text-sm font-medium line-clamp-2">{preview.title}</p>
+        )}
+        {preview.description && (
+          <p className="text-xs text-muted-foreground line-clamp-2">{preview.description}</p>
+        )}
+        {preview.url && (
+          <p className="text-xs text-muted-foreground truncate">{preview.url}</p>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function SubmitAmplificationModal({
   open,
   onOpenChange,
   onSubmit,
   loading,
+  workspaceId,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSubmit: (data: CreateAmplificationPostInput) => void
   loading: boolean
+  workspaceId: string
 }) {
-  const [platform, setPlatform] = useState('')
   const [postUrl, setPostUrl] = useState('')
-  const [originalPostId, setOriginalPostId] = useState('')
   const [contentPreview, setContentPreview] = useState('')
-  const [targetAudience, setTargetAudience] = useState('')
+  const [parsed, setParsed] = useState<{ platform: string; postId: string } | null>(null)
+  const [urlError, setUrlError] = useState('')
+  const [ogPreview, setOgPreview] = useState<OgPreview | null>(null)
+  const [previewLoading, setPreviewLoading] = useState(false)
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const resetForm = useCallback(() => {
+    setPostUrl('')
+    setContentPreview('')
+    setParsed(null)
+    setUrlError('')
+    setOgPreview(null)
+    setPreviewLoading(false)
+  }, [])
+
+  useEffect(() => {
+    if (!open) resetForm()
+  }, [open, resetForm])
+
+  const handleUrlChange = (url: string) => {
+    setPostUrl(url)
+    setUrlError('')
+    setOgPreview(null)
+
+    if (!url.trim()) {
+      setParsed(null)
+      return
+    }
+
+    const result = parseSocialUrl(url)
+    setParsed(result)
+
+    if (!result) {
+      setUrlError('Unsupported URL. Paste a LinkedIn, Twitter/X, Facebook, or Instagram post link.')
+      return
+    }
+
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(async () => {
+      setPreviewLoading(true)
+      try {
+        const preview = await amplificationApi.fetchPreview(workspaceId, url)
+        setOgPreview(preview)
+      } catch {
+        // Preview fetch is optional — don't block submission
+      } finally {
+        setPreviewLoading(false)
+      }
+    }, 600)
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!platform || !originalPostId) return
+    if (!parsed) return
     onSubmit({
-      original_post_id: originalPostId,
-      platform,
-      post_url: postUrl || undefined,
+      original_post_id: parsed.postId,
+      platform: parsed.platform,
+      post_url: postUrl,
       content_preview: contentPreview || undefined,
-      target_audience: targetAudience || undefined,
     })
-    setPlatform('')
-    setPostUrl('')
-    setOriginalPostId('')
-    setContentPreview('')
-    setTargetAudience('')
   }
+
+  const PlatformIcon = parsed ? PLATFORM_ICONS[parsed.platform] : null
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[500px] max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Submit Post for Amplification</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="amp-platform">Platform</Label>
-            <Select value={platform} onValueChange={setPlatform}>
-              <SelectTrigger id="amp-platform">
-                <SelectValue placeholder="Select platform" />
-              </SelectTrigger>
-              <SelectContent>
-                {PLATFORM_OPTIONS.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="amp-post-id">Post ID</Label>
-            <Input
-              id="amp-post-id"
-              placeholder="Original post identifier"
-              value={originalPostId}
-              onChange={(e) => setOriginalPostId(e.target.value)}
-              required
-            />
-          </div>
-
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4 overflow-y-auto min-h-0 -mx-6 px-6">
           <div className="space-y-2">
             <Label htmlFor="amp-url">Post URL</Label>
-            <Input
-              id="amp-url"
-              type="url"
-              placeholder="https://linkedin.com/posts/..."
-              value={postUrl}
-              onChange={(e) => setPostUrl(e.target.value)}
-            />
+            <div className="relative">
+              <Link className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                id="amp-url"
+                placeholder="Paste a social media post link..."
+                value={postUrl}
+                onChange={(e) => handleUrlChange(e.target.value)}
+                className="pl-9"
+                autoFocus
+              />
+            </div>
+            {urlError && (
+              <div className="flex items-center gap-1.5 text-sm text-destructive">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>{urlError}</span>
+              </div>
+            )}
           </div>
+
+          {parsed && (
+            <div className="flex items-center gap-2">
+              <Badge variant="secondary" className={platformColor(parsed.platform)}>
+                {PlatformIcon && <PlatformIcon className="h-3 w-3 mr-1" />}
+                {PLATFORM_LABELS[parsed.platform] || parsed.platform}
+              </Badge>
+              <Badge variant="outline" className="font-mono text-xs">
+                ID: {parsed.postId.length > 20 ? `${parsed.postId.slice(0, 20)}...` : parsed.postId}
+              </Badge>
+            </div>
+          )}
+
+          {previewLoading && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Fetching preview...
+            </div>
+          )}
+
+          {ogPreview && !previewLoading && <OgPreviewCard preview={ogPreview} />}
 
           <div className="space-y-2">
             <Label htmlFor="amp-preview">
-              Content Preview
-              <span className="ml-1 text-xs text-muted-foreground">
-                ({contentPreview.length}/280)
-              </span>
+              Suggested Amplification Message
+              <span className="ml-1 text-xs text-muted-foreground">(optional)</span>
             </Label>
             <Textarea
               id="amp-preview"
-              placeholder="Brief preview of the post content..."
+              placeholder="Suggest what teammates should say when amplifying..."
               value={contentPreview}
               onChange={(e) => {
                 if (e.target.value.length <= 280) {
@@ -325,23 +405,16 @@ function SubmitAmplificationModal({
               rows={3}
               maxLength={280}
             />
+            {contentPreview.length > 0 && (
+              <p className="text-xs text-muted-foreground text-right">{contentPreview.length}/280</p>
+            )}
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="amp-audience">Target Audience</Label>
-            <Input
-              id="amp-audience"
-              placeholder="e.g. CTOs at Series B startups"
-              value={targetAudience}
-              onChange={(e) => setTargetAudience(e.target.value)}
-            />
-          </div>
-
-          <DialogFooter>
+          <DialogFooter className="pt-2 pb-1">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!platform || !originalPostId || loading}>
+            <Button type="submit" disabled={!parsed || loading}>
               {loading ? 'Submitting...' : 'Submit for Amplification'}
             </Button>
           </DialogFooter>
@@ -469,6 +542,7 @@ export default function AmplificationPage() {
         onOpenChange={setModalOpen}
         onSubmit={handleCreate}
         loading={createMutation.isPending}
+        workspaceId={workspaceId}
       />
     </div>
   )

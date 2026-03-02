@@ -27,13 +27,12 @@ Rails.logger.error("[LinkedinTokenRefresh] Failed to refresh token for integrati
 
 integration.update!(status: :error) if integration.token_expired?
 
-NotificationService.create_for_user(  
-  user: integration.user,  
-  workspace: integration.workspace,  
-  notification_type: "integration_error",  
-  title: "LinkedIn connection issue",  
-  body: "Your LinkedIn connection needs to be re-authorized. Please reconnect your account.",  
-  data: { platform: "linkedin", integration_id: integration.id }  
-)  
+NotificationService.new(workspace: integration.workspace).notify(
+  user: integration.user,
+  notification_type: "system_announcement",
+  title: "LinkedIn connection issue",
+  body: "Your LinkedIn connection needs to be re-authorized. Please reconnect your account.",
+  metadata: { platform: "linkedin", integration_id: integration.id }
+)
 end
 end

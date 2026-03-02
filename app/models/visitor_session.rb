@@ -12,6 +12,8 @@ scope :with_email, -> { where.not(email: nil) }
 scope :recent, -> { order(last_seen_at: :desc) }
 scope :active_this_week, -> { where("last_seen_at >= ?", 1.week.ago) }
 scope :by_company, ->(company) { where("company ILIKE ?", "%#{sanitize_sql_like(company)}%") }
+scope :by_source, ->(source) { where(referrer_source: source) }
+scope :from_social, -> { where(referrer_source: %w[linkedin twitter facebook instagram]) }
 
 # Methods
 def enriched?

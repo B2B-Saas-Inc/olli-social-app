@@ -12,7 +12,7 @@ module Api
 
       # GET /api/v1/workspaces/:workspace_id/amplification_posts
       def index
-        authorize AmplificationPost
+        authorize AmplificationPost.new(workspace: current_workspace)
 
         posts = current_workspace.amplification_posts
                                  .includes(:submitted_by, :amplification_participants)
@@ -55,7 +55,7 @@ module Api
 
       # POST /api/v1/workspaces/:workspace_id/amplification_posts
       def create
-        authorize AmplificationPost
+        authorize AmplificationPost.new(workspace: current_workspace)
 
         service = AmplificationService.new(current_user, current_workspace)
         result = service.submit_for_amplification(post_params)
@@ -85,6 +85,39 @@ module Api
         end
       end
 
+      # GET /api/v1/workspaces/:workspace_id/amplification_posts/preview?url=...
+      def preview
+        authorize AmplificationPost.new(workspace: current_workspace), :create?
+
+        url = params[:url].to_s.strip
+        return render_preview_error("URL is required") if url.blank?
+
+        begin
+          uri = URI.parse(url)
+          return render_preview_error("Invalid URL") unless uri.is_a?(URI::HTTP) || uri.is_a?(URI::HTTPS)
+        rescue URI::InvalidURIError
+          return render_preview_error("Invalid URL")
+        end
+
+        response = Faraday.get(url) do |req|
+          req.options.timeout = 5
+          req.options.open_timeout = 5
+          req.headers["User-Agent"] = "OlliBot/1.0"
+          req.headers["Accept"] = "text/html"
+        end
+
+        doc = Nokogiri::HTML(response.body)
+
+        render json: {
+          title: og_content(doc, "og:title") || doc.at_css("title")&.text&.strip,
+          description: og_content(doc, "og:description") || og_content(doc, "description"),
+          image_url: og_content(doc, "og:image"),
+          url: og_content(doc, "og:url") || url
+        }
+      rescue Faraday::Error => e
+        render_preview_error("Could not fetch URL: #{e.message}")
+      end
+
       # DELETE /api/v1/workspaces/:workspace_id/amplification_posts/:id
       def destroy
         authorize @post
@@ -102,6 +135,16 @@ module Api
         params.require(:amplification_post).permit(
           :original_post_id, :platform, :content_preview, :target_audience, :post_url
         )
+      end
+
+      def og_content(doc, property)
+        node = doc.at_css("meta[property='#{property}']") || doc.at_css("meta[name='#{property}']")
+        node&.[]("content")&.strip.presence
+      end
+
+      def render_preview_error(message)
+        render json: { error: { code: "unprocessable_entity", message: message } },
+               status: :unprocessable_entity
       end
     end
   end

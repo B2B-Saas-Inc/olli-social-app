@@ -5,10 +5,14 @@ class NotificationOrchestratorService
     amplification_request amplification_completed
     campaign_assigned campaign_completed
     support_ticket_reply
+    content_published
   ].freeze
 
   EMAIL_NOTIFICATION_TYPES = %w[
     amplification_request
+    campaign_assigned
+    support_ticket_reply
+    content_published
   ].freeze
 
   def initialize(workspace:, user:, notification:)
@@ -57,7 +61,12 @@ class NotificationOrchestratorService
   def send_email_notification
     case @notification.notification_type
     when "amplification_request"
-      NotificationMailer.amplification_notification(@user, @notification).deliver_later
+      post = AmplificationPost.find_by(id: @notification.data&.dig("amplification_post_id"))
+      if post
+        AmplificationMailer.amplification_request(@user, post, @workspace).deliver_later
+      else
+        Rails.logger.warn("[NotificationOrchestrator] AmplificationPost not found for notification #{@notification.id}")
+      end
     else
       NotificationMailer.general_notification(@user, @notification).deliver_later
     end

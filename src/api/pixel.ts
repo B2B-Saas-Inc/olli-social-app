@@ -1,10 +1,11 @@
 import { apiClient, unwrapResource, unwrapResources } from './client'
-import type { PixelConfig, VisitorSession, PaginationMeta } from '@/types'
+import type { PixelConfig, VisitorSession, VisitorStats, PaginationMeta } from '@/types'
 
 export interface VisitorFilters {
   enriched?: 'true' | 'false'
   company?: string
   search?: string
+  source?: string
   page?: number
   per_page?: number
 }
@@ -63,5 +64,12 @@ export const pixelApi = {
     await apiClient.post(
       `/workspaces/${workspaceId}/visitor_sessions/${visitorId}/enrich`
     )
+  },
+
+  async getStats(workspaceId: string): Promise<VisitorStats> {
+    const response = await apiClient.get(
+      `/workspaces/${workspaceId}/visitor_sessions/stats`
+    )
+    return response.data
   },
 }

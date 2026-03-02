@@ -31,16 +31,17 @@ class CampaignService
       sync_associations(campaign, assigned_user_ids, team_ids, product_ids, icp_ids, industry_ids)
 
       # Notify assigned users
-      assigned_user_ids.each do |uid|
-        next if uid == user.id
-        NotificationService.notify(
-          user_id: uid,
-          workspace: workspace,
-          type: "campaign_assigned",
-          title: "New Campaign Assignment",
-          body: "You have been assigned to: #{campaign.title}",
-          data: { campaign_id: campaign.id }
-        )
+      begin
+        notification_svc = NotificationService.new(workspace: workspace)
+        assigned_user_ids.each do |uid|
+          next if uid == user.id
+          assigned_user = User.find_by(id: uid)
+          next unless assigned_user
+
+          notification_svc.campaign_assigned(campaign: campaign, user: assigned_user, assigned_by: user)
+        end
+      rescue StandardError => e
+        Rails.logger.error("[CampaignService] Failed to send assignment notifications: #{e.message}")
       end
 
       # Track onboarding

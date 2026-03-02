@@ -68,6 +68,7 @@ module Api
         current_workspace.calendar_events.build(
           user: current_user,
           integration: @integration,
+          campaign: @draft.campaign,
           author_type: params[:author_type],
           content: @draft.content,
           platform: @draft.platform || "linkedin",

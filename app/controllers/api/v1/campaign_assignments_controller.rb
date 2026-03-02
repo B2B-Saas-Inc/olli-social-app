@@ -16,15 +16,13 @@ before_action :set_campaign
     user = current_workspace.members.find(params[:user_id])  
     assignment = @campaign.campaign_assignments.build(user: user)
 
-    if assignment.save  
-      NotificationService.notify(  
-        user: user,  
-        workspace: current_workspace,  
-        type: "campaign_assigned",  
-        title: "Campaign Assignment",  
-        body: "You have been assigned to campaign: #{@campaign.title}",  
-        data: { campaign_id: @campaign.id }  
-      )
+    if assignment.save
+      begin
+        NotificationService.new(workspace: current_workspace)
+          .campaign_assigned(campaign: @campaign, user: user, assigned_by: current_user)
+      rescue StandardError => e
+        Rails.logger.error("[CampaignAssignments] Failed to send notification: #{e.message}")
+      end
 
       render_resource(assignment, CampaignAssignmentSerializer, status: :created)  
     else  

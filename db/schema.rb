@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_01_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_02_044134) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -112,13 +112,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_200000) do
   end
 
   create_table "amplification_posts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.text "content_preview"
     t.datetime "created_at", null: false
     t.jsonb "metrics", default: {}, null: false
     t.string "original_post_id", null: false
     t.string "platform", null: false
+    t.string "post_url"
+    t.uuid "submitted_by_id", null: false
+    t.string "target_audience"
     t.datetime "updated_at", null: false
     t.uuid "workspace_id", null: false
     t.index ["original_post_id"], name: "index_amplification_posts_on_original_post_id"
+    t.index ["submitted_by_id"], name: "index_amplification_posts_on_submitted_by_id"
     t.index ["workspace_id", "platform"], name: "index_amplification_posts_on_workspace_id_and_platform"
     t.index ["workspace_id"], name: "index_amplification_posts_on_workspace_id"
   end
@@ -478,6 +483,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_200000) do
     t.string "ip_address"
     t.string "pixel_id", null: false
     t.string "referrer"
+    t.string "referrer_source"
     t.string "url", null: false
     t.string "user_agent"
     t.string "visitor_id", null: false
@@ -485,6 +491,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_200000) do
     t.index ["pixel_id"], name: "index_page_views_on_pixel_id"
     t.index ["visitor_id"], name: "index_page_views_on_visitor_id"
     t.index ["workspace_id", "created_at"], name: "index_page_views_on_workspace_id_and_created_at"
+    t.index ["workspace_id", "referrer_source"], name: "index_page_views_on_workspace_id_and_referrer_source"
     t.index ["workspace_id"], name: "index_page_views_on_workspace_id"
   end
 
@@ -755,15 +762,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_200000) do
     t.datetime "created_at", null: false
     t.string "email"
     t.datetime "enriched_at"
+    t.jsonb "enrichment_data", default: {}
+    t.string "enrichment_provider"
     t.datetime "first_seen_at"
+    t.string "job_title"
     t.datetime "last_seen_at"
     t.string "linkedin_url"
     t.integer "page_view_count", default: 0, null: false
+    t.string "referrer_source"
     t.datetime "updated_at", null: false
     t.string "visitor_id", null: false
     t.uuid "workspace_id", null: false
     t.index ["email"], name: "index_visitor_sessions_on_email", where: "(email IS NOT NULL)"
     t.index ["workspace_id", "last_seen_at"], name: "index_visitor_sessions_on_workspace_id_and_last_seen_at"
+    t.index ["workspace_id", "referrer_source"], name: "index_visitor_sessions_on_workspace_id_and_referrer_source"
     t.index ["workspace_id", "visitor_id"], name: "index_visitor_sessions_on_workspace_id_and_visitor_id", unique: true
     t.index ["workspace_id"], name: "index_visitor_sessions_on_workspace_id"
   end
@@ -855,6 +867,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_200000) do
   add_foreign_key "ai_usage_logs", "workspaces"
   add_foreign_key "amplification_participants", "amplification_posts"
   add_foreign_key "amplification_participants", "users"
+  add_foreign_key "amplification_posts", "users", column: "submitted_by_id"
   add_foreign_key "amplification_posts", "workspaces"
   add_foreign_key "api_keys", "users"
   add_foreign_key "assets", "users", column: "uploaded_by_id"

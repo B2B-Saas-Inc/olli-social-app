@@ -21,7 +21,7 @@ export default function SuperadminLayout() {
     <div className="flex h-screen overflow-hidden">
       <aside className="flex h-screen w-64 flex-col bg-gray-900 text-gray-100">
         <div className="flex h-16 items-center px-6">
-          <span className="text-xl font-bold text-white">Olli.social</span>
+          <span className="text-xl font-bold text-white">Olli Social</span>
           <span className="ml-2 rounded bg-red-500 px-2 py-0.5 text-xs font-bold text-white">ADMIN</span>
         </div>
 

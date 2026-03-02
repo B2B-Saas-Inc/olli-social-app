@@ -295,7 +295,27 @@ export interface VisitorSession {
   last_seen_at: string
   enriched_at: string | null
   enriched: boolean
+  referrer_source: string | null
+  job_title: string | null
+  enrichment_provider: string | null
+  enrichment_data: Record<string, unknown>
+  recent_page_views?: PageViewRecord[]
   created_at: string
+}
+
+export interface PageViewRecord {
+  url: string
+  referrer: string | null
+  referrer_source: string | null
+  user_agent: string
+  visited_at: string
+}
+
+export interface VisitorStats {
+  total_visitors: number
+  social_visitors: number
+  enriched_count: number
+  by_source: Record<string, number>
 }
 
 export interface PixelConfig {

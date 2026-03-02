@@ -94,17 +94,13 @@ def handle_payment_failed(data)
   # Send payment failed email  
   BillingMailer.payment_failed(workspace).deliver_later
 
-  # Create notification for workspace admins  
-  workspace.admin_members.each do |admin|  
-    NotificationService.create_for_user(  
-      user: admin,  
-      workspace: workspace,  
-      notification_type: "billing_alert",  
-      title: "Payment Failed",  
-      body: "Your recent payment of $#{(data['amount_due'] || 0) / 100.0} failed. Please update your payment method.",  
-      data: { stripe_invoice_id: data["id"], invoice_url: data["hosted_invoice_url"] }  
-    )  
-  end  
+  # Create in-app + Slack notification for workspace admins
+  NotificationService.new(workspace: workspace).notify_admins(
+    notification_type: "billing_alert",
+    title: "Payment Failed",
+    body: "Your recent payment of $#{(data['amount_due'] || 0) / 100.0} failed. Please update your payment method.",
+    metadata: { stripe_invoice_id: data["id"], invoice_url: data["hosted_invoice_url"] }
+  )
 end
 
 def handle_trial_will_end(data)  
@@ -121,17 +117,13 @@ def handle_trial_will_end(data)
   # Send trial ending email  
   BillingMailer.trial_ending(workspace, trial_end).deliver_later
 
-  # Create notification for workspace admins  
-  workspace.admin_members.each do |admin|  
-    NotificationService.create_for_user(  
-      user: admin,  
-      workspace: workspace,  
-      notification_type: "billing_alert",  
-      title: "Trial Ending Soon",  
-      body: "Your trial ends on #{trial_end&.strftime('%B %d, %Y')}. Add a payment method to continue using olli.",  
-      data: { trial_ends_at: trial_end, stripe_subscription_id: data["id"] }  
-    )  
-  end  
+  # Create in-app + Slack notification for workspace admins
+  NotificationService.new(workspace: workspace).notify_admins(
+    notification_type: "billing_alert",
+    title: "Trial Ending Soon",
+    body: "Your trial ends on #{trial_end&.strftime('%B %d, %Y')}. Add a payment method to continue using olli.",
+    metadata: { trial_ends_at: trial_end, stripe_subscription_id: data["id"] }
+  )
 end
 
 def handle_checkout_completed(data)  

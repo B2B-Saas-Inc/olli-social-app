@@ -31,9 +31,17 @@ include Pagy::Backend
     forbidden  
   end
 
-  def require_superadmin!  
-    return if current_user.superadmin?  
-    forbidden  
+  def require_superadmin!
+    return if current_user.superadmin?
+    forbidden
+  end
+
+  def require_pixel_tracking!
+    return if PlanFeatureService.new(current_workspace).feature_enabled?(:pixel_tracking)
+
+    render json: {
+      error: { code: "plan_limit", message: "Pixel tracking requires a Team or Custom plan." }
+    }, status: :payment_required
   end
 
   # Pagination helper  

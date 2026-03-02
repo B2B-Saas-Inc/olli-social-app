@@ -133,6 +133,7 @@ Rails.application.routes.draw do
 
         # [Phase 6] Amplification
         resources :amplification_posts, only: [:index, :show, :create, :destroy] do
+          get :preview, on: :collection
           resources :participants, controller: "amplification_participants", only: [:create, :destroy]
         end
 
@@ -142,6 +143,15 @@ Rails.application.routes.draw do
           post :portal
           post :trial
           get  :invoices
+        end
+
+        # Prospecting Pixel
+        resources :pixel_configs, only: [:index, :create, :destroy] do
+          member { get :snippet }
+        end
+        resources :visitor_sessions, only: [:index, :show] do
+          collection { get :stats }
+          member { post :enrich }
         end
 
         # Integrations index (list all connected integrations for workspace)
@@ -199,6 +209,13 @@ Rails.application.routes.draw do
       # -- Webhooks (no auth) --
       namespace :webhooks do
         post :stripe, to: "stripe#receive"
+        post :enrichment, to: "enrichment#receive"
+      end
+
+      # Public pixel tracking (no auth)
+      scope path: "pixel/:pixel_id" do
+        get  "track.gif", to: "pixel#track", as: :pixel_track
+        post "identify",  to: "pixel#identify", as: :pixel_identify
       end
 
       # -- Admin --

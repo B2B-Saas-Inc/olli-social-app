@@ -12,6 +12,7 @@ content_published content_failed
 mention_detected
 billing_alert
 system_announcement
+support_ticket_reply
 ].freeze
 
 # Validations

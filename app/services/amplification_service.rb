@@ -79,9 +79,6 @@ class AmplificationService
         user: member,
         submitted_by: @user
       )
-
-      # Send amplification request email
-      AmplificationMailer.amplification_request(member, post, @workspace).deliver_later
     end
   rescue StandardError => e
     Rails.logger.error("[AmplificationService] notify_workspace_members failed: #{e.message}")

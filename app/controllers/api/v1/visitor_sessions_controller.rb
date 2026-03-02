@@ -5,6 +5,7 @@ module Api
       include Pagy::Backend
 
       before_action :set_current_workspace
+      before_action :require_pixel_tracking!
       before_action :set_visitor_session, only: [:show, :enrich]
 
       # GET /api/v1/workspaces/:workspace_id/visitor_sessions
@@ -20,6 +21,10 @@ module Api
 
         if params[:company].present?
           sessions = sessions.by_company(params[:company])
+        end
+
+        if params[:source].present?
+          sessions = sessions.by_source(params[:source])
         end
 
         if params[:search].present?
@@ -55,12 +60,25 @@ module Api
           {
             url: pv.url,
             referrer: pv.referrer,
+            referrer_source: pv.referrer_source,
             user_agent: pv.user_agent,
             visited_at: pv.created_at.iso8601
           }
         end
 
         render json: session_data
+      end
+
+      # GET /api/v1/workspaces/:workspace_id/visitor_sessions/stats
+      def stats
+        base = current_workspace.visitor_sessions
+
+        render json: {
+          total_visitors: base.count,
+          social_visitors: base.from_social.count,
+          enriched_count: base.enriched.count,
+          by_source: base.group(:referrer_source).count
+        }
       end
 
       # POST /api/v1/workspaces/:workspace_id/visitor_sessions/:id/enrich

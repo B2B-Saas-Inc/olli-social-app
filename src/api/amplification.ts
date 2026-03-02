@@ -23,6 +23,13 @@ export interface CreateAmplificationPostInput {
   post_url?: string
 }
 
+export interface OgPreview {
+  title: string | null
+  description: string | null
+  image_url: string | null
+  url: string | null
+}
+
 export const amplificationApi = {
   async list(workspaceId: string, filter?: 'all' | 'mine' | 'joined'): Promise<AmplificationPost[]> {
     const response = await apiClient.get(`/workspaces/${workspaceId}/amplification_posts`, {
@@ -43,12 +50,19 @@ export const amplificationApi = {
     return unwrapResource<Omit<AmplificationPost, 'id'>>(response.data.data)
   },
 
+  async fetchPreview(workspaceId: string, url: string): Promise<OgPreview> {
+    const response = await apiClient.get(`/workspaces/${workspaceId}/amplification_posts/preview`, {
+      params: { url },
+    })
+    return response.data as OgPreview
+  },
+
   async destroy(workspaceId: string, postId: string): Promise<void> {
     await apiClient.delete(`/workspaces/${workspaceId}/amplification_posts/${postId}`)
   },
 
   async join(workspaceId: string, postId: string): Promise<void> {
-    await apiClient.post(`/workspaces/${workspaceId}/amplification_posts/${postId}/join`)
+    await apiClient.post(`/workspaces/${workspaceId}/amplification_posts/${postId}/participants`)
   },
 
   async leave(workspaceId: string, postId: string, participantId: string): Promise<void> {

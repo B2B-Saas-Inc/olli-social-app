@@ -10,14 +10,24 @@ class AmplificationPostSerializer
     object.participant_count
   end
 
-  attribute :submitter do |object|
+  attribute :submitted_by do |object|
     user = object.submitted_by
     {
       id: user.id,
       display_name: user.display_name || user.full_name,
-      photo_url: user.photo_url,
-      email: user.email
+      photo_url: user.photo_url
     }
+  end
+
+  attribute :participants do |object|
+    object.amplification_participants.includes(:user).map do |ap|
+      {
+        id: ap.user.id,
+        display_name: ap.user.display_name || ap.user.full_name,
+        photo_url: ap.user.photo_url,
+        participated_at: ap.created_at.iso8601
+      }
+    end
   end
 
   attribute :current_user_participated do |object, params|

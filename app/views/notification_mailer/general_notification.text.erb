@@ -1,0 +1,12 @@
+Hi <%= @user.display_name || @user.email %>,
+
+<%= @notification.title %>
+
+<% if @notification.body.present? %><%= @notification.body %><% end %>
+
+<% link = @notification.data&.dig("link") %>
+<% if link.present? %>View Details: <%= @frontend_url %><%= link %><% end %>
+
+---
+This email was sent by Olli Social.
+You can manage your notification preferences in your workspace settings.
