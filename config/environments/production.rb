@@ -10,7 +10,10 @@ config.action_controller.perform_caching = true
 
 config.active_storage.service = ENV["AWS_BUCKET"].present? ? :amazon : :local
 
-config.force_ssl = true
+# TLS is terminated by Fly.io proxy (force_https in fly.toml).
+# Rails force_ssl causes redirect loops behind reverse proxies.
+config.assume_ssl = true
+config.force_ssl = false
 
 config.logger = ActiveSupport::TaggedLogging.logger(STDOUT)
 config.log_tags = [:request_id]
