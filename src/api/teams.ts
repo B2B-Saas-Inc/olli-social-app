@@ -34,7 +34,7 @@ return unwrapResources(response.data.data)
 
 async addMember(workspaceId: string, teamId: string, userId: string): Promise<TeamMembership> {
 const response = await apiClient.post(`/workspaces/${workspaceId}/teams/${teamId}/memberships`, {
-membership: { user_id: userId },
+user_id: userId,
 })
 return unwrapResource(response.data.data)
 },

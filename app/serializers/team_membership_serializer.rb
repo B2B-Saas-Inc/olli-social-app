@@ -1,9 +1,17 @@
 class TeamMembershipSerializer
-include JSONAPI::Serializer
+  include JSONAPI::Serializer
 
-attributes :created_at
+  attributes :created_at
 
-belongs_to :user, serializer: UserSerializer
-belongs_to :team, serializer: TeamSerializer
+  attribute :user do |membership|
+    u = membership.user
+    next nil unless u
+
+    {
+      id: u.id,
+      email: u.email,
+      display_name: u.display_name,
+      photo_url: u.photo_url
+    }
+  end
 end
-
