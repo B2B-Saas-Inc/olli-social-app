@@ -20,6 +20,7 @@ scope :by_platform, ->(platform) { where(platform: platform) }
 scope :scheduled, -> { where.not(scheduled_for: nil) }
 scope :unscheduled, -> { where(scheduled_for: nil) }
 scope :upcoming, -> { where("scheduled_for > ?", Time.current).order(scheduled_for: :asc) }
+scope :by_campaign, ->(campaign_id) { where(campaign_id: campaign_id) }
 scope :search_content, ->(query) { where("content ILIKE ?", "%#{sanitize_sql_like(query)}%") }
 end
 

@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react'
+import toast from 'react-hot-toast'
 import {
   useGeneratePost,
   useImprovePost,
@@ -6,6 +7,8 @@ import {
   useHashtagSuggestions,
   useAnalyzePost,
 } from '@/hooks/useAI'
+import { draftsApi } from '@/api/drafts'
+import { useWorkspace } from '@/hooks/useWorkspace'
 
 // ── Types ──
 
@@ -16,7 +19,7 @@ interface AIAssistPanelProps {
   onClose: () => void
   currentContent: string
   platform: string
-  onInsertContent: (content: string) => void
+  onInsertContent: (content: string, draftId?: string) => void
   onAppendContent: (content: string) => void
 }
 
@@ -116,12 +119,23 @@ function GenerateTab({
   onInsert,
 }: {
   platform: string
-  onInsert: (content: string) => void
+  onInsert: (content: string, draftId?: string) => void
 }) {
+  const { workspaceId } = useWorkspace()
   const [topic, setTopic] = useState('')
   const [tone, setTone] = useState('professional')
   const [length, setLength] = useState('medium')
   const generateMutation = useGeneratePost()
+
+  const handleInsertWithDraft = useCallback(async (content: string) => {
+    try {
+      const draft = await draftsApi.create(workspaceId, { content, platform })
+      onInsert(content, draft.id)
+      toast.success('Draft saved')
+    } catch {
+      onInsert(content)
+    }
+  }, [workspaceId, platform, onInsert])
 
   const handleGenerate = useCallback(() => {
     if (!topic.trim()) return
@@ -204,7 +218,7 @@ function GenerateTab({
         <div className="space-y-2">
           <ResultCard
             content={generateMutation.data.content}
-            onInsert={() => onInsert(generateMutation.data!.content)}
+            onInsert={() => handleInsertWithDraft(generateMutation.data!.content)}
           />
           <p className="text-xs text-gray-400">
             Tokens used: {generateMutation.data.tokens_used}
@@ -224,10 +238,21 @@ function ImproveTab({
 }: {
   platform: string
   currentContent: string
-  onInsert: (content: string) => void
+  onInsert: (content: string, draftId?: string) => void
 }) {
+  const { workspaceId } = useWorkspace()
   const [instruction, setInstruction] = useState('')
   const improveMutation = useImprovePost()
+
+  const handleInsertWithDraft = useCallback(async (content: string) => {
+    try {
+      const draft = await draftsApi.create(workspaceId, { content, platform })
+      onInsert(content, draft.id)
+      toast.success('Draft saved')
+    } catch {
+      onInsert(content)
+    }
+  }, [workspaceId, platform, onInsert])
 
   const handleImprove = useCallback(() => {
     if (!instruction.trim() || !currentContent.trim()) return
@@ -302,7 +327,7 @@ function ImproveTab({
       {improveMutation.data && (
         <ResultCard
           content={improveMutation.data.content}
-          onInsert={() => onInsert(improveMutation.data!.content)}
+          onInsert={() => handleInsertWithDraft(improveMutation.data!.content)}
         />
       )}
     </div>
@@ -318,10 +343,21 @@ function VariationsTab({
 }: {
   platform: string
   currentContent: string
-  onInsert: (content: string) => void
+  onInsert: (content: string, draftId?: string) => void
 }) {
+  const { workspaceId } = useWorkspace()
   const [count, setCount] = useState(3)
   const variationsMutation = usePostVariations()
+
+  const handleInsertWithDraft = useCallback(async (content: string) => {
+    try {
+      const draft = await draftsApi.create(workspaceId, { content, platform })
+      onInsert(content, draft.id)
+      toast.success('Draft saved')
+    } catch {
+      onInsert(content)
+    }
+  }, [workspaceId, platform, onInsert])
 
   const handleGenerate = useCallback(() => {
     if (!currentContent.trim()) return
@@ -382,7 +418,7 @@ function VariationsTab({
             <ResultCard
               key={i}
               content={v.content}
-              onInsert={() => onInsert(v.content)}
+              onInsert={() => handleInsertWithDraft(v.content)}
               label={`Variation ${i + 1}`}
             />
           ))}
@@ -650,20 +686,20 @@ export function AIAssistPanel({
         {/* Tab Content */}
         <div className="flex-1 overflow-y-auto p-4">
           {activeTab === 'generate' && (
-            <GenerateTab platform={platform} onInsert={onInsertContent} />
+            <GenerateTab platform={platform} onInsert={(content, draftId) => onInsertContent(content, draftId)} />
           )}
           {activeTab === 'improve' && (
             <ImproveTab
               platform={platform}
               currentContent={currentContent}
-              onInsert={onInsertContent}
+              onInsert={(content, draftId) => onInsertContent(content, draftId)}
             />
           )}
           {activeTab === 'variations' && (
             <VariationsTab
               platform={platform}
               currentContent={currentContent}
-              onInsert={onInsertContent}
+              onInsert={(content, draftId) => onInsertContent(content, draftId)}
             />
           )}
           {activeTab === 'hashtags' && (

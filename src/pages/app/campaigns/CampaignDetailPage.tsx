@@ -94,14 +94,14 @@ export default function CampaignDetailPage() {
 
   const draftsQuery = useQuery({
     queryKey: ['drafts', workspaceId, { campaign_id: campaignId }],
-    queryFn: () => draftsApi.list(workspaceId),
-    enabled: !!workspaceId,
+    queryFn: () => draftsApi.list(workspaceId, { campaign_id: campaignId }),
+    enabled: !!workspaceId && !!campaignId,
   })
 
   const eventsQuery = useQuery({
-    queryKey: ['calendar_events', workspaceId],
-    queryFn: () => calendarApi.list(workspaceId),
-    enabled: !!workspaceId,
+    queryKey: ['calendar_events', workspaceId, { campaign_id: campaignId }],
+    queryFn: () => calendarApi.list(workspaceId, { campaign_id: campaignId }),
+    enabled: !!workspaceId && !!campaignId,
   })
 
   const removeAssignmentMutation = useMutation({

@@ -12,6 +12,7 @@ module Api
         events = events.by_platform(params[:platform]) if params[:platform].present?
         events = events.by_status(params[:status]) if params[:status].present?
         events = events.by_user(params[:user_id]) if params[:user_id].present?
+        events = events.where(campaign_id: params[:campaign_id]) if params[:campaign_id].present?
 
         if params[:start_date].present? && params[:end_date].present?
           events = events.in_range(params[:start_date], params[:end_date])
@@ -45,6 +46,8 @@ module Api
             }
           )
 
+          notify_assignee(event)
+
           render_resource(event, CalendarEventSerializer, status: :created)
         else
           render json: {
@@ -70,6 +73,8 @@ module Api
               platform: @calendar_event.platform
             )
           end
+
+          notify_assignee(@calendar_event) if @calendar_event.saved_change_to_assigned_to_id?
 
           render_resource(@calendar_event, CalendarEventSerializer, include: [:user, :assigned_to, :campaign])
         else
@@ -101,6 +106,22 @@ module Api
           :title, :content, :platform, :scheduled_for,
           :campaign_id, :assigned_to_id, :status
         )
+      end
+
+      def notify_assignee(event)
+        return unless event.assigned_to_id.present?
+        return if event.assigned_to_id == current_user.id
+
+        NotificationService.new(workspace: current_workspace).notify(
+          user: event.assigned_to,
+          notification_type: "content_published",
+          title: "You've been assigned a calendar event",
+          body: "#{current_user.display_name || current_user.email} assigned you to '#{event.title}'.",
+          link: "/calendar/#{event.id}",
+          metadata: { calendar_event_id: event.id, assigned_by_id: current_user.id }
+        )
+      rescue StandardError => e
+        Rails.logger.error("[CalendarEvents] Failed to send assignment notification: #{e.message}")
       end
     end
   end

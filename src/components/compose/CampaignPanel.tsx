@@ -1,7 +1,9 @@
 import { useState, useCallback, useMemo } from 'react'
 import { useQuery, useMutation } from '@tanstack/react-query'
+import toast from 'react-hot-toast'
 import { ChevronLeft } from 'lucide-react'
 import { campaignsApi } from '@/api/campaigns'
+import { draftsApi } from '@/api/drafts'
 import { aiApi } from '@/api/ai'
 import type { CampaignGenerateInput, CampaignRecommendation } from '@/api/ai'
 import type { Campaign, MessagingSnippet } from '@/types'
@@ -31,7 +33,7 @@ function substituteVariables(text: string, values: Record<string, string>): stri
 
 interface CampaignPanelProps {
   platform: string
-  onInsert: (content: string) => void
+  onInsert: (content: string, draftId?: string, campaignId?: string) => void
 }
 
 type View = 'campaigns' | 'snippets' | 'results'
@@ -143,13 +145,14 @@ function GenerationForm({
   campaign: Campaign
   snippet: MessagingSnippet
   platform: string
-  onInsert: (content: string) => void
+  onInsert: (content: string, draftId?: string, campaignId?: string) => void
   onBack: () => void
 }) {
   const { workspaceId } = useWorkspace()
   const [isDm, setIsDm] = useState(false)
   const [prompt, setPrompt] = useState('')
   const [varValues, setVarValues] = useState<Record<string, string>>({})
+  const [savingIndex, setSavingIndex] = useState<number | null>(null)
 
   const variables = useMemo(
     () => snippet.variables?.length ? snippet.variables : extractVariables(snippet.text),
@@ -294,9 +297,28 @@ function GenerationForm({
             <RecommendationCard
               key={i}
               recommendation={rec}
-              onUse={() => onInsert(rec.content)}
+              onUse={async () => {
+                setSavingIndex(i)
+                try {
+                  const draft = await draftsApi.create(workspaceId, {
+                    content: rec.content,
+                    platform,
+                    campaign_id: campaign.id,
+                  })
+                  onInsert(rec.content, draft.id, campaign.id)
+                  toast.success('Draft saved')
+                } catch {
+                  onInsert(rec.content)
+                  toast.error('Could not save draft')
+                } finally {
+                  setSavingIndex(null)
+                }
+              }}
             />
           ))}
+          {savingIndex !== null && (
+            <p className="text-xs text-gray-400 animate-pulse">Saving draft...</p>
+          )}
           <p className="text-xs text-gray-400">
             Tokens used: {generateMutation.data.tokens_used}
           </p>

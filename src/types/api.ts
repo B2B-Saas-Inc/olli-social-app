@@ -717,6 +717,7 @@ export interface CampaignFilters extends PaginationParams {
 export interface DraftFilters extends PaginationParams {
   platform?: string
   search?: string
+  campaign_id?: string
 }
 
 export interface AssetFilters extends PaginationParams {
@@ -729,6 +730,7 @@ export interface CalendarEventFilters extends PaginationParams {
   end_date?: string
   platform?: string
   user_id?: string
+  campaign_id?: string
 }
 
 export interface CreateICPInput {

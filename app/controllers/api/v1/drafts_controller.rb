@@ -11,6 +11,7 @@ module Api
 
         drafts = drafts.by_user(params[:user_id]) if params[:user_id].present?
         drafts = drafts.by_platform(params[:platform]) if params[:platform].present?
+        drafts = drafts.by_campaign(params[:campaign_id]) if params[:campaign_id].present?
         drafts = drafts.search_content(params[:q]) if params[:q].present?
 
         drafts = drafts.order(updated_at: :desc)

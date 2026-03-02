@@ -1,9 +1,9 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import {
   Sparkles, Copy, RotateCcw, Send, Calendar,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { useQuery, useMutation } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { usePostHog } from '@/hooks/usePostHog'
 import { useAIUsage } from '@/hooks/useAI'
@@ -48,15 +48,33 @@ export default function ComposePage() {
   const { workspace } = useWorkspace()
   const { track } = usePostHog()
   const { data: aiUsage } = useAIUsage()
+  const queryClient = useQueryClient()
 
   const [content, setContent] = useState('')
   const [platform, setPlatform] = useState('linkedin')
   const [isAIPanelOpen, setIsAIPanelOpen] = useState(false)
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(null)
+  const [activeCampaignId, setActiveCampaignId] = useState<string | null>(null)
 
   const [postNowOpen, setPostNowOpen] = useState(false)
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [selectedAccount, setSelectedAccount] = useState<LinkedInAccount | null>(null)
   const [scheduledAt, setScheduledAt] = useState('')
+
+  // Debounced draft auto-save when content changes and a draft is active
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => {
+    if (!activeDraftId || !workspace?.id || !content.trim()) return
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(() => {
+      draftsApi.update(workspace.id, activeDraftId, { content }).catch(() => {
+        // Silent fail — draft update is best-effort
+      })
+    }, 800)
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
+  }, [content, activeDraftId, workspace?.id])
 
   const { data: integrationsData } = useQuery({
     queryKey: ['integrations', workspace?.id],
@@ -70,8 +88,14 @@ export default function ComposePage() {
 
   const postNowMutation = useMutation({
     mutationFn: async (account: LinkedInAccount) => {
-      const draft = await draftsApi.create(workspace!.id, { content, platform })
-      return draftsApi.publishNow(workspace!.id, draft.id, {
+      let draftId = activeDraftId
+      if (draftId) {
+        await draftsApi.update(workspace!.id, draftId, { content })
+      } else {
+        const draft = await draftsApi.create(workspace!.id, { content, platform })
+        draftId = draft.id
+      }
+      return draftsApi.publishNow(workspace!.id, draftId, {
         integration_id: account.integrationId,
         author_type: account.authorType,
       })
@@ -80,6 +104,9 @@ export default function ComposePage() {
       toast.success('Post sent to LinkedIn!')
       setPostNowOpen(false)
       setContent('')
+      setActiveDraftId(null)
+      setActiveCampaignId(null)
+      queryClient.invalidateQueries({ queryKey: ['drafts'] })
       track('post_published', { platform, method: 'post_now' })
     },
     onError: () => {
@@ -89,8 +116,14 @@ export default function ComposePage() {
 
   const scheduleMutation = useMutation({
     mutationFn: async (account: LinkedInAccount) => {
-      const draft = await draftsApi.create(workspace!.id, { content, platform })
-      return draftsApi.schedulePublish(workspace!.id, draft.id, {
+      let draftId = activeDraftId
+      if (draftId) {
+        await draftsApi.update(workspace!.id, draftId, { content })
+      } else {
+        const draft = await draftsApi.create(workspace!.id, { content, platform })
+        draftId = draft.id
+      }
+      return draftsApi.schedulePublish(workspace!.id, draftId, {
         integration_id: account.integrationId,
         author_type: account.authorType,
         scheduled_for: new Date(scheduledAt).toISOString(),
@@ -101,6 +134,9 @@ export default function ComposePage() {
       setScheduleOpen(false)
       setContent('')
       setScheduledAt('')
+      setActiveDraftId(null)
+      setActiveCampaignId(null)
+      queryClient.invalidateQueries({ queryKey: ['drafts'] })
       track('post_scheduled', { platform })
     },
     onError: () => {
@@ -109,8 +145,10 @@ export default function ComposePage() {
   })
 
   const handleInsertContent = useCallback(
-    (newContent: string) => {
+    (newContent: string, draftId?: string, campaignId?: string) => {
       setContent(newContent)
+      if (draftId) setActiveDraftId(draftId)
+      if (campaignId) setActiveCampaignId(campaignId)
       track('ai_feature_used', { feature: 'generate_post', platform })
     },
     [track, platform]
@@ -145,6 +183,8 @@ export default function ComposePage() {
 
   const handleClear = () => {
     setContent('')
+    setActiveDraftId(null)
+    setActiveCampaignId(null)
   }
 
   const openPostNow = () => {
