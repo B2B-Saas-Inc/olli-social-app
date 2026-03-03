@@ -6,7 +6,7 @@ RSpec.describe "Api::V1::Onboarding", type: :request do
   let(:workspace) { create(:workspace) }
   let(:owner) { workspace.owner }
 
-  describe "GET /api/v1/workspaces/:workspace_id/onboarding" do
+  describe "GET /v1/workspaces/:workspace_id/onboarding" do
     context "when the user is an invited member with no pre-existing onboarding state" do
       let(:member) { create(:user) }
 
@@ -18,7 +18,7 @@ RSpec.describe "Api::V1::Onboarding", type: :request do
 
       it "creates an onboarding state with workspace_created pre-set to true" do
         expect {
-          get "/api/v1/workspaces/#{workspace.slug}/onboarding",
+          get "/v1/workspaces/#{workspace.slug}/onboarding",
               headers: auth_headers_for(member)
         }.to change(OnboardingState, :count).by(1)
 
@@ -36,7 +36,7 @@ RSpec.describe "Api::V1::Onboarding", type: :request do
       end
 
       it "returns completed: true" do
-        get "/api/v1/workspaces/#{workspace.slug}/onboarding",
+        get "/v1/workspaces/#{workspace.slug}/onboarding",
             headers: auth_headers_for(owner)
 
         expect(response).to have_http_status(:ok)
@@ -57,7 +57,7 @@ RSpec.describe "Api::V1::Onboarding", type: :request do
       end
 
       it "returns completed: false" do
-        get "/api/v1/workspaces/#{workspace.slug}/onboarding",
+        get "/v1/workspaces/#{workspace.slug}/onboarding",
             headers: auth_headers_for(owner)
 
         expect(response).to have_http_status(:ok)
@@ -66,7 +66,7 @@ RSpec.describe "Api::V1::Onboarding", type: :request do
     end
   end
 
-  describe "PATCH /api/v1/workspaces/:workspace_id/onboarding" do
+  describe "PATCH /v1/workspaces/:workspace_id/onboarding" do
     context "when completing integration_connected finishes all other steps" do
       before do
         steps = OnboardingState::DEFAULT_STEPS.merge(
@@ -80,7 +80,7 @@ RSpec.describe "Api::V1::Onboarding", type: :request do
       end
 
       it "sets completed_at and returns completed: true" do
-        patch "/api/v1/workspaces/#{workspace.slug}/onboarding",
+        patch "/v1/workspaces/#{workspace.slug}/onboarding",
               params: { step: "integration_connected" },
               headers: auth_headers_for(owner)
 
@@ -103,7 +103,7 @@ RSpec.describe "Api::V1::Onboarding", type: :request do
       end
 
       it "creates state with workspace_created: true before completing the step" do
-        patch "/api/v1/workspaces/#{workspace.slug}/onboarding",
+        patch "/v1/workspaces/#{workspace.slug}/onboarding",
               params: { step: "profile_complete" },
               headers: auth_headers_for(member)
 

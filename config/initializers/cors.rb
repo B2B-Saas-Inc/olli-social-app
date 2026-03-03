@@ -2,7 +2,7 @@ Rails.application.config.middleware.insert_before 0, Rack::Cors do
   # Cross-origin pixel tracking (sendBeacon POST triggers CORS preflight)
   allow do
     origins /.*/
-    resource "/api/v1/pixel/*",
+    resource "/v1/pixel/*",
       headers: :any,
       methods: [:get, :post, :options],
       credentials: false,

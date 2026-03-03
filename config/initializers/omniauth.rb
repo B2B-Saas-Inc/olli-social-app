@@ -6,7 +6,7 @@ OmniAuth.config.silence_get_warning = true
 # Pin the host for OAuth callback URLs in production so they aren't
 # derived from the internal request host behind Fly.io's proxy.
 if Rails.env.production?
-  OmniAuth.config.full_host = ENV.fetch("API_BASE_URL", "https://api.olli.social").sub(%r{/api/v1\z}, "")
+  OmniAuth.config.full_host = ENV.fetch("API_BASE_URL", "https://api.olli.social").sub(%r{/v1\z}, "")
 end
 
 # Handle OmniAuth failures

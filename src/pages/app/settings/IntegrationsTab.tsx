@@ -5,7 +5,7 @@ import toast from 'react-hot-toast'
 import { Linkedin, MessageSquare, Twitter, CheckCircle, RefreshCw, Building2, User } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { integrationsApi } from '@/api/integrations'
-import { apiClient, unwrapResources } from '@/api/client'
+import { workspacesApi } from '@/api/workspaces'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -20,15 +20,6 @@ interface LinkedinOrg {
   logo_url?: string
   vanity_name?: string
   organization_type?: string
-}
-
-async function fetchIntegrations(workspaceId: string): Promise<Integration[]> {
-  try {
-    const response = await apiClient.get(`/workspaces/${workspaceId}/integrations`)
-    return unwrapResources(response.data.data || [])
-  } catch {
-    return []
-  }
 }
 
 const platformConfig = [
@@ -81,11 +72,11 @@ export function IntegrationsTab() {
 
   const query = useQuery({
     queryKey: ['integrations', workspaceId],
-    queryFn: () => fetchIntegrations(workspaceId),
+    queryFn: () => workspacesApi.listIntegrations(workspaceId),
     enabled: !!workspaceId,
   })
 
-  const integrations = query.data || []
+  const integrations = query.data ?? []
 
   const getIntegration = (platform: string) =>
     integrations.find((i) => i.platform === platform && i.status === 'active')

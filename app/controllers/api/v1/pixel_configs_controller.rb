@@ -39,7 +39,7 @@ module Api
 
       # GET /api/v1/workspaces/:workspace_id/pixel_configs/:id/snippet
       def snippet
-        api_base_url = ENV.fetch("API_BASE_URL", request.base_url + "/api/v1")
+        api_base_url = ENV.fetch("API_BASE_URL", request.base_url + "/v1")
 
         snippet_html = PixelSnippetService.generate(
           pixel_id: @pixel_config.pixel_id,

@@ -64,7 +64,7 @@ return { id: response.data.data.id, ...response.data.data.attributes }
 },
 
 googleOAuthUrl(): string {
-const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1'
+const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000/v1'
 return `${baseUrl}/auth/google_oauth2`
 },
 }

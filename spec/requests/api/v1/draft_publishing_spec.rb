@@ -28,14 +28,14 @@ RSpec.describe "Api::V1::DraftPublishing", type: :request do
 
   let(:auth_headers) { auth_headers_for(user) }
 
-  describe "POST /api/v1/workspaces/:workspace_id/drafts/:draft_id/publish_now" do
+  describe "POST /v1/workspaces/:workspace_id/drafts/:draft_id/publish_now" do
     let(:valid_params) { { integration_id: integration.id, author_type: "personal" } }
 
     it "creates a published CalendarEvent" do
       allow(PublishLinkedinPostJob).to receive(:perform_later)
 
       expect {
-        post "/api/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/publish_now",
+        post "/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/publish_now",
           params: valid_params, headers: auth_headers
       }.to change(CalendarEvent, :count).by(1)
 
@@ -49,24 +49,24 @@ RSpec.describe "Api::V1::DraftPublishing", type: :request do
 
     it "enqueues PublishLinkedinPostJob" do
       expect(PublishLinkedinPostJob).to receive(:perform_later).once
-      post "/api/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/publish_now",
+      post "/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/publish_now",
         params: valid_params, headers: auth_headers
     end
 
     it "returns 422 when integration_id is missing" do
-      post "/api/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/publish_now",
+      post "/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/publish_now",
         params: { author_type: "personal" }, headers: auth_headers
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
     it "returns 401 when unauthenticated" do
-      post "/api/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/publish_now",
+      post "/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/publish_now",
         params: valid_params
       expect(response).to have_http_status(:unauthorized)
     end
   end
 
-  describe "POST /api/v1/workspaces/:workspace_id/drafts/:draft_id/schedule" do
+  describe "POST /v1/workspaces/:workspace_id/drafts/:draft_id/schedule" do
     let(:future_time) { 1.hour.from_now.iso8601 }
     let(:valid_params) do
       { integration_id: integration.id, author_type: "organization", scheduled_for: future_time }
@@ -76,7 +76,7 @@ RSpec.describe "Api::V1::DraftPublishing", type: :request do
       allow(PublishLinkedinPostJob).to receive(:set).and_return(double(perform_later: true))
 
       expect {
-        post "/api/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/schedule",
+        post "/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/schedule",
           params: valid_params, headers: auth_headers
       }.to change(CalendarEvent, :count).by(1)
 
@@ -87,14 +87,14 @@ RSpec.describe "Api::V1::DraftPublishing", type: :request do
     end
 
     it "returns 422 when scheduled_for is in the past" do
-      post "/api/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/schedule",
+      post "/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/schedule",
         params: valid_params.merge(scheduled_for: 1.hour.ago.iso8601),
         headers: auth_headers
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
     it "returns 422 when scheduled_for is missing" do
-      post "/api/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/schedule",
+      post "/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/schedule",
         params: { integration_id: integration.id, author_type: "personal" },
         headers: auth_headers
       expect(response).to have_http_status(:unprocessable_entity)

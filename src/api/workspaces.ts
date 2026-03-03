@@ -92,9 +92,9 @@ const response = await apiClient.get(`/workspaces/${workspaceId}/memberships/my_
 return unwrapResources(response.data.data)
 },
 
-async listIntegrations(workspaceId: string): Promise<{ integrations: Integration[] }> {
+async listIntegrations(workspaceId: string): Promise<Integration[]> {
   const response = await apiClient.get(`/workspaces/${workspaceId}/integrations`)
-  return { integrations: unwrapResources(response.data.data) }
+  return unwrapResources(response.data.data || [])
 },
 }
 

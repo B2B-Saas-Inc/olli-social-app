@@ -44,8 +44,8 @@ function getOrCreateCable(): Cable | null {
   }
 
   // Determine WebSocket URL
-  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1'
-  const baseUrl = apiUrl.replace(/\/api\/v1$/, '').replace(/^http/, 'ws')
+  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000/v1'
+  const baseUrl = apiUrl.replace(/\/v1$/, '').replace(/^http/, 'ws')
   const cableUrl = `${baseUrl}/cable?token=${encodeURIComponent(token)}`
 
   // Use ActionCable consumer from @rails/actioncable

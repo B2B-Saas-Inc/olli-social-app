@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_02_044134) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_02_195107) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -540,6 +540,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_02_044134) do
     t.index ["referrer_id"], name: "index_referrals_on_referrer_id"
   end
 
+  create_table "solid_cable_messages", force: :cascade do |t|
+    t.text "channel"
+    t.datetime "created_at", null: false
+    t.text "payload"
+    t.index ["channel"], name: "index_solid_cable_messages_on_channel"
+    t.index ["created_at"], name: "index_solid_cable_messages_on_created_at"
+  end
+
   create_table "solid_cache_entries", force: :cascade do |t|
     t.integer "byte_size", null: false
     t.datetime "created_at", null: false
@@ -631,6 +639,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_02_044134) do
     t.string "task_key", null: false
     t.index ["job_id"], name: "index_solid_queue_recurring_executions_on_job_id", unique: true
     t.index ["task_key", "run_at"], name: "index_solid_queue_recurring_executions_on_task_key_and_run_at", unique: true
+  end
+
+  create_table "solid_queue_recurring_tasks", force: :cascade do |t|
+    t.text "arguments"
+    t.string "class_name"
+    t.string "command", limit: 2048
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.string "key", null: false
+    t.integer "priority", default: 0
+    t.string "queue_name"
+    t.string "schedule", null: false
+    t.boolean "static", default: true, null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_solid_queue_recurring_tasks_on_key", unique: true
   end
 
   create_table "solid_queue_scheduled_executions", force: :cascade do |t|

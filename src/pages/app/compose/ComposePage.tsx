@@ -76,13 +76,13 @@ export default function ComposePage() {
     }
   }, [content, activeDraftId, workspace?.id])
 
-  const { data: integrationsData } = useQuery({
+  const { data: integrations = [] } = useQuery({
     queryKey: ['integrations', workspace?.id],
     queryFn: () => workspacesApi.listIntegrations(workspace!.id),
     enabled: !!workspace?.id,
   })
 
-  const linkedinIntegration = integrationsData?.integrations.find(
+  const linkedinIntegration = integrations.find(
     (i) => i.platform === 'linkedin' && i.status === 'active'
   ) ?? null
 

@@ -11,23 +11,23 @@ Rails.application.routes.draw do
   get  "ingest/*path", to: "posthog_proxy#proxy"
   post "ingest/*path", to: "posthog_proxy#proxy"
 
-  namespace :api do
-    namespace :v1 do
-      # -- Authentication --
-      devise_for :users,
-        path: "auth",
-        singular: :user,
-        path_names: {
-          sign_in: "sign_in",
-          sign_out: "sign_out",
-          registration: "sign_up"
-        },
-        controllers: {
-          sessions: "api/v1/auth/sessions",
-          registrations: "api/v1/auth/registrations",
-          passwords: "api/v1/auth/passwords",
-          confirmations: "api/v1/auth/confirmations"
-        }
+  scope path: "v1", module: "api/v1" do
+    # -- Authentication --
+    devise_for :users,
+      path: "auth",
+      singular: :user,
+      class_name: "User",
+      path_names: {
+        sign_in: "sign_in",
+        sign_out: "sign_out",
+        registration: "sign_up"
+      },
+      controllers: {
+        sessions: "api/v1/auth/sessions",
+        registrations: "api/v1/auth/registrations",
+        passwords: "api/v1/auth/passwords",
+        confirmations: "api/v1/auth/confirmations"
+      }
 
       # Google OAuth callback
       get  "auth/google_oauth2",          to: "auth/omniauth_callbacks#passthru"
@@ -274,4 +274,3 @@ Rails.application.routes.draw do
       end
     end
   end
-end
