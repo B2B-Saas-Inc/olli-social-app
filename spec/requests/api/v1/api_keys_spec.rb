@@ -6,6 +6,27 @@ RSpec.describe "Api::V1::ApiKeys", type: :request do
   let(:user) { create(:user) }
   let(:headers) { auth_headers_for(user) }
 
+  # User needs at least one workspace on a paid plan to create API keys
+  let!(:team_plan) do
+    SubscriptionPlan.find_or_create_by!(slug: "team") do |p|
+      p.name = "Team"
+      p.price_per_user_cents = 2900
+      p.active = true
+      p.features = []
+      p.limits = {}
+    end
+  end
+  let!(:workspace) { create(:workspace, owner: user) }
+  let!(:subscription) do
+    WorkspaceSubscription.create!(
+      workspace: workspace,
+      subscription_plan: team_plan,
+      status: :active,
+      user_count: 1,
+      price_per_user_cents: 2900
+    )
+  end
+
   describe "GET /v1/profile/api_keys" do
     before { ApiKey.generate_for(user, name: "My Key") }
 

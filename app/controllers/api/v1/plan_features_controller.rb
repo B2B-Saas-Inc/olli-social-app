@@ -4,7 +4,7 @@ module Api
   module V1
     class PlanFeaturesController < BaseController
       MODULE_FLAGS = %w[
-        amplify analytics incentives influencers
+        amplify analytics api_access incentives influencers
         leaderboard prospecting referrals social_inbox
       ].freeze
 
@@ -25,6 +25,7 @@ module Api
               avatar_chat: raw_features[:avatar_chat] == true,
               pixel_tracking: raw_features[:pixel_tracking] == true,
               linkedin_messaging: raw_features[:linkedin_messaging] == true,
+              api_access: raw_features[:api_access] == true,
               advanced_analytics: raw_features.fetch(:advanced_analytics, false) == true,
               bulk_operations: raw_features.fetch(:bulk_operations, false) == true,
               custom_integrations: raw_features.fetch(:custom_integrations, false) == true,

@@ -81,6 +81,7 @@ puts " Created #{SubscriptionPlan.count} subscription plans"
 module_flags = %w[
   amplify
   analytics
+  api_access
   incentives
   influencers
   leaderboard

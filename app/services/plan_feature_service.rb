@@ -7,6 +7,7 @@ class PlanFeatureService
       avatar_chat: false,
       pixel_tracking: false,
       linkedin_messaging: false,
+      api_access: false,
       max_members: 5,
       max_ai_tokens_per_month: 50_000,
       max_campaigns: 3,
@@ -17,6 +18,7 @@ class PlanFeatureService
       avatar_chat: true,
       pixel_tracking: true,
       linkedin_messaging: true,
+      api_access: true,
       max_members: 25,
       max_ai_tokens_per_month: 1_000_000,
       max_campaigns: nil, # unlimited
@@ -27,6 +29,7 @@ class PlanFeatureService
       avatar_chat: true,
       pixel_tracking: true,
       linkedin_messaging: true,
+      api_access: true,
       max_members: nil, # unlimited
       max_ai_tokens_per_month: nil, # unlimited
       max_campaigns: nil, # unlimited

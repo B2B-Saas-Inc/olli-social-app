@@ -1,6 +1,8 @@
 module Api
   module V1
     class ApiKeysController < BaseController
+      before_action :check_api_access_available, only: :create
+
       # GET /api/v1/profile/api_keys
       def index
         keys = current_user.api_keys.order(created_at: :desc)
@@ -25,6 +27,20 @@ module Api
         key = current_user.api_keys.find(params[:id])
         key.destroy!
         head :no_content
+      end
+
+      private
+
+      # Soft gate: prevent creating keys when no workspace supports API access
+      def check_api_access_available
+        has_access = current_user.workspaces.any? do |ws|
+          PlanFeatureService.new(ws).feature_enabled?(:api_access)
+        end
+        return if has_access
+
+        render json: {
+          error: { code: "plan_limit", message: "API keys require a Team or Custom plan. Upgrade a workspace to enable API access." }
+        }, status: :payment_required
       end
     end
   end

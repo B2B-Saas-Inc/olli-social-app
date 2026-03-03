@@ -4,6 +4,7 @@ class BaseController < ApplicationController
 include Pagy::Backend
 
   before_action :set_current_workspace, if: :workspace_scoped?
+  before_action :enforce_api_key_plan!, if: :workspace_scoped?
 
   private
 
@@ -42,6 +43,27 @@ include Pagy::Backend
     render json: {
       error: { code: "plan_limit", message: "Pixel tracking requires a Team or Custom plan." }
     }, status: :payment_required
+  end
+
+  def require_api_access!
+    return if PlanFeatureService.new(current_workspace).feature_enabled?(:api_access)
+
+    render json: {
+      error: { code: "plan_limit", message: "API access requires a Team or Custom plan." }
+    }, status: :payment_required
+  end
+
+  # When a request is authenticated via API key (not JWT), verify the
+  # workspace plan includes api_access. This lets users who belong to
+  # both free and paid workspaces use keys only against paid ones.
+  def enforce_api_key_plan!
+    return unless api_key_request?
+    require_api_access!
+  end
+
+  def api_key_request?
+    auth_header = request.headers["Authorization"]
+    auth_header&.start_with?("Bearer olli_sk_") || request.headers["X-API-Key"].present?
   end
 
   # Pagination helper  
