@@ -7,7 +7,7 @@ module Api
 
       # GET /api/v1/workspaces/:workspace_id/products
       def index
-        products = current_workspace.products
+        products = current_workspace.products.includes(:members)
         products = products.search_by_name(params[:q]) if params[:q].present?
         products = products.order(:name)
         render_paginated(products, ProductSerializer)
@@ -51,7 +51,7 @@ module Api
       private
 
       def set_product
-        @product = current_workspace.products.find(params[:id])
+        @product = current_workspace.products.includes(:members).find(params[:id])
       end
 
       def product_params

@@ -56,7 +56,7 @@ before_action :set_team, only: [:show, :update, :destroy]
   private
 
   def set_team  
-    @team = current_workspace.teams.find(params[:id])  
+    @team = current_workspace.teams.includes(:members).find(params[:id])
   end
 
   def team_params
