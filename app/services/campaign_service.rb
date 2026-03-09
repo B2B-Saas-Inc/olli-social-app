@@ -84,28 +84,28 @@ class CampaignService
 
   def sync_associations(campaign, assigned_user_ids, team_ids, product_ids, icp_ids, industry_ids)
     if assigned_user_ids
-      campaign.campaign_assignments.destroy_all
+      campaign.campaign_assignments.delete_all
       assigned_user_ids.each { |uid| campaign.campaign_assignments.create!(user_id: uid) }
     end
 
     if team_ids
-      campaign.campaign_teams.destroy_all
+      campaign.campaign_teams.delete_all
       team_ids.each { |tid| campaign.campaign_teams.create!(team_id: tid) }
     end
 
     if product_ids
-      campaign.campaign_products.destroy_all
+      campaign.campaign_products.delete_all
       product_ids.each { |pid| campaign.campaign_products.create!(product_id: pid) }
     end
 
     if icp_ids
-      campaign.campaign_icps.destroy_all
-      icp_ids.each { |iid| campaign.campaign_icps.create!(icp_id: iid) }
+      CampaignICP.where(campaign_id: campaign.id).delete_all
+      icp_ids.each { |iid| CampaignICP.create!(campaign_id: campaign.id, icp_id: iid) }
     end
 
     if industry_ids
-      campaign.campaign_industries.destroy_all
-      industry_ids.each { |iid| campaign.campaign_industries.create!(industry_id: iid) }
+      CampaignIndustry.where(campaign_id: campaign.id).delete_all
+      industry_ids.each { |iid| CampaignIndustry.create!(campaign_id: campaign.id, industry_id: iid) }
     end
   end
 end

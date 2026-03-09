@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_02_195107) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_09_132231) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -206,17 +206,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_02_195107) do
     t.index ["user_id"], name: "index_campaign_assignments_on_user_id"
   end
 
-  create_table "campaign_icps", id: false, force: :cascade do |t|
+  create_table "campaign_icps", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "campaign_id", null: false
+    t.datetime "created_at", default: -> { "CURRENT_TIMESTAMP" }, null: false
     t.uuid "icp_id", null: false
+    t.datetime "updated_at", default: -> { "CURRENT_TIMESTAMP" }, null: false
     t.index ["campaign_id", "icp_id"], name: "index_campaign_icps_on_campaign_id_and_icp_id", unique: true
     t.index ["campaign_id"], name: "index_campaign_icps_on_campaign_id"
     t.index ["icp_id"], name: "index_campaign_icps_on_icp_id"
   end
 
-  create_table "campaign_industries", id: false, force: :cascade do |t|
+  create_table "campaign_industries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "campaign_id", null: false
+    t.datetime "created_at", default: -> { "CURRENT_TIMESTAMP" }, null: false
     t.uuid "industry_id", null: false
+    t.datetime "updated_at", default: -> { "CURRENT_TIMESTAMP" }, null: false
     t.index ["campaign_id", "industry_id"], name: "index_campaign_industries_on_campaign_id_and_industry_id", unique: true
     t.index ["campaign_id"], name: "index_campaign_industries_on_campaign_id"
     t.index ["industry_id"], name: "index_campaign_industries_on_industry_id"
