@@ -32,18 +32,34 @@ module Ai
         You MUST respond with valid JSON matching this schema:
         #{schema.to_json}
 
-        Respond ONLY with the JSON object, no markdown fences or extra text.
+        CRITICAL: Your entire response must be ONLY valid JSON. No text before or after. No markdown fences.
       PROMPT
 
       text = generate_text(prompt: json_prompt, temperature: 0.3)
-      cleaned = text.gsub(/\A```(?:json)?\s*/, "").gsub(/\s*```\z/, "").strip
-      JSON.parse(cleaned)
+      parse_json_response(text)
     rescue JSON::ParserError => e
-      Rails.logger.error("[AnthropicService] JSON parse failed: #{e.message}, raw: #{text}")
-      raise ProviderError, "Failed to parse AI response as JSON"
+      Rails.logger.warn("[AnthropicService] JSON parse failed, retrying: #{e.message}")
+      retry_prompt = "Your previous response was not valid JSON. Convert this content into the requested JSON format:\n\n#{text}\n\nSchema: #{schema.to_json}\n\nRespond with ONLY valid JSON."
+      retry_text = generate_text(prompt: retry_prompt, temperature: 0.1)
+      begin
+        parse_json_response(retry_text)
+      rescue JSON::ParserError => e2
+        Rails.logger.error("[AnthropicService] JSON retry also failed: #{e2.message}")
+        raise ProviderError, "Failed to parse AI response as JSON"
+      end
     end
 
     private
+
+    def parse_json_response(text)
+      cleaned = text.gsub(/```(?:json)?\s*/m, "").gsub(/```\s*/m, "").strip
+      return JSON.parse(cleaned) if cleaned.start_with?("{", "[")
+
+      json_match = cleaned.match(/(\{[\s\S]*\}|\[[\s\S]*\])/)
+      raise JSON::ParserError, "No JSON found in response" unless json_match
+
+      JSON.parse(json_match[1])
+    end
 
     def request_with_backoff(body:)
       retries = 0
