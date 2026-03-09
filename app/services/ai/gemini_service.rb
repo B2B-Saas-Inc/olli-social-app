@@ -55,13 +55,12 @@ module Ai
         CRITICAL: Your entire response must be ONLY valid JSON. No text before or after. No markdown fences.
       PROMPT
 
-      text = generate_text(prompt: json_prompt, temperature: 0.3)
+      text = generate_text(prompt: json_prompt, temperature: 0.3, max_tokens: 4096)
       parse_json_response(text)
     rescue JSON::ParserError => e
-      # Retry once with explicit correction
       Rails.logger.warn("[GeminiService] JSON parse failed, retrying with correction: #{e.message}")
       retry_prompt = "Your previous response was not valid JSON. Convert this content into the requested JSON format:\n\n#{text}\n\nSchema: #{schema.to_json}\n\nRespond with ONLY valid JSON."
-      retry_text = generate_text(prompt: retry_prompt, temperature: 0.1)
+      retry_text = generate_text(prompt: retry_prompt, temperature: 0.1, max_tokens: 4096)
       begin
         parse_json_response(retry_text)
       rescue JSON::ParserError => e2

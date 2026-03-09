@@ -74,17 +74,33 @@ module Api
       def campaign_generate
         campaign = current_workspace.campaigns.find(params[:campaign_id])
 
+        platform = params[:platform].presence || "linkedin"
+
         result = ::Ai::CampaignGenerationService.new.generate_for_campaign(
           campaign:       campaign,
           snippet_body:   params[:snippet_body].to_s,
           is_dm:          params[:is_dm] == true || params[:is_dm] == "true",
-          platform:       params[:platform].presence || "linkedin",
+          platform:       platform,
           optional_prompt: params[:prompt],
           user:           current_user,
           workspace:      current_workspace
         )
 
-        render json: { recommendations: result[:recommendations], tokens_used: result[:tokens_used] }
+        # Auto-save each recommendation as a draft
+        drafts = Array(result[:recommendations]).map do |rec|
+          current_workspace.drafts.create(
+            user: current_user,
+            campaign: campaign,
+            content: rec["content"],
+            platform: platform
+          )
+        end.select(&:persisted?)
+
+        render json: {
+          recommendations: result[:recommendations],
+          tokens_used: result[:tokens_used],
+          draft_ids: drafts.map(&:id)
+        }
       end
 
       # GET /api/v1/workspaces/:workspace_id/ai/usage

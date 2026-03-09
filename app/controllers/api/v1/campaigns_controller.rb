@@ -68,19 +68,11 @@ module Api
       def update
         authorize @campaign
 
-        permitted = campaign_params
-        Rails.logger.info("[CampaignUpdate] Raw params keys: #{params[:campaign]&.keys}")
-        Rails.logger.info("[CampaignUpdate] Permitted keys: #{permitted.keys}")
-        Rails.logger.info("[CampaignUpdate] icp_ids: #{permitted[:icp_ids].inspect}")
-        Rails.logger.info("[CampaignUpdate] industry_ids: #{permitted[:industry_ids].inspect}")
-        Rails.logger.info("[CampaignUpdate] team_ids: #{permitted[:team_ids].inspect}")
-        Rails.logger.info("[CampaignUpdate] product_ids: #{permitted[:product_ids].inspect}")
-
         previous_assigned_ids = @campaign.assigned_user_ids || []
 
         result = CampaignService.new(current_user, current_workspace).update_campaign(
           campaign: @campaign,
-          params: permitted
+          params: campaign_params
         )
 
         if result[:success]

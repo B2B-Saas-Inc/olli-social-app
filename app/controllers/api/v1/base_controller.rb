@@ -88,18 +88,22 @@ include Pagy::Backend
     }  
   end
 
-  def render_paginated(collection, serializer_class, **options)  
-    pagy, records = paginate(collection)  
-    render json: {  
-      data: serializer_class.new(records, options).serializable_hash[:data],  
-      meta: pagination_meta(pagy)  
-    }  
+  def render_paginated(collection, serializer_class, **options)
+    pagy, records = paginate(collection)
+    hash = serializer_class.new(records, options).serializable_hash
+    render json: {
+      data: hash[:data],
+      included: hash[:included],
+      meta: pagination_meta(pagy)
+    }.compact
   end
 
-  def render_resource(resource, serializer_class, status: :ok, **options)  
-    render json: {  
-      data: serializer_class.new(resource, options).serializable_hash[:data]  
-    }, status: status  
+  def render_resource(resource, serializer_class, status: :ok, **options)
+    hash = serializer_class.new(resource, options).serializable_hash
+    render json: {
+      data: hash[:data],
+      included: hash[:included]
+    }.compact, status: status
   end  
 end  
 end
