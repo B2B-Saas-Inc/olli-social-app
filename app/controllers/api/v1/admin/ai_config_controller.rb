@@ -27,6 +27,8 @@ module Api
               fallback_enabled: config[:fallback_enabled],
               rate_limit_rpm: config[:rate_limit_rpm],
               rate_limit_tpm: config[:rate_limit_tpm],
+              avatar_provider: config[:avatar_provider],
+              avatar_model: config[:avatar_model],
               status: status
             }
           }
@@ -38,6 +40,7 @@ module Api
             primary_provider primary_model
             fallback_provider fallback_model fallback_enabled
             rate_limit_rpm rate_limit_tpm
+            avatar_provider avatar_model
           ]
 
           changes = {}
@@ -174,16 +177,19 @@ module Api
         private
 
         def current_ai_config
+          default_provider = ENV["GEMINI_API_KEY"].present? ? "gemini" : "anthropic"
           {
-            primary_provider: cached_or_env("primary_provider", ENV["GEMINI_API_KEY"].present? ? "gemini" : "anthropic"),
+            primary_provider: cached_or_env("primary_provider", default_provider),
             primary_model: cached_or_env("primary_model", "gemini-2.0-flash"),
-            primary_api_key: resolve_api_key(cached_or_env("primary_provider", ENV["GEMINI_API_KEY"].present? ? "gemini" : "anthropic")),
+            primary_api_key: resolve_api_key(cached_or_env("primary_provider", default_provider)),
             fallback_provider: cached_or_env("fallback_provider", "anthropic"),
             fallback_model: cached_or_env("fallback_model", "claude-3-haiku-20240307"),
             fallback_api_key: resolve_api_key(cached_or_env("fallback_provider", "anthropic")),
             fallback_enabled: cached_or_env("fallback_enabled", "true") == "true",
             rate_limit_rpm: cached_or_env("rate_limit_rpm", "60").to_i,
-            rate_limit_tpm: cached_or_env("rate_limit_tpm", "100000").to_i
+            rate_limit_tpm: cached_or_env("rate_limit_tpm", "100000").to_i,
+            avatar_provider: cached_or_env("avatar_provider", cached_or_env("primary_provider", default_provider)),
+            avatar_model: cached_or_env("avatar_model", cached_or_env("primary_model", "gemini-2.0-flash"))
           }
         end
 

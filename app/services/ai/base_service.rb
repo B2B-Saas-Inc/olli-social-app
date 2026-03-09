@@ -20,9 +20,10 @@ module Ai
 
     attr_reader :provider, :config
 
-    def initialize(provider: nil)
-      @provider = (provider || ENV.fetch("AI_PROVIDER", "gemini")).to_sym
-      @config = PROVIDER_CONFIGS.fetch(@provider)
+    def initialize(provider: nil, config_prefix: nil)
+      @config_prefix = config_prefix
+      @provider = (provider || resolved_provider).to_sym
+      @config = PROVIDER_CONFIGS.fetch(@provider).merge(model: resolved_model(@provider))
     end
 
     def generate_text(prompt:, system_prompt: nil, max_tokens: 1024, temperature: 0.7)
@@ -100,6 +101,23 @@ module Ai
                                      else
                                        nil
                                      end
+    end
+
+    def resolved_provider
+      if @config_prefix
+        cached = Rails.cache.read("ai_config:#{@config_prefix}_provider")
+        return cached.to_sym if cached.present?
+      end
+      (Rails.cache.read("ai_config:primary_provider") || ENV.fetch("AI_PROVIDER", "gemini")).to_sym
+    end
+
+    def resolved_model(provider_sym)
+      if @config_prefix
+        cached = Rails.cache.read("ai_config:#{@config_prefix}_model")
+        return cached if cached.present?
+      end
+      cache_key = provider_sym == resolved_provider ? "ai_config:primary_model" : "ai_config:fallback_model"
+      Rails.cache.read(cache_key) || PROVIDER_CONFIGS.dig(provider_sym, :model)
     end
   end
 end

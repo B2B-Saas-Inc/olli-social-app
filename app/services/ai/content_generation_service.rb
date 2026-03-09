@@ -51,11 +51,13 @@ module Ai
       platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
       tone_desc = TONE_DESCRIPTIONS.fetch(tone, TONE_DESCRIPTIONS["professional"])
       max_tokens = LENGTH_TOKENS.fetch(length, LENGTH_TOKENS["medium"])
+      custom_instructions = build_custom_instructions(workspace, user)
 
       system_prompt = <<~SYSTEM
         You are an expert social media content strategist. You create high-performing content for #{platform}.
         Platform guidelines: #{platform_config[:style]}. #{platform_config[:features]}
         Maximum character count: #{platform_config[:max_chars]}.
+        #{custom_instructions}
       SYSTEM
 
       prompt = <<~PROMPT
@@ -95,11 +97,13 @@ module Ai
       check_quota!(workspace: workspace, feature: feature)
 
       platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
+      custom_instructions = build_custom_instructions(workspace, user)
 
       system_prompt = <<~SYSTEM
         You are an expert social media editor for #{platform}.
         Platform guidelines: #{platform_config[:style]}. #{platform_config[:features]}
         Maximum character count: #{platform_config[:max_chars]}.
+        #{custom_instructions}
       SYSTEM
 
       prompt = <<~PROMPT
@@ -141,10 +145,12 @@ module Ai
 
       count = [[count.to_i, 1].max, 5].min
       platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
+      custom_instructions = build_custom_instructions(workspace, user)
 
       system_prompt = <<~SYSTEM
         You are an expert social media content strategist for #{platform}.
         Platform guidelines: #{platform_config[:style]}. #{platform_config[:features]}
+        #{custom_instructions}
       SYSTEM
 
       prompt = <<~PROMPT
@@ -219,11 +225,13 @@ module Ai
       check_quota!(workspace: workspace, feature: feature)
 
       platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
+      custom_instructions = build_custom_instructions(workspace, user)
 
       prompt = <<~PROMPT
         Analyze the following #{platform} post for effectiveness. Score it from 0-100.
 
         Platform best practices: #{platform_config[:style]}. #{platform_config[:features]}
+        #{custom_instructions}
 
         Post:
         #{content}
@@ -270,6 +278,19 @@ module Ai
         suggestions: Array(result["suggestions"]),
         strengths: Array(result["strengths"])
       }
+    end
+
+    private
+
+    def build_custom_instructions(workspace, user)
+      parts = []
+      company = workspace.settings&.dig("ai_instructions").presence
+      personal = user.ai_instructions.presence
+
+      parts << "Company instructions (follow these with highest priority): #{company}" if company
+      parts << "User instructions: #{personal}" if personal
+
+      parts.any? ? parts.join("\n") : ""
     end
   end
 end

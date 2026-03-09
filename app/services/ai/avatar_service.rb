@@ -24,7 +24,7 @@ module Ai
     def initialize(workspace:, user:)
       @workspace = workspace
       @user = user
-      @ai_service = Ai::BaseService.new
+      @ai_service = Ai::BaseService.new(config_prefix: "avatar")
     end
 
     def chat(conversation_id:, message:)
@@ -89,7 +89,7 @@ module Ai
         .chronological
         .last(MAX_CONTEXT_MESSAGES)
 
-      messages = [{ role: "system", content: SYSTEM_PROMPT }]
+      messages = [{ role: "system", content: resolved_system_prompt }]
 
       history.each do |msg|
         case msg.role
@@ -118,7 +118,7 @@ module Ai
         provider.generate_with_tools(
           messages: messages,
           tools: avatar_tools.tool_definitions,
-          system_prompt: SYSTEM_PROMPT
+          system_prompt: resolved_system_prompt
         )
       end
     end
@@ -149,6 +149,10 @@ module Ai
       end
 
       call_with_tools(messages)
+    end
+
+    def resolved_system_prompt
+      Rails.cache.read("ai_prompt:avatar_prompt").presence || SYSTEM_PROMPT
     end
 
     def log_usage(response)

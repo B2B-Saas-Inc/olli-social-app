@@ -2,7 +2,6 @@
 module Ai
   class AnthropicService < BaseService
     API_BASE = "https://api.anthropic.com"
-    MODEL = "claude-3-5-sonnet-20241022"
     API_VERSION = "2023-06-01"
     MAX_RETRIES = 3
 
@@ -13,7 +12,7 @@ module Ai
 
     def generate_text(prompt:, system_prompt: nil, max_tokens: 1024, temperature: 0.7)
       body = {
-        model: MODEL,
+        model: config[:model],
         max_tokens: max_tokens,
         temperature: temperature,
         messages: [

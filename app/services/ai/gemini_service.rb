@@ -2,7 +2,6 @@
 module Ai
   class GeminiService < BaseService
     API_BASE = "https://generativelanguage.googleapis.com/v1beta"
-    MODEL = "gemini-2.0-flash"
     MAX_RETRIES = 3
 
     def initialize
@@ -156,7 +155,7 @@ module Ai
 
       begin
         response = connection.post(
-          "/v1beta/models/#{MODEL}:generateContent",
+          "/v1beta/models/#{config[:model]}:generateContent",
           body.to_json,
           { "Content-Type" => "application/json" }
         )
