@@ -22,7 +22,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { formatDate, getInitials } from '@/lib/utils'
-import type { Team, CreateTeamInput } from '@/types'
+import type { Team, TeamMembership, CreateTeamInput } from '@/types'
 
 const inviteSchema = z.object({
   email: z.string().email('Please enter a valid email'),
@@ -58,6 +58,10 @@ export function TeamTab() {
   const [teamName, setTeamName] = useState('')
   const [teamDesc, setTeamDesc] = useState('')
   const [teamMetadata, setTeamMetadata] = useState<MetadataEntry[]>([])
+
+  // Team members management state
+  const [membersTeam, setMembersTeam] = useState<Team | null>(null)
+  const [addMemberUserId, setAddMemberUserId] = useState('')
 
   const membersQuery = useQuery({
     queryKey: ['memberships', workspaceId],
@@ -139,6 +143,40 @@ export function TeamTab() {
       setDeleteTeamId(null)
     },
   })
+
+  const teamMembershipsQuery = useQuery({
+    queryKey: ['team-memberships', workspaceId, membersTeam?.id],
+    queryFn: () => teamsApi.listMembers(workspaceId, membersTeam!.id),
+    enabled: !!workspaceId && !!membersTeam,
+  })
+
+  const addTeamMemberMutation = useMutation({
+    mutationFn: ({ teamId, userId }: { teamId: string; userId: string }) =>
+      teamsApi.addMember(workspaceId, teamId, userId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['team-memberships', workspaceId, membersTeam?.id] })
+      queryClient.invalidateQueries({ queryKey: ['teams', workspaceId] })
+      toast.success('Member added to team')
+      setAddMemberUserId('')
+    },
+    onError: () => toast.error('Failed to add member'),
+  })
+
+  const removeTeamMemberMutation = useMutation({
+    mutationFn: ({ teamId, membershipId }: { teamId: string; membershipId: string }) =>
+      teamsApi.removeMember(workspaceId, teamId, membershipId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['team-memberships', workspaceId, membersTeam?.id] })
+      queryClient.invalidateQueries({ queryKey: ['teams', workspaceId] })
+      toast.success('Member removed from team')
+    },
+    onError: () => toast.error('Failed to remove member'),
+  })
+
+  const teamMemberUserIds = new Set(
+    (teamMembershipsQuery.data || []).map((m: TeamMembership) => m.user?.id).filter(Boolean)
+  )
+  const availableMembers = members.filter((m) => m.user && !teamMemberUserIds.has(m.user.id))
 
   const openCreateTeam = () => {
     setEditTeam(null)
@@ -331,7 +369,22 @@ export function TeamTab() {
                           {team.description && (
                             <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">{team.description}</p>
                           )}
-                          <p className="text-xs text-muted-foreground mt-1">{team.member_count} members</p>
+                          <p className="text-xs text-muted-foreground mt-1">{team.member_count} member{team.member_count !== 1 ? 's' : ''}</p>
+                          {team.members && team.members.length > 0 && (
+                            <div className="flex -space-x-2 mt-2">
+                              {team.members.slice(0, 5).map((m) => (
+                                <Avatar key={m.id} className="h-7 w-7 border-2 border-background">
+                                  <AvatarImage src={m.photo_url || undefined} />
+                                  <AvatarFallback className="text-[10px]">{getInitials(m.display_name || m.email)}</AvatarFallback>
+                                </Avatar>
+                              ))}
+                              {team.members.length > 5 && (
+                                <div className="h-7 w-7 rounded-full border-2 border-background bg-muted flex items-center justify-center">
+                                  <span className="text-[10px] text-muted-foreground">+{team.members.length - 5}</span>
+                                </div>
+                              )}
+                            </div>
+                          )}
                           {team.metadata && Object.keys(team.metadata).length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-2">
                               {Object.entries(team.metadata).map(([key, value]) => (
@@ -343,6 +396,9 @@ export function TeamTab() {
                           )}
                         </div>
                         <div className="flex gap-1 shrink-0">
+                          <Button variant="ghost" size="sm" onClick={() => setMembersTeam(team)}>
+                            <Users className="mr-1 h-3 w-3" /> Members
+                          </Button>
                           <Button variant="ghost" size="sm" onClick={() => openEditTeam(team)}>Edit</Button>
                           <Button
                             variant="ghost"
@@ -469,6 +525,95 @@ export function TeamTab() {
         onConfirm={() => deleteTeamId && deleteTeamMutation.mutate(deleteTeamId)}
         loading={deleteTeamMutation.isPending}
       />
+
+      {/* Manage Team Members Dialog */}
+      <Dialog open={!!membersTeam} onOpenChange={() => setMembersTeam(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Manage Members — {membersTeam?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {/* Add member */}
+            <div className="space-y-2">
+              <Label>Add workspace member</Label>
+              <div className="flex gap-2">
+                <Select value={addMemberUserId} onValueChange={setAddMemberUserId}>
+                  <SelectTrigger className="flex-1">
+                    <SelectValue placeholder="Select a member to add..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableMembers.length === 0 ? (
+                      <SelectItem value="_none" disabled>All workspace members are in this team</SelectItem>
+                    ) : (
+                      availableMembers.map((m) => (
+                        <SelectItem key={m.user!.id} value={m.user!.id}>
+                          {m.user!.display_name || m.user!.email}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+                <Button
+                  disabled={!addMemberUserId || addTeamMemberMutation.isPending}
+                  onClick={() => {
+                    if (membersTeam && addMemberUserId) {
+                      addTeamMemberMutation.mutate({ teamId: membersTeam.id, userId: addMemberUserId })
+                    }
+                  }}
+                >
+                  <UserPlus className="mr-1 h-4 w-4" />
+                  {addTeamMemberMutation.isPending ? 'Adding...' : 'Add'}
+                </Button>
+              </div>
+            </div>
+
+            {/* Current members */}
+            <div className="space-y-2">
+              <Label>Current members</Label>
+              {teamMembershipsQuery.isLoading ? (
+                <LoadingSpinner />
+              ) : (teamMembershipsQuery.data || []).length === 0 ? (
+                <p className="text-sm text-muted-foreground py-3 text-center">No members yet</p>
+              ) : (
+                <div className="border rounded-md divide-y max-h-64 overflow-y-auto">
+                  {(teamMembershipsQuery.data || []).map((membership: TeamMembership) => (
+                    <div key={membership.id} className="flex items-center justify-between px-3 py-2">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-8 w-8">
+                          <AvatarImage src={membership.user?.photo_url || undefined} />
+                          <AvatarFallback className="text-xs">
+                            {getInitials(membership.user?.display_name || membership.user?.email)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <p className="text-sm font-medium">{membership.user?.display_name || 'User'}</p>
+                          <p className="text-xs text-muted-foreground">{membership.user?.email}</p>
+                        </div>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 hover:text-destructive"
+                        disabled={removeTeamMemberMutation.isPending}
+                        onClick={() => {
+                          if (membersTeam) {
+                            removeTeamMemberMutation.mutate({ teamId: membersTeam.id, membershipId: membership.id })
+                          }
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMembersTeam(null)}>Done</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

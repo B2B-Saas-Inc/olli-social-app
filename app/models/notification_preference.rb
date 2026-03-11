@@ -6,7 +6,7 @@ class NotificationPreference < ApplicationRecord
 
   DEFAULT_PREFERENCES = {
     "amplification" => { "in_app" => true, "slack" => true, "email" => true },
-    "campaign" => { "in_app" => true, "slack" => false, "email" => false },
+    "campaign" => { "in_app" => true, "slack" => false, "email" => true },
     "support" => { "in_app" => true, "slack" => false, "email" => true },
     "calendar" => { "in_app" => true, "slack" => true, "email" => false },
     "system" => { "in_app" => true, "slack" => false, "email" => false }

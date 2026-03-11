@@ -62,6 +62,51 @@ export function unwrapResources<T>(resources: { id: string; type: string; attrib
 return resources.map((r) => ({ id: r.id, ...r.attributes }))
 }
 
+interface JsonApiResource {
+  id: string
+  type: string
+  attributes: Record<string, unknown>
+  relationships?: Record<string, { data: { id: string; type: string } | { id: string; type: string }[] | null }>
+}
+
+// Resolve a JSONAPI resource with its relationships using the included array
+export function unwrapResourceWithIncluded<T>(
+  resource: JsonApiResource,
+  included?: JsonApiResource[]
+): T & { id: string } {
+  const result: Record<string, unknown> = { id: resource.id, ...resource.attributes }
+  const includedMap = new Map<string, JsonApiResource>()
+  if (included) {
+    for (const inc of included) {
+      includedMap.set(`${inc.type}:${inc.id}`, inc)
+    }
+  }
+  if (resource.relationships) {
+    for (const [key, rel] of Object.entries(resource.relationships)) {
+      if (!rel.data) {
+        result[key] = null
+      } else if (Array.isArray(rel.data)) {
+        result[key] = rel.data.map((ref) => {
+          const found = includedMap.get(`${ref.type}:${ref.id}`)
+          return found ? { id: found.id, ...found.attributes } : { id: ref.id }
+        })
+      } else {
+        const found = includedMap.get(`${rel.data.type}:${rel.data.id}`)
+        result[key] = found ? { id: found.id, ...found.attributes } : { id: rel.data.id }
+      }
+    }
+  }
+  return result as T & { id: string }
+}
+
+// Resolve an array of JSONAPI resources with their relationships
+export function unwrapResourcesWithIncluded<T>(
+  resources: JsonApiResource[],
+  included?: JsonApiResource[]
+): (T & { id: string })[] {
+  return resources.map((r) => unwrapResourceWithIncluded<T>(r, included))
+}
+
 export function getToken(): string | null {
 return localStorage.getItem(TOKEN_KEY)
 }
