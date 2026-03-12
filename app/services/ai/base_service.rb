@@ -55,7 +55,7 @@ module Ai
       block.call(fallback)
     end
 
-    def log_usage(user:, workspace:, feature:, input_tokens:, output_tokens:)
+    def log_usage(user:, workspace:, feature:, input_tokens:, output_tokens:, latency_ms: nil)
       cost_cents = estimate_cost(input_tokens: input_tokens, output_tokens: output_tokens)
 
       AiUsageLog.create!(
@@ -66,6 +66,23 @@ module Ai
         input_tokens: input_tokens,
         output_tokens: output_tokens,
         cost_cents: cost_cents
+      )
+
+      # Send $ai_generation event to PostHog for LLM analytics
+      PosthogService.capture(
+        distinct_id: user.id,
+        event: "$ai_generation",
+        properties: {
+          "$ai_provider" => provider.to_s,
+          "$ai_model" => config[:model],
+          "$ai_input_tokens" => input_tokens,
+          "$ai_output_tokens" => output_tokens,
+          "$ai_latency" => latency_ms,
+          "$ai_trace_id" => SecureRandom.uuid,
+          "feature" => feature,
+          "workspace_id" => workspace.id,
+          "cost_cents" => cost_cents
+        }
       )
 
       { input_tokens: input_tokens, output_tokens: output_tokens, cost_cents: cost_cents }
