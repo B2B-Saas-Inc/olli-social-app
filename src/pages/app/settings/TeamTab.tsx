@@ -22,7 +22,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { formatDate, getInitials } from '@/lib/utils'
-import type { Team, TeamMembership, CreateTeamInput } from '@/types'
+import type { Team, CreateTeamInput } from '@/types'
 
 const inviteSchema = z.object({
   email: z.string().email('Please enter a valid email'),
@@ -527,93 +527,93 @@ export function TeamTab() {
       />
 
       {/* Manage Team Members Dialog */}
-      <Dialog open={!!membersTeam} onOpenChange={() => setMembersTeam(null)}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Manage Members — {membersTeam?.name}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            {/* Add member */}
-            <div className="space-y-2">
-              <Label>Add workspace member</Label>
-              <div className="flex gap-2">
-                <Select value={addMemberUserId} onValueChange={setAddMemberUserId}>
-                  <SelectTrigger className="flex-1">
-                    <SelectValue placeholder="Select a member to add..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableMembers.length === 0 ? (
-                      <SelectItem value="_none" disabled>All workspace members are in this team</SelectItem>
-                    ) : (
-                      availableMembers.map((m) => (
-                        <SelectItem key={m.user!.id} value={m.user!.id}>
-                          {m.user!.display_name || m.user!.email}
-                        </SelectItem>
-                      ))
-                    )}
-                  </SelectContent>
-                </Select>
-                <Button
-                  disabled={!addMemberUserId || addTeamMemberMutation.isPending}
-                  onClick={() => {
-                    if (membersTeam && addMemberUserId) {
-                      addTeamMemberMutation.mutate({ teamId: membersTeam.id, userId: addMemberUserId })
-                    }
-                  }}
-                >
-                  <UserPlus className="mr-1 h-4 w-4" />
-                  {addTeamMemberMutation.isPending ? 'Adding...' : 'Add'}
-                </Button>
-              </div>
-            </div>
-
-            {/* Current members */}
-            <div className="space-y-2">
-              <Label>Current members</Label>
-              {teamMembershipsQuery.isLoading ? (
-                <LoadingSpinner />
-              ) : (teamMembershipsQuery.data || []).length === 0 ? (
-                <p className="text-sm text-muted-foreground py-3 text-center">No members yet</p>
-              ) : (
-                <div className="border rounded-md divide-y max-h-64 overflow-y-auto">
-                  {(teamMembershipsQuery.data || []).map((membership: TeamMembership) => (
-                    <div key={membership.id} className="flex items-center justify-between px-3 py-2">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-8 w-8">
-                          <AvatarImage src={membership.user?.photo_url || undefined} />
-                          <AvatarFallback className="text-xs">
-                            {getInitials(membership.user?.display_name || membership.user?.email)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="text-sm font-medium">{membership.user?.display_name || 'User'}</p>
-                          <p className="text-xs text-muted-foreground">{membership.user?.email}</p>
-                        </div>
-                      </div>
+      {membersTeam && (
+        <Dialog open onOpenChange={() => setMembersTeam(null)}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Manage Members — {membersTeam.name}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              {/* Add member */}
+              <div className="space-y-2">
+                <Label>Add workspace member</Label>
+                <div className="flex gap-2">
+                  {availableMembers.length === 0 ? (
+                    <p className="text-sm text-muted-foreground py-1.5">All workspace members are in this team</p>
+                  ) : (
+                    <>
+                      <Select value={addMemberUserId || undefined} onValueChange={setAddMemberUserId}>
+                        <SelectTrigger className="flex-1">
+                          <SelectValue placeholder="Select a member to add..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {availableMembers.map((m) => (
+                            <SelectItem key={m.user!.id} value={m.user!.id}>
+                              {m.user!.display_name || m.user!.email}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 hover:text-destructive"
-                        disabled={removeTeamMemberMutation.isPending}
+                        disabled={!addMemberUserId || addTeamMemberMutation.isPending}
                         onClick={() => {
-                          if (membersTeam) {
-                            removeTeamMemberMutation.mutate({ teamId: membersTeam.id, membershipId: membership.id })
-                          }
+                          addTeamMemberMutation.mutate({ teamId: membersTeam.id, userId: addMemberUserId })
                         }}
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <UserPlus className="mr-1 h-4 w-4" />
+                        {addTeamMemberMutation.isPending ? 'Adding...' : 'Add'}
                       </Button>
-                    </div>
-                  ))}
+                    </>
+                  )}
                 </div>
-              )}
+              </div>
+
+              {/* Current members */}
+              <div className="space-y-2">
+                <Label>Current members</Label>
+                {teamMembershipsQuery.isLoading ? (
+                  <LoadingSpinner />
+                ) : (teamMembershipsQuery.data || []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-3 text-center">No members yet</p>
+                ) : (
+                  <div className="border rounded-md divide-y max-h-64 overflow-y-auto">
+                    {(teamMembershipsQuery.data || []).map((membership) => (
+                      <div key={membership.id} className="flex items-center justify-between px-3 py-2">
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-8 w-8">
+                            <AvatarImage src={membership.user?.photo_url || undefined} />
+                            <AvatarFallback className="text-xs">
+                              {getInitials(membership.user?.display_name || membership.user?.email)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="text-sm font-medium">{membership.user?.display_name || 'User'}</p>
+                            <p className="text-xs text-muted-foreground">{membership.user?.email}</p>
+                          </div>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 hover:text-destructive"
+                          disabled={removeTeamMemberMutation.isPending}
+                          onClick={() => {
+                            removeTeamMemberMutation.mutate({ teamId: membersTeam.id, membershipId: membership.id })
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setMembersTeam(null)}>Done</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setMembersTeam(null)}>Done</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }
