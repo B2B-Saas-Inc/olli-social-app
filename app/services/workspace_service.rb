@@ -71,11 +71,10 @@ invitation = workspace.workspace_invitations.build(
   invited_by_id: user.id  
 )
 
-if invitation.save  
-  # Queue notification/email job  
-  # LifecycleEmailJob.perform_later("workspace_invitation", invitation.id)
+if invitation.save
+  WorkspaceMailer.invitation(invitation).deliver_later
 
-  { success: true, invitation: invitation }  
+  { success: true, invitation: invitation }
 else  
   { success: false, error: "Invitation failed.", details: invitation.errors.full_messages }  
 end  

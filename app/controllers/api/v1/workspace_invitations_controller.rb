@@ -44,10 +44,9 @@ module Api
           token: SecureRandom.urlsafe_base64(32)
         )
 
-        # TODO: re-send invitation email when lifecycle emails are wired up
-        # LifecycleEmailJob.perform_later("workspace_invitation", @invitation.id)
+        WorkspaceMailer.invitation(@invitation.reload).deliver_later
 
-        render_resource(@invitation.reload, WorkspaceInvitationSerializer)
+        render_resource(@invitation, WorkspaceInvitationSerializer)
       end
 
       # POST /api/v1/workspaces/:workspace_id/invitations/:id/accept
