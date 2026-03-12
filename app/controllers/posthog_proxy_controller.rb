@@ -3,18 +3,8 @@
 class PosthogProxyController < ActionController::API
   POSTHOG_HOST = ENV.fetch("POSTHOG_HOST", "https://app.posthog.com").freeze
 
-  ALLOWED_PATHS = %w[
-    capture batch decide e flags s ses
-  ].freeze
-
   def proxy
     path = params[:path] || ""
-
-    # Only proxy known PostHog endpoints for security
-    root_path = path.split("/").first
-    unless ALLOWED_PATHS.include?(root_path) || path.start_with?("static/")
-      return render plain: "Not Found", status: :not_found
-    end
 
     query = request.query_string.present? ? "?#{request.query_string}" : ""
     target_url = "#{POSTHOG_HOST}/#{path}#{query}"
