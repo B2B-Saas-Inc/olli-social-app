@@ -240,6 +240,9 @@ Rails.application.routes.draw do
             post :enable
             post :reset_password
             post :toggle_superadmin
+            post :add_to_workspace
+            patch :update_membership
+            delete :remove_from_workspace
           end
         end
 

@@ -1,22 +1,32 @@
+import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { ArrowLeft, Ban, CheckCircle, ShieldAlert, Mail } from 'lucide-react'
+import { ArrowLeft, Ban, CheckCircle, ShieldAlert, Mail, Plus, Trash2 } from 'lucide-react'
 import { adminApi } from '@/api/admin'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 function formatCents(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`
 }
 
+const ROLES = ['admin', 'member', 'influencer', 'vip'] as const
+
 export default function UserDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+
+  const [addWsId, setAddWsId] = useState('')
+  const [addWsRole, setAddWsRole] = useState('member')
+
+  const invalidateUser = () => queryClient.invalidateQueries({ queryKey: ['admin', 'user', id] })
 
   const { data: user, isLoading, isError, error } = useQuery({
     queryKey: ['admin', 'user', id],
@@ -26,12 +36,12 @@ export default function UserDetailPage() {
 
   const disableMut = useMutation({
     mutationFn: () => adminApi.disableUser(id!),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin', 'user', id] }); toast.success('User disabled') },
+    onSuccess: () => { invalidateUser(); toast.success('User disabled') },
   })
 
   const enableMut = useMutation({
     mutationFn: () => adminApi.enableUser(id!),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin', 'user', id] }); toast.success('User enabled') },
+    onSuccess: () => { invalidateUser(); toast.success('User enabled') },
   })
 
   const resetPwMut = useMutation({
@@ -41,7 +51,27 @@ export default function UserDetailPage() {
 
   const toggleSuperadminMut = useMutation({
     mutationFn: () => adminApi.toggleSuperadmin(id!),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin', 'user', id] }); toast.success('Superadmin status toggled') },
+    onSuccess: () => { invalidateUser(); toast.success('Superadmin status toggled') },
+  })
+
+  const addToWsMut = useMutation({
+    mutationFn: ({ wsId, role }: { wsId: string; role: string }) =>
+      adminApi.addUserToWorkspace(id!, wsId, role),
+    onSuccess: () => { invalidateUser(); setAddWsId(''); toast.success('Added to workspace') },
+    onError: (err: any) => toast.error(err?.response?.data?.error?.message || 'Failed to add'),
+  })
+
+  const updateMembershipMut = useMutation({
+    mutationFn: ({ wsId, data }: { wsId: string; data: { role?: string; status?: string } }) =>
+      adminApi.updateUserMembership(id!, wsId, data),
+    onSuccess: () => { invalidateUser(); toast.success('Membership updated') },
+    onError: (err: any) => toast.error(err?.response?.data?.error?.message || 'Failed to update'),
+  })
+
+  const removeMut = useMutation({
+    mutationFn: (wsId: string) => adminApi.removeUserFromWorkspace(id!, wsId),
+    onSuccess: () => { invalidateUser(); toast.success('Removed from workspace') },
+    onError: (err: any) => toast.error(err?.response?.data?.error?.message || 'Failed to remove'),
   })
 
   if (isLoading) {
@@ -108,7 +138,7 @@ export default function UserDetailPage() {
       <Tabs defaultValue="overview">
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="workspaces">Workspaces</TabsTrigger>
+          <TabsTrigger value="workspaces">Workspaces ({user.memberships?.length ?? 0})</TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
           <TabsTrigger value="ai-usage">AI Usage</TabsTrigger>
         </TabsList>
@@ -131,78 +161,137 @@ export default function UserDetailPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="workspaces" className="mt-4">
+        <TabsContent value="workspaces" className="mt-4 space-y-4">
+          {/* Add to workspace */}
           <Card>
-            <CardHeader><CardTitle>Workspace Memberships ({user.memberships?.length ?? 0})</CardTitle></CardHeader>
+            <CardHeader className="pb-3"><CardTitle className="text-sm">Add to Workspace</CardTitle></CardHeader>
             <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Workspace</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Joined</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(user.memberships || []).map((m) => (
-                    <TableRow key={m.id} className="cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/superadmin/workspaces/${m.workspace_id}`)}>
-                      <TableCell className="font-medium">{m.workspace_name ?? m.workspace_slug}</TableCell>
-                      <TableCell><Badge variant={m.role === 'owner' ? 'default' : 'secondary'}>{m.role}</Badge></TableCell>
-                      <TableCell><Badge variant={m.status === 'active' ? 'default' : 'secondary'}>{m.status}</Badge></TableCell>
-                      <TableCell>{new Date(m.joined_at).toLocaleDateString()}</TableCell>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Workspace ID or slug"
+                  value={addWsId}
+                  onChange={(e) => setAddWsId(e.target.value)}
+                  className="flex-1"
+                />
+                <Select value={addWsRole} onValueChange={setAddWsRole}>
+                  <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {ROLES.map((r) => <SelectItem key={r} value={r} className="capitalize">{r}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Button
+                  onClick={() => addToWsMut.mutate({ wsId: addWsId.trim(), role: addWsRole })}
+                  disabled={!addWsId.trim() || addToWsMut.isPending}
+                  size="sm"
+                >
+                  <Plus className="h-4 w-4 mr-1" /> Add
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Memberships table */}
+          <Card>
+            <CardHeader><CardTitle>Memberships</CardTitle></CardHeader>
+            <CardContent>
+              {(user.memberships || []).length === 0 ? (
+                <p className="text-sm text-muted-foreground">No workspace memberships.</p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Workspace</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Joined</TableHead>
+                      <TableHead></TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {(user.memberships || []).map((m) => (
+                      <TableRow key={m.id}>
+                        <TableCell>
+                          <button
+                            className="font-medium text-primary hover:underline"
+                            onClick={() => navigate(`/superadmin/workspaces/${m.workspace_id}`)}
+                          >
+                            {m.workspace_name ?? m.workspace_slug}
+                          </button>
+                        </TableCell>
+                        <TableCell>
+                          <Select
+                            value={m.role}
+                            onValueChange={(role) => updateMembershipMut.mutate({ wsId: m.workspace_id, data: { role } })}
+                          >
+                            <SelectTrigger className="w-28 h-8">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {ROLES.map((r) => <SelectItem key={r} value={r} className="capitalize">{r}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                        <TableCell>
+                          <Select
+                            value={m.status}
+                            onValueChange={(status) => updateMembershipMut.mutate({ wsId: m.workspace_id, data: { status } })}
+                          >
+                            <SelectTrigger className={`w-24 h-8 ${m.status === 'active' ? '' : 'text-muted-foreground'}`}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="active">Active</SelectItem>
+                              <SelectItem value="inactive">Inactive</SelectItem>
+                              <SelectItem value="pending">Pending</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {m.joined_at ? new Date(m.joined_at).toLocaleDateString() : '--'}
+                        </TableCell>
+                        <TableCell>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              if (confirm(`Remove this user from ${m.workspace_name || 'this workspace'}?`))
+                                removeMut.mutate(m.workspace_id)
+                            }}
+                            disabled={removeMut.isPending}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
 
         <TabsContent value="activity" className="mt-4">
-          <div className="space-y-4">
-            <Card>
-              <CardHeader><CardTitle>Admin Audit Log</CardTitle></CardHeader>
-              <CardContent>
-                {(user.recent_activity || []).length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No recent activity.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {(user.recent_activity || []).map((log) => (
-                      <div key={log.id} className="flex items-start justify-between border-b border-border pb-3 last:border-0">
-                        <div>
-                          <p className="text-sm font-medium">{log.action.replace(/_/g, ' ')}</p>
-                          <p className="text-xs text-muted-foreground">{log.resource_type} {log.resource_id ? `#${String(log.resource_id).slice(0, 8)}` : ''}</p>
-                        </div>
-                        <span className="text-xs text-muted-foreground">{new Date(log.created_at).toLocaleDateString()}</span>
+          <Card>
+            <CardHeader><CardTitle>Admin Audit Log</CardTitle></CardHeader>
+            <CardContent>
+              {(user.recent_activity || []).length === 0 ? (
+                <p className="text-sm text-muted-foreground">No recent activity.</p>
+              ) : (
+                <div className="space-y-3">
+                  {(user.recent_activity || []).map((log) => (
+                    <div key={log.id} className="flex items-start justify-between border-b border-border pb-3 last:border-0">
+                      <div>
+                        <p className="text-sm font-medium">{log.action.replace(/_/g, ' ')}</p>
+                        <p className="text-xs text-muted-foreground">{log.resource_type} {log.resource_id ? `#${String(log.resource_id).slice(0, 8)}` : ''}</p>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader><CardTitle>Recent Support Tickets</CardTitle></CardHeader>
-              <CardContent>
-                {(user.recent_tickets || []).length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No tickets.</p>
-                ) : (
-                  <Table>
-                    <TableHeader><TableRow><TableHead>Subject</TableHead><TableHead>Status</TableHead><TableHead>Date</TableHead></TableRow></TableHeader>
-                    <TableBody>
-                      {(user.recent_tickets || []).map((t) => (
-                        <TableRow key={t.id} className="cursor-pointer hover:bg-muted/50" onClick={() => navigate('/superadmin/support')}>
-                          <TableCell className="font-medium">{t.subject}</TableCell>
-                          <TableCell><Badge variant={t.status === 'open' ? 'destructive' : 'secondary'}>{t.status}</Badge></TableCell>
-                          <TableCell>{new Date(t.created_at).toLocaleDateString()}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+                      <span className="text-xs text-muted-foreground">{new Date(log.created_at).toLocaleDateString()}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
 
         <TabsContent value="ai-usage" className="mt-4">
@@ -237,4 +326,3 @@ export default function UserDetailPage() {
     </div>
   )
 }
-

@@ -3,7 +3,8 @@ module Api
     module Admin
       class UsersController < BaseController
         before_action :require_superadmin!
-        before_action :set_user, only: [:show, :update, :destroy, :disable, :enable, :reset_password, :toggle_superadmin]
+        before_action :set_user, only: [:show, :update, :destroy, :disable, :enable, :reset_password, :toggle_superadmin,
+                                       :add_to_workspace, :update_membership, :remove_from_workspace]
         skip_before_action :set_current_workspace
 
         # GET /api/v1/admin/users
@@ -219,6 +220,87 @@ module Api
           }
         end
 
+        # POST /api/v1/admin/users/:id/add_to_workspace
+        def add_to_workspace
+          workspace = Workspace.find(params[:workspace_id])
+          role = params.fetch(:role, "member")
+
+          membership = WorkspaceMembership.find_or_initialize_by(user: @user, workspace: workspace)
+          membership.assign_attributes(role: role, status: :active, joined_at: Time.current)
+          membership.save!
+
+          AdminAuditLog.create!(
+            admin: current_user,
+            action: "add_user_to_workspace",
+            resource_type: "User",
+            resource_id: @user.id,
+            metadata: { workspace_id: workspace.id, workspace_name: workspace.name, role: role }
+          )
+
+          render json: {
+            message: "#{@user.display_name || @user.email} added to #{workspace.name} as #{role}.",
+            data: {
+              id: membership.id,
+              workspace_id: workspace.id,
+              workspace_name: workspace.name,
+              workspace_slug: workspace.slug,
+              role: membership.role,
+              status: membership.status,
+              joined_at: membership.joined_at
+            }
+          }, status: :created
+        end
+
+        # PATCH /api/v1/admin/users/:id/update_membership
+        def update_membership
+          membership = @user.workspace_memberships.find_by!(workspace_id: params[:workspace_id])
+          old_role = membership.role
+          old_status = membership.status
+
+          membership.update!(membership_params)
+
+          AdminAuditLog.create!(
+            admin: current_user,
+            action: "update_user_membership",
+            resource_type: "User",
+            resource_id: @user.id,
+            metadata: {
+              workspace_id: membership.workspace_id,
+              workspace_name: membership.workspace&.name,
+              role: { from: old_role, to: membership.role },
+              status: { from: old_status, to: membership.status }
+            }
+          )
+
+          render json: {
+            message: "Membership updated.",
+            data: {
+              id: membership.id,
+              workspace_id: membership.workspace_id,
+              role: membership.role,
+              status: membership.status
+            }
+          }
+        end
+
+        # DELETE /api/v1/admin/users/:id/remove_from_workspace
+        def remove_from_workspace
+          membership = @user.workspace_memberships.find_by!(workspace_id: params[:workspace_id])
+          workspace_name = membership.workspace&.name
+
+          membership.destroy!
+
+          AdminAuditLog.create!(
+            admin: current_user,
+            action: "remove_user_from_workspace",
+            resource_type: "User",
+            resource_id: @user.id,
+            metadata: { workspace_id: params[:workspace_id], workspace_name: workspace_name }
+          )
+
+          render json: { message: "#{@user.display_name || @user.email} removed from #{workspace_name}." }
+        end
+
         private
 
         def set_user
@@ -227,6 +309,10 @@ module Api
 
         def admin_user_params
           params.require(:user).permit(:display_name, :superadmin, :email)
+        end
+
+        def membership_params
+          params.permit(:role, :status)
         end
       end
     end

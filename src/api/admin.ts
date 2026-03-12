@@ -102,6 +102,18 @@ export const adminApi = {
     await apiClient.post(`/admin/users/${id}/toggle_superadmin`)
   },
 
+  async addUserToWorkspace(userId: string, workspaceId: string, role: string): Promise<void> {
+    await apiClient.post(`/admin/users/${userId}/add_to_workspace`, { workspace_id: workspaceId, role })
+  },
+
+  async updateUserMembership(userId: string, workspaceId: string, data: { role?: string; status?: string }): Promise<void> {
+    await apiClient.patch(`/admin/users/${userId}/update_membership`, { workspace_id: workspaceId, ...data })
+  },
+
+  async removeUserFromWorkspace(userId: string, workspaceId: string): Promise<void> {
+    await apiClient.delete(`/admin/users/${userId}/remove_from_workspace`, { data: { workspace_id: workspaceId } })
+  },
+
   // ── Subscription Plans ──
 
   async listPlans(): Promise<SubscriptionPlan[]> {
