@@ -222,7 +222,7 @@ module Api
 
         # POST /api/v1/admin/users/:id/add_to_workspace
         def add_to_workspace
-          workspace = Workspace.find(params[:workspace_id])
+          workspace = Workspace.find_by(slug: params[:workspace_id]) || Workspace.find(params[:workspace_id])
           role = params.fetch(:role, "member")
 
           membership = WorkspaceMembership.find_or_initialize_by(user: @user, workspace: workspace)

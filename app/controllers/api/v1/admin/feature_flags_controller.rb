@@ -140,14 +140,19 @@ module Api
 
         def serialize_flag(flag)
           rollout = flag.dig("filters", "groups", 0, "rollout_percentage")
+          active = flag["active"]
+
+          # The list endpoint may omit filters — derive rollout from active status
+          rollout = 100 if rollout.nil? && active
+
           {
             id: flag["key"],
             type: "feature_flag",
             attributes: {
               name: flag["key"],
-              enabled: flag["active"],
-              description: flag["description"],
-              percentage: rollout,
+              enabled: active,
+              description: flag["description"].presence,
+              percentage: active ? (rollout || 100) : 0,
               created_at: flag["created_at"]
             }
           }
