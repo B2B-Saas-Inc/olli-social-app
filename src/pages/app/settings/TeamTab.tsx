@@ -173,8 +173,12 @@ export function TeamTab() {
     onError: () => toast.error('Failed to remove member'),
   })
 
+  const members = membersQuery.data || []
+  const invitations = invitationsQuery.data || []
+  const teams = teamsQuery.data || []
+
   const teamMemberUserIds = new Set(
-    (teamMembershipsQuery.data || []).map((m: TeamMembership) => m.user?.id).filter(Boolean)
+    (teamMembershipsQuery.data || []).map((m) => m.user?.id).filter(Boolean)
   )
   const availableMembers = members.filter((m) => m.user && !teamMemberUserIds.has(m.user.id))
 
@@ -218,10 +222,6 @@ export function TeamTab() {
   const removeMetaEntry = (i: number) => setTeamMetadata((prev) => prev.filter((_, idx) => idx !== i))
   const updateMetaEntry = (i: number, field: 'key' | 'value', val: string) =>
     setTeamMetadata((prev) => prev.map((e, idx) => (idx === i ? { ...e, [field]: val } : e)))
-
-  const members = membersQuery.data || []
-  const invitations = invitationsQuery.data || []
-  const teams = teamsQuery.data || []
 
   if (membersQuery.isLoading) return <LoadingSpinner />
 
