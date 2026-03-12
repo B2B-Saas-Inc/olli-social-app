@@ -65,6 +65,8 @@ export default function AIConfigPage() {
   const [testResult, setTestResult] = useState<AITestResult | null>(null)
 
   const [prompts, setPrompts] = useState<Record<string, string>>({})
+  const [promptSources, setPromptSources] = useState<Record<string, string>>({})
+  const [posthogConfigured, setPosthogConfigured] = useState(false)
   const [promptsDirty, setPromptsDirty] = useState(false)
 
   const { data: primaryModels = [], isFetching: primaryModelsFetching } = useQuery({
@@ -94,7 +96,17 @@ export default function AIConfigPage() {
   }, [config])
 
   useEffect(() => {
-    if (promptsData) setPrompts(promptsData)
+    if (promptsData) {
+      const values: Record<string, string> = {}
+      const sources: Record<string, string> = {}
+      for (const [key, entry] of Object.entries(promptsData.prompts)) {
+        values[key] = entry.value
+        sources[key] = entry.source
+      }
+      setPrompts(values)
+      setPromptSources(sources)
+      setPosthogConfigured(promptsData.posthog_configured)
+    }
   }, [promptsData])
 
   const updateMut = useMutation({
@@ -265,11 +277,17 @@ export default function AIConfigPage() {
             <div className="space-y-6">
               <p className="text-sm text-muted-foreground">
                 Customize the system prompts used for each AI feature. These prompts guide model behavior and tone.
+                {posthogConfigured && ' Prompts managed in PostHog take priority over local values.'}
               </p>
               {Object.entries(PROMPT_LABELS).map(([key, label]) => (
                 <Card key={key}>
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-base">{label}</CardTitle>
+                    <div className="flex items-center gap-2">
+                      <CardTitle className="text-base">{label}</CardTitle>
+                      {promptSources[key] === 'posthog' && <Badge variant="default" className="text-xs">PostHog</Badge>}
+                      {promptSources[key] === 'custom' && <Badge variant="secondary" className="text-xs">Custom</Badge>}
+                      {promptSources[key] === 'default' && <Badge variant="outline" className="text-xs">Default</Badge>}
+                    </div>
                     <p className="text-xs text-muted-foreground font-mono">{key}</p>
                     {PROMPT_VARS[key] && (
                       <p className="text-xs text-muted-foreground mt-1">

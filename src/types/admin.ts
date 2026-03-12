@@ -185,6 +185,7 @@ export interface AIConfig {
   rate_limit_rpm: number
   rate_limit_tpm: number
   status: string
+  posthog_prompts_configured?: boolean
 }
 
 export interface AITestResult {

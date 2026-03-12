@@ -29,10 +29,7 @@ gem "pagy", "~> 9.3"
 gem "rack-attack", ">= 6.7"
 gem "attr_encrypted", ">= 4.0"
 
-# Feature Flags
-gem "flipper", ">= 1.3"
-gem "flipper-active_record", ">= 1.3"
-gem "flipper-cloud", ">= 1.3", require: false
+# Feature Flags (powered by PostHog — no gem needed, uses HTTP API via FeatureFlagService)
 
 # File Storage
 gem "aws-sdk-s3", ">= 1.170", require: false

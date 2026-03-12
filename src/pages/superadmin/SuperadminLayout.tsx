@@ -1,6 +1,6 @@
 import { Outlet, NavLink, Link } from 'react-router-dom'
 import {
-  LayoutDashboard, Building2, Users, HelpCircle, Bell,
+  LayoutDashboard, Building2, Users, Bell,
   Brain, Settings2, Flag, ArrowLeft
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -9,7 +9,6 @@ const navItems = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/superadmin' },
   { label: 'Workspaces', icon: Building2, path: '/superadmin/workspaces' },
   { label: 'Users', icon: Users, path: '/superadmin/users' },
-  { label: 'Support Queue', icon: HelpCircle, path: '/superadmin/support' },
   { label: 'Notifications', icon: Bell, path: '/superadmin/notifications' },
   { label: 'AI Dashboard', icon: Brain, path: '/superadmin/ai-dashboard' },
   { label: 'AI Config', icon: Settings2, path: '/superadmin/ai-config' },

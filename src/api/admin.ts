@@ -1,7 +1,7 @@
 import { apiClient, unwrapResource, unwrapResources } from './client'
 import type { User, Workspace, SubscriptionPlan, FeatureFlag, PaginationMeta } from '@/types'
 import type {
-  WorkspaceDetail, UserDetail, AdminSupportTicket, AdminNotification,
+  WorkspaceDetail, UserDetail, AdminNotification,
   DeliveryStats, AIDashboardData, AIConfig, AITestResult,
   FeatureFlagDetail, AuditLogEntry
 } from '@/types/admin'
@@ -119,30 +119,6 @@ export const adminApi = {
     return unwrapResource(response.data.data)
   },
 
-  // ── Support Tickets ──
-
-  async listSupportTickets(params?: { status?: string; priority?: string; workspace_id?: string; assigned_to?: string; q?: string; page?: number; per_page?: number }): Promise<{ tickets: AdminSupportTicket[]; meta?: PaginationMeta }> {
-    const response = await apiClient.get('/admin/support_tickets', { params })
-    return {
-      tickets: (response.data.data || []).map((r: any) => ({ id: r.id, ...r.attributes })),
-      meta: response.data.meta,
-    }
-  },
-
-  async getSupportTicket(id: string): Promise<AdminSupportTicket> {
-    const response = await apiClient.get(`/admin/support_tickets/${id}`)
-    const d = response.data.data
-    return { id: d.id, ...d.attributes }
-  },
-
-  async updateSupportTicket(id: string, data: { status?: string; priority?: number; assigned_to_id?: string }): Promise<void> {
-    await apiClient.patch(`/admin/support_tickets/${id}`, data)
-  },
-
-  async replySupportTicket(id: string, body: string): Promise<void> {
-    await apiClient.post(`/admin/support_tickets/${id}/reply`, { body })
-  },
-
   // ── Notifications ──
 
   async listAdminNotifications(): Promise<{ notifications: AdminNotification[]; delivery_stats: DeliveryStats }> {
@@ -195,9 +171,9 @@ export const adminApi = {
     return response.data.data || []
   },
 
-  async getAIPrompts(): Promise<Record<string, string>> {
+  async getAIPrompts(): Promise<{ prompts: Record<string, { value: string; source: string }>; posthog_configured: boolean }> {
     const response = await apiClient.get('/admin/ai_config/prompts')
-    return response.data.data || {}
+    return { prompts: response.data.data || {}, posthog_configured: response.data.posthog_configured || false }
   },
 
   async updateAIPrompts(data: Record<string, string>): Promise<void> {
@@ -227,14 +203,6 @@ export const adminApi = {
 
   async destroyFeatureFlag(id: string): Promise<void> {
     await apiClient.delete(`/admin/feature_flags/${id}`)
-  },
-
-  async addWorkspaceOverride(flagId: string, workspaceId: string, enabled: boolean): Promise<void> {
-    await apiClient.post(`/admin/feature_flags/${flagId}/workspace_overrides`, { workspace_id: workspaceId, enabled })
-  },
-
-  async removeWorkspaceOverride(flagId: string, workspaceId: string): Promise<void> {
-    await apiClient.delete(`/admin/feature_flags/${flagId}/workspace_overrides/${workspaceId}`)
   },
 
   async getFeatureFlagAuditLog(flagId: string): Promise<AuditLogEntry[]> {

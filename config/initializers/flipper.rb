@@ -1,10 +1,12 @@
-require "flipper"
-require "flipper/adapters/active_record"
+# frozen_string_literal: true
 
-# The Flipper Engine auto-configures Cloud when FLIPPER_CLOUD_TOKEN is present.
-# In non-production environments, override that and use the local ActiveRecord adapter.
-unless Rails.env.production?
-  Flipper.configure do |config|
-    config.default { Flipper.new(Flipper::Adapters::ActiveRecord.new) }
-  end
-end
+# Flipper has been replaced by PostHog feature flags.
+# This file is intentionally empty. Feature flag evaluation now goes through
+# FeatureFlagService which calls the PostHog Decide API.
+#
+# Configuration is done via environment variables:
+#   POSTHOG_API_KEY — project API key (phc_...)
+#   POSTHOG_PERSONAL_API_KEY — personal API key (phx_...) for management API
+#   POSTHOG_PROJECT_ID — PostHog project/environment ID
+#   POSTHOG_APP_HOST — defaults to https://us.posthog.com
+#   POSTHOG_HOST — ingestion/decide host, defaults to https://us.i.posthog.com

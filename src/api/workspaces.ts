@@ -91,6 +91,31 @@ async acceptInvitation(workspaceId: string, invitationId: string): Promise<void>
 await apiClient.post(`/workspaces/${workspaceId}/invitations/${invitationId}/accept`)
 },
 
+// Token-based invitation (no workspace_id needed)
+async lookupInvitation(token: string): Promise<{
+  id: string
+  email: string
+  role: string
+  workspace_name: string
+  workspace_slug: string
+  workspace_logo_url: string | null
+  inviter_name: string
+  expires_at: string
+}> {
+  const response = await apiClient.get(`/invitations/${token}`)
+  return response.data.data
+},
+
+async acceptInvitationByToken(token: string): Promise<{
+  workspace_id: string
+  workspace_slug: string
+  workspace_name: string
+  role: string
+}> {
+  const response = await apiClient.post(`/invitations/${token}/accept`)
+  return response.data.data
+},
+
 async myTeams(workspaceId: string): Promise<Team[]> {
 const response = await apiClient.get(`/workspaces/${workspaceId}/memberships/my_teams`)
 return unwrapResources(response.data.data)

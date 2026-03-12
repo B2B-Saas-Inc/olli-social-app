@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Flag, Plus, Trash2, X, Search } from 'lucide-react'
+import { Plus, X, ExternalLink } from 'lucide-react'
 import { adminApi } from '@/api/admin'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -19,6 +19,8 @@ import {
 } from '@/components/ui/dialog'
 import type { FeatureFlagDetail } from '@/types/admin'
 
+const POSTHOG_PROJECT_URL = 'https://us.posthog.com/project/259156/feature_flags'
+
 export default function FeatureFlagsPage() {
   const queryClient = useQueryClient()
   const [showCreate, setShowCreate] = useState(false)
@@ -28,9 +30,6 @@ export default function FeatureFlagsPage() {
   const [newDesc, setNewDesc] = useState('')
   const [newEnabled, setNewEnabled] = useState(true)
   const [newPercentage, setNewPercentage] = useState(100)
-
-  const [overrideWorkspaceId, setOverrideWorkspaceId] = useState('')
-  const [overrideEnabled, setOverrideEnabled] = useState(true)
 
   const flagsQ = useQuery({
     queryKey: ['admin', 'feature_flags'],
@@ -75,27 +74,6 @@ export default function FeatureFlagsPage() {
     },
   })
 
-  const addOverrideMut = useMutation({
-    mutationFn: ({ flagId, workspaceId, enabled }: { flagId: string; workspaceId: string; enabled: boolean }) =>
-      adminApi.addWorkspaceOverride(flagId, workspaceId, enabled),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin', 'feature_flag', selectedFlagId] })
-      queryClient.invalidateQueries({ queryKey: ['admin', 'feature_flags'] })
-      setOverrideWorkspaceId('')
-      toast.success('Override added')
-    },
-  })
-
-  const removeOverrideMut = useMutation({
-    mutationFn: ({ flagId, workspaceId }: { flagId: string; workspaceId: string }) =>
-      adminApi.removeWorkspaceOverride(flagId, workspaceId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin', 'feature_flag', selectedFlagId] })
-      queryClient.invalidateQueries({ queryKey: ['admin', 'feature_flags'] })
-      toast.success('Override removed')
-    },
-  })
-
   const flags = flagsQ.data || []
   const detail: FeatureFlagDetail | undefined = flagDetailQ.data
 
@@ -109,7 +87,12 @@ export default function FeatureFlagsPage() {
     <div className="flex gap-4">
       <div className={`flex-1 ${selectedFlagId ? 'max-w-[55%]' : ''}`}>
         <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-bold">Feature Flags</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold">Feature Flags</h1>
+            <a href={POSTHOG_PROJECT_URL} target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1">
+              <ExternalLink className="h-3 w-3" /> PostHog
+            </a>
+          </div>
           <Dialog open={showCreate} onOpenChange={setShowCreate}>
             <DialogTrigger asChild>
               <Button><Plus className="h-4 w-4 mr-2" /> Create Flag</Button>
@@ -117,7 +100,7 @@ export default function FeatureFlagsPage() {
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Create Feature Flag</DialogTitle>
-                <DialogDescription>Add a new feature flag to the platform.</DialogDescription>
+                <DialogDescription>Add a new feature flag. This creates the flag in PostHog.</DialogDescription>
               </DialogHeader>
               <div className="space-y-4 py-4">
                 <div>
@@ -163,13 +146,12 @@ export default function FeatureFlagsPage() {
                   <TableHead>Description</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Rollout</TableHead>
-                  <TableHead>Overrides</TableHead>
                   <TableHead>Enabled</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {flags.length === 0 ? (
-                  <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">No feature flags configured.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">No feature flags configured.</TableCell></TableRow>
                 ) : (
                   flags.map((flag: any) => (
                     <TableRow
@@ -181,7 +163,6 @@ export default function FeatureFlagsPage() {
                       <TableCell className="text-sm text-muted-foreground max-w-[200px] truncate">{flag.description || '--'}</TableCell>
                       <TableCell>{getStatusBadge(flag)}</TableCell>
                       <TableCell>{flag.percentage != null ? `${flag.percentage}%` : flag.enabled ? '100%' : '0%'}</TableCell>
-                      <TableCell>{flag.workspace_overrides_count ?? 0}</TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()}>
                         <Switch
                           checked={flag.enabled}
@@ -202,15 +183,21 @@ export default function FeatureFlagsPage() {
         <div className="w-[45%] border-l border-border pl-4">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold font-mono">{detail.name}</h2>
-            <button onClick={() => setSelectedFlagId(null)} className="text-muted-foreground hover:text-foreground">
-              <X className="h-5 w-5" />
-            </button>
+            <div className="flex items-center gap-2">
+              {(detail as any).posthog_url && (
+                <a href={(detail as any).posthog_url} target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1">
+                  <ExternalLink className="h-3 w-3" /> PostHog
+                </a>
+              )}
+              <button onClick={() => setSelectedFlagId(null)} className="text-muted-foreground hover:text-foreground">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
           </div>
 
           <Tabs defaultValue="settings">
             <TabsList>
               <TabsTrigger value="settings">Settings</TabsTrigger>
-              <TabsTrigger value="overrides">Overrides ({detail.workspace_overrides?.length ?? 0})</TabsTrigger>
               <TabsTrigger value="audit">Audit Log</TabsTrigger>
             </TabsList>
 
@@ -246,70 +233,17 @@ export default function FeatureFlagsPage() {
                       rows={2}
                     />
                   </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="overrides" className="mt-4 space-y-4">
-              <Card>
-                <CardHeader><CardTitle className="text-sm">Add Override</CardTitle></CardHeader>
-                <CardContent>
-                  <div className="flex gap-2">
-                    <Input
-                      placeholder="Workspace ID"
-                      value={overrideWorkspaceId}
-                      onChange={(e) => setOverrideWorkspaceId(e.target.value)}
-                      className="flex-1"
-                    />
-                    <Select value={overrideEnabled ? 'true' : 'false'} onValueChange={(v) => setOverrideEnabled(v === 'true')}>
-                      <SelectTrigger className="w-28"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="true">Enabled</SelectItem>
-                        <SelectItem value="false">Disabled</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <Button
-                      onClick={() => addOverrideMut.mutate({ flagId: selectedFlagId!, workspaceId: overrideWorkspaceId, enabled: overrideEnabled })}
-                      disabled={!overrideWorkspaceId.trim() || addOverrideMut.isPending}
-                    >
-                      Add
+                  <div className="flex justify-end pt-2">
+                    <Button variant="destructive" size="sm" onClick={() => { if (confirm(`Delete flag "${detail.name}"?`)) deleteMut.mutate(selectedFlagId!) }} disabled={deleteMut.isPending}>
+                      Delete Flag
                     </Button>
                   </div>
                 </CardContent>
               </Card>
-
-              {(detail.workspace_overrides || []).length === 0 ? (
-                <p className="text-sm text-muted-foreground">No workspace overrides.</p>
-              ) : (
-                <Card>
-                  <CardContent className="p-0">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Workspace</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead>Added</TableHead>
-                          <TableHead></TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {(detail.workspace_overrides || []).map((o) => (
-                          <TableRow key={o.id}>
-                            <TableCell className="font-medium">{o.workspace_name || o.workspace_id.slice(0, 8)}</TableCell>
-                            <TableCell><Badge variant={o.enabled ? 'default' : 'destructive'}>{o.enabled ? 'Enabled' : 'Disabled'}</Badge></TableCell>
-                            <TableCell className="text-sm text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</TableCell>
-                            <TableCell>
-                              <Button variant="ghost" size="sm" onClick={() => removeOverrideMut.mutate({ flagId: selectedFlagId!, workspaceId: o.workspace_id })}>
-                                <Trash2 className="h-4 w-4 text-red-500" />
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
-              )}
+              <p className="text-xs text-muted-foreground">
+                For advanced targeting (workspace-specific overrides, user segments, percentage by group), manage this flag directly in{' '}
+                <a href={(detail as any).posthog_url || POSTHOG_PROJECT_URL} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">PostHog</a>.
+              </p>
             </TabsContent>
 
             <TabsContent value="audit" className="mt-4">
@@ -337,4 +271,3 @@ export default function FeatureFlagsPage() {
     </div>
   )
 }
-

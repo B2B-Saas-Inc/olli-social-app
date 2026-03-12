@@ -1,47 +1,26 @@
+# frozen_string_literal: true
+
 module Api
   module V1
     module Admin
       class FeatureFlagsController < BaseController
         before_action :require_superadmin!
-        before_action :set_flag, only: [:show, :update, :destroy, :audit_log]
         skip_before_action :set_current_workspace
 
         # GET /api/v1/admin/feature_flags
         def index
-          features = Flipper.features.map do |feature|
-            overrides_count = FeatureFlagOverride.where(flag_name: feature.name).count
-            {
-              id: feature.name,
-              type: "feature_flag",
-              attributes: {
-                name: feature.name,
-                enabled: feature.enabled?,
-                description: Rails.cache.read("ff_desc:#{feature.name}"),
-                percentage: feature.gate_values.percentage_of_actors || feature.gate_values.percentage_of_time,
-                workspace_overrides_count: overrides_count,
-                gate_values: feature.gate_values,
-                created_at: Rails.cache.read("ff_created:#{feature.name}")
-              }
-            }
-          end
-
-          render json: { data: features }
+          result = FeatureFlagService.list_flags
+          flags = (result["results"] || []).map { |f| serialize_flag(f) }
+          render json: { data: flags }
         end
 
         # GET /api/v1/admin/feature_flags/:id
         def show
-          overrides = FeatureFlagOverride.where(flag_name: @flag_name).includes(:workspace).map do |o|
-            {
-              id: o.id,
-              workspace_id: o.workspace_id,
-              workspace_name: o.workspace&.name,
-              enabled: o.enabled,
-              created_at: o.created_at
-            }
-          end
+          flag = FeatureFlagService.get_flag(params[:id])
+          return render_error("Feature flag not found.", status: :not_found) unless flag
 
           audit_entries = AdminAuditLog
-            .where(resource_type: "FeatureFlag", resource_id: @flag_name)
+            .where(resource_type: "FeatureFlag", resource_id: params[:id])
             .recent.limit(20).map do |log|
             {
               id: log.id,
@@ -52,21 +31,12 @@ module Api
             }
           end
 
-          render json: {
-            data: {
-              id: @flag_name,
-              type: "feature_flag",
-              attributes: {
-                name: @flag_name,
-                enabled: @feature.enabled?,
-                description: Rails.cache.read("ff_desc:#{@flag_name}"),
-                percentage: @feature.gate_values.percentage_of_actors || @feature.gate_values.percentage_of_time,
-                gate_values: @feature.gate_values,
-                workspace_overrides: overrides,
-                audit_log: audit_entries
-              }
-            }
-          }
+          data = serialize_flag(flag)
+          data[:attributes][:audit_log] = audit_entries
+          # Include PostHog URL for direct management
+          data[:attributes][:posthog_url] = flag["_posthogUrl"] || "https://us.posthog.com/project/#{ENV['POSTHOG_PROJECT_ID']}/feature_flags/#{flag['id']}"
+
+          render json: { data: data }
         end
 
         # POST /api/v1/admin/feature_flags
@@ -74,20 +44,15 @@ module Api
           flag_name = params[:name]
           description = params[:description]
           enabled = params.fetch(:enabled, true)
-          percentage = params[:percentage]
+          percentage = params[:percentage]&.to_i || 100
 
-          if enabled
-            if percentage.present? && percentage.to_i < 100
-              Flipper.enable_percentage_of_time(flag_name, percentage.to_i)
-            else
-              Flipper.enable(flag_name)
-            end
-          else
-            Flipper.disable(flag_name)
-          end
-
-          Rails.cache.write("ff_desc:#{flag_name}", description) if description.present?
-          Rails.cache.write("ff_created:#{flag_name}", Time.current.iso8601)
+          result = FeatureFlagService.create_flag(
+            key: flag_name,
+            name: flag_name.titleize,
+            description: description,
+            active: enabled,
+            rollout_percentage: percentage
+          )
 
           AdminAuditLog.create!(
             admin: current_user,
@@ -97,91 +62,58 @@ module Api
             metadata: { name: flag_name, enabled: enabled, percentage: percentage, description: description }
           )
 
-          render json: {
-            data: {
-              id: flag_name,
-              type: "feature_flag",
-              attributes: {
-                name: flag_name,
-                enabled: Flipper.enabled?(flag_name),
-                description: description,
-                percentage: percentage
-              }
-            },
-            message: "Feature flag created."
-          }, status: :created
+          render json: { data: serialize_flag(result), message: "Feature flag created." }, status: :created
         end
 
         # PATCH /api/v1/admin/feature_flags/:id
         def update
+          flag = FeatureFlagService.get_flag(params[:id])
+          return render_error("Feature flag not found.", status: :not_found) unless flag
+
           changes = {}
+          update_args = {}
 
           if params.key?(:enabled)
-            if params[:enabled]
-              if params[:percentage].present? && params[:percentage].to_i < 100
-                Flipper.enable_percentage_of_time(@flag_name, params[:percentage].to_i)
-                changes[:percentage] = params[:percentage].to_i
-              else
-                Flipper.enable(@flag_name)
-              end
-            else
-              Flipper.disable(@flag_name)
-            end
+            update_args[:active] = params[:enabled]
             changes[:enabled] = params[:enabled]
           end
 
-          if params.key?(:percentage) && !params.key?(:enabled)
-            pct = params[:percentage].to_i
-            if pct >= 100
-              Flipper.enable(@flag_name)
-            elsif pct <= 0
-              Flipper.disable(@flag_name)
-            else
-              Flipper.enable_percentage_of_time(@flag_name, pct)
-            end
-            changes[:percentage] = pct
+          if params.key?(:percentage)
+            update_args[:rollout_percentage] = params[:percentage].to_i
+            changes[:percentage] = params[:percentage].to_i
           end
 
           if params.key?(:description)
-            Rails.cache.write("ff_desc:#{@flag_name}", params[:description])
+            update_args[:description] = params[:description]
             changes[:description] = params[:description]
           end
+
+          result = FeatureFlagService.update_flag(flag["id"], **update_args)
 
           AdminAuditLog.create!(
             admin: current_user,
             action: "update_feature_flag",
             resource_type: "FeatureFlag",
-            resource_id: @flag_name,
+            resource_id: params[:id],
             metadata: changes
           )
 
-          render json: {
-            data: {
-              id: @flag_name,
-              type: "feature_flag",
-              attributes: {
-                name: @flag_name,
-                enabled: @feature.enabled?,
-                description: Rails.cache.read("ff_desc:#{@flag_name}"),
-                percentage: @feature.gate_values.percentage_of_actors || @feature.gate_values.percentage_of_time
-              }
-            }
-          }
+          render json: { data: serialize_flag(result) }
         end
 
         # DELETE /api/v1/admin/feature_flags/:id
         def destroy
-          Flipper.remove(@flag_name)
-          FeatureFlagOverride.where(flag_name: @flag_name).destroy_all
-          Rails.cache.delete("ff_desc:#{@flag_name}")
-          Rails.cache.delete("ff_created:#{@flag_name}")
+          flag = FeatureFlagService.get_flag(params[:id])
+          return render_error("Feature flag not found.", status: :not_found) unless flag
+
+          FeatureFlagService.delete_flag(flag["id"])
 
           AdminAuditLog.create!(
             admin: current_user,
             action: "destroy_feature_flag",
             resource_type: "FeatureFlag",
-            resource_id: @flag_name,
-            metadata: { name: @flag_name }
+            resource_id: params[:id],
+            metadata: { name: params[:id] }
           )
 
           render json: { message: "Feature flag removed." }, status: :ok
@@ -190,7 +122,7 @@ module Api
         # GET /api/v1/admin/feature_flags/:id/audit_log
         def audit_log
           entries = AdminAuditLog
-            .where(resource_type: "FeatureFlag", resource_id: @flag_name)
+            .where(resource_type: "FeatureFlag", resource_id: params[:id])
             .recent.limit(50).map do |log|
             {
               id: log.id,
@@ -206,12 +138,21 @@ module Api
 
         private
 
-        def set_flag
-          @flag_name = params[:id]
-          @feature = Flipper.feature(@flag_name)
+        def serialize_flag(flag)
+          rollout = flag.dig("filters", "groups", 0, "rollout_percentage")
+          {
+            id: flag["key"],
+            type: "feature_flag",
+            attributes: {
+              name: flag["key"],
+              enabled: flag["active"],
+              description: flag["description"],
+              percentage: rollout,
+              created_at: flag["created_at"]
+            }
+          }
         end
       end
     end
   end
 end
-

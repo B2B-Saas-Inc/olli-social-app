@@ -77,36 +77,11 @@ custom_plan.save!
 puts " Created #{SubscriptionPlan.count} subscription plans"
 
 # ── Feature Flags ──
-# Module flags — superadmins toggle these per workspace via the admin UI
-module_flags = %w[
-  amplify
-  analytics
-  api_access
-  incentives
-  influencers
-  leaderboard
-  prospecting
-  referrals
-  social_inbox
-]
-
-# Disable/delete old flags that no longer exist
-old_flags = %w[
-  ai_content_generation ai_avatar_chat ai_voice_synthesis
-  linkedin_integration slack_integration twitter_integration
-  prospecting_pixel prospecting_enrichment amplification
-  billing_enabled support_tickets domain_verification
-  advanced_analytics team_management calendar asset_library
-]
-old_flags.each do |flag|
-  Flipper.remove(flag) if Flipper.exist?(flag)
-end
-
-module_flags.each do |flag|
-  Flipper.enable(flag)
-end
-
-puts "  Enabled #{module_flags.length} module feature flags"
+# Feature flags are now managed in PostHog. Module flags (amplify, analytics,
+# api_access, incentives, influencers, leaderboard, prospecting, referrals,
+# social_inbox) are created and managed in PostHog's Feature Flags UI.
+# No seeding needed — flags are evaluated via the PostHog Decide API.
+puts "  Feature flags managed by PostHog (skipping local setup)"
 
 # ── Development Seed Data ──
 if Rails.env.development? || Rails.env.test?

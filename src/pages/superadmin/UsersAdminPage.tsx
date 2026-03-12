@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { type ColumnDef } from '@tanstack/react-table'
 import toast from 'react-hot-toast'
@@ -16,6 +17,7 @@ import { formatDate, getInitials } from '@/lib/utils'
 import type { User } from '@/types'
 
 export default function UsersAdminPage() {
+const navigate = useNavigate()
 const queryClient = useQueryClient()
 const { page, goToPage, paginationParams } = usePagination()
 const [search, setSearch] = useState('')
@@ -77,10 +79,10 @@ cell: ({ row }) => (
 <Button
 variant="ghost"
 size="sm"
-onClick={() => toggleSuperadminMutation.mutate({
+onClick={(e) => { e.stopPropagation(); toggleSuperadminMutation.mutate({
 id: row.original.id,
 superadmin: !row.original.superadmin,
-})}
+}); }}
 disabled={toggleSuperadminMutation.isPending}
 >
 {row.original.superadmin ? (
@@ -104,7 +106,7 @@ return (
     <LoadingSpinner />  
   ) : (  
     <>  
-      <DataTable columns={columns} data={query.data?.users || []} />  
+      <DataTable columns={columns} data={query.data?.users || []} onRowClick={(user) => navigate(`/superadmin/users/${user.id}`)} />  
       <Pagination meta={query.data?.meta} page={page} onPageChange={goToPage} />  
     </>  
   )}  

@@ -53,12 +53,24 @@ module Ai
       max_tokens = LENGTH_TOKENS.fetch(length, LENGTH_TOKENS["medium"])
       custom_instructions = build_custom_instructions(workspace, user)
 
-      system_prompt = <<~SYSTEM
+      default_system = <<~SYSTEM
         You are an expert social media content strategist. You create high-performing content for #{platform}.
         Platform guidelines: #{platform_config[:style]}. #{platform_config[:features]}
         Maximum character count: #{platform_config[:max_chars]}.
         #{custom_instructions}
       SYSTEM
+
+      system_prompt = PosthogPromptsService.resolve(
+        "system_prompt",
+        default: default_system,
+        variables: {
+          platform: platform,
+          platform_style: platform_config[:style],
+          platform_features: platform_config[:features],
+          max_chars: platform_config[:max_chars].to_s,
+          custom_instructions: custom_instructions
+        }
+      )
 
       prompt = <<~PROMPT
         Write a #{platform} post about the following topic:
@@ -99,12 +111,24 @@ module Ai
       platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
       custom_instructions = build_custom_instructions(workspace, user)
 
-      system_prompt = <<~SYSTEM
+      default_improve = <<~SYSTEM
         You are an expert social media editor for #{platform}.
         Platform guidelines: #{platform_config[:style]}. #{platform_config[:features]}
         Maximum character count: #{platform_config[:max_chars]}.
         #{custom_instructions}
       SYSTEM
+
+      system_prompt = PosthogPromptsService.resolve(
+        "improve_prompt",
+        default: default_improve,
+        variables: {
+          platform: platform,
+          platform_style: platform_config[:style],
+          platform_features: platform_config[:features],
+          max_chars: platform_config[:max_chars].to_s,
+          custom_instructions: custom_instructions
+        }
+      )
 
       prompt = <<~PROMPT
         Improve the following #{platform} post based on this instruction:

@@ -18,7 +18,7 @@ export default function UserDetailPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
-  const { data: user, isLoading } = useQuery({
+  const { data: user, isLoading, isError, error } = useQuery({
     queryKey: ['admin', 'user', id],
     queryFn: () => adminApi.getUserDetail(id!),
     enabled: !!id,
@@ -44,8 +44,20 @@ export default function UserDetailPage() {
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin', 'user', id] }); toast.success('Superadmin status toggled') },
   })
 
-  if (isLoading || !user) {
+  if (isLoading) {
     return <div className="flex items-center justify-center h-64"><p className="text-muted-foreground">Loading...</p></div>
+  }
+
+  if (isError || !user) {
+    const status = (error as any)?.response?.status
+    return (
+      <div className="flex flex-col items-center justify-center h-64 gap-3">
+        <p className="text-muted-foreground">{status === 404 ? 'User not found.' : 'Failed to load user.'}</p>
+        <button onClick={() => navigate('/superadmin/users')} className="flex items-center gap-1 text-sm text-primary hover:underline">
+          <ArrowLeft className="h-4 w-4" /> Back to Users
+        </button>
+      </div>
+    )
   }
 
   return (

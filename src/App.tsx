@@ -33,11 +33,12 @@ const WorkspacesAdminPage = lazy(() => import('@/pages/superadmin/WorkspacesAdmi
 const WorkspaceDetailPage = lazy(() => import('@/pages/superadmin/WorkspaceDetailPage'))
 const UsersAdminPage = lazy(() => import('@/pages/superadmin/UsersAdminPage'))
 const UserDetailPage = lazy(() => import('@/pages/superadmin/UserDetailPage'))
-const SupportQueuePage = lazy(() => import('@/pages/superadmin/SupportQueuePage'))
+// SupportQueuePage removed — support is now handled by PostHog
 const AdminNotificationsPage = lazy(() => import('@/pages/superadmin/AdminNotificationsPage'))
 const AIDashboardPage = lazy(() => import('@/pages/superadmin/AIDashboardPage'))
 const AIConfigPage = lazy(() => import('@/pages/superadmin/AIConfigPage'))
 const FeatureFlagsPage = lazy(() => import('@/pages/superadmin/FeatureFlagsPage'))
+const InvitationAcceptPage = lazy(() => import('@/pages/InvitationAcceptPage'))
 
 // Phase 5: New lazy-loaded pages
 const InboxPage = lazy(() => import('@/pages/app/inbox/InboxPage'))
@@ -59,6 +60,9 @@ export default function App() {
           <Route path="/forgot-password" element={<AppSuspense><ForgotPasswordPage /></AppSuspense>} />
           <Route path="/reset-password" element={<AppSuspense><ResetPasswordPage /></AppSuspense>} />
           <Route path="/auth/callback" element={<AppSuspense><AuthCallbackPage /></AppSuspense>} />
+
+          {/* Invitation acceptance */}
+          <Route path="/invitations/:token/accept" element={<AppSuspense><InvitationAcceptPage /></AppSuspense>} />
 
           {/* Onboarding */}
           <Route path="/onboarding" element={
@@ -123,7 +127,6 @@ export default function App() {
             <Route path="workspaces/:id" element={<AppSuspense><WorkspaceDetailPage /></AppSuspense>} />
             <Route path="users" element={<AppSuspense><UsersAdminPage /></AppSuspense>} />
             <Route path="users/:id" element={<AppSuspense><UserDetailPage /></AppSuspense>} />
-            <Route path="support" element={<AppSuspense><SupportQueuePage /></AppSuspense>} />
             <Route path="notifications" element={<AppSuspense><AdminNotificationsPage /></AppSuspense>} />
             <Route path="ai-dashboard" element={<AppSuspense><AIDashboardPage /></AppSuspense>} />
             <Route path="ai-config" element={<AppSuspense><AIConfigPage /></AppSuspense>} />

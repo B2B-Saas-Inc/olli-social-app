@@ -29,7 +29,8 @@ module Api
               rate_limit_tpm: config[:rate_limit_tpm],
               avatar_provider: config[:avatar_provider],
               avatar_model: config[:avatar_model],
-              status: status
+              status: status,
+              posthog_prompts_configured: PosthogPromptsService.configured?
             }
           }
         end
@@ -86,9 +87,21 @@ module Api
         # GET /api/v1/admin/ai_config/prompts
         def prompts
           data = PROMPT_KEYS.each_with_object({}) do |key, h|
-            h[key] = Rails.cache.read("ai_prompt:#{key}") || DEFAULT_PROMPTS[key]
+            posthog_value = PosthogPromptsService.get(key, fallback: nil) if PosthogPromptsService.configured?
+            cached_value = Rails.cache.read("ai_prompt:#{key}")
+
+            h[key] = {
+              value: posthog_value || cached_value || DEFAULT_PROMPTS[key],
+              source: if posthog_value
+                        "posthog"
+                      elsif cached_value
+                        "custom"
+                      else
+                        "default"
+                      end
+            }
           end
-          render json: { data: data }
+          render json: { data: data, posthog_configured: PosthogPromptsService.configured? }
         end
 
         # PATCH /api/v1/admin/ai_config/update_prompts

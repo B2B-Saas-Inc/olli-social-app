@@ -152,7 +152,7 @@ module Ai
     end
 
     def resolved_system_prompt
-      Rails.cache.read("ai_prompt:avatar_prompt").presence || SYSTEM_PROMPT
+      PosthogPromptsService.resolve("avatar_prompt", default: SYSTEM_PROMPT)
     end
 
     def log_usage(response)

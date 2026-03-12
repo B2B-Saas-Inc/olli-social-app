@@ -39,6 +39,10 @@ Rails.application.routes.draw do
         resources :api_keys, only: [:index, :create, :destroy]
       end
 
+      # -- Token-based Invitation Acceptance (no workspace_id needed) --
+      get  "invitations/:token",        to: "invitation_acceptances#show"
+      post "invitations/:token/accept", to: "invitation_acceptances#accept"
+
       # -- Workspaces --
       resources :workspaces do
         # Memberships
@@ -245,7 +249,6 @@ Rails.application.routes.draw do
           member do
             get :audit_log
           end
-          resources :workspace_overrides, only: [:create, :destroy]
         end
 
         resource  :ai_config,   controller: "ai_config",   only: [:show, :update] do
@@ -257,12 +260,6 @@ Rails.application.routes.draw do
 
         resource  :ai_dashboard, controller: "ai_dashboard", only: [:show] do
           get :workspace_usage, on: :collection
-        end
-
-        resources :support_tickets, only: [:index, :show, :update] do
-          member do
-            post :reply
-          end
         end
 
         resources :notifications, only: [:index, :create] do

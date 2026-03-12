@@ -1,7 +1,7 @@
 import posthog from 'posthog-js'
 
 const POSTHOG_KEY = import.meta.env.VITE_POSTHOG_KEY as string | undefined
-const POSTHOG_HOST = (import.meta.env.VITE_POSTHOG_HOST as string) || '/ingest'
+const POSTHOG_HOST = (import.meta.env.VITE_POSTHOG_HOST as string) || 'https://api.olli.social/ingest'
 
 export function initPostHog() {
   if (!POSTHOG_KEY) return
@@ -16,7 +16,7 @@ export function initPostHog() {
       maskInputOptions: { password: true },
     },
     loaded: (ph) => {
-      if (import.meta.env.DEV) ph.opt_out_capturing()
+      if (import.meta.env.DEV) ph.debug()
     },
   })
 }

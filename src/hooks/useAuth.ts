@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { useAuthStore } from '@/stores/authStore'
@@ -12,6 +12,7 @@ export function useAuth() {
   const { user, isAuthenticated, setAuth, setUser, logout: clearAuth } = useAuthStore()
   const { clearWorkspaces } = useWorkspaceStore()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const queryClient = useQueryClient()
 
   // Fetch current profile (for rehydration)
@@ -35,7 +36,13 @@ export function useAuth() {
         superadmin: loggedInUser.superadmin,
       })
       toast.success('Welcome back!')
-      navigate('/')
+      const invitationToken = searchParams.get('invitation_token') || localStorage.getItem('olli_invitation_token')
+      if (invitationToken) {
+        localStorage.removeItem('olli_invitation_token')
+        navigate(`/invitations/${invitationToken}/accept`)
+      } else {
+        navigate('/')
+      }
     },
     onError: () => {
       toast.error('Invalid email or password')

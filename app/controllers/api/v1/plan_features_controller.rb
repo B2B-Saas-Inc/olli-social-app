@@ -13,8 +13,9 @@ module Api
         service = PlanFeatureService.new(current_workspace)
         raw_features = service.features
 
+        all_flags = FeatureFlagService.flags_for(workspace: current_workspace, user: current_user)
         flags = MODULE_FLAGS.each_with_object({}) do |flag, hash|
-          hash[flag] = Flipper.enabled?(flag, current_workspace)
+          hash[flag] = all_flags.fetch(flag, false)
         end
 
         render json: {
