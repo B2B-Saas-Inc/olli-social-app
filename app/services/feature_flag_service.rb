@@ -45,16 +45,16 @@ class FeatureFlagService
     # --- Management API (for admin CRUD) ---
 
     def list_flags
-      api_get("/api/environments/#{PROJECT_ID}/feature_flags/?limit=100")
+      api_get("/api/projects/#{PROJECT_ID}/feature_flags/?limit=100")
     end
 
     def get_flag(key)
-      flags = api_get("/api/environments/#{PROJECT_ID}/feature_flags/?search=#{CGI.escape(key)}")
+      flags = api_get("/api/projects/#{PROJECT_ID}/feature_flags/?search=#{CGI.escape(key)}")
       (flags["results"] || []).find { |f| f["key"] == key }
     end
 
     def create_flag(key:, name:, description: nil, active: true, rollout_percentage: 100)
-      api_post("/api/environments/#{PROJECT_ID}/feature_flags/", {
+      api_post("/api/projects/#{PROJECT_ID}/feature_flags/", {
         key: key,
         name: name || key,
         description: description || "",
@@ -70,11 +70,11 @@ class FeatureFlagService
       if rollout_percentage
         body[:filters] = { groups: [{ properties: [], rollout_percentage: rollout_percentage }] }
       end
-      api_patch("/api/environments/#{PROJECT_ID}/feature_flags/#{flag_id}/", body)
+      api_patch("/api/projects/#{PROJECT_ID}/feature_flags/#{flag_id}/", body)
     end
 
     def delete_flag(flag_id)
-      api_delete("/api/environments/#{PROJECT_ID}/feature_flags/#{flag_id}/")
+      api_delete("/api/projects/#{PROJECT_ID}/feature_flags/#{flag_id}/")
     end
 
     private

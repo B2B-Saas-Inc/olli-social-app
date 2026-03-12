@@ -80,7 +80,7 @@ class PosthogPromptsService
     private
 
     def fetch_from_api(name, version: nil)
-      path = "/api/environments/#{PROJECT_ID}/llm_prompts/resolve/name/#{CGI.escape(name)}/"
+      path = "/api/projects/#{PROJECT_ID}/llm_prompts/resolve/name/#{CGI.escape(name)}/"
       path += "?version=#{version}" if version
 
       conn = Faraday.new(url: APP_HOST) do |f|
