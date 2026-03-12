@@ -44,7 +44,7 @@ module Api
           token: SecureRandom.urlsafe_base64(32)
         )
 
-        WorkspaceMailer.invitation(@invitation.reload).deliver_now
+        WorkspaceMailer.invitation(@invitation.reload).deliver_later
 
         render_resource(@invitation, WorkspaceInvitationSerializer)
       end

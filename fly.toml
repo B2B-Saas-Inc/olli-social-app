@@ -13,8 +13,7 @@ RAILS_ENV = "production"
 RAILS_LOG_TO_STDOUT = "true"
 RAILS_SERVE_STATIC_FILES = "false"
 RUBY_YJIT_ENABLE = "1"
-# SOLID_QUEUE_IN_PUMA disabled until SQ tables are verified in production
-# SOLID_QUEUE_IN_PUMA = "true"
+SOLID_QUEUE_IN_PUMA = "true"
 
 [http_service]
 internal_port = 3000
