@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Sparkles, Copy, RotateCcw, Send, Calendar,
 } from 'lucide-react'
@@ -60,6 +61,21 @@ export default function ComposePage() {
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [selectedAccount, setSelectedAccount] = useState<LinkedInAccount | null>(null)
   const [scheduledAt, setScheduledAt] = useState('')
+  const [searchParams] = useSearchParams()
+
+  // Load draft from query param (?draft=<id>) when navigating from Drafts page
+  const draftParam = searchParams.get('draft')
+  useEffect(() => {
+    if (!draftParam || !workspace?.id) return
+    draftsApi.get(workspace.id, draftParam).then((draft) => {
+      setContent(draft.content || '')
+      if (draft.platform) setPlatform(draft.platform)
+      setActiveDraftId(draft.id)
+      if ((draft as any).campaign_id) setActiveCampaignId((draft as any).campaign_id)
+    }).catch(() => {
+      toast.error('Failed to load draft')
+    })
+  }, [draftParam, workspace?.id])
 
   // Debounced draft auto-save when content changes and a draft is active
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
