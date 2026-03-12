@@ -4,7 +4,7 @@ class PosthogProxyController < ActionController::API
   POSTHOG_HOST = ENV.fetch("POSTHOG_HOST", "https://app.posthog.com").freeze
 
   ALLOWED_PATHS = %w[
-    capture batch decide e
+    capture batch decide e flags s ses
   ].freeze
 
   def proxy

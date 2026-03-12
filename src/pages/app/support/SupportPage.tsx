@@ -36,22 +36,28 @@ export default function SupportPage() {
     try {
       const message = `**[${category}] ${data.subject}**\n\n${data.description}`
 
-      if (posthog?.conversations?.isAvailable?.()) {
-        await posthog.conversations.sendMessage(
-          message,
-          {
-            name: user?.display_name || undefined,
-            email: user?.email || undefined,
-          },
-          true // force new ticket
-        )
-      } else {
-        // Fallback: capture as event if conversations API not available
-        posthog?.capture?.('support_ticket_submitted', {
-          subject: data.subject,
-          category,
-          description: data.description,
-        })
+      // Always capture as an event for analytics
+      posthog?.capture?.('support_ticket_submitted', {
+        subject: data.subject,
+        category,
+        description: data.description,
+      })
+
+      // Also send via Conversations API if available
+      try {
+        if (posthog?.conversations?.isAvailable?.()) {
+          await posthog.conversations.sendMessage(
+            message,
+            {
+              name: user?.display_name || undefined,
+              email: user?.email || undefined,
+            },
+            true // force new ticket
+          )
+        }
+      } catch (convErr) {
+        // Conversations API not available — event capture above still tracks it
+        console.warn('[Support] Conversations API unavailable:', convErr)
       }
 
       setSubmitted(true)
