@@ -48,6 +48,7 @@ Rails.application.routes.draw do
         resources :invitations, controller: "workspace_invitations", only: [:index, :create, :destroy] do
           member do
             post :accept
+            post :resend
           end
         end
 

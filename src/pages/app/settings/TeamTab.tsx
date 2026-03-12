@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { UserPlus, Trash2, Plus, X, Users } from 'lucide-react'
+import { UserPlus, Trash2, Plus, X, Users, RotateCw } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { workspacesApi } from '@/api/workspaces'
 import { teamsApi } from '@/api/teams'
@@ -112,6 +112,24 @@ export function TeamTab() {
       queryClient.invalidateQueries({ queryKey: ['memberships', workspaceId] })
       toast.success('Role updated')
     },
+  })
+
+  const resendInvitationMutation = useMutation({
+    mutationFn: (id: string) => workspacesApi.resendInvitation(workspaceId, id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['invitations', workspaceId] })
+      toast.success('Invitation resent')
+    },
+    onError: () => toast.error('Failed to resend invitation'),
+  })
+
+  const deleteInvitationMutation = useMutation({
+    mutationFn: (id: string) => workspacesApi.deleteInvitation(workspaceId, id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['invitations', workspaceId] })
+      toast.success('Invitation deleted')
+    },
+    onError: () => toast.error('Failed to delete invitation'),
   })
 
   const createTeamMutation = useMutation({
@@ -318,6 +336,7 @@ export function TeamTab() {
                       <TableHead>Role</TableHead>
                       <TableHead>Invited by</TableHead>
                       <TableHead>Expires</TableHead>
+                      <TableHead></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -327,6 +346,30 @@ export function TeamTab() {
                         <TableCell><Badge variant="secondary">{inv.role}</Badge></TableCell>
                         <TableCell className="text-sm text-muted-foreground">{inv.inviter_name || '--'}</TableCell>
                         <TableCell className="text-sm text-muted-foreground">{formatDate(inv.expires_at)}</TableCell>
+                        <TableCell>
+                          <div className="flex gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              disabled={resendInvitationMutation.isPending}
+                              onClick={() => resendInvitationMutation.mutate(inv.id)}
+                              title="Resend invitation"
+                            >
+                              <RotateCw className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 hover:text-destructive"
+                              disabled={deleteInvitationMutation.isPending}
+                              onClick={() => deleteInvitationMutation.mutate(inv.id)}
+                              title="Delete invitation"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

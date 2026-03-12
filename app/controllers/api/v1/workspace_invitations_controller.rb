@@ -3,8 +3,8 @@
 module Api
   module V1
     class WorkspaceInvitationsController < BaseController
-      before_action :require_workspace_admin!, only: [:create, :destroy]
-      before_action :set_invitation, only: [:destroy, :accept]
+      before_action :require_workspace_admin!, only: [:create, :destroy, :resend]
+      before_action :set_invitation, only: [:destroy, :accept, :resend]
 
       # GET /api/v1/workspaces/:workspace_id/invitations
       def index
@@ -35,6 +35,19 @@ module Api
       def destroy
         @invitation.destroy!
         render json: { message: "Invitation revoked successfully." }, status: :ok
+      end
+
+      # POST /api/v1/workspaces/:workspace_id/invitations/:id/resend
+      def resend
+        @invitation.update!(
+          expires_at: 7.days.from_now,
+          token: SecureRandom.urlsafe_base64(32)
+        )
+
+        # TODO: re-send invitation email when lifecycle emails are wired up
+        # LifecycleEmailJob.perform_later("workspace_invitation", @invitation.id)
+
+        render_resource(@invitation.reload, WorkspaceInvitationSerializer)
       end
 
       # POST /api/v1/workspaces/:workspace_id/invitations/:id/accept

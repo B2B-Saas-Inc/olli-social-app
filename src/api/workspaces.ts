@@ -83,6 +83,10 @@ async deleteInvitation(workspaceId: string, invitationId: string): Promise<void>
 await apiClient.delete(`/workspaces/${workspaceId}/invitations/${invitationId}`)
 },
 
+async resendInvitation(workspaceId: string, invitationId: string): Promise<void> {
+await apiClient.post(`/workspaces/${workspaceId}/invitations/${invitationId}/resend`)
+},
+
 async acceptInvitation(workspaceId: string, invitationId: string): Promise<void> {
 await apiClient.post(`/workspaces/${workspaceId}/invitations/${invitationId}/accept`)
 },
