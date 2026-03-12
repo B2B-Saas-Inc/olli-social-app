@@ -222,7 +222,10 @@ module Api
 
         # POST /api/v1/admin/users/:id/add_to_workspace
         def add_to_workspace
-          workspace = Workspace.find_by(slug: params[:workspace_id]) || Workspace.find(params[:workspace_id])
+          ws_param = params[:workspace_id].to_s.strip
+          workspace = Workspace.find_by(slug: ws_param) || Workspace.find_by(id: ws_param)
+          return render_error("Workspace '#{ws_param}' not found.", status: :not_found) unless workspace
+
           role = params.fetch(:role, "member")
 
           membership = WorkspaceMembership.find_or_initialize_by(user: @user, workspace: workspace)
@@ -253,7 +256,9 @@ module Api
 
         # PATCH /api/v1/admin/users/:id/update_membership
         def update_membership
-          membership = @user.workspace_memberships.find_by!(workspace_id: params[:workspace_id])
+          workspace = resolve_workspace(params[:workspace_id])
+          return render_error("Workspace not found.", status: :not_found) unless workspace
+          membership = @user.workspace_memberships.find_by!(workspace_id: workspace.id)
           old_role = membership.role
           old_status = membership.status
 
@@ -285,7 +290,9 @@ module Api
 
         # DELETE /api/v1/admin/users/:id/remove_from_workspace
         def remove_from_workspace
-          membership = @user.workspace_memberships.find_by!(workspace_id: params[:workspace_id])
+          workspace = resolve_workspace(params[:workspace_id])
+          return render_error("Workspace not found.", status: :not_found) unless workspace
+          membership = @user.workspace_memberships.find_by!(workspace_id: workspace.id)
           workspace_name = membership.workspace&.name
 
           membership.destroy!
@@ -313,6 +320,10 @@ module Api
 
         def membership_params
           params.permit(:role, :status)
+        end
+
+        def resolve_workspace(id_or_slug)
+          Workspace.find_by(slug: id_or_slug.to_s.strip) || Workspace.find_by(id: id_or_slug.to_s.strip)
         end
       end
     end
