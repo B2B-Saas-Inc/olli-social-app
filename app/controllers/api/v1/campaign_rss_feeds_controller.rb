@@ -7,14 +7,14 @@ module Api
 
       # GET /api/v1/workspaces/:workspace_id/campaigns/:campaign_id/rss_feeds
       def index
-        authorize CampaignRssFeed.new, :index?
+        authorize CampaignRssFeed.new(campaign: @campaign), :index?
         feeds = @campaign.rss_feeds.order(created_at: :desc)
         render_paginated(feeds, RssFeedSerializer)
       end
 
       # POST /api/v1/workspaces/:workspace_id/campaigns/:campaign_id/rss_feeds
       def create
-        authorize CampaignRssFeed.new, :create?
+        authorize CampaignRssFeed.new(campaign: @campaign), :create?
 
         rss_feed = current_workspace.rss_feeds.find_by(id: params[:rss_feed_id])
         return render_error("Feed not found in this workspace.", status: :not_found) unless rss_feed
@@ -29,7 +29,7 @@ module Api
 
       # DELETE /api/v1/workspaces/:workspace_id/campaigns/:campaign_id/rss_feeds/:id
       def destroy
-        authorize CampaignRssFeed.new, :destroy?
+        authorize CampaignRssFeed.new(campaign: @campaign), :destroy?
 
         assoc = @campaign.campaign_rss_feeds.find(params[:id])
         assoc.destroy!

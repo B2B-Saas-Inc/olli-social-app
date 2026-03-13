@@ -15,7 +15,7 @@ class RssFeedSyncService
     persist_items(result[:items])
     update_feed_name_if_blank(result[:title])
     @rss_feed.update!(sync_status: :success, last_synced_at: Time.current, error_message: nil)
-  rescue StandardError => e
+  rescue RssFeedService::ParseError, RssFeedService::UnsafeUrlError, SsrfGuard::UnsafeUrlError => e
     Rails.logger.error("[RssFeedSyncService] Sync failed for feed #{@rss_feed.id}: #{e.message}")
     @rss_feed.update!(sync_status: :error, error_message: e.message)
     # Do not re-raise — allow caller (RssFeedSyncJob) to continue with other feeds
@@ -50,7 +50,7 @@ class RssFeedSyncService
 
         item.update!(asset_id: asset.id)
       end
-    rescue StandardError => e
+    rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
       Rails.logger.error("[RssFeedSyncService] Failed to persist item guid=#{item_hash[:guid]}: #{e.message}")
       # Continue with remaining items — one bad item should not abort the whole sync
     end

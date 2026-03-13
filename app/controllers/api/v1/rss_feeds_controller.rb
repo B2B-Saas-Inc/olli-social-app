@@ -22,6 +22,13 @@ module Api
       def create
         authorize RssFeed.new(workspace: current_workspace)
 
+        url = params.dig(:rss_feed, :url).to_s
+        begin
+          ssrf_checker.validate_url!(url)
+        rescue SsrfGuard::UnsafeUrlError => e
+          return render_error(e.message, status: :unprocessable_entity)
+        end
+
         feed = current_workspace.rss_feeds.build(rss_feed_params)
         feed.creator = current_user
 
@@ -64,6 +71,10 @@ module Api
 
       def set_rss_feed
         @rss_feed = current_workspace.rss_feeds.find(params[:id])
+      end
+
+      def ssrf_checker
+        @ssrf_checker ||= Object.new.tap { |o| o.extend(SsrfGuard) }
       end
 
       def rss_feed_params

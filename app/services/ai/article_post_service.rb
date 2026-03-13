@@ -4,13 +4,13 @@ module Ai
   # Generates a social media post from a given article URL.
   # Fetches and parses the article content, then builds a Gemini prompt.
   class ArticlePostService < BaseService
+    include SsrfGuard
+
+    # Alias so existing callers referencing Ai::ArticlePostService::UnsafeUrlError continue to work.
+    UnsafeUrlError = SsrfGuard::UnsafeUrlError
+
     FETCH_TIMEOUT = 10
     MAX_ARTICLE_CHARS = 3000
-
-    # Reuse the same SSRF-blocked CIDRs defined in RssFeedService.
-    BLOCKED_CIDRS = RssFeedService::BLOCKED_CIDRS
-
-    class UnsafeUrlError < StandardError; end
 
     def initialize
       super(config_prefix: "generate")
@@ -41,27 +41,6 @@ module Ai
     end
 
     private
-
-    def validate_url!(url)
-      uri = URI.parse(url)
-
-      unless uri.is_a?(URI::HTTP) || uri.is_a?(URI::HTTPS)
-        raise UnsafeUrlError, "URL must use HTTP or HTTPS scheme"
-      end
-
-      raise UnsafeUrlError, "URL host is missing" if uri.host.blank?
-
-      resolved = IPSocket.getaddress(uri.host)
-      ip = IPAddr.new(resolved)
-
-      if BLOCKED_CIDRS.any? { |cidr| cidr.include?(ip) }
-        raise UnsafeUrlError, "URL resolves to a private or reserved address: #{resolved}"
-      end
-    rescue SocketError
-      raise UnsafeUrlError, "Unable to resolve host: #{uri&.host}"
-    rescue IPAddr::InvalidAddressError
-      raise UnsafeUrlError, "Invalid IP address encountered during SSRF check"
-    end
 
     def fetch_article_content(url)
       conn = Faraday.new do |f|
