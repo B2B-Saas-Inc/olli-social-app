@@ -1,0 +1,65 @@
+# frozen_string_literal: true
+
+# Orchestrates syncing a single RssFeed: fetches items, persists new ones as
+# RssFeedItems and corresponding link Assets, updates feed metadata.
+class RssFeedSyncService
+  def initialize(rss_feed)
+    @rss_feed = rss_feed
+    @feed_service = RssFeedService.new(rss_feed)
+  end
+
+  def call
+    @rss_feed.update!(sync_status: :syncing)
+
+    items = @feed_service.fetch_items
+    persist_items(items)
+    update_feed_name_if_blank
+    @rss_feed.update!(sync_status: :success, last_synced_at: Time.current, error_message: nil)
+  rescue StandardError => e
+    Rails.logger.error("[RssFeedSyncService] Sync failed for feed #{@rss_feed.id}: #{e.message}")
+    @rss_feed.update!(sync_status: :error, error_message: e.message)
+    # Do not re-raise — allow caller (RssFeedSyncJob) to continue with other feeds
+  end
+
+  private
+
+  def persist_items(items)
+    items.each do |item_hash|
+      next if RssFeedItem.exists?(rss_feed_id: @rss_feed.id, guid: item_hash[:guid])
+
+      ActiveRecord::Base.transaction do
+        item = RssFeedItem.create!(
+          rss_feed: @rss_feed,
+          workspace_id: @rss_feed.workspace_id,
+          guid: item_hash[:guid],
+          url: item_hash[:url],
+          title: item_hash[:title],
+          description: item_hash[:description],
+          og_image_url: item_hash[:og_image_url],
+          og_fetched_at: item_hash[:og_fetched_at],
+          published_at: item_hash[:published_at]
+        )
+
+        asset = Asset.create!(
+          workspace_id: @rss_feed.workspace_id,
+          uploaded_by_id: @rss_feed.created_by_id,
+          name: item_hash[:title].presence || item_hash[:url],
+          asset_type: :link,
+          source_url: item_hash[:url]
+        )
+
+        item.update!(asset_id: asset.id)
+      end
+    rescue StandardError => e
+      Rails.logger.error("[RssFeedSyncService] Failed to persist item guid=#{item_hash[:guid]}: #{e.message}")
+      # Continue with remaining items — one bad item should not abort the whole sync
+    end
+  end
+
+  def update_feed_name_if_blank
+    return if @rss_feed.name.present?
+
+    # Feedjira exposes feed-level title via a second parse; skip if we can't easily re-access it.
+    # Name will remain nil until the caller provides one or a future sync sets it.
+  end
+end
