@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
+import { useAuth } from '@/hooks/useAuth'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
 import { SuperadminRoute } from '@/components/auth/SuperadminRoute'
@@ -51,8 +52,16 @@ function AppSuspense({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<LoadingSpinner />}>{children}</Suspense>
 }
 
+// Ensures PostHog identify runs on every route, including /superadmin
+function PostHogIdentifier() {
+  useAuth()
+  return null
+}
+
 export default function App() {
   return (
+    <>
+      <PostHogIdentifier />
     <Routes>
           {/* Auth routes */}
           <Route path="/login" element={<AppSuspense><LoginPage /></AppSuspense>} />
@@ -136,6 +145,7 @@ export default function App() {
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+    </>
   )
 }
 
