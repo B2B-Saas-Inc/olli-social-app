@@ -12,7 +12,7 @@ module Api
 
         def respond_with(current_user, _opts = {})
           if current_user.persisted?
-            # Track signup with PostHog
+            PosthogService.identify(user: current_user)
             PosthogService.track_signup(user: current_user)
 
             render json: {

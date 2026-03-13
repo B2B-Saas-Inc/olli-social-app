@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
@@ -23,6 +23,18 @@ export function useAuth() {
     retry: false,
     staleTime: 1000 * 60 * 5,
   })
+
+  // Identify user on app load / rehydration
+  useEffect(() => {
+    if (user && isAuthenticated) {
+      identifyUser({
+        id: user.id,
+        email: user.email,
+        display_name: user.display_name,
+        superadmin: user.superadmin,
+      })
+    }
+  }, [user, isAuthenticated])
 
   const loginMutation = useMutation({
     mutationFn: (data: LoginInput) => authApi.login(data),
@@ -77,6 +89,12 @@ export function useAuth() {
       authApi.updateProfile(data),
     onSuccess: (updatedUser) => {
       setUser(updatedUser)
+      identifyUser({
+        id: updatedUser.id,
+        email: updatedUser.email,
+        display_name: updatedUser.display_name,
+        superadmin: updatedUser.superadmin,
+      })
       toast.success('Profile updated')
     },
     onError: () => {

@@ -10,7 +10,7 @@ module Api
 
         def respond_with(current_user, _opts = {})
           if current_user.persisted?
-            # Track sign-in with PostHog
+            PosthogService.identify(user: current_user)
             PosthogService.capture(
               distinct_id: current_user.id,
               event: "user_signed_in",

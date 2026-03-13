@@ -68,22 +68,37 @@ module Ai
         cost_cents: cost_cents
       )
 
-      # Send $ai_generation event to PostHog for LLM analytics
-      PosthogService.capture(
-        distinct_id: user.id,
-        event: "$ai_generation",
-        properties: {
-          "$ai_provider" => provider.to_s,
-          "$ai_model" => config[:model],
-          "$ai_input_tokens" => input_tokens,
-          "$ai_output_tokens" => output_tokens,
-          "$ai_latency" => latency_ms,
-          "$ai_trace_id" => SecureRandom.uuid,
-          "feature" => feature,
-          "workspace_id" => workspace.id,
-          "cost_cents" => cost_cents
-        }
-      )
+      # Send $ai_generation event to PostHog for LLM analytics (inline, not via job)
+      begin
+        conn = Faraday.new(url: PosthogService::HOST) do |f|
+          f.request :json
+          f.adapter Faraday.default_adapter
+          f.options.timeout = 5
+        end
+        conn.post("/capture/") do |req|
+          req.headers["Content-Type"] = "application/json"
+          req.body = {
+            api_key: PosthogService::API_KEY,
+            event: "$ai_generation",
+            distinct_id: user.id.to_s,
+            timestamp: Time.current.iso8601,
+            properties: {
+              "$ai_provider" => provider.to_s,
+              "$ai_model" => config[:model],
+              "$ai_input_tokens" => input_tokens,
+              "$ai_output_tokens" => output_tokens,
+              "$ai_latency" => latency_ms,
+              "$ai_trace_id" => SecureRandom.uuid,
+              "feature" => feature,
+              "workspace_id" => workspace.id,
+              "cost_cents" => cost_cents,
+              "$lib" => "olli-rails"
+            }
+          }.to_json
+        end
+      rescue StandardError => e
+        Rails.logger.warn("[AI] Failed to send $ai_generation to PostHog: #{e.message}")
+      end
 
       { input_tokens: input_tokens, output_tokens: output_tokens, cost_cents: cost_cents }
     end
