@@ -7,7 +7,7 @@ module Api
 
       # GET /api/v1/workspaces/:workspace_id/calendar_events
       def index
-        events = current_workspace.calendar_events.includes(:user, :assigned_to, :campaign)
+        events = current_workspace.calendar_events.includes(:user, :assigned_to, :campaign, :recurrence_series)
 
         events = events.by_platform(params[:platform]) if params[:platform].present?
         events = events.by_status(params[:status]) if params[:status].present?
@@ -96,7 +96,20 @@ module Api
       # DELETE /api/v1/workspaces/:workspace_id/calendar_events/:id
       def destroy
         authorize @calendar_event
-        @calendar_event.destroy!
+
+        if @calendar_event.recurrence_series_id.present?
+          if recurrence_scope.blank?
+            return render json: {
+              error: { code: "missing_recurrence_scope",
+                       message: "recurrence_scope is required for recurring events" }
+            }, status: :unprocessable_entity
+          end
+
+          destroy_recurring(@calendar_event)
+        else
+          @calendar_event.destroy!
+        end
+
         render json: { message: "Calendar event deleted successfully." }, status: :ok
       end
 
@@ -192,6 +205,37 @@ module Api
           error: { code: "unprocessable_entity", message: "Calendar event creation failed.",
                    details: [e.message] }
         }, status: :unprocessable_entity
+      end
+
+      def destroy_recurring(event)
+        series = event.recurrence_series
+
+        case recurrence_scope
+        when "this"
+          event.destroy!
+        when "all"
+          series.destroy
+        when "this_and_future"
+          has_past = series.calendar_events
+                           .where("occurrence_index < ?", event.occurrence_index)
+                           .exists?
+
+          if has_past
+            ActiveRecord::Base.transaction do
+              series.calendar_events
+                    .where("occurrence_index >= ?", event.occurrence_index)
+                    .delete_all
+
+              series.calendar_events
+                    .where("occurrence_index < ?", event.occurrence_index)
+                    .update_all(recurrence_series_id: nil, occurrence_index: nil)
+
+              series.destroy
+            end
+          else
+            series.destroy
+          end
+        end
       end
 
       def recurrence_scope

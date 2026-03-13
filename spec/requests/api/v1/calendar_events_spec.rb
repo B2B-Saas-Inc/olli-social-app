@@ -183,4 +183,76 @@ RSpec.describe "Api::V1::CalendarEvents", type: :request do
       end
     end
   end
+
+  describe "DELETE /calendar_events/:id (recurring)" do
+    let!(:series) { create(:recurrence_series, workspace: workspace, occurrences: 4) }
+    let!(:events) do
+      (0..3).map do |i|
+        create(:calendar_event, workspace: workspace, user: owner,
+               recurrence_series: series, occurrence_index: i,
+               scheduled_for: (i + 1).weeks.from_now)
+      end
+    end
+    let(:target) { events[2] } # index 2
+
+    it "returns 422 when recurrence_scope is missing" do
+      delete_event(target.id)
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body.dig("error", "code")).to eq("missing_recurrence_scope")
+    end
+
+    context "scope: this" do
+      it "destroys only the targeted event" do
+        expect { delete_event(target.id, scope: "this") }
+          .to change(CalendarEvent, :count).by(-1)
+        expect(response).to have_http_status(:ok)
+        expect(RecurrenceSeries.exists?(series.id)).to be true
+        expect(events[0].reload).to be_persisted
+      end
+    end
+
+    context "scope: all" do
+      it "destroys the series and all events" do
+        expect { delete_event(target.id, scope: "all") }
+          .to change(CalendarEvent, :count).by(-4)
+          .and change(RecurrenceSeries, :count).by(-1)
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "scope: this_and_future (Branch A — past events exist)" do
+      it "destroys future events, detaches past events, destroys series" do
+        delete_event(target.id, scope: "this_and_future")
+        expect(response).to have_http_status(:ok)
+
+        expect(CalendarEvent.exists?(events[2].id)).to be false
+        expect(CalendarEvent.exists?(events[3].id)).to be false
+
+        [events[0], events[1]].each do |e|
+          e.reload
+          expect(e.recurrence_series_id).to be_nil
+          expect(e.occurrence_index).to be_nil
+        end
+
+        expect(RecurrenceSeries.exists?(series.id)).to be false
+      end
+    end
+
+    context "scope: this_and_future from index 0 (Branch B)" do
+      it "destroys the series and all events via cascade" do
+        expect { delete_event(events[0].id, scope: "this_and_future") }
+          .to change(CalendarEvent, :count).by(-4)
+          .and change(RecurrenceSeries, :count).by(-1)
+      end
+    end
+
+    context "non-recurring event" do
+      let!(:plain) { create(:calendar_event, workspace: workspace, user: owner) }
+
+      it "destroys normally without requiring recurrence_scope" do
+        expect { delete_event(plain.id) }.to change(CalendarEvent, :count).by(-1)
+        expect(response).to have_http_status(:ok)
+      end
+    end
+  end
 end
