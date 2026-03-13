@@ -24,9 +24,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { RecurrenceScopeDialog } from '@/components/shared/RecurrenceScopeDialog'
 import { cn, platformColor, formatDate, getInitials } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import type { CalendarEvent, UpdateCalendarEventInput } from '@/types'
+import type { RecurrenceRule } from '@/types'
 
 const eventSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -39,6 +43,23 @@ const eventSchema = z.object({
 
 type EventForm = z.infer<typeof eventSchema>
 
+function estimateOccurrences(
+  endType: 'after_occurrences' | 'by_date',
+  occurrences: number,
+  scheduledFor: string,
+  endsOn: string,
+  frequency: 'daily' | 'weekly' | 'monthly',
+  interval: number
+): number {
+  if (endType === 'after_occurrences') return occurrences
+  if (!scheduledFor || !endsOn) return 0
+  const daysPer = { daily: 1, weekly: 7, monthly: 30 }[frequency]
+  const start = new Date(scheduledFor).getTime()
+  const end = new Date(endsOn).getTime()
+  const daysBetween = (end - start) / (1000 * 60 * 60 * 24)
+  return Math.ceil(daysBetween / (interval * daysPer))
+}
+
 export default function CalendarPage() {
   const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
@@ -47,6 +68,20 @@ export default function CalendarPage() {
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
   const [editMode, setEditMode] = useState(false)
   const [deleteId, setDeleteId] = useState<string | null>(null)
+
+  // Recurrence state (create form)
+  const [repeatEnabled, setRepeatEnabled] = useState(false)
+  const [recurrenceFrequency, setRecurrenceFrequency] = useState<'daily' | 'weekly' | 'monthly'>('weekly')
+  const [recurrenceInterval, setRecurrenceInterval] = useState(1)
+  const [recurrenceEndType, setRecurrenceEndType] = useState<'after_occurrences' | 'by_date'>('after_occurrences')
+  const [recurrenceOccurrences, setRecurrenceOccurrences] = useState(4)
+  const [recurrenceEndsOn, setRecurrenceEndsOn] = useState('')
+
+  // Scope dialog state
+  const [scopeDialogOpen, setScopeDialogOpen] = useState(false)
+  const [scopeDialogMode, setScopeDialogMode] = useState<'edit' | 'delete'>('edit')
+  const [pendingEditData, setPendingEditData] = useState<null | { id: string; data: Record<string, unknown> }>(null)
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
 
   const monthStart = startOfMonth(currentMonth)
   const monthEnd = endOfMonth(currentMonth)
@@ -70,12 +105,29 @@ export default function CalendarPage() {
   const editForm = useForm<EventForm>({ resolver: zodResolver(eventSchema) })
 
   const createMutation = useMutation({
-    mutationFn: (data: EventForm) => calendarApi.create(workspaceId, data),
+    mutationFn: (data: EventForm) => {
+      const recurrence: RecurrenceRule | undefined = repeatEnabled
+        ? {
+            frequency: recurrenceFrequency,
+            interval: recurrenceInterval,
+            end_type: recurrenceEndType,
+            ...(recurrenceEndType === 'after_occurrences'
+              ? { occurrences: recurrenceOccurrences }
+              : { ends_on: recurrenceEndsOn }),
+          }
+        : undefined
+
+      return calendarApi.create(workspaceId, { ...data, recurrence })
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['calendar_events', workspaceId] })
       toast.success('Event created!')
       setCreateOpen(false)
       createForm.reset()
+      setRepeatEnabled(false)
+      setRecurrenceInterval(1)
+      setRecurrenceOccurrences(4)
+      setRecurrenceEndsOn('')
     },
     onError: () => toast.error('Failed to create event'),
   })
@@ -280,6 +332,91 @@ export default function CalendarPage() {
                 {createForm.formState.errors.scheduled_for && <p className="text-sm text-destructive">{createForm.formState.errors.scheduled_for.message}</p>}
               </div>
             </div>
+
+            {/* Repeat toggle */}
+            <div className="flex items-center justify-between">
+              <Label>Repeat</Label>
+              <Switch checked={repeatEnabled} onCheckedChange={setRepeatEnabled} />
+            </div>
+
+            {repeatEnabled && (
+              <div className="space-y-3 border rounded-md p-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Frequency</Label>
+                    <Select
+                      value={recurrenceFrequency}
+                      onValueChange={(v) => setRecurrenceFrequency(v as typeof recurrenceFrequency)}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="daily">Daily</SelectItem>
+                        <SelectItem value="weekly">Weekly</SelectItem>
+                        <SelectItem value="monthly">Monthly</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Every</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={recurrenceInterval}
+                      onChange={(e) => setRecurrenceInterval(Math.max(1, parseInt(e.target.value) || 1))}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs">Ends</Label>
+                  <RadioGroup
+                    value={recurrenceEndType}
+                    onValueChange={(v) => setRecurrenceEndType(v as typeof recurrenceEndType)}
+                    className="space-y-1"
+                  >
+                    <div className="flex items-center gap-2">
+                      <RadioGroupItem value="after_occurrences" id="after" />
+                      <label htmlFor="after" className="text-sm">After</label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={365}
+                        className="w-20 h-7"
+                        value={recurrenceOccurrences}
+                        onChange={(e) => setRecurrenceOccurrences(Math.min(365, Math.max(1, parseInt(e.target.value) || 1)))}
+                        disabled={recurrenceEndType !== 'after_occurrences'}
+                      />
+                      <span className="text-sm text-muted-foreground">occurrences</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <RadioGroupItem value="by_date" id="by_date" />
+                      <label htmlFor="by_date" className="text-sm">By date</label>
+                      <Input
+                        type="date"
+                        className="h-7"
+                        value={recurrenceEndsOn}
+                        onChange={(e) => setRecurrenceEndsOn(e.target.value)}
+                        disabled={recurrenceEndType !== 'by_date'}
+                      />
+                    </div>
+                  </RadioGroup>
+                </div>
+
+                {(() => {
+                  const scheduled = createForm.watch('scheduled_for')
+                  const est = estimateOccurrences(
+                    recurrenceEndType, recurrenceOccurrences, scheduled,
+                    recurrenceEndsOn, recurrenceFrequency, recurrenceInterval
+                  )
+                  return est > 365 ? (
+                    <p className="text-xs text-amber-600">
+                      This series will be capped at 365 occurrences.
+                    </p>
+                  ) : null
+                })()}
+              </div>
+            )}
+
             <div className="space-y-2">
               <Label>Assign to</Label>
               <Select onValueChange={(v) => createForm.setValue('assigned_to_id', v === 'none' ? '' : v)}>
@@ -469,6 +606,18 @@ export default function CalendarPage() {
         confirmLabel="Delete"
         onConfirm={() => deleteId && deleteMutation.mutate(deleteId)}
         loading={deleteMutation.isPending}
+      />
+
+      {/* Recurrence scope dialog (used for future edit/delete scope selection) */}
+      <RecurrenceScopeDialog
+        open={scopeDialogOpen}
+        onClose={() => setScopeDialogOpen(false)}
+        mode={scopeDialogMode}
+        onSelect={() => {
+          setScopeDialogOpen(false)
+          setPendingEditData(null)
+          setPendingDeleteId(null)
+        }}
       />
     </div>
   )
