@@ -135,7 +135,8 @@ export default function SupportPage() {
         setView('list')
       }
       toast.success('Ticket submitted')
-    } catch (err) {
+    } catch (err: any) {
+      console.error('[Support] sendMessage failed:', err?.message || err)
       toast.error('Failed to submit ticket. Please try again.')
     } finally {
       setSending(false)
