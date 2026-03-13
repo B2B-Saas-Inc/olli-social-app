@@ -26,8 +26,10 @@ class PosthogProxyController < ActionController::API
       req.headers["User-Agent"]      = request.user_agent       if request.user_agent.present?
       req.headers["X-Forwarded-For"] = request.remote_ip
       if %w[POST PUT PATCH].include?(request.method)
-        raw = request.raw_post
-        Rails.logger.info("[PosthogProxy] #{path} body_size=#{raw.bytesize} content_type=#{request.content_type}")
+        # Explicitly rewind before reading — Rails may have consumed the body
+        # IO stream when parsing application/x-www-form-urlencoded params.
+        request.body.rewind
+        raw = request.body.read
         req.body = raw
       end
     end
