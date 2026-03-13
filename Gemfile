@@ -45,6 +45,9 @@ gem "resend", "~> 0.17"
 gem "faraday", ">= 2.12"
 gem "faraday-retry", ">= 2.2"
 
+# RSS feed parsing
+gem "feedjira", "~> 3.2"
+
 # OAuth (for Twitter PKCE flow)
 gem "oauth2", "~> 2.0"
 
