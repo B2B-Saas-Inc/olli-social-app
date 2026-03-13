@@ -8,7 +8,7 @@ Rails.application.routes.draw do
   get "up" => "rails/health#show", as: :rails_health_check
 
   # [Phase 6] PostHog reverse proxy for ad-blocker bypass
-  match "ingest/*path", to: "posthog_proxy#proxy", via: :all
+  match "ingest/*path", to: "posthog_proxy#proxy", via: :all, format: false
 
   scope path: "v1", module: "api/v1" do
     # -- Authentication --
