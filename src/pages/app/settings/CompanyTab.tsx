@@ -118,6 +118,15 @@ export function CompanyTab() {
     onSuccess: (updated) => {
       setCurrentWorkspace(updated)
       queryClient.invalidateQueries({ queryKey: ['workspaces'] })
+      // Re-sync local state from server response so saved values are reflected
+      setName(updated.name || '')
+      setDescription(updated.description || '')
+      setDomain(updated.domain || '')
+      setIndustry(updated.industry || '')
+      setCompanySize(updated.company_size || '')
+      setAiInstructions(updated.settings?.ai_instructions || '')
+      setMisspellings(updated.settings?.common_misspellings || [])
+      setBlockList(updated.settings?.brand_block_list || [])
       setLogoFile(null)
       setLogoPreview(null)
       toast.success('Workspace updated!')
