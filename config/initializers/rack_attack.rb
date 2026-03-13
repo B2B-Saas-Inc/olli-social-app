@@ -3,7 +3,7 @@ class Rack::Attack
 
   # Limit all requests by IP (300 requests per 5 minutes)
   throttle("req/ip", limit: 300, period: 5.minutes) do |req|
-    req.ip unless req.path.start_with?("/assets")
+    req.ip unless req.path.start_with?("/assets") || req.path.start_with?("/ingest")
   end
 
   # Limit login attempts by IP (5 per 20 seconds)

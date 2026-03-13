@@ -1,12 +1,5 @@
 # frozen_string_literal: true
 
-# NOTE: Add PostHog LM trace middleware to config/application.rb
-# Inside the Application class, add:
-#
-#   config.middleware.use PosthogLmTrace
-#
-# Full snippet for reference:
-
 require_relative "boot"
 require "rails/all"
 
