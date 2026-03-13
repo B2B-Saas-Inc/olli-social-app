@@ -1,25 +1,29 @@
 # frozen_string_literal: true
 
 class PosthogProxyController < ActionController::API
-  POSTHOG_HOST = ENV.fetch("POSTHOG_HOST", "https://us.i.posthog.com").freeze
+  INGEST_HOST = ENV.fetch("POSTHOG_HOST", "https://us.i.posthog.com").freeze
+  APP_HOST    = ENV.fetch("POSTHOG_APP_HOST", "https://us.posthog.com").freeze
 
   def proxy
-    path   = params[:path].to_s
-    query  = request.query_string.present? ? "?#{request.query_string}" : ""
-    target = "#{POSTHOG_HOST}/#{path}#{query}"
+    path  = params[:path].to_s
+    query = request.query_string.present? ? "?#{request.query_string}" : ""
 
-    conn = Faraday.new(url: POSTHOG_HOST) do |f|
+    # Conversations and management API calls go to the app host
+    host = path.start_with?("api/") ? APP_HOST : INGEST_HOST
+
+    conn = Faraday.new(url: host) do |f|
       f.adapter :net_http
       f.options.timeout = 15
       f.options.open_timeout = 5
     end
 
     upstream = conn.send(request.method.downcase.to_sym, "/#{path}#{query}") do |req|
-      req.headers["Content-Type"]    = request.content_type           if request.content_type.present?
-      req.headers["Content-Encoding"]= request.headers["Content-Encoding"] if request.headers["Content-Encoding"].present?
-      req.headers["Accept"]          = request.headers["Accept"]      if request.headers["Accept"].present?
+      req.headers["Content-Type"]    = request.content_type if request.content_type.present?
+      # Do NOT forward Content-Encoding — PostHog-JS base64-encodes the body
+      # itself; forwarding the header causes PostHog to double-decode and fail
+      req.headers["Accept"]          = request.headers["Accept"] if request.headers["Accept"].present?
       req.headers["Accept-Encoding"] = "identity"
-      req.headers["User-Agent"]      = request.user_agent             if request.user_agent.present?
+      req.headers["User-Agent"]      = request.user_agent       if request.user_agent.present?
       req.headers["X-Forwarded-For"] = request.remote_ip
       req.body = request.raw_post if %w[POST PUT PATCH].include?(request.method)
     end
