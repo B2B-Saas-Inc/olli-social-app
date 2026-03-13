@@ -4,6 +4,20 @@ class CalendarEventSerializer
   attributes :title, :content, :platform, :scheduled_for,
              :status, :created_at, :updated_at
 
+  attributes :recurrence_series_id, :occurrence_index
+
+  attribute :recurrence do |event|
+    next nil unless event.recurrence_series
+
+    {
+      frequency:   event.recurrence_series.frequency,
+      interval:    event.recurrence_series.interval,
+      end_type:    event.recurrence_series.end_type,
+      occurrences: event.recurrence_series.occurrences,
+      ends_on:     event.recurrence_series.ends_on&.iso8601
+    }
+  end
+
   # Inline user attributes so the frontend unwrapResource helper can access them
   attribute :creator do |event|
     next unless event.user
