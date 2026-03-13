@@ -8,7 +8,7 @@ import {
   format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth,
   isSameDay, addMonths, subMonths, isToday, parseISO,
 } from 'date-fns'
-import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, RefreshCw } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { calendarApi } from '@/api/calendar'
 import { workspacesApi } from '@/api/workspaces'
@@ -133,8 +133,11 @@ export default function CalendarPage() {
   })
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdateCalendarEventInput }) =>
-      calendarApi.update(workspaceId, id, data),
+    mutationFn: ({ id, data, scope }: {
+      id: string
+      data: UpdateCalendarEventInput
+      scope?: 'this' | 'this_and_future' | 'all'
+    }) => calendarApi.update(workspaceId, id, data, scope),
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: ['calendar_events', workspaceId] })
       toast.success('Event updated!')
@@ -145,11 +148,13 @@ export default function CalendarPage() {
   })
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => calendarApi.destroy(workspaceId, id),
+    mutationFn: ({ id, scope }: { id: string; scope?: 'this' | 'this_and_future' | 'all' }) =>
+      calendarApi.destroy(workspaceId, id, scope),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['calendar_events', workspaceId] })
       toast.success('Event deleted')
       setDeleteId(null)
+      setPendingDeleteId(null)
       setSelectedEvent(null)
     },
     onError: () => toast.error('Failed to delete event'),
@@ -281,7 +286,12 @@ export default function CalendarPage() {
                             event.platform ? platformColor(event.platform) : 'bg-primary/10 text-primary'
                           )}
                         >
-                          {event.title}
+                          <span className="flex items-center gap-0.5 truncate">
+                            {event.recurrence_series_id && (
+                              <RefreshCw className="h-2.5 w-2.5 shrink-0 opacity-70" />
+                            )}
+                            {event.title}
+                          </span>
                         </button>
                       ))}
                       {dayEvents.length > 3 && (
@@ -457,7 +467,15 @@ export default function CalendarPage() {
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7 hover:text-destructive"
-                      onClick={() => setDeleteId(selectedEvent.id)}
+                      onClick={() => {
+                        if (selectedEvent?.recurrence_series_id) {
+                          setPendingDeleteId(selectedEvent.id)
+                          setScopeDialogMode('delete')
+                          setScopeDialogOpen(true)
+                        } else {
+                          setDeleteId(selectedEvent!.id)
+                        }
+                      }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -518,7 +536,13 @@ export default function CalendarPage() {
                     status: d.status,
                     assigned_to_id: d.assigned_to_id || undefined,
                   }
-                  updateMutation.mutate({ id: selectedEvent.id, data: payload })
+                  if (selectedEvent?.recurrence_series_id) {
+                    setPendingEditData({ id: selectedEvent.id, data: payload as Record<string, unknown> })
+                    setScopeDialogMode('edit')
+                    setScopeDialogOpen(true)
+                  } else {
+                    updateMutation.mutate({ id: selectedEvent!.id, data: payload })
+                  }
                 })}
                 className="space-y-4"
               >
@@ -604,19 +628,32 @@ export default function CalendarPage() {
         title="Delete Event"
         description="Are you sure you want to delete this calendar event? This action cannot be undone."
         confirmLabel="Delete"
-        onConfirm={() => deleteId && deleteMutation.mutate(deleteId)}
+        onConfirm={() => deleteId && deleteMutation.mutate({ id: deleteId })}
         loading={deleteMutation.isPending}
       />
 
-      {/* Recurrence scope dialog (used for future edit/delete scope selection) */}
+      {/* Recurrence scope dialog */}
       <RecurrenceScopeDialog
         open={scopeDialogOpen}
-        onClose={() => setScopeDialogOpen(false)}
-        mode={scopeDialogMode}
-        onSelect={() => {
+        onClose={() => {
           setScopeDialogOpen(false)
           setPendingEditData(null)
           setPendingDeleteId(null)
+        }}
+        mode={scopeDialogMode}
+        onSelect={(scope) => {
+          setScopeDialogOpen(false)
+          if (scopeDialogMode === 'edit' && pendingEditData) {
+            updateMutation.mutate({
+              id: pendingEditData.id,
+              data: pendingEditData.data as UpdateCalendarEventInput,
+              scope,
+            })
+            setPendingEditData(null)
+          } else if (scopeDialogMode === 'delete' && pendingDeleteId) {
+            deleteMutation.mutate({ id: pendingDeleteId, scope })
+            setPendingDeleteId(null)
+          }
         }}
       />
     </div>
