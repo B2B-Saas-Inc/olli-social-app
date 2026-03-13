@@ -32,6 +32,7 @@ class RecurrenceExpansionService
     when "daily"   then n.days.since(datetime)
     when "weekly"  then n.weeks.since(datetime)
     when "monthly" then n.months.since(datetime)
+    else raise ArgumentError, "unsupported frequency: #{@series.frequency.inspect}"
     end
   end
 end
