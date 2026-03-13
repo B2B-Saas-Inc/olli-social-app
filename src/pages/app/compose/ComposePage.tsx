@@ -9,6 +9,7 @@ import { useWorkspace } from '@/hooks/useWorkspace'
 import { usePostHog } from '@/hooks/usePostHog'
 import { useAIUsage } from '@/hooks/useAI'
 import { AIAssistPanel } from '@/components/compose/AIAssistPanel'
+import { ArticleGallery } from '@/components/compose/ArticleGallery'
 import { CampaignPanel } from '@/components/compose/CampaignPanel'
 import { LinkedInAccountPicker, buildLinkedInAccounts } from '@/components/compose/LinkedInAccountPicker'
 import type { LinkedInAccount } from '@/components/compose/LinkedInAccountPicker'
@@ -28,6 +29,7 @@ import {
 import { cn } from '@/lib/utils'
 import { draftsApi } from '@/api/drafts'
 import { workspacesApi } from '@/api/workspaces'
+import type { RssFeedItem } from '@/types'
 
 const PLATFORMS = [
   { value: 'linkedin', label: 'LinkedIn' },
@@ -229,6 +231,15 @@ export default function ComposePage() {
             {isAIPanelOpen ? 'Hide AI Assist' : 'AI Assist'}
           </Button>
         }
+      />
+
+      {/* Article gallery — scrolls horizontally across top */}
+      <ArticleGallery
+        activeCampaignId={activeCampaignId}
+        onArticleSelect={(item: RssFeedItem) => {
+          setContent((prev) => prev ? `${prev}\n\n${item.url}` : item.url)
+          track('compose_article_selected', { feed_item_id: item.id })
+        }}
       />
 
       <div className="flex gap-6">

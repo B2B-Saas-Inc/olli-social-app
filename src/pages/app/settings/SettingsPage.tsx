@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { User, Bell, CreditCard, Users, Link2, Building2, Package, Target } from 'lucide-react'
+import { User, Bell, CreditCard, Users, Link2, Building2, Package, Target, Rss } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { NotificationPreferencesTab } from './NotificationPreferencesTab'
@@ -11,6 +11,7 @@ import { TeamTab } from './TeamTab'
 import { ProductsTab } from './ProductsTab'
 import { ProfileTab } from './ProfileTab'
 import { TargetingTab } from './TargetingTab'
+import { RssFeedsTab } from './RssFeedsTab'
 
 const TABS = [
   { value: 'profile', label: 'Profile', icon: User },
@@ -18,6 +19,7 @@ const TABS = [
   { value: 'team', label: 'Team', icon: Users },
   { value: 'products', label: 'Products', icon: Package },
   { value: 'integrations', label: 'Integrations', icon: Link2 },
+  { value: 'rss-feeds', label: 'RSS Feeds', icon: Rss },
   { value: 'notifications', label: 'Notifications', icon: Bell },
   { value: 'targeting', label: 'Targeting', icon: Target },
   { value: 'billing', label: 'Billing', icon: CreditCard },
@@ -77,6 +79,9 @@ export default function SettingsPage() {
         </TabsContent>
         <TabsContent value="notifications" className="mt-6">
           <NotificationPreferencesTab />
+        </TabsContent>
+        <TabsContent value="rss-feeds" className="mt-6">
+          <RssFeedsTab />
         </TabsContent>
         <TabsContent value="targeting" className="mt-6">
           <TargetingTab />

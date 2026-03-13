@@ -790,6 +790,34 @@ export interface CreateInfluencerInput {
   status?: 'active' | 'inactive'
 }
 
+// ── RSS Feeds ──
+
+export interface RssFeed {
+  id: string
+  url: string
+  name: string
+  sync_status: 'idle' | 'pending' | 'syncing' | 'success' | 'error'
+  last_synced_at: string | null
+  error_message: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface RssFeedItem {
+  id: string
+  rss_feed_id: string
+  asset_id: string | null
+  guid: string
+  url: string
+  title: string
+  description: string | null
+  og_image_url: string | null
+  published_at: string | null
+  feed_name: string | null
+  campaign_ids: string[]
+  created_at: string
+}
+
 // ── API Keys ──
 
 export interface ApiKey {
