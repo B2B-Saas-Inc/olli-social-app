@@ -99,4 +99,74 @@ RSpec.describe "Api::V1::CalendarEvents", type: :request do
       end
     end
   end
+
+  describe "PATCH /calendar_events/:id (recurring)" do
+    let!(:series) { create(:recurrence_series, workspace: workspace, occurrences: 4) }
+    let!(:events) do
+      (0..3).map do |i|
+        create(:calendar_event, workspace: workspace, user: owner,
+               recurrence_series: series, occurrence_index: i,
+               scheduled_for: (i + 1).weeks.from_now, title: "Original")
+      end
+    end
+    let(:target) { events[1] } # index 1
+
+    it "returns 422 when recurrence_scope is missing for a recurring event" do
+      update_event(target.id, { title: "New title" })
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body.dig("error", "code")).to eq("missing_recurrence_scope")
+    end
+
+    context "scope: this" do
+      it "updates only the targeted event" do
+        update_event(target.id, { title: "Updated" }, scope: "this")
+        expect(response).to have_http_status(:ok)
+        expect(target.reload.title).to eq("Updated")
+        expect(events[0].reload.title).to eq("Original")
+        expect(events[2].reload.title).to eq("Original")
+      end
+    end
+
+    context "scope: this_and_future" do
+      it "updates index >= target and leaves earlier events unchanged" do
+        update_event(target.id, { title: "Future" }, scope: "this_and_future")
+        expect(response).to have_http_status(:ok)
+        expect(events[0].reload.title).to eq("Original")
+        expect(events[1].reload.title).to eq("Future")
+        expect(events[2].reload.title).to eq("Future")
+        expect(events[3].reload.title).to eq("Future")
+      end
+
+      it "does NOT propagate scheduled_for to other events" do
+        original_time_2 = events[2].reload.scheduled_for
+        update_event(target.id, { title: "Future", scheduled_for: "2030-01-01T09:00:00Z" },
+                     scope: "this_and_future")
+        expect(events[1].reload.scheduled_for.year).to eq(2030)
+        expect(events[2].reload.scheduled_for).to be_within(1.second).of(original_time_2)
+      end
+    end
+
+    context "scope: all" do
+      it "updates all events in the series" do
+        update_event(target.id, { title: "All updated" }, scope: "all")
+        events.each { |e| expect(e.reload.title).to eq("All updated") }
+      end
+    end
+
+    context "this_and_future from index 0 (= all)" do
+      it "updates all events" do
+        update_event(events[0].id, { title: "From zero" }, scope: "this_and_future")
+        events.each { |e| expect(e.reload.title).to eq("From zero") }
+      end
+    end
+
+    context "non-recurring event" do
+      let!(:plain) { create(:calendar_event, workspace: workspace, user: owner, title: "Plain") }
+
+      it "ignores recurrence_scope and updates normally" do
+        update_event(plain.id, { title: "Updated plain" }, scope: "all")
+        expect(plain.reload.title).to eq("Updated plain")
+      end
+    end
+  end
 end

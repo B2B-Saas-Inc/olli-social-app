@@ -42,8 +42,34 @@ module Api
       def update
         authorize @calendar_event
 
-        if @calendar_event.update(calendar_event_params)
-          # Track publication events
+        if @calendar_event.recurrence_series_id.present? && recurrence_scope.blank?
+          return render json: {
+            error: { code: "missing_recurrence_scope",
+                     message: "recurrence_scope is required for recurring events" }
+          }, status: :unprocessable_entity
+        end
+
+        update_params = calendar_event_params.except(:recurrence).to_h
+
+        if @calendar_event.recurrence_series_id.present?
+          bulk_fields   = update_params.slice("title", "content", "platform", "assigned_to_id", "status")
+          single_fields = update_params.except("title", "content", "platform", "assigned_to_id", "status")
+
+          scope_relation = bulk_scope_relation(@calendar_event)
+
+          original_assigned_to_id = @calendar_event.assigned_to_id
+          new_assigned_to_id      = update_params["assigned_to_id"]
+
+          scope_relation.update_all(bulk_fields) if bulk_fields.any?
+          @calendar_event.update!(single_fields) if single_fields.any?
+
+          if new_assigned_to_id.present? &&
+             new_assigned_to_id != original_assigned_to_id.to_s &&
+             new_assigned_to_id != current_user.id.to_s
+            @calendar_event.reload
+            notify_assignee(@calendar_event)
+          end
+        elsif @calendar_event.update(update_params)
           if @calendar_event.status_published? && @calendar_event.saved_change_to_status?
             PosthogService.track_post_published(
               user: current_user,
@@ -53,10 +79,8 @@ module Api
           end
 
           notify_assignee(@calendar_event) if @calendar_event.saved_change_to_assigned_to_id?
-
-          render_resource(@calendar_event, CalendarEventSerializer, include: [:user, :assigned_to, :campaign])
         else
-          render json: {
+          return render json: {
             error: {
               code: "unprocessable_entity",
               message: "Update failed.",
@@ -64,6 +88,9 @@ module Api
             }
           }, status: :unprocessable_entity
         end
+
+        render_resource(@calendar_event.reload, CalendarEventSerializer,
+                        include: [:campaign])
       end
 
       # DELETE /api/v1/workspaces/:workspace_id/calendar_events/:id
@@ -169,6 +196,18 @@ module Api
 
       def recurrence_scope
         params[:recurrence_scope]
+      end
+
+      def bulk_scope_relation(event)
+        series = event.recurrence_series
+        case recurrence_scope
+        when "this"
+          series.calendar_events.where(id: event.id)
+        when "this_and_future"
+          series.calendar_events.where("occurrence_index >= ?", event.occurrence_index)
+        when "all"
+          series.calendar_events
+        end
       end
 
       def calendar_event_params
