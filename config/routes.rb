@@ -44,6 +44,11 @@ Rails.application.routes.draw do
 
       # -- Workspaces --
       resources :workspaces do
+        # Domain verification
+        resource :domain_verification, only: [:show, :create], controller: "domain_verifications" do
+          post :verify, on: :member
+        end
+
         # Memberships
         resources :memberships, controller: "workspace_memberships", only: [:index, :show, :update, :destroy]
 

@@ -2,7 +2,7 @@ import { apiClient, unwrapResource, unwrapResources } from './client'
 import type {
 Workspace, CreateWorkspaceInput, UpdateWorkspaceInput,
 WorkspaceMembership, WorkspaceInvitation, InviteMemberInput,
-Team, PaginationMeta, Integration,
+Team, PaginationMeta, Integration, DomainVerificationStatus,
 } from '@/types'
 
 export const workspacesApi = {
@@ -124,6 +124,17 @@ return unwrapResources(response.data.data)
 async listIntegrations(workspaceId: string): Promise<Integration[]> {
   const response = await apiClient.get(`/workspaces/${workspaceId}/integrations`)
   return unwrapResources(response.data.data || [])
+},
+
+// Domain verification
+async initiateDomainVerification(workspaceId: string): Promise<DomainVerificationStatus> {
+  const response = await apiClient.post(`/workspaces/${workspaceId}/domain_verification`)
+  return response.data
+},
+
+async checkDomainVerification(workspaceId: string): Promise<DomainVerificationStatus> {
+  const response = await apiClient.post(`/workspaces/${workspaceId}/domain_verification/verify`)
+  return response.data
 },
 }
 

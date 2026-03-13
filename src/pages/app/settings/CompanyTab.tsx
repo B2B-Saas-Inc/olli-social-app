@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { X, Plus, Upload } from 'lucide-react'
+import { X, Plus, Upload, CheckCircle2, AlertCircle, Copy, RefreshCw } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { workspacesApi } from '@/api/workspaces'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
@@ -58,6 +58,30 @@ export function CompanyTab() {
   )
   const [blockList, setBlockList] = useState<string[]>(workspace?.settings?.brand_block_list || [])
   const [blockInput, setBlockInput] = useState('')
+
+  // Domain verification
+  const domainVerificationQuery = useQuery({
+    queryKey: ['domain-verification', workspaceId],
+    queryFn: () => workspacesApi.initiateDomainVerification(workspaceId),
+    enabled: !!workspaceId && !!workspace?.domain && !workspace?.domain_verified,
+    retry: false,
+  })
+
+  const checkVerificationMutation = useMutation({
+    mutationFn: () => workspacesApi.checkDomainVerification(workspaceId),
+    onSuccess: (data) => {
+      if (data.verified) {
+        toast.success('Domain verified!')
+        queryClient.invalidateQueries({ queryKey: ['workspaces'] })
+        queryClient.invalidateQueries({ queryKey: ['domain-verification', workspaceId] })
+      } else {
+        toast.error(data.message || 'TXT record not found yet.')
+      }
+    },
+    onError: () => toast.error('Verification check failed.'),
+  })
+
+  const verificationToken = domainVerificationQuery.data?.token
 
   // Logo state
   const [logoFile, setLogoFile] = useState<File | null>(null)
@@ -146,12 +170,16 @@ export function CompanyTab() {
             <Label>Domain</Label>
             <div className="flex items-center gap-2">
               <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="company.com" />
-              {workspace?.domain_verified && (
-                <Badge variant="secondary" className="bg-green-100 text-green-700 shrink-0">Verified</Badge>
-              )}
+              {workspace?.domain_verified ? (
+                <Badge variant="secondary" className="bg-green-100 text-green-700 shrink-0 gap-1">
+                  <CheckCircle2 className="h-3 w-3" /> Verified
+                </Badge>
+              ) : workspace?.domain ? (
+                <Badge variant="outline" className="text-muted-foreground shrink-0">Unverified</Badge>
+              ) : null}
             </div>
             <p className="text-xs text-muted-foreground">
-              Your company domain is used for automatic team member detection.
+              Verify your domain to allow anyone with a matching email address to join this workspace.
             </p>
           </div>
           <div className="space-y-2">
@@ -192,6 +220,78 @@ export function CompanyTab() {
           </Button>
         </CardContent>
       </Card>
+
+      {/* Domain Verification */}
+      {workspace?.domain && !workspace?.domain_verified && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <AlertCircle className="h-5 w-5 text-amber-500" />
+              Verify Domain Ownership
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Add the following DNS TXT record to <strong>{workspace.domain}</strong> to prove ownership.
+              Once added, DNS propagation can take up to 48 hours.
+            </p>
+            {verificationToken ? (
+              <div className="space-y-3">
+                <div className="rounded-md border bg-muted/50 p-3 space-y-2 font-mono text-sm">
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-muted-foreground text-xs">Type</span>
+                    <span>TXT</span>
+                  </div>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-muted-foreground text-xs">Name</span>
+                    <span>@</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground text-xs">Value</span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="truncate">{verificationToken}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(verificationToken)
+                          toast.success('Copied!')
+                        }}
+                        className="shrink-0 text-muted-foreground hover:text-foreground"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => checkVerificationMutation.mutate()}
+                  disabled={checkVerificationMutation.isPending}
+                >
+                  <RefreshCw className={`mr-2 h-3.5 w-3.5 ${checkVerificationMutation.isPending ? 'animate-spin' : ''}`} />
+                  {checkVerificationMutation.isPending ? 'Checking...' : 'Check Verification'}
+                </Button>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">Save your domain first to get the verification token.</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {workspace?.domain && workspace?.domain_verified && (
+        <Card className="border-green-200 bg-green-50/30">
+          <CardContent className="p-4 flex items-center gap-3">
+            <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />
+            <div>
+              <p className="text-sm font-medium text-green-800">Domain verified</p>
+              <p className="text-xs text-green-700">
+                Anyone with a <strong>@{workspace.domain}</strong> email can request to join this workspace.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Logo Upload */}
       <Card>

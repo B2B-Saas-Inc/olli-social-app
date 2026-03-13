@@ -59,6 +59,9 @@ validates :health_score, numericality: { in: 0..100 }, allow_nil: true
 # Callbacks
 before_validation :generate_slug, on: :create
 before_validation :normalize_domain
+before_save :reset_domain_verification_if_domain_changed
+
+
 
 # Scopes
 scope :active, -> { where(suspended_at: nil) }
@@ -92,6 +95,13 @@ private
 
 def normalize_domain
   self.domain = nil if domain.blank?
+end
+
+def reset_domain_verification_if_domain_changed
+  return unless domain_changed?
+  self.domain_verified = false
+  self.domain_verified_at = nil
+  domain_verification&.destroy
 end
 
 def generate_slug

@@ -802,6 +802,16 @@ export interface CreateInfluencerInput {
   status?: 'active' | 'inactive'
 }
 
+// ── Domain Verification ──
+
+export interface DomainVerificationStatus {
+  verified: boolean
+  token: string | null
+  domain: string | null
+  verified_at: string | null
+  message?: string
+}
+
 // ── RSS Feeds ──
 
 export interface RssFeed {
