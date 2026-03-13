@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Bell, Send } from 'lucide-react'
+import { Send } from 'lucide-react'
 import { adminApi } from '@/api/admin'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -28,11 +28,6 @@ export default function AdminNotificationsPage() {
   const notifQ = useQuery({
     queryKey: ['admin', 'notifications'],
     queryFn: () => adminApi.listAdminNotifications(),
-  })
-
-  const statsQ = useQuery({
-    queryKey: ['admin', 'notification_stats'],
-    queryFn: () => adminApi.getNotificationStats(),
   })
 
   const sendMut = useMutation({
