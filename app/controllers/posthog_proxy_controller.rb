@@ -18,12 +18,11 @@ class PosthogProxyController < ActionController::API
     end
 
     upstream = conn.send(request.method.downcase.to_sym, "/#{path}#{query}") do |req|
-      req.headers["Content-Type"]    = request.content_type if request.content_type.present?
-      # Do NOT forward Content-Encoding — PostHog-JS base64-encodes the body
-      # itself; forwarding the header causes PostHog to double-decode and fail
-      req.headers["Accept"]          = request.headers["Accept"] if request.headers["Accept"].present?
+      req.headers["Content-Type"]    = request.content_type                    if request.content_type.present?
+      req.headers["Authorization"]   = request.headers["Authorization"]        if request.headers["Authorization"].present?
+      req.headers["Accept"]          = request.headers["Accept"]               if request.headers["Accept"].present?
       req.headers["Accept-Encoding"] = "identity"
-      req.headers["User-Agent"]      = request.user_agent       if request.user_agent.present?
+      req.headers["User-Agent"]      = request.user_agent                      if request.user_agent.present?
       req.headers["X-Forwarded-For"] = request.remote_ip
       if %w[POST PUT PATCH].include?(request.method)
         # Explicitly rewind before reading — Rails may have consumed the body
