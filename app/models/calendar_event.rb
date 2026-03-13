@@ -6,6 +6,7 @@ belongs_to :user                          # creator/owner
 belongs_to :assigned_to, class_name: "User", optional: true  # optional assignee
 belongs_to :campaign, optional: true
 belongs_to :integration, optional: true
+belongs_to :recurrence_series, optional: true
 
 AUTHOR_TYPES = %w[personal organization].freeze
 validates :author_type, inclusion: { in: AUTHOR_TYPES }, allow_nil: true
