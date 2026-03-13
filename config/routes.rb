@@ -63,7 +63,14 @@ Rails.application.routes.draw do
         # Campaigns
         resources :campaigns, only: [:index, :show, :create, :update, :destroy] do
           resources :assignments, controller: "campaign_assignments", only: [:index, :create, :destroy]
+          resources :rss_feeds, only: [:index, :create, :destroy], controller: "campaign_rss_feeds"
         end
+
+        # RSS Feeds
+        resources :rss_feeds, only: [:index, :show, :create, :update, :destroy] do
+          member { post :sync }
+        end
+        resources :rss_feed_items, only: [:index, :show]
 
         # ── Phase 5: ICPs, Industries, Products ──
         resources :icps do

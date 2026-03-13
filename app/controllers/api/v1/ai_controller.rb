@@ -9,6 +9,17 @@ module Api
 
       # POST /api/v1/workspaces/:workspace_id/ai/generate
       def generate
+        if ai_params[:article_url].present?
+          result = article_post_service.generate_from_article(
+            url: ai_params[:article_url],
+            platform: ai_params[:platform],
+            tone: ai_params[:tone] || "professional",
+            workspace: current_workspace,
+            user: current_user
+          )
+          return render json: { content: result[:content], tokens_used: result[:tokens_used] }
+        end
+
         result = content_service.generate_post(
           platform: ai_params[:platform],
           topic: ai_params[:topic],
@@ -101,8 +112,12 @@ module Api
         @content_service ||= ::Ai::ContentGenerationService.new
       end
 
+      def article_post_service
+        @article_post_service ||= ::Ai::ArticlePostService.new
+      end
+
       def ai_params
-        params.permit(:platform, :topic, :tone, :length, :content, :instruction, :count)
+        params.permit(:platform, :topic, :tone, :length, :content, :instruction, :count, :article_url)
       end
 
       def rate_limit_ai!
@@ -125,6 +140,10 @@ module Api
         render json: {
           error: { code: "quota_exceeded", message: e.message }
         }, status: :payment_required
+      end
+
+      rescue_from "Ai::ArticlePostService::UnsafeUrlError" do |e|
+        render json: { error: { code: "unsafe_url", message: e.message } }, status: :unprocessable_entity
       end
 
       rescue_from ::Ai::BaseService::QuotaExceededError do |e|

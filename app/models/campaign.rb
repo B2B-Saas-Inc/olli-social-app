@@ -24,6 +24,9 @@ class Campaign < ApplicationRecord
   has_many :campaign_industries, dependent: :destroy
   has_many :industries, through: :campaign_industries
 
+  has_many :campaign_rss_feeds, dependent: :destroy
+  has_many :rss_feeds, through: :campaign_rss_feeds
+
   # Enums
   enum :purpose, { awareness: 0, conversion: 1, engagement: 2, nurture: 3 }, prefix: true
   enum :status, { draft: 0, active: 1, completed: 2, archived: 3 }, prefix: true

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_12_132635) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_13_163857) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -147,6 +147,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_12_132635) do
     t.string "file_format"
     t.bigint "file_size_bytes"
     t.string "name", null: false
+    t.string "source_url"
     t.text "tags", default: [], array: true
     t.string "thumbnail_url"
     t.datetime "updated_at", null: false
@@ -234,6 +235,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_12_132635) do
     t.index ["campaign_id", "product_id"], name: "index_campaign_products_on_campaign_id_and_product_id", unique: true
     t.index ["campaign_id"], name: "index_campaign_products_on_campaign_id"
     t.index ["product_id"], name: "index_campaign_products_on_product_id"
+  end
+
+  create_table "campaign_rss_feeds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "campaign_id", null: false
+    t.datetime "created_at", null: false
+    t.uuid "rss_feed_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campaign_id", "rss_feed_id"], name: "index_campaign_rss_feeds_on_campaign_id_and_rss_feed_id", unique: true
+    t.index ["campaign_id"], name: "index_campaign_rss_feeds_on_campaign_id"
+    t.index ["rss_feed_id"], name: "index_campaign_rss_feeds_on_rss_feed_id"
   end
 
   create_table "campaign_teams", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -542,6 +553,40 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_12_132635) do
     t.index ["referred_user_id"], name: "index_referrals_on_referred_user_id"
     t.index ["referrer_id", "referred_user_id"], name: "index_referrals_on_referrer_id_and_referred_user_id", unique: true
     t.index ["referrer_id"], name: "index_referrals_on_referrer_id"
+  end
+
+  create_table "rss_feed_items", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "asset_id"
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.string "guid", null: false
+    t.datetime "og_fetched_at"
+    t.string "og_image_url"
+    t.datetime "published_at"
+    t.uuid "rss_feed_id", null: false
+    t.string "title"
+    t.datetime "updated_at", null: false
+    t.string "url", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["asset_id"], name: "index_rss_feed_items_on_asset_id"
+    t.index ["rss_feed_id", "guid"], name: "index_rss_feed_items_on_rss_feed_id_and_guid", unique: true
+    t.index ["rss_feed_id"], name: "index_rss_feed_items_on_rss_feed_id"
+    t.index ["workspace_id", "published_at"], name: "index_rss_feed_items_on_workspace_id_and_published_at"
+  end
+
+  create_table "rss_feeds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.uuid "creator_id", null: false
+    t.string "error_message"
+    t.datetime "last_synced_at"
+    t.string "name"
+    t.integer "sync_status", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.string "url", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["creator_id"], name: "index_rss_feeds_on_creator_id"
+    t.index ["workspace_id", "url"], name: "index_rss_feeds_on_workspace_id_and_url", unique: true
+    t.index ["workspace_id"], name: "index_rss_feeds_on_workspace_id"
   end
 
   create_table "solid_cable_messages", force: :cascade do |t|
@@ -864,12 +909,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_12_132635) do
   end
 
   create_table "workspaces", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "company_size"
     t.datetime "created_at", null: false
     t.text "description"
     t.string "domain"
     t.boolean "domain_verified", default: false, null: false
     t.datetime "domain_verified_at"
     t.integer "health_score"
+    t.string "industry"
     t.string "logo_url"
     t.string "name", null: false
     t.uuid "owner_id", null: false
@@ -914,6 +961,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_12_132635) do
   add_foreign_key "campaign_industries", "industries"
   add_foreign_key "campaign_products", "campaigns"
   add_foreign_key "campaign_products", "products"
+  add_foreign_key "campaign_rss_feeds", "campaigns"
+  add_foreign_key "campaign_rss_feeds", "rss_feeds"
   add_foreign_key "campaign_teams", "campaigns"
   add_foreign_key "campaign_teams", "teams"
   add_foreign_key "campaigns", "users", column: "created_by_id"
@@ -950,6 +999,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_12_132635) do
   add_foreign_key "products", "workspaces"
   add_foreign_key "referrals", "users", column: "referred_user_id"
   add_foreign_key "referrals", "users", column: "referrer_id"
+  add_foreign_key "rss_feed_items", "assets"
+  add_foreign_key "rss_feed_items", "rss_feeds"
+  add_foreign_key "rss_feed_items", "workspaces"
+  add_foreign_key "rss_feeds", "users", column: "creator_id"
+  add_foreign_key "rss_feeds", "workspaces"
   add_foreign_key "support_ticket_messages", "support_tickets"
   add_foreign_key "support_ticket_messages", "users"
   add_foreign_key "support_tickets", "users"
