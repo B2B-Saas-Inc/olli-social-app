@@ -19,6 +19,8 @@ export function initPostHog() {
     loaded: (ph) => {
       // Hide default widget — we use custom UI at /support
       ph.conversations?.hide?.()
+      // Clear any persisted opt-out from previous dev builds that used the same API key
+      if (ph.has_opted_out_capturing()) ph.opt_in_capturing()
       if (import.meta.env.DEV) ph.debug()
     },
   })
