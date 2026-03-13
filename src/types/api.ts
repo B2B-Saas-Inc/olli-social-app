@@ -187,6 +187,14 @@ export interface Asset {
   updated_at: string
 }
 
+export interface RecurrenceRule {
+  frequency: 'daily' | 'weekly' | 'monthly'
+  interval: number
+  end_type: 'after_occurrences' | 'by_date'
+  occurrences?: number
+  ends_on?: string
+}
+
 export interface CalendarEvent {
   id: string
   title: string
@@ -199,6 +207,9 @@ export interface CalendarEvent {
   campaign?: Campaign
   created_at: string
   updated_at: string
+  recurrence_series_id: string | null
+  occurrence_index: number | null
+  recurrence: RecurrenceRule | null
 }
 
 export interface Notification {
@@ -699,6 +710,7 @@ export interface CreateCalendarEventInput {
   status?: string
   campaign_id?: string
   assigned_to_id?: string
+  recurrence?: RecurrenceRule
 }
 
 export interface UpdateCalendarEventInput extends Partial<CreateCalendarEventInput> {}

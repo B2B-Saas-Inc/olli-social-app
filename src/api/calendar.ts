@@ -20,13 +20,28 @@ const response = await apiClient.post(`/workspaces/${workspaceId}/calendar_event
 return unwrapResource(response.data.data)
 },
 
-async update(workspaceId: string, eventId: string, data: UpdateCalendarEventInput): Promise<CalendarEvent> {
-const response = await apiClient.put(`/workspaces/${workspaceId}/calendar_events/${eventId}`, { calendar_event: data })
-return unwrapResource(response.data.data)
+async update(
+  workspaceId: string,
+  eventId: string,
+  data: UpdateCalendarEventInput,
+  recurrenceScope?: 'this' | 'this_and_future' | 'all'
+): Promise<CalendarEvent> {
+  const body: Record<string, unknown> = { calendar_event: data }
+  if (recurrenceScope) body.recurrence_scope = recurrenceScope
+  const response = await apiClient.put(
+    `/workspaces/${workspaceId}/calendar_events/${eventId}`,
+    body
+  )
+  return unwrapResource(response.data.data)
 },
 
-async destroy(workspaceId: string, eventId: string): Promise<void> {
-await apiClient.delete(`/workspaces/${workspaceId}/calendar_events/${eventId}`)
+async destroy(
+  workspaceId: string,
+  eventId: string,
+  recurrenceScope?: 'this' | 'this_and_future' | 'all'
+): Promise<void> {
+  const data = recurrenceScope ? { recurrence_scope: recurrenceScope } : undefined
+  await apiClient.delete(`/workspaces/${workspaceId}/calendar_events/${eventId}`, { data })
 },
 }
 
