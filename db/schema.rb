@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_13_163857) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_13_172244) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -181,7 +181,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_13_163857) do
     t.uuid "integration_id"
     t.jsonb "linkedin_metrics", default: {}
     t.string "linkedin_post_id"
+    t.integer "occurrence_index"
     t.string "platform"
+    t.uuid "recurrence_series_id"
     t.datetime "scheduled_for", null: false
     t.integer "status", default: 0, null: false
     t.string "title", null: false
@@ -192,6 +194,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_13_163857) do
     t.index ["campaign_id"], name: "index_calendar_events_on_campaign_id"
     t.index ["integration_id"], name: "index_calendar_events_on_integration_id"
     t.index ["linkedin_post_id"], name: "index_calendar_events_on_linkedin_post_id"
+    t.index ["recurrence_series_id", "occurrence_index"], name: "index_calendar_events_on_series_id_and_occurrence_index", unique: true, where: "(recurrence_series_id IS NOT NULL)"
+    t.index ["recurrence_series_id"], name: "index_calendar_events_on_recurrence_series_id"
     t.index ["user_id"], name: "index_calendar_events_on_user_id"
     t.index ["workspace_id", "scheduled_for"], name: "index_calendar_events_on_workspace_id_and_scheduled_for"
     t.index ["workspace_id", "status"], name: "index_calendar_events_on_workspace_id_and_status"
@@ -541,6 +545,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_13_163857) do
     t.index ["created_by_id"], name: "index_products_on_created_by_id"
     t.index ["workspace_id", "name"], name: "index_products_on_workspace_id_and_name"
     t.index ["workspace_id"], name: "index_products_on_workspace_id"
+  end
+
+  create_table "recurrence_series", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "end_type", null: false
+    t.date "ends_on"
+    t.string "frequency", null: false
+    t.integer "interval", default: 1, null: false
+    t.integer "occurrences"
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["workspace_id"], name: "index_recurrence_series_on_workspace_id"
   end
 
   create_table "referrals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -950,6 +966,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_13_163857) do
   add_foreign_key "billing_events", "workspaces"
   add_foreign_key "calendar_events", "campaigns"
   add_foreign_key "calendar_events", "integrations"
+  add_foreign_key "calendar_events", "recurrence_series"
   add_foreign_key "calendar_events", "users"
   add_foreign_key "calendar_events", "users", column: "assigned_to_id"
   add_foreign_key "calendar_events", "workspaces"
@@ -997,6 +1014,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_13_163857) do
   add_foreign_key "product_memberships", "users"
   add_foreign_key "products", "users", column: "created_by_id"
   add_foreign_key "products", "workspaces"
+  add_foreign_key "recurrence_series", "workspaces"
   add_foreign_key "referrals", "users", column: "referred_user_id"
   add_foreign_key "referrals", "users", column: "referrer_id"
   add_foreign_key "rss_feed_items", "assets"
