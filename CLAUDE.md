@@ -69,7 +69,7 @@ Examples of what to look for:
 - Auth: Devise + devise-jwt (JWT in `Authorization: Bearer` header, 24h expiry, denylist revocation)
 - OAuth: OmniAuth Google SSO
 - Authorization: Pundit
-- Feature Flags: Flipper with ActiveRecord adapter
+- Feature Flags: PostHog (HTTP API via FeatureFlagService — no gem)
 - Billing: Stripe
 - Serialization: jsonapi-serializer
 - Pagination: Pagy (default 25, max 100)
@@ -144,6 +144,8 @@ Business logic lives in `app/services/` — controllers delegate to services for
 - `NotificationService` — creates notifications + broadcasts via ActionCable
 - `FeatureFlagService` — Flipper wrapper (`FeatureFlagService.enabled?("flag", workspace: ws)`)
 - `UsageTrackingService` — quota checking and usage summaries
+- `RssFeedService` — Fetches and parses RSS/Atom feeds via feedjira; enforces SSRF guard; OG image scraping via Nokogiri
+- `RssFeedSyncService` — Orchestrates sync of a single RssFeed; creates RssFeedItems + link Assets transactionally
 
 ### Background Jobs (Solid Queue)
 
