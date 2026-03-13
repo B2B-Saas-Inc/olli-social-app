@@ -25,7 +25,11 @@ class PosthogProxyController < ActionController::API
       req.headers["Accept-Encoding"] = "identity"
       req.headers["User-Agent"]      = request.user_agent       if request.user_agent.present?
       req.headers["X-Forwarded-For"] = request.remote_ip
-      req.body = request.raw_post if %w[POST PUT PATCH].include?(request.method)
+      if %w[POST PUT PATCH].include?(request.method)
+        raw = request.raw_post
+        Rails.logger.info("[PosthogProxy] #{path} body_size=#{raw.bytesize} content_type=#{request.content_type}")
+        req.body = raw
+      end
     end
 
     render(
