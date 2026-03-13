@@ -5,6 +5,17 @@ class PosthogProxyController < ActionController::API
   APP_HOST    = ENV.fetch("POSTHOG_APP_HOST", "https://us.posthog.com").freeze
 
   def proxy
+    # Handle CORS preflight immediately
+    if request.method == "OPTIONS"
+      origin = request.headers["Origin"]
+      response.headers["Access-Control-Allow-Origin"]  = origin.presence || "*"
+      response.headers["Access-Control-Allow-Credentials"] = "true" if origin.present?
+      response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD"
+      response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, Accept"
+      response.headers["Access-Control-Max-Age"]       = "86400"
+      return head :ok
+    end
+
     path  = params[:path].to_s
     query = request.query_string.present? ? "?#{request.query_string}" : ""
 
@@ -32,6 +43,13 @@ class PosthogProxyController < ActionController::API
         req.body = raw
       end
     end
+
+    origin = request.headers["Origin"]
+    response.headers["Access-Control-Allow-Origin"]      = origin.presence || "*"
+    response.headers["Access-Control-Allow-Credentials"] = "true" if origin.present?
+    response.headers["Access-Control-Allow-Methods"]     = "GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD"
+    response.headers["Access-Control-Allow-Headers"]     = "Content-Type, Authorization, Accept"
+    response.headers["Vary"]                             = "Origin"
 
     render(
       body:         upstream.body,
