@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_09_132231) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_12_132635) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -619,6 +619,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_09_132231) do
     t.string "kind", null: false
     t.datetime "last_heartbeat_at", null: false
     t.text "metadata"
+    t.string "name"
     t.integer "pid", null: false
     t.bigint "supervisor_id"
     t.datetime "updated_at", null: false

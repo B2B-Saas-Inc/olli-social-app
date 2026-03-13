@@ -32,7 +32,5 @@ config.active_support.report_deprecations = false
 config.active_record.dump_schema_after_migration = false
 
 config.cache_store = :solid_cache_store
-
-config.solid_queue.connects_to = { database: { writing: :primary } }
 end
 
