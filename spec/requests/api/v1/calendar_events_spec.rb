@@ -80,6 +80,16 @@ RSpec.describe "Api::V1::CalendarEvents", type: :request do
       expect(response.parsed_body.dig("error", "code")).to eq("invalid_recurrence")
     end
 
+    it "fires a PostHog content_scheduled event with is_recurring and occurrence_count" do
+      captured = nil
+      allow(PosthogService).to receive(:capture) { |**args| captured = args }
+      create_event(valid_params)
+      expect(captured).not_to be_nil
+      expect(captured[:event]).to eq("content_scheduled")
+      expect(captured[:properties][:is_recurring]).to be true
+      expect(captured[:properties][:occurrence_count]).to eq(4)
+    end
+
     context "without recurrence params" do
       it "creates a single event with no series" do
         params = { calendar_event: { title: "One-off", scheduled_for: "2026-04-01T09:00:00Z", platform: "linkedin" } }

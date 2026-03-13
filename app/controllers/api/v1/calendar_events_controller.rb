@@ -131,6 +131,7 @@ module Api
                                                    workspace_id: current_workspace.id)
 
         first_event = nil
+        saved_count = 0
 
         ActiveRecord::Base.transaction do
           series.save!
@@ -141,6 +142,7 @@ module Api
             )
             event.save!
             first_event = event if idx.zero?
+            saved_count += 1
           end
         end
 
@@ -152,7 +154,7 @@ module Api
             platform: first_event.platform,
             scheduled_for: first_event.scheduled_for&.iso8601,
             is_recurring: true,
-            occurrence_count: datetimes.length
+            occurrence_count: saved_count
           }
         )
 
