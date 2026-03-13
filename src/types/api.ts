@@ -62,6 +62,8 @@ export interface Workspace {
   domain_verified: boolean
   health_score: number | null
   settings: WorkspaceSettings
+  industry: string | null
+  company_size: string | null
   suspended: boolean
   active_member_count: number
   current_plan_name: string | null
@@ -645,6 +647,8 @@ export interface UpdateWorkspaceInput {
   name?: string
   description?: string
   domain?: string
+  industry?: string
+  company_size?: string
   logo_url?: string
   settings?: Partial<WorkspaceSettings>
 }

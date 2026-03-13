@@ -68,11 +68,14 @@ module Api
       end
 
       def workspace_params
-        params.require(:workspace).permit(:name, :slug, :industry, :company_size)
+        params.require(:workspace).permit(:name, :slug, :description, :industry, :company_size)
       end
 
       def workspace_update_params
-        params.require(:workspace).permit(:name, :industry, :company_size, :logo)
+        params.require(:workspace).permit(
+          :name, :description, :domain, :industry, :company_size, :logo,
+          settings: [:ai_instructions, common_misspellings: [:wrong, :correct], brand_block_list: []]
+        )
       end
     end
   end

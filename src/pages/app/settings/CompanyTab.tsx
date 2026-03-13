@@ -11,6 +11,34 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+
+const INDUSTRIES = [
+  'Advertising & Marketing',
+  'Consulting',
+  'E-commerce & Retail',
+  'Education',
+  'Finance & Banking',
+  'Healthcare',
+  'Legal',
+  'Manufacturing',
+  'Media & Entertainment',
+  'Non-profit',
+  'Real Estate',
+  'SaaS & Technology',
+  'Staffing & Recruiting',
+  'Travel & Hospitality',
+  'Other',
+]
+
+const COMPANY_SIZES = [
+  { value: '1-10', label: '1–10 employees' },
+  { value: '11-50', label: '11–50 employees' },
+  { value: '51-200', label: '51–200 employees' },
+  { value: '201-500', label: '201–500 employees' },
+  { value: '501-1000', label: '501–1,000 employees' },
+  { value: '1001+', label: '1,001+ employees' },
+]
 
 export function CompanyTab() {
   const { workspace, workspaceId } = useWorkspace()
@@ -20,6 +48,8 @@ export function CompanyTab() {
   const [name, setName] = useState(workspace?.name || '')
   const [description, setDescription] = useState(workspace?.description || '')
   const [domain, setDomain] = useState(workspace?.domain || '')
+  const [industry, setIndustry] = useState(workspace?.industry || '')
+  const [companySize, setCompanySize] = useState(workspace?.company_size || '')
 
   // Settings state
   const [aiInstructions, setAiInstructions] = useState(workspace?.settings?.ai_instructions || '')
@@ -51,6 +81,8 @@ export function CompanyTab() {
           name,
           description,
           domain,
+          industry: industry || undefined,
+          company_size: companySize || undefined,
           settings: {
             ai_instructions: aiInstructions,
             common_misspellings: misspellings.filter((m) => m.wrong.trim()),
@@ -121,6 +153,32 @@ export function CompanyTab() {
             <p className="text-xs text-muted-foreground">
               Your company domain is used for automatic team member detection.
             </p>
+          </div>
+          <div className="space-y-2">
+            <Label>Industry</Label>
+            <Select value={industry} onValueChange={setIndustry}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select your industry" />
+              </SelectTrigger>
+              <SelectContent>
+                {INDUSTRIES.map((ind) => (
+                  <SelectItem key={ind} value={ind}>{ind}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Company Size</Label>
+            <Select value={companySize} onValueChange={setCompanySize}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select company size" />
+              </SelectTrigger>
+              <SelectContent>
+                {COMPANY_SIZES.map((s) => (
+                  <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
             <Label>Slug</Label>
