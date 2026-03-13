@@ -103,3 +103,4 @@ docker-compose.override.yml
 "package.json (additions)"
 "src/App.tsx (superadmin routes addition)"
 .vercel
+AWSCLIV2.pkg
