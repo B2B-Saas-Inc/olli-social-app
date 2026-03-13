@@ -42,7 +42,7 @@ class RssFeedSyncService
 
         asset = Asset.create!(
           workspace_id: @rss_feed.workspace_id,
-          uploaded_by_id: @rss_feed.created_by_id,
+          uploaded_by_id: @rss_feed.creator_id,
           name: item_hash[:title].presence || item_hash[:url],
           asset_type: :link,
           source_url: item_hash[:url]
