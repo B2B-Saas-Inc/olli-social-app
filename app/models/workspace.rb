@@ -36,6 +36,7 @@ has_many :visitor_sessions, dependent: :destroy
 has_many :ai_usage_logs, dependent: :destroy
 has_many :ai_conversations, dependent: :destroy
 has_many :rss_feeds, dependent: :destroy
+has_many :rss_feed_items, dependent: :destroy
 
 has_many :onboarding_states, dependent: :destroy
 has_many :checklist_items, dependent: :destroy

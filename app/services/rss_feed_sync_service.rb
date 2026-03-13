@@ -11,9 +11,9 @@ class RssFeedSyncService
   def call
     @rss_feed.update!(sync_status: :syncing)
 
-    items = @feed_service.fetch_items
-    persist_items(items)
-    update_feed_name_if_blank
+    result = @feed_service.fetch
+    persist_items(result[:items])
+    update_feed_name_if_blank(result[:title])
     @rss_feed.update!(sync_status: :success, last_synced_at: Time.current, error_message: nil)
   rescue StandardError => e
     Rails.logger.error("[RssFeedSyncService] Sync failed for feed #{@rss_feed.id}: #{e.message}")
@@ -56,10 +56,9 @@ class RssFeedSyncService
     end
   end
 
-  def update_feed_name_if_blank
-    return if @rss_feed.name.present?
+  def update_feed_name_if_blank(feed_title)
+    return if @rss_feed.name.present? || feed_title.blank?
 
-    # Feedjira exposes feed-level title via a second parse; skip if we can't easily re-access it.
-    # Name will remain nil until the caller provides one or a future sync sets it.
+    @rss_feed.update!(name: feed_title)
   end
 end

@@ -26,6 +26,15 @@ class RssFeedService
     @rss_feed = rss_feed
   end
 
+  # Fetches and parses the feed, returning both the feed-level title and items.
+  # Preferred entry point for sync operations that need both pieces of data.
+  def fetch
+    validate_url!(@rss_feed.url)
+    raw_xml = fetch_url(@rss_feed.url)
+    feed = parse_feed(raw_xml)
+    { title: feed.title.to_s.strip.presence, items: extract_items(feed) }
+  end
+
   # Returns an array of up to MAX_ITEMS item hashes ready for persistence.
   def fetch_items
     validate_url!(@rss_feed.url)
