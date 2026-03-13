@@ -17,7 +17,7 @@ has_many :api_keys, dependent: :destroy
 has_many :email_confirmation_tokens, dependent: :destroy
 
 has_many :campaigns_created, class_name: "Campaign", foreign_key: :created_by_id, dependent: :nullify, inverse_of: :creator
-has_many :rss_feeds_created, class_name: "RssFeed", foreign_key: :created_by_id, dependent: :nullify, inverse_of: :creator
+has_many :rss_feeds_created, class_name: "RssFeed", foreign_key: :creator_id, dependent: :nullify, inverse_of: :creator
 has_many :campaign_assignments, dependent: :destroy
 has_many :assigned_campaigns, through: :campaign_assignments, source: :campaign
 

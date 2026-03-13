@@ -3,7 +3,7 @@
 class RssFeed < ApplicationRecord
   include WorkspaceScoped
 
-  belongs_to :creator, class_name: "User", foreign_key: :created_by_id, inverse_of: :rss_feeds_created
+  belongs_to :creator, class_name: "User", foreign_key: :creator_id, inverse_of: :rss_feeds_created
 
   has_many :rss_feed_items, dependent: :destroy
   has_many :campaign_rss_feeds, dependent: :destroy
