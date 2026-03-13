@@ -31,32 +31,10 @@ module Api
 
       # POST /api/v1/workspaces/:workspace_id/calendar_events
       def create
-        event = current_workspace.calendar_events.build(calendar_event_params)
-        event.user = current_user
-
-        if event.save
-          # PostHog tracking
-          PosthogService.capture(
-            distinct_id: current_user.id,
-            event: "content_scheduled",
-            properties: {
-              workspace_id: current_workspace.id,
-              platform: event.platform,
-              scheduled_for: event.scheduled_for&.iso8601
-            }
-          )
-
-          notify_assignee(event)
-
-          render_resource(event, CalendarEventSerializer, status: :created)
+        if calendar_event_params[:recurrence].present?
+          create_recurring
         else
-          render json: {
-            error: {
-              code: "unprocessable_entity",
-              message: "Calendar event creation failed.",
-              details: event.errors.full_messages
-            }
-          }, status: :unprocessable_entity
+          create_single
         end
       end
 
@@ -101,10 +79,101 @@ module Api
         @calendar_event = current_workspace.calendar_events.find(params[:id])
       end
 
+      def create_single
+        event = current_workspace.calendar_events.build(calendar_event_params.except(:recurrence))
+        event.user = current_user
+
+        if event.save
+          PosthogService.capture(
+            distinct_id: current_user.id,
+            event: "content_scheduled",
+            properties: {
+              workspace_id: current_workspace.id,
+              platform: event.platform,
+              scheduled_for: event.scheduled_for&.iso8601,
+              is_recurring: false
+            }
+          )
+
+          notify_assignee(event)
+          render_resource(event, CalendarEventSerializer, status: :created)
+        else
+          render json: {
+            error: { code: "unprocessable_entity", message: "Calendar event creation failed.",
+                     details: event.errors.full_messages }
+          }, status: :unprocessable_entity
+        end
+      end
+
+      def create_recurring
+        series = current_workspace.recurrence_series.build(calendar_event_params[:recurrence].to_h)
+
+        unless series.valid?
+          return render json: {
+            error: { code: "invalid_recurrence", message: "Invalid recurrence configuration.",
+                     details: series.errors.full_messages }
+          }, status: :unprocessable_entity
+        end
+
+        scheduled_for = Time.zone.parse(calendar_event_params[:scheduled_for].to_s).utc
+
+        if series.end_type == "by_date" && series.ends_on < scheduled_for.to_date
+          return render json: {
+            error: { code: "invalid_recurrence",
+                     message: "ends_on must be on or after the first event date." }
+          }, status: :unprocessable_entity
+        end
+
+        datetimes = RecurrenceExpansionService.new(series, scheduled_for).call
+
+        shared_attrs = calendar_event_params.except(:recurrence, :scheduled_for).to_h
+                                            .merge(user_id: current_user.id,
+                                                   workspace_id: current_workspace.id)
+
+        first_event = nil
+
+        ActiveRecord::Base.transaction do
+          series.save!
+
+          datetimes.each_with_index do |dt, idx|
+            event = CalendarEvent.new(
+              shared_attrs.merge(scheduled_for: dt, recurrence_series_id: series.id, occurrence_index: idx)
+            )
+            event.save!
+            first_event = event if idx.zero?
+          end
+        end
+
+        PosthogService.capture(
+          distinct_id: current_user.id,
+          event: "content_scheduled",
+          properties: {
+            workspace_id: current_workspace.id,
+            platform: first_event.platform,
+            scheduled_for: first_event.scheduled_for&.iso8601,
+            is_recurring: true,
+            occurrence_count: datetimes.length
+          }
+        )
+
+        notify_assignee(first_event)
+        render_resource(first_event.reload, CalendarEventSerializer, status: :created)
+      rescue ActiveRecord::RecordInvalid => e
+        render json: {
+          error: { code: "unprocessable_entity", message: "Calendar event creation failed.",
+                   details: [e.message] }
+        }, status: :unprocessable_entity
+      end
+
+      def recurrence_scope
+        params[:recurrence_scope]
+      end
+
       def calendar_event_params
         params.require(:calendar_event).permit(
           :title, :content, :platform, :scheduled_for,
-          :campaign_id, :assigned_to_id, :status
+          :campaign_id, :assigned_to_id, :status,
+          recurrence: [:frequency, :interval, :end_type, :occurrences, :ends_on]
         )
       end
 

@@ -46,6 +46,8 @@ has_many :icps, dependent: :destroy
 has_many :industries, dependent: :destroy
 has_many :products, dependent: :destroy
 
+has_many :recurrence_series, dependent: :destroy
+
 # Validations
 validates :name, presence: true, length: { minimum: 2, maximum: 100 }
 validates :slug, presence: true, uniqueness: { case_sensitive: false },
