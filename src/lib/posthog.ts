@@ -15,7 +15,10 @@ export function initPostHog() {
       maskAllInputs: false,
       maskInputOptions: { password: true },
     },
+    disable_conversations: false,
     loaded: (ph) => {
+      // Hide default widget — we use custom UI at /support
+      ph.conversations?.hide?.()
       if (import.meta.env.DEV) ph.debug()
     },
   })

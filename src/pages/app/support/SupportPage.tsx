@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { HelpCircle, Send, CheckCircle } from 'lucide-react'
+import { HelpCircle, Send, Plus, ArrowLeft, Loader2, MessageSquare, Clock } from 'lucide-react'
 import { posthog } from '@/lib/posthog'
 import { useAuthStore } from '@/stores/authStore'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -12,133 +12,317 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { cn } from '@/lib/utils'
 
-const ticketSchema = z.object({
+const newTicketSchema = z.object({
   subject: z.string().min(3, 'Subject is required'),
   description: z.string().min(10, 'Please describe your issue in more detail'),
 })
 
-type TicketForm = z.infer<typeof ticketSchema>
+type NewTicketForm = z.infer<typeof newTicketSchema>
+
+interface Ticket {
+  id: string
+  status: string
+  created_at: string
+  last_message?: { content: string; created_at: string; author_type: string }
+}
+
+interface Message {
+  id: string
+  content: string
+  author_type: 'customer' | 'admin'
+  created_at: string
+}
+
+type View = 'list' | 'new' | 'thread'
 
 export default function SupportPage() {
   const { user } = useAuthStore()
-  const [submitted, setSubmitted] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
+  const [view, setView] = useState<View>('list')
+  const [tickets, setTickets] = useState<Ticket[]>([])
+  const [activeTicketId, setActiveTicketId] = useState<string | null>(null)
+  const [messages, setMessages] = useState<Message[]>([])
+  const [reply, setReply] = useState('')
+  const [sending, setSending] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [available, setAvailable] = useState(false)
   const [category, setCategory] = useState('general')
+  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  const { register, handleSubmit, formState: { errors }, reset } = useForm<TicketForm>({
-    resolver: zodResolver(ticketSchema),
+  const { register, handleSubmit, formState: { errors }, reset } = useForm<NewTicketForm>({
+    resolver: zodResolver(newTicketSchema),
   })
 
-  const onSubmit = async (data: TicketForm) => {
-    setSubmitting(true)
+  // Wait for Conversations API
+  useEffect(() => {
+    const check = setInterval(() => {
+      if (posthog?.conversations?.isAvailable?.()) {
+        setAvailable(true)
+        clearInterval(check)
+        loadTickets()
+      }
+    }, 500)
+    // Timeout after 10s
+    const timeout = setTimeout(() => { clearInterval(check); setLoading(false) }, 10000)
+    return () => { clearInterval(check); clearTimeout(timeout) }
+  }, [])
+
+  const loadTickets = useCallback(async () => {
+    try {
+      const res = await posthog.conversations.getTickets()
+      setTickets(res?.tickets || [])
+    } catch (err) {
+      console.warn('[Support] Failed to load tickets:', err)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  const openThread = useCallback(async (ticketId: string) => {
+    setActiveTicketId(ticketId)
+    setView('thread')
+    try {
+      const res = await posthog.conversations.getMessages(ticketId)
+      setMessages(res?.messages || [])
+      posthog.conversations.markAsRead(ticketId)
+    } catch (err) {
+      console.warn('[Support] Failed to load messages:', err)
+    }
+  }, [])
+
+  // Poll for new messages when viewing a thread
+  useEffect(() => {
+    if (view !== 'thread' || !activeTicketId) {
+      if (pollRef.current) clearInterval(pollRef.current)
+      return
+    }
+    pollRef.current = setInterval(async () => {
+      try {
+        const res = await posthog.conversations.getMessages(activeTicketId)
+        if (res?.messages) setMessages(res.messages)
+      } catch {}
+    }, 5000)
+    return () => { if (pollRef.current) clearInterval(pollRef.current) }
+  }, [view, activeTicketId])
+
+  // Scroll to bottom when messages change
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages])
+
+  const submitNewTicket = async (data: NewTicketForm) => {
+    setSending(true)
     try {
       const message = `**[${category}] ${data.subject}**\n\n${data.description}`
-
-      // Always capture as an event for analytics
-      posthog?.capture?.('support_ticket_submitted', {
-        subject: data.subject,
-        category,
-        description: data.description,
-      })
-
-      // Also send via Conversations API if available
-      try {
-        if (posthog?.conversations?.isAvailable?.()) {
-          await posthog.conversations.sendMessage(
-            message,
-            {
-              name: user?.display_name || undefined,
-              email: user?.email || undefined,
-            },
-            true // force new ticket
-          )
-        }
-      } catch (convErr) {
-        // Conversations API not available — event capture above still tracks it
-        console.warn('[Support] Conversations API unavailable:', convErr)
-      }
-
-      setSubmitted(true)
+      const res = await posthog.conversations.sendMessage(
+        message,
+        { name: user?.display_name || undefined, email: user?.email || undefined },
+        true
+      )
+      posthog?.capture?.('support_ticket_submitted', { subject: data.subject, category })
       reset()
+      setCategory('general')
+      // Open the new thread
+      if (res?.ticket_id) {
+        await loadTickets()
+        openThread(res.ticket_id)
+      } else {
+        await loadTickets()
+        setView('list')
+      }
+      toast.success('Ticket submitted')
     } catch (err) {
       toast.error('Failed to submit ticket. Please try again.')
     } finally {
-      setSubmitting(false)
+      setSending(false)
     }
   }
 
-  if (submitted) {
+  const sendReply = async () => {
+    if (!reply.trim() || !activeTicketId) return
+    setSending(true)
+    try {
+      await posthog.conversations.sendMessage(reply.trim())
+      setMessages((prev) => [...prev, {
+        id: `optimistic-${Date.now()}`,
+        content: reply.trim(),
+        author_type: 'customer',
+        created_at: new Date().toISOString(),
+      }])
+      setReply('')
+    } catch (err) {
+      toast.error('Failed to send reply')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div>
+        <PageHeader title="Support" icon={HelpCircle} />
+        <div className="flex items-center justify-center h-40">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      </div>
+    )
+  }
+
+  if (!available) {
     return (
       <div>
         <PageHeader title="Support" icon={HelpCircle} />
         <Card className="max-w-lg">
-          <CardContent className="flex flex-col items-center gap-4 py-10">
-            <CheckCircle className="h-12 w-12 text-green-500" />
-            <div className="text-center">
-              <h2 className="text-lg font-semibold mb-1">Ticket submitted</h2>
-              <p className="text-sm text-muted-foreground">
-                We'll get back to you as soon as possible.
-              </p>
-            </div>
-            <Button variant="outline" onClick={() => setSubmitted(false)}>
-              Submit Another Ticket
-            </Button>
+          <CardContent className="py-8 text-center">
+            <p className="text-muted-foreground">Support is temporarily unavailable. Please email us at <a href="mailto:support@olli.social" className="text-primary hover:underline">support@olli.social</a>.</p>
           </CardContent>
         </Card>
       </div>
     )
   }
 
+  // ── New Ticket Form ──
+  if (view === 'new') {
+    return (
+      <div>
+        <PageHeader title="Support" icon={HelpCircle} />
+        <button onClick={() => setView('list')} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4">
+          <ArrowLeft className="h-4 w-4" /> Back to Tickets
+        </button>
+        <Card className="max-w-lg">
+          <CardHeader><CardTitle>New Ticket</CardTitle></CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit(submitNewTicket)} className="space-y-4">
+              <div>
+                <Label>Category</Label>
+                <Select value={category} onValueChange={setCategory}>
+                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="general">General</SelectItem>
+                    <SelectItem value="bug">Bug Report</SelectItem>
+                    <SelectItem value="billing">Billing</SelectItem>
+                    <SelectItem value="feature_request">Feature Request</SelectItem>
+                    <SelectItem value="integration">Integration Help</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Subject</Label>
+                <Input {...register('subject')} placeholder="Brief summary" className="mt-1" />
+                {errors.subject && <p className="text-xs text-destructive mt-1">{errors.subject.message}</p>}
+              </div>
+              <div>
+                <Label>Description</Label>
+                <Textarea {...register('description')} placeholder="Describe your issue in detail..." rows={6} className="mt-1" />
+                {errors.description && <p className="text-xs text-destructive mt-1">{errors.description.message}</p>}
+              </div>
+              <Button type="submit" disabled={sending} className="w-full">
+                {sending ? 'Submitting...' : <><Send className="h-4 w-4 mr-2" /> Submit Ticket</>}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  // ── Thread View ──
+  if (view === 'thread' && activeTicketId) {
+    return (
+      <div className="flex flex-col h-[calc(100vh-10rem)]">
+        <PageHeader title="Support" icon={HelpCircle} />
+        <button onClick={() => { setView('list'); setActiveTicketId(null); loadTickets() }} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4">
+          <ArrowLeft className="h-4 w-4" /> Back to Tickets
+        </button>
+        <Card className="flex-1 flex flex-col max-w-2xl overflow-hidden">
+          <CardContent className="flex-1 overflow-y-auto p-4 space-y-3">
+            {messages.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-8">No messages yet.</p>
+            ) : (
+              messages.map((msg) => (
+                <div key={msg.id} className={cn('flex', msg.author_type === 'customer' ? 'justify-end' : 'justify-start')}>
+                  <div className={cn(
+                    'max-w-[75%] rounded-lg px-3 py-2 text-sm',
+                    msg.author_type === 'customer'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-muted'
+                  )}>
+                    <p className="whitespace-pre-wrap">{msg.content}</p>
+                    <p className={cn(
+                      'text-[10px] mt-1',
+                      msg.author_type === 'customer' ? 'text-primary-foreground/60' : 'text-muted-foreground'
+                    )}>
+                      {new Date(msg.created_at).toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+              ))
+            )}
+            <div ref={messagesEndRef} />
+          </CardContent>
+          <div className="border-t p-3 flex gap-2">
+            <Input
+              value={reply}
+              onChange={(e) => setReply(e.target.value)}
+              placeholder="Type a reply..."
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendReply() } }}
+              disabled={sending}
+            />
+            <Button onClick={sendReply} disabled={!reply.trim() || sending} size="sm">
+              <Send className="h-4 w-4" />
+            </Button>
+          </div>
+        </Card>
+      </div>
+    )
+  }
+
+  // ── Ticket List ──
   return (
     <div>
       <PageHeader title="Support" icon={HelpCircle} />
-      <Card className="max-w-lg">
-        <CardHeader>
-          <CardTitle>Open a Support Ticket</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div>
-              <Label>Category</Label>
-              <Select value={category} onValueChange={setCategory}>
-                <SelectTrigger className="mt-1">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="general">General</SelectItem>
-                  <SelectItem value="bug">Bug Report</SelectItem>
-                  <SelectItem value="billing">Billing</SelectItem>
-                  <SelectItem value="feature_request">Feature Request</SelectItem>
-                  <SelectItem value="integration">Integration Help</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+      <div className="flex items-center justify-between mb-4">
+        <p className="text-sm text-muted-foreground">{tickets.length} ticket{tickets.length !== 1 ? 's' : ''}</p>
+        <Button onClick={() => setView('new')} size="sm"><Plus className="h-4 w-4 mr-1" /> New Ticket</Button>
+      </div>
 
-            <div>
-              <Label>Subject</Label>
-              <Input {...register('subject')} placeholder="Brief summary of your issue" className="mt-1" />
-              {errors.subject && <p className="text-xs text-destructive mt-1">{errors.subject.message}</p>}
-            </div>
-
-            <div>
-              <Label>Description</Label>
-              <Textarea
-                {...register('description')}
-                placeholder="Describe your issue in detail. Include steps to reproduce, expected behavior, and any error messages."
-                rows={6}
-                className="mt-1"
-              />
-              {errors.description && <p className="text-xs text-destructive mt-1">{errors.description.message}</p>}
-            </div>
-
-            <Button type="submit" disabled={submitting} className="w-full">
-              {submitting ? 'Submitting...' : <><Send className="h-4 w-4 mr-2" /> Submit Ticket</>}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+      {tickets.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-4 py-10">
+            <MessageSquare className="h-10 w-10 text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">No support tickets yet.</p>
+            <Button onClick={() => setView('new')}><Plus className="h-4 w-4 mr-1" /> Open a Ticket</Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-2">
+          {tickets.map((t) => (
+            <Card key={t.id} className="cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => openThread(t.id)}>
+              <CardContent className="flex items-center justify-between p-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium truncate">
+                    {t.last_message?.content?.slice(0, 80) || 'New ticket'}
+                    {(t.last_message?.content?.length ?? 0) > 80 ? '...' : ''}
+                  </p>
+                  <div className="flex items-center gap-2 mt-1">
+                    <Clock className="h-3 w-3 text-muted-foreground" />
+                    <span className="text-xs text-muted-foreground">
+                      {new Date(t.last_message?.created_at || t.created_at).toLocaleDateString()}
+                    </span>
+                  </div>
+                </div>
+                <Badge variant={t.status === 'open' ? 'default' : 'secondary'} className="ml-3 shrink-0">
+                  {t.status}
+                </Badge>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
