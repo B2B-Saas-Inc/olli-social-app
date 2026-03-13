@@ -168,5 +168,19 @@ RSpec.describe "Api::V1::CalendarEvents", type: :request do
         expect(plain.reload.title).to eq("Updated plain")
       end
     end
+
+    context "notify_assignee on bulk assignment change" do
+      let!(:assignee) do
+        u = create(:user)
+        create(:workspace_membership, user: u, workspace: workspace, role: :member, status: :active)
+        u
+      end
+
+      it "sends one notification to the new assignee when assigned_to_id changes" do
+        expect(NotificationService).to receive(:new).with(workspace: workspace).and_call_original
+        update_event(target.id, { assigned_to_id: assignee.id }, scope: "this_and_future")
+        expect(response).to have_http_status(:ok)
+      end
+    end
   end
 end
