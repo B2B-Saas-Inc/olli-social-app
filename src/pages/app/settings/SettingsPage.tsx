@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { User, Bell, CreditCard, Users, Link2, Building2, Package, Target, Rss } from 'lucide-react'
+import { User, Bell, CreditCard, Users, Link2, Building2, Package, Target, Rss, Chrome } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { NotificationPreferencesTab } from './NotificationPreferencesTab'
@@ -12,6 +12,7 @@ import { ProductsTab } from './ProductsTab'
 import { ProfileTab } from './ProfileTab'
 import { TargetingTab } from './TargetingTab'
 import { RssFeedsTab } from './RssFeedsTab'
+import { ExtensionTokenCard } from '@/components/settings/ExtensionTokenCard'
 
 const TABS = [
   { value: 'profile', label: 'Profile', icon: User },
@@ -75,7 +76,10 @@ export default function SettingsPage() {
           <ProductsTab />
         </TabsContent>
         <TabsContent value="integrations" className="mt-6">
-          <IntegrationsTab />
+          <div className="space-y-4">
+            <IntegrationsTab />
+            <ExtensionTokenCard />
+          </div>
         </TabsContent>
         <TabsContent value="notifications" className="mt-6">
           <NotificationPreferencesTab />

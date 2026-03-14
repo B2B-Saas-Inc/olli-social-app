@@ -3,13 +3,16 @@ import { useQuery } from '@tanstack/react-query'
 import {
   BarChart3, TrendingUp, Heart, Share2, Eye, Target,
   FileText, Image, Cpu, DollarSign, Zap, Link2,
+  Users, Chrome, ArrowUpRight, ArrowDownRight,
 } from 'lucide-react'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
   ResponsiveContainer, PieChart, Pie, Cell, Legend,
+  AreaChart, Area,
 } from 'recharts'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { analyticsApi, type AnalyticsData } from '@/api/analytics'
+import { usePostAnalytics, useExtensionSnapshots, useExtensionToken } from '@/hooks/useAnalytics'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -18,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn, formatNumber, formatCurrency, formatDate } from '@/lib/utils'
 
 const PERIOD_OPTIONS = [
@@ -30,11 +34,13 @@ const PERIOD_OPTIONS = [
 
 const PIE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16']
 
-function OverviewCard({ title, value, icon: Icon, color }: {
+function OverviewCard({ title, value, icon: Icon, color, delta, deltaLabel }: {
   title: string
   value: string | number
   icon: React.ElementType
   color: string
+  delta?: number | null
+  deltaLabel?: string
 }) {
   return (
     <Card>
@@ -43,6 +49,12 @@ function OverviewCard({ title, value, icon: Icon, color }: {
           <div>
             <p className="text-sm text-muted-foreground">{title}</p>
             <p className="text-2xl font-bold mt-1">{typeof value === 'number' ? formatNumber(value) : value}</p>
+            {delta != null && (
+              <div className={cn('flex items-center gap-1 mt-1 text-xs', delta >= 0 ? 'text-green-600' : 'text-red-600')}>
+                {delta >= 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+                <span>{delta >= 0 ? '+' : ''}{formatNumber(delta)} {deltaLabel}</span>
+              </div>
+            )}
           </div>
           <div className={cn('flex h-10 w-10 items-center justify-center rounded-lg', color)}>
             <Icon className="h-5 w-5" />
@@ -50,6 +62,143 @@ function OverviewCard({ title, value, icon: Icon, color }: {
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+function PostPerformanceTable({ posts }: {
+  posts: Array<{
+    id: string
+    content_preview: string
+    platform: string
+    published_at: string | null
+    impressions: number
+    likes: number
+    comments: number
+    shares: number
+    clicks: number
+    engagement_rate: number
+  }>
+}) {
+  if (!posts || posts.length === 0) return null
+
+  const sorted = [...posts].sort((a, b) => b.impressions - a.impressions)
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Post Performance</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left">
+                <th className="pb-2 font-medium text-muted-foreground">Post</th>
+                <th className="pb-2 font-medium text-muted-foreground">Published</th>
+                <th className="pb-2 font-medium text-muted-foreground text-right">Impressions</th>
+                <th className="pb-2 font-medium text-muted-foreground text-right">Likes</th>
+                <th className="pb-2 font-medium text-muted-foreground text-right">Comments</th>
+                <th className="pb-2 font-medium text-muted-foreground text-right">Shares</th>
+                <th className="pb-2 font-medium text-muted-foreground text-right">Eng. Rate</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((post) => (
+                <tr key={post.id} className="border-b last:border-0 hover:bg-muted/50 cursor-pointer">
+                  <td className="py-3 max-w-[250px] truncate">{post.content_preview}</td>
+                  <td className="py-3 text-muted-foreground whitespace-nowrap">
+                    {formatDate(post.published_at)}
+                  </td>
+                  <td className="py-3 text-right font-medium">{formatNumber(post.impressions)}</td>
+                  <td className="py-3 text-right">{formatNumber(post.likes)}</td>
+                  <td className="py-3 text-right">{formatNumber(post.comments)}</td>
+                  <td className="py-3 text-right">{formatNumber(post.shares)}</td>
+                  <td className="py-3 text-right">{post.engagement_rate.toFixed(2)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+function ExtensionMetricsSection() {
+  const { token } = useExtensionToken()
+  const { data: profileViews } = useExtensionSnapshots('profile_views')
+  const { data: searchAppearances } = useExtensionSnapshots('search_appearances')
+  const { data: ssiSnapshots } = useExtensionSnapshots('ssi_score')
+
+  const isConnected = !!token?.last_used_at
+
+  if (!token) {
+    return (
+      <Card>
+        <CardContent className="p-8 text-center">
+          <Chrome className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
+          <h3 className="font-semibold mb-1">Connect Chrome Extension</h3>
+          <p className="text-sm text-muted-foreground mb-4">
+            Install the Olli Chrome extension to track profile views, search appearances, and your SSI score.
+          </p>
+          <Button variant="outline" asChild>
+            <a href="/settings?tab=integrations">Set Up Extension</a>
+          </Button>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (!isConnected) {
+    return (
+      <Card>
+        <CardContent className="p-8 text-center">
+          <Chrome className="h-10 w-10 text-yellow-500/60 mx-auto mb-3" />
+          <h3 className="font-semibold mb-1">Extension Token Generated</h3>
+          <p className="text-sm text-muted-foreground mb-4">
+            Paste your token in the Chrome extension to start syncing data.
+          </p>
+          <Button variant="outline" asChild>
+            <a href="/settings?tab=integrations">View Token</a>
+          </Button>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  const latestProfileViews = profileViews?.[0]?.data?.count as number | undefined
+  const latestSearchAppearances = searchAppearances?.[0]?.data?.count as number | undefined
+  const latestSSI = ssiSnapshots?.[0]?.data?.score as number | undefined
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2">
+        <h3 className="font-semibold text-lg">Extension Insights</h3>
+        <Badge variant="secondary" className="bg-green-100 text-green-700 text-xs">
+          Via Chrome Extension
+        </Badge>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <OverviewCard
+          title="Profile Views (90d)"
+          value={latestProfileViews ?? '--'}
+          icon={Users}
+          color="bg-indigo-100 text-indigo-600"
+        />
+        <OverviewCard
+          title="Search Appearances (7d)"
+          value={latestSearchAppearances ?? '--'}
+          icon={Eye}
+          color="bg-teal-100 text-teal-600"
+        />
+        <OverviewCard
+          title="SSI Score"
+          value={latestSSI != null ? `${latestSSI}/100` : '--'}
+          icon={Target}
+          color="bg-orange-100 text-orange-600"
+        />
+      </div>
+    </div>
   )
 }
 
@@ -124,7 +273,7 @@ function ContentActivityChart({ data }: { data: Array<{ date: string; count: num
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={data}>
+          <AreaChart data={data}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} />
             <XAxis
               dataKey="date"
@@ -139,8 +288,8 @@ function ContentActivityChart({ data }: { data: Array<{ date: string; count: num
               labelFormatter={(v) => formatDate(v as string)}
               formatter={(value: number) => [value, 'Posts']}
             />
-            <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-          </BarChart>
+            <Area type="monotone" dataKey="count" stroke="#3b82f6" fill="#3b82f680" />
+          </AreaChart>
         </ResponsiveContainer>
       </CardContent>
     </Card>
@@ -280,7 +429,7 @@ function AssetBreakdownSection({ assetsByType }: { assetsByType: Record<string, 
 
 export default function AnalyticsPage() {
   const { workspaceId } = useWorkspace()
-  const [period, setPeriod] = useState('current_month')
+  const [period, setPeriod] = useState('last_30_days')
 
   const query = useQuery({
     queryKey: ['analytics', workspaceId, period],
@@ -288,7 +437,10 @@ export default function AnalyticsPage() {
     enabled: !!workspaceId,
   })
 
+  const postAnalytics = usePostAnalytics(period)
+
   const data = query.data
+  const postData = postAnalytics.data
 
   return (
     <div className="space-y-8">
@@ -319,7 +471,60 @@ export default function AnalyticsPage() {
         </Card>
       ) : (
         <>
-          {/* Section 1: Overview */}
+          {/* Section 1: Key Metrics (enhanced with EMV + follower delta) */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <OverviewCard
+              title="Total Impressions"
+              value={postData?.total_impressions ?? data.linkedin?.total_impressions ?? 0}
+              icon={Eye}
+              color="bg-blue-100 text-blue-600"
+            />
+            <OverviewCard
+              title="Earned Media Value"
+              value={postData?.emv_usd != null
+                ? `$${formatNumber(Math.round(postData.emv_usd))}`
+                : '$0'
+              }
+              icon={DollarSign}
+              color="bg-emerald-100 text-emerald-600"
+            />
+            <OverviewCard
+              title="Followers"
+              value={postData?.follower_count ?? 0}
+              icon={Users}
+              color="bg-indigo-100 text-indigo-600"
+              delta={postData?.follower_delta}
+              deltaLabel="vs 30d ago"
+            />
+            <OverviewCard
+              title="Engagement Rate"
+              value={`${(postData?.engagement_rate ?? data.linkedin?.engagement_rate ?? 0).toFixed(2)}%`}
+              icon={TrendingUp}
+              color="bg-green-100 text-green-600"
+            />
+          </div>
+
+          {/* Section 2: Social Performance */}
+          <div className="space-y-4">
+            <h3 className="font-semibold text-lg">Social Performance</h3>
+            <SocialPerformanceSection linkedin={data.linkedin} />
+          </div>
+
+          {/* Section 3: Post Performance Table */}
+          {postData?.posts && postData.posts.length > 0 && (
+            <PostPerformanceTable posts={postData.posts} />
+          )}
+
+          {/* Section 4: Content Activity */}
+          <ContentActivityChart data={data.content_by_day} />
+
+          {/* Section 5: Extension-sourced Metrics */}
+          <ExtensionMetricsSection />
+
+          {/* Section 6: Top Posts (legacy) */}
+          <TopPostsTable posts={data.top_posts} />
+
+          {/* Section 7: Overview cards */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <OverviewCard
               title="Active Campaigns"
@@ -347,26 +552,14 @@ export default function AnalyticsPage() {
             />
           </div>
 
-          {/* Section 2: Social Performance */}
-          <div className="space-y-4">
-            <h3 className="font-semibold text-lg">Social Performance</h3>
-            <SocialPerformanceSection linkedin={data.linkedin} />
-          </div>
-
-          {/* Section 3: Content Activity */}
-          <ContentActivityChart data={data.content_by_day} />
-
-          {/* Section 4: Top Posts */}
-          <TopPostsTable posts={data.top_posts} />
-
-          {/* Section 5: AI Usage */}
+          {/* Section 8: AI Usage */}
           <AIUsageSection
             tokensUsed={data.ai_usage.total_tokens}
             costCents={data.ai_usage.total_cost_cents}
             usageByFeature={{}}
           />
 
-          {/* Section 6: Asset Breakdown */}
+          {/* Section 9: Asset Breakdown */}
           <AssetBreakdownSection assetsByType={data.assets.by_type} />
         </>
       )}

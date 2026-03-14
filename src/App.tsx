@@ -44,7 +44,7 @@ const InvitationAcceptPage = lazy(() => import('@/pages/InvitationAcceptPage'))
 // Phase 5: New lazy-loaded pages
 const InboxPage = lazy(() => import('@/pages/app/inbox/InboxPage'))
 const IncentivesPage = lazy(() => import('@/pages/app/incentives/IncentivesPage'))
-const InfluencerPage = lazy(() => import('@/pages/app/influencer/InfluencerPage'))
+const TrackedProfilesPage = lazy(() => import('@/pages/app/influencer/TrackedProfilesPage'))
 const HelpPage = lazy(() => import('@/pages/app/help/HelpPage'))
 const BillingPage = lazy(() => import('@/pages/app/billing/BillingPage'))
 
@@ -116,9 +116,11 @@ export default function App() {
             <Route path="incentives" element={
               <FlaggedRoute flag="incentives"><AppSuspense><IncentivesPage /></AppSuspense></FlaggedRoute>
             } />
-            <Route path="influencer" element={
-              <FlaggedRoute flag="influencers"><AppSuspense><InfluencerPage /></AppSuspense></FlaggedRoute>
+            <Route path="partnerships" element={
+              <FlaggedRoute flag="influencers"><AppSuspense><TrackedProfilesPage /></AppSuspense></FlaggedRoute>
             } />
+            {/* Legacy /influencer redirect to /partnerships */}
+            <Route path="influencer" element={<Navigate to="/partnerships" replace />} />
             <Route path="help" element={<AppSuspense><HelpPage /></AppSuspense>} />
             <Route path="billing" element={<AppSuspense><BillingPage /></AppSuspense>} />
           </Route>
@@ -149,7 +151,7 @@ export default function App() {
   )
 }
 
-// Redirects /app/:workspaceSlug/campaigns → /campaigns etc.
+// Redirects /app/:workspaceSlug/campaigns -> /campaigns etc.
 function LegacyRedirect() {
   const rest = window.location.pathname.replace(/^\/app\/[^/]+\/?/, '')
   return <Navigate to={`/${rest}${window.location.search}`} replace />

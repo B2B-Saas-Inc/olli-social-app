@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
-  Trophy, ArrowUp, ArrowDown, Minus, Medal, Star,
+  Trophy, ArrowUp, ArrowDown, Minus, Medal, Star, Flame,
 } from 'lucide-react'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
@@ -20,17 +20,31 @@ import { Badge } from '@/components/ui/badge'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { cn, getInitials, formatNumber } from '@/lib/utils'
+import type { UserStreak, UserAchievement, AchievementType } from '@/types/analytics'
 
-const PERIOD_OPTIONS = [
+// Period quick tabs
+const PERIOD_TABS = [
   { value: 'current_week', label: 'This Week' },
   { value: 'current_month', label: 'This Month' },
-  { value: 'last_month', label: 'Last Month' },
   { value: 'all_time', label: 'All Time' },
 ]
+
+const ACHIEVEMENT_CONFIG: Record<AchievementType, { label: string; color: string }> = {
+  first_post: { label: 'First Post', color: 'bg-blue-100 text-blue-700' },
+  ten_post_club: { label: '10 Posts', color: 'bg-green-100 text-green-700' },
+  fifty_post_club: { label: '50 Posts', color: 'bg-emerald-100 text-emerald-700' },
+  campaign_champion: { label: 'Campaign Champ', color: 'bg-purple-100 text-purple-700' },
+  impressions_10k: { label: '10K Impressions', color: 'bg-orange-100 text-orange-700' },
+  impressions_50k: { label: '50K Impressions', color: 'bg-amber-100 text-amber-700' },
+  impressions_100k: { label: '100K Impressions', color: 'bg-red-100 text-red-700' },
+  top_performer: { label: 'Top Performer', color: 'bg-yellow-100 text-yellow-700' },
+  streak_champion: { label: 'Streak Champ', color: 'bg-pink-100 text-pink-700' },
+}
 
 function RankBadge({ rank }: { rank: number }) {
   if (rank === 1) {
@@ -61,6 +75,27 @@ function RankBadge({ rank }: { rank: number }) {
   )
 }
 
+function RankMovementIndicator({ current, previous }: { current: number; previous?: number | null }) {
+  if (previous == null || previous === current) {
+    return null
+  }
+  const delta = previous - current // positive means moved up
+  if (delta > 0) {
+    return (
+      <span className="flex items-center gap-0.5 text-xs font-medium text-green-600">
+        <ArrowUp className="h-3 w-3" />
+        {delta}
+      </span>
+    )
+  }
+  return (
+    <span className="flex items-center gap-0.5 text-xs font-medium text-red-600">
+      <ArrowDown className="h-3 w-3" />
+      {Math.abs(delta)}
+    </span>
+  )
+}
+
 function TrendIndicator({ trend, delta }: { trend?: 'up' | 'down' | 'same'; delta?: number }) {
   if (!trend || trend === 'same') {
     return (
@@ -83,6 +118,46 @@ function TrendIndicator({ trend, delta }: { trend?: 'up' | 'down' | 'same'; delt
       <ArrowDown className="h-3 w-3" />
       <span>{delta ?? 0}</span>
     </span>
+  )
+}
+
+function StreakBadge({ streak }: { streak?: UserStreak }) {
+  if (!streak || streak.current_streak < 1) return null
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex items-center gap-0.5 text-xs font-medium text-orange-600">
+            <Flame className="h-3.5 w-3.5" />
+            {streak.current_streak}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>
+          <p className="text-xs">{streak.current_streak} day streak (best: {streak.longest_streak})</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  )
+}
+
+function AchievementBadges({ achievements }: { achievements?: UserAchievement[] }) {
+  if (!achievements || achievements.length === 0) return null
+  return (
+    <div className="flex flex-wrap gap-1 mt-1">
+      {achievements.map((achievement) => {
+        const config = ACHIEVEMENT_CONFIG[achievement.achievement_type as AchievementType]
+        if (!config) return null
+        return (
+          <Badge
+            key={achievement.achievement_type}
+            variant="secondary"
+            className={cn('text-[10px] px-1.5 py-0', config.color)}
+          >
+            {config.label}
+          </Badge>
+        )
+      })}
+    </div>
   )
 }
 
@@ -111,7 +186,12 @@ function EngagementTooltipContent({ breakdown }: { breakdown: LeaderboardEntry['
   )
 }
 
-function MyStatsCard({ entry }: { entry: LeaderboardEntry | undefined }) {
+function formatEmv(usd: number): string {
+  if (usd >= 1000) return `$${(usd / 1000).toFixed(1)}K`
+  return `$${usd.toFixed(0)}`
+}
+
+function MyStatsCard({ entry }: { entry: (LeaderboardEntry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number; previous_rank?: number | null }) | undefined }) {
   if (!entry) return null
 
   const trendText = entry.trend === 'up'
@@ -133,7 +213,11 @@ function MyStatsCard({ entry }: { entry: LeaderboardEntry | undefined }) {
           <div className="flex items-center gap-4">
             <RankBadge rank={entry.rank} />
             <div>
-              <p className="text-sm text-muted-foreground">Your Rank</p>
+              <div className="flex items-center gap-2">
+                <p className="text-sm text-muted-foreground">Your Rank</p>
+                <RankMovementIndicator current={entry.rank} previous={entry.previous_rank} />
+                <StreakBadge streak={entry.streak} />
+              </div>
               <p className="text-3xl font-bold">#{entry.rank}</p>
             </div>
           </div>
@@ -155,8 +239,15 @@ function MyStatsCard({ entry }: { entry: LeaderboardEntry | undefined }) {
               <p className="text-xl font-semibold">{entry.amplifications_count}</p>
               <p className="text-xs text-muted-foreground">Amplifications</p>
             </div>
+            {entry.emv_usd != null && (
+              <div>
+                <p className="text-xl font-semibold">{formatEmv(entry.emv_usd)}</p>
+                <p className="text-xs text-muted-foreground">EMV</p>
+              </div>
+            )}
           </div>
         </div>
+        <AchievementBadges achievements={entry.achievements} />
       </CardContent>
     </Card>
   )
@@ -166,7 +257,7 @@ function RankingRow({
   entry,
   isCurrentUser,
 }: {
-  entry: LeaderboardEntry
+  entry: LeaderboardEntry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number; previous_rank?: number | null }
   isCurrentUser: boolean
 }) {
   return (
@@ -177,7 +268,10 @@ function RankingRow({
           isCurrentUser && 'border-primary bg-primary/5'
         )}
       >
-        <RankBadge rank={entry.rank} />
+        <div className="flex items-center gap-1">
+          <RankBadge rank={entry.rank} />
+          <RankMovementIndicator current={entry.rank} previous={entry.previous_rank} />
+        </div>
 
         <Avatar className="h-10 w-10">
           <AvatarImage src={entry.user.photo_url || undefined} />
@@ -196,9 +290,18 @@ function RankingRow({
                 You
               </Badge>
             )}
+            <StreakBadge streak={entry.streak} />
           </div>
-          <p className="text-xs text-muted-foreground truncate">{entry.user.email}</p>
+          <AchievementBadges achievements={entry.achievements} />
         </div>
+
+        {/* EMV column */}
+        {entry.emv_usd != null && (
+          <div className="text-right hidden sm:block">
+            <p className="text-sm font-medium text-emerald-600">{formatEmv(entry.emv_usd)}</p>
+            <p className="text-[10px] text-muted-foreground">EMV</p>
+          </div>
+        )}
 
         <TrendIndicator trend={entry.trend} delta={entry.trend_delta} />
 
@@ -323,19 +426,20 @@ export default function LeaderboardPage() {
                 ))}
               </SelectContent>
             </Select>
-            <Select value={period} onValueChange={setPeriod}>
-              <SelectTrigger className="w-40">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PERIOD_OPTIONS.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </div>
         }
       />
+
+      {/* Period Tabs */}
+      <Tabs value={period} onValueChange={setPeriod}>
+        <TabsList>
+          {PERIOD_TABS.map((tab) => (
+            <TabsTrigger key={tab.value} value={tab.value}>
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       {leaderboardQuery.isLoading ? (
         <LoadingSpinner />
@@ -348,7 +452,7 @@ export default function LeaderboardPage() {
       ) : (
         <>
           {/* My Stats Card */}
-          <MyStatsCard entry={myEntry} />
+          <MyStatsCard entry={myEntry as typeof myEntry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number; previous_rank?: number | null }} />
 
           <div className="grid gap-6 lg:grid-cols-3">
             {/* Rankings list */}
@@ -356,7 +460,7 @@ export default function LeaderboardPage() {
               {entries.map((entry) => (
                 <RankingRow
                   key={entry.rank}
-                  entry={entry}
+                  entry={entry as typeof entry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number; previous_rank?: number | null }}
                   isCurrentUser={currentUser?.id === entry.user.id}
                 />
               ))}
