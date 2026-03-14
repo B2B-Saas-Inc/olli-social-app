@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, Megaphone, FolderOpen, BarChart3, Calendar,
   PenSquare, FileText, Trophy, Search, Gift, Settings,
-  HelpCircle, Zap, Inbox, UserCheck, CreditCard, Share2,
+  HelpCircle, Zap, Inbox, UserCheck, CreditCard, Share2, Handshake,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
@@ -28,7 +28,7 @@ const navItems: NavItem[] = [
   { label: 'Prospecting',   icon: Search,          path: 'prospecting',   flag: 'prospecting' },
   { label: 'Inbox',         icon: Inbox,           path: 'inbox',         flag: 'social_inbox' },
   { label: 'Incentives',    icon: Gift,            path: 'incentives',    flag: 'incentives' },
-  { label: 'Influencer',    icon: UserCheck,       path: 'influencer',    flag: 'influencers' },
+  { label: 'Partnerships',  icon: Handshake,       path: 'partnerships',  flag: 'influencers' },
   { label: 'Referrals',     icon: Share2,          path: 'referrals',     flag: 'referrals' },
 ]
 

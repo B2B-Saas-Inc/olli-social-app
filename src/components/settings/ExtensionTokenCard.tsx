@@ -1,0 +1,154 @@
+import { useState } from 'react'
+import toast from 'react-hot-toast'
+import { Chrome, Copy, Eye, EyeOff, RefreshCw, Trash2, CheckCircle, XCircle } from 'lucide-react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { useExtensionToken } from '@/hooks/useAnalytics'
+import { formatRelative } from '@/lib/utils'
+
+export function ExtensionTokenCard() {
+  const { token, isLoading, generate, isGenerating, revoke, isRevoking } = useExtensionToken()
+  const [revealed, setRevealed] = useState(false)
+
+  const maskedToken = token?.token
+    ? `${token.token.slice(0, 8)}${'*'.repeat(24)}${token.token.slice(-4)}`
+    : null
+
+  const displayToken = revealed ? token?.token : maskedToken
+
+  const handleCopy = async () => {
+    if (!token?.token) return
+    try {
+      await navigator.clipboard.writeText(token.token)
+      toast.success('Token copied to clipboard')
+    } catch {
+      toast.error('Failed to copy token')
+    }
+  }
+
+  const handleGenerate = () => {
+    generate(undefined, {
+      onSuccess: () => toast.success('New extension token generated'),
+      onError: () => toast.error('Failed to generate token'),
+    })
+  }
+
+  const handleRevoke = () => {
+    revoke(undefined, {
+      onSuccess: () => {
+        toast.success('Extension token revoked')
+        setRevealed(false)
+      },
+      onError: () => toast.error('Failed to revoke token'),
+    })
+  }
+
+  const isConnected = !!token?.last_used_at
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
+            <Chrome className="h-5 w-5" />
+          </div>
+          <div className="flex-1">
+            <CardTitle className="text-base">Chrome Extension</CardTitle>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              Unlock profile views, search appearances, and SSI score tracking
+            </p>
+          </div>
+          {token ? (
+            isConnected ? (
+              <Badge variant="secondary" className="bg-green-100 text-green-700">
+                <CheckCircle className="mr-1 h-3 w-3" /> Connected
+              </Badge>
+            ) : (
+              <Badge variant="secondary" className="bg-yellow-100 text-yellow-700">
+                <XCircle className="mr-1 h-3 w-3" /> Not connected
+              </Badge>
+            )
+          ) : null}
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Install the Olli Chrome extension, then paste this token to unlock profile views,
+          search appearances, and SSI score tracking from your LinkedIn profile.
+        </p>
+
+        {token ? (
+          <>
+            {/* Token display */}
+            <div className="flex items-center gap-2">
+              <div className="flex-1 rounded-md border bg-muted/50 px-3 py-2 font-mono text-sm">
+                {displayToken}
+              </div>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setRevealed(!revealed)}
+                title={revealed ? 'Hide token' : 'Reveal token'}
+              >
+                {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={handleCopy}
+                title="Copy token"
+              >
+                <Copy className="h-4 w-4" />
+              </Button>
+            </div>
+
+            {/* Connection status */}
+            <div className="text-xs text-muted-foreground">
+              {isConnected
+                ? `Last synced ${formatRelative(token.last_used_at)}`
+                : 'Waiting for first sync from the extension'}
+            </div>
+
+            {/* Actions */}
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleGenerate}
+                disabled={isGenerating}
+              >
+                <RefreshCw className="mr-1 h-3 w-3" />
+                {isGenerating ? 'Generating...' : 'Regenerate Token'}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleRevoke}
+                disabled={isRevoking}
+                className="text-destructive hover:text-destructive"
+              >
+                <Trash2 className="mr-1 h-3 w-3" />
+                {isRevoking ? 'Revoking...' : 'Revoke'}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <Button onClick={handleGenerate} disabled={isGenerating || isLoading}>
+            {isGenerating ? 'Generating...' : 'Generate Extension Token'}
+          </Button>
+        )}
+
+        <a
+          href="https://chromewebstore.google.com/detail/olli-social"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+        >
+          <Chrome className="h-3.5 w-3.5" />
+          Get the Chrome Extension
+        </a>
+      </CardContent>
+    </Card>
+  )
+}
