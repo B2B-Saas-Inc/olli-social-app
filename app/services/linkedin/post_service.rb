@@ -1,4 +1,3 @@
-
 # frozen_string_literal: true
 module Linkedin
 class PostService
@@ -120,12 +119,24 @@ def fetch_post_metrics(post_urn)
 
   impressions = 0
   clicks = 0
+
   if post_urn.include?("organization")
+    # Organization posts: use organizationalEntityShareStatistics
     org_id = @integration.platform_settings&.dig("selected_organization_id")
     if org_id
       stats = fetch_single_post_statistics(post_urn, org_id)
       impressions = stats[:impressions]
       clicks = stats[:clicks]
+    end
+  else
+    # Personal posts: use memberCreatorPostAnalytics via MemberAnalyticsService
+    # This fixes the gap where personal posts always showed zero impressions
+    # because the code never called the member analytics endpoint.
+    member_service = MemberAnalyticsService.new(@integration)
+    member_stats = member_service.fetch_post_impressions([post_urn])
+    if member_stats[post_urn]
+      impressions = member_stats[post_urn][:impressions]
+      clicks = member_stats[post_urn][:clicks]
     end
   end
 
