@@ -157,6 +157,9 @@ Rails.application.routes.draw do
           end
         end
 
+        # Chrome Extension token management (JWT auth)
+        resource :extension_token, only: [:show, :create, :destroy], controller: "extension_tokens"
+
         # [Phase 6] LinkedIn Analytics
         resource :linkedin_analytics, only: [:show]
 
@@ -221,6 +224,12 @@ Rails.application.routes.draw do
             delete :disconnect
           end
         end
+      end
+
+      # -- Chrome Extension API (token-based auth, not JWT) --
+      namespace :extension, controller: "extension" do
+        post :analytics
+        get  :status
       end
 
       # -- Integration Webhooks (no auth, top-level) --
