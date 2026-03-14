@@ -1,0 +1,38 @@
+class CreateTrackedProfiles < ActiveRecord::Migration[8.0]
+  def change
+    create_table :tracked_profiles do |t|
+      t.references :workspace, null: false, foreign_key: true, index: true
+      t.references :added_by, foreign_key: { to_table: :users }, null: false, index: true
+      t.references :campaign, foreign_key: true, index: true # nullable, for influencer campaigns
+      t.references :user, foreign_key: true, index: true # nullable, if they\'ve connected OAuth
+
+      t.string :profile_type, null: false # vip, influencer
+      t.string :linkedin_urn
+      t.string :linkedin_username
+      t.string :display_name, null: false
+      t.string :headline
+      t.string :photo_url
+      t.string :profile_url
+
+      # Compensation (for influencer type)
+      t.string :compensation_model, null: false, default: "none" # none, per_post, per_impression, flat
+      t.decimal :compensation_rate, precision: 10, scale: 4, default: 0
+
+      # Invite / OAuth status
+      t.string :invite_status, default: "pending" # pending, invited, connected, declined
+      t.string :invite_token
+      t.datetime :invited_at
+      t.datetime :connected_at
+      t.datetime :last_synced_at
+
+      t.jsonb :cached_metrics, null: false, default: {}
+      t.jsonb :metadata, null: false, default: {}
+      t.boolean :active, null: false, default: true
+
+      t.timestamps
+    end
+
+    add_index :tracked_profiles, :invite_token, unique: true, where: "invite_token IS NOT NULL"
+    add_index :tracked_profiles, [:workspace_id, :linkedin_urn], unique: true, where: "linkedin_urn IS NOT NULL"
+  end
+end
