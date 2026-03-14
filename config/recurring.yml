@@ -17,3 +17,8 @@ production:
     class: RssFeedSyncAllJob
     queue: integrations
     schedule: every hour at minute 30
+  follower_snapshot:
+    class: FollowerSnapshotJob
+    queue: default
+    schedule: at 6am every day
+    description: "Record daily follower counts for all active LinkedIn integrations"
