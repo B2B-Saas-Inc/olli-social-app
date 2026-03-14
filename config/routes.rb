@@ -144,6 +144,19 @@ Rails.application.routes.draw do
         get :analytics,   to: "analytics#index"
         get :leaderboard, to: "leaderboard#index"
 
+        # Tracked Profiles (VIP + Influencer)
+        resources :tracked_profiles, only: [:index, :show, :create, :update, :destroy]
+
+        # Incentives & Rewards
+        resources :incentive_rewards, only: [:index, :show, :create, :update, :destroy]
+        resources :point_redemptions, only: [:index, :create] do
+          member do
+            post :approve
+            post :reject
+            post :fulfill
+          end
+        end
+
         # Chrome Extension token management (JWT auth)
         resource :extension_token, only: [:show, :create, :destroy], controller: "extension_tokens"
 
