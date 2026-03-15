@@ -117,7 +117,7 @@ export default function App() {
               <FlaggedRoute flag="incentives"><AppSuspense><IncentivesPage /></AppSuspense></FlaggedRoute>
             } />
             <Route path="partnerships" element={
-              <FlaggedRoute flag="influencers"><AppSuspense><TrackedProfilesPage /></AppSuspense></FlaggedRoute>
+              <FlaggedRoute flag="partnerships"><AppSuspense><TrackedProfilesPage /></AppSuspense></FlaggedRoute>
             } />
             {/* Legacy /influencer redirect to /partnerships */}
             <Route path="influencer" element={<Navigate to="/partnerships" replace />} />

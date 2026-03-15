@@ -2,7 +2,7 @@
 
 class PosthogService
   API_KEY = ENV.fetch("POSTHOG_API_KEY", "").freeze
-  HOST = ENV.fetch("POSTHOG_HOST", "https://app.posthog.com").freeze
+  HOST = ENV.fetch("POSTHOG_HOST", "https://us.posthog.com").freeze
 
   class << self
     # Fire-and-forget event capture via background job
