@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class PosthogProxyController < ActionController::API
-  INGEST_HOST = ENV.fetch("POSTHOG_HOST", "https://us.i.posthog.com").freeze
+  INGEST_HOST = ENV.fetch("POSTHOG_INGEST_HOST", "https://us.i.posthog.com").freeze
   APP_HOST    = ENV.fetch("POSTHOG_APP_HOST", "https://us.posthog.com").freeze
 
   def proxy
