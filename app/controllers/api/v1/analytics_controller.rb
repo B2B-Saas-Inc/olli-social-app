@@ -8,7 +8,7 @@ module Api
         period = params[:period] || "current_month"
         start_date, end_date = resolve_period(period)
 
-        # Trigger a background metrics sync if LinkedIn is connected and stale (>1 hour)
+        # Trigger an async background metrics sync if LinkedIn is connected and stale (>1 hour)
         trigger_linkedin_sync_if_stale
 
         analytics = {
@@ -115,6 +115,16 @@ module Api
           total_clicks += metrics["clicks"].to_i
         end
 
+        # Fallback: if API-sourced impressions are zero, pull from extension snapshots
+        if total_impressions == 0
+          extension_impressions = extension_impression_snapshots(start_date, end_date)
+          total_impressions = extension_impressions.values.sum
+        end
+
+        # Surface follower count from extension snapshots if available
+        follower_snapshot = latest_follower_snapshot
+        follower_count = follower_snapshot&.dig("data", "count").to_i
+
         total_engagement = total_likes + total_comments + total_shares
         engagement_rate = total_impressions > 0 ?
           (total_engagement.to_f / total_impressions * 100).round(2) : 0.0
@@ -127,7 +137,8 @@ module Api
           total_shares: total_shares,
           total_clicks: total_clicks,
           total_engagement: total_engagement,
-          engagement_rate: engagement_rate
+          engagement_rate: engagement_rate,
+          follower_count: follower_count
         }
       end
 
@@ -141,14 +152,19 @@ module Api
       end
 
       def top_published_posts(start_date, end_date)
-        current_workspace.calendar_events
+        linkedin_posts = current_workspace.calendar_events
           .where(platform: "linkedin", status: :published, scheduled_for: start_date..end_date)
           .includes(:user)
-          .sort_by { |p| -(p.linkedin_metrics&.dig("impressions").to_i) }
+
+        # Build a lookup of extension snapshot impressions keyed by post URN
+        ext_impressions = extension_impression_snapshots(start_date, end_date)
+
+        linkedin_posts
+          .sort_by { |p| -effective_impressions(p, ext_impressions) }
           .first(5)
           .map do |post|
             metrics = post.linkedin_metrics || {}
-            impressions = metrics["impressions"].to_i
+            impressions = effective_impressions(post, ext_impressions)
             likes = metrics["likes"].to_i
             comments = metrics["comments"].to_i
             shares = metrics["shares"].to_i
@@ -180,8 +196,61 @@ module Api
         return unless integration
         return if integration.last_sync_at.present? && integration.last_sync_at > 1.hour.ago
 
-        # Run synchronously so the current request has fresh data
-        LinkedinSyncJob.perform_now(current_workspace.id)
+        # Run asynchronously so the analytics response is not blocked
+        LinkedinSyncJob.perform_later(current_workspace.id)
+      end
+
+      # Returns a Hash mapping linkedin_post_urn => impression_count from extension snapshots
+      def extension_impression_snapshots(start_date, end_date)
+        @_ext_impressions ||= begin
+          snapshots = ExtensionAnalyticsSnapshot
+            .where(workspace_id: current_workspace.id)
+            .by_type("post_impressions")
+            .in_range(start_date, end_date)
+
+          impressions_by_urn = {}
+          snapshots.each do |snap|
+            urn = snap.data["linkedin_post_urn"]
+            count = snap.data["impression_count"].to_i
+            next unless urn.present? && count > 0
+
+            # Keep the highest impression count per URN (snapshots may have multiple readings)
+            if impressions_by_urn[urn].nil? || count > impressions_by_urn[urn]
+              impressions_by_urn[urn] = count
+            end
+          end
+          impressions_by_urn
+        end
+      end
+
+      # Returns the effective impression count for a post, preferring API metrics
+      # and falling back to extension snapshots when API returns 0
+      def effective_impressions(post, ext_impressions)
+        api_impressions = (post.linkedin_metrics || {})["impressions"].to_i
+        return api_impressions if api_impressions > 0
+
+        # Try matching by linkedin_post_id (which may be the full URN or just the ID)
+        post_id = post.linkedin_post_id
+        return 0 unless post_id.present?
+
+        # Direct URN match
+        return ext_impressions[post_id] if ext_impressions[post_id]
+
+        # If post_id is a bare ID, try matching against URNs containing it
+        ext_impressions.each do |urn, count|
+          return count if urn.end_with?(post_id) || post_id.end_with?(urn.split(":").last.to_s)
+        end
+
+        0
+      end
+
+      # Returns the latest follower_growth snapshot for this workspace
+      def latest_follower_snapshot
+        ExtensionAnalyticsSnapshot
+          .where(workspace_id: current_workspace.id)
+          .by_type("follower_growth")
+          .recent
+          .first
       end
 
       def resolve_period(period)
