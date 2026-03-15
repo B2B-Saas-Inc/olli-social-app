@@ -91,17 +91,19 @@ module Ai
         )
       end
 
-      input_tokens = estimate_tokens(system_prompt + prompt)
-      output_tokens = estimate_tokens(result)
+      input_tokens = result[:input_tokens] || estimate_tokens(system_prompt + prompt)
+      output_tokens = result[:output_tokens] || estimate_tokens(result[:content])
       log_usage(
         user: user,
         workspace: workspace,
         feature: feature,
         input_tokens: input_tokens,
-        output_tokens: output_tokens
+        output_tokens: output_tokens,
+        input_messages: result[:input_messages],
+        output_content: result[:output_content]
       )
 
-      { content: result.strip, tokens_used: input_tokens + output_tokens }
+      { content: result[:content].strip, tokens_used: input_tokens + output_tokens }
     end
 
     def improve_post(content:, instruction:, platform:, workspace:, user:)
@@ -150,17 +152,19 @@ module Ai
         )
       end
 
-      input_tokens = estimate_tokens(system_prompt + prompt)
-      output_tokens = estimate_tokens(result)
+      input_tokens = result[:input_tokens] || estimate_tokens(system_prompt + prompt)
+      output_tokens = result[:output_tokens] || estimate_tokens(result[:content])
       log_usage(
         user: user,
         workspace: workspace,
         feature: feature,
         input_tokens: input_tokens,
-        output_tokens: output_tokens
+        output_tokens: output_tokens,
+        input_messages: result[:input_messages],
+        output_content: result[:output_content]
       )
 
-      { content: result.strip }
+      { content: result[:content].strip }
     end
 
     def generate_variations(content:, count: 3, platform:, workspace:, user:)

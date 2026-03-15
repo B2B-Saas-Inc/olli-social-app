@@ -55,7 +55,7 @@ module Ai
       block.call(fallback)
     end
 
-    def log_usage(user:, workspace:, feature:, input_tokens:, output_tokens:, latency_ms: nil)
+    def log_usage(user:, workspace:, feature:, input_tokens:, output_tokens:, latency_ms: nil, input_messages: nil, output_content: nil, trace_id: nil)
       cost_cents = estimate_cost(input_tokens: input_tokens, output_tokens: output_tokens)
 
       AiUsageLog.create!(
@@ -70,6 +70,24 @@ module Ai
 
       # Send $ai_generation event to PostHog for LLM analytics (inline, not via job)
       begin
+        properties = {
+          "$ai_provider" => provider.to_s,
+          "$ai_model" => config[:model],
+          "$ai_input_tokens" => input_tokens,
+          "$ai_output_tokens" => output_tokens,
+          "$ai_latency" => latency_ms ? (latency_ms / 1000.0).round(3) : nil,
+          "$ai_trace_id" => trace_id || SecureRandom.uuid,
+          "feature" => feature,
+          "workspace_id" => workspace.id,
+          "cost_cents" => cost_cents,
+          "$lib" => "olli-rails"
+        }
+
+        properties["$ai_input"] = input_messages if input_messages.present?
+        if output_content.present?
+          properties["$ai_output_choices"] = [{ "role" => "assistant", "content" => output_content }]
+        end
+
         conn = Faraday.new(url: PosthogService::HOST) do |f|
           f.request :json
           f.adapter Faraday.default_adapter
@@ -82,18 +100,7 @@ module Ai
             event: "$ai_generation",
             distinct_id: user.id.to_s,
             timestamp: Time.current.iso8601,
-            properties: {
-              "$ai_provider" => provider.to_s,
-              "$ai_model" => config[:model],
-              "$ai_input_tokens" => input_tokens,
-              "$ai_output_tokens" => output_tokens,
-              "$ai_latency" => latency_ms,
-              "$ai_trace_id" => SecureRandom.uuid,
-              "feature" => feature,
-              "workspace_id" => workspace.id,
-              "cost_cents" => cost_cents,
-              "$lib" => "olli-rails"
-            }
+            properties: properties
           }.to_json
         end
       rescue StandardError => e

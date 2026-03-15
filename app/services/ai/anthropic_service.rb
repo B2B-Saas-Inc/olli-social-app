@@ -11,18 +11,29 @@ module Ai
     end
 
     def generate_text(prompt:, system_prompt: nil, max_tokens: 1024, temperature: 0.7)
+      messages = [{ role: "user", content: prompt }]
+
       body = {
         model: config[:model],
         max_tokens: max_tokens,
         temperature: temperature,
-        messages: [
-          { role: "user", content: prompt }
-        ]
+        messages: messages
       }
       body[:system] = system_prompt if system_prompt.present?
 
       response = request_with_backoff(body: body)
-      extract_text(response)
+      text = extract_text(response)
+
+      input_messages = messages.dup
+      input_messages.unshift({ role: "system", content: system_prompt }) if system_prompt.present?
+
+      {
+        content: text,
+        input_tokens: response.dig("usage", "input_tokens"),
+        output_tokens: response.dig("usage", "output_tokens"),
+        input_messages: input_messages,
+        output_content: text
+      }
     end
 
     def generate_json(prompt:, schema:)
@@ -35,12 +46,14 @@ module Ai
         CRITICAL: Your entire response must be ONLY valid JSON. No text before or after. No markdown fences.
       PROMPT
 
-      text = generate_text(prompt: json_prompt, temperature: 0.3, max_tokens: 4096)
+      result = generate_text(prompt: json_prompt, temperature: 0.3, max_tokens: 4096)
+      text = result[:content]
       parse_json_response(text)
     rescue JSON::ParserError => e
       Rails.logger.warn("[AnthropicService] JSON parse failed, retrying: #{e.message}")
       retry_prompt = "Your previous response was not valid JSON. Convert this content into the requested JSON format:\n\n#{text}\n\nSchema: #{schema.to_json}\n\nRespond with ONLY valid JSON."
-      retry_text = generate_text(prompt: retry_prompt, temperature: 0.1, max_tokens: 4096)
+      retry_result = generate_text(prompt: retry_prompt, temperature: 0.1, max_tokens: 4096)
+      retry_text = retry_result[:content]
       begin
         parse_json_response(retry_text)
       rescue JSON::ParserError => e2

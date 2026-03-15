@@ -34,7 +34,9 @@ module Ai
         feature: "article_generate",
         input_tokens: result[:input_tokens] || estimate_tokens(prompt),
         output_tokens: result[:output_tokens] || estimate_tokens(result[:content]),
-        latency_ms: latency_ms
+        latency_ms: latency_ms,
+        input_messages: result[:input_messages],
+        output_content: result[:output_content]
       )
 
       { content: result[:content], tokens_used: usage[:input_tokens] + usage[:output_tokens] }

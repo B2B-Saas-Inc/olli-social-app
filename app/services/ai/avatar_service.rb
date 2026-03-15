@@ -58,7 +58,7 @@ module Ai
       )
 
       # Log usage
-      log_usage(response)
+      log_usage(response, conversation)
 
       {
         message: assistant_message,
@@ -155,7 +155,7 @@ module Ai
       PosthogPromptsService.resolve("avatar_prompt", default: SYSTEM_PROMPT)
     end
 
-    def log_usage(response)
+    def log_usage(response, conversation)
       return unless response[:input_tokens].present? || response[:output_tokens].present?
 
       @ai_service.log_usage(
@@ -163,11 +163,13 @@ module Ai
         workspace: @workspace,
         feature: "avatar_chat",
         input_tokens: response[:input_tokens] || 0,
-        output_tokens: response[:output_tokens] || 0
+        output_tokens: response[:output_tokens] || 0,
+        input_messages: response[:input_messages],
+        output_content: response[:output_content],
+        trace_id: conversation.id.to_s
       )
     rescue StandardError => e
       Rails.logger.error("[AvatarService] Failed to log usage: #{e.message}")
     end
   end
 end
-
