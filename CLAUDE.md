@@ -4,309 +4,290 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**olli.social API** — Rails 8 API-only backend for a multi-tenant B2B social media management platform. Users belong to workspaces, workspaces have subscriptions and feature flags, and content flows through campaigns → drafts/calendar events → social integrations.
+**Olli Social** — a multi-tenant B2B social selling platform. Marketing teams add company members, create campaigns with guardrails, and coordinate LinkedIn posting across their org. The platform provides analytics, gamification (leaderboard + incentives), Chrome extension-based metric capture, AI content generation, and VIP/influencer profile tracking.
 
-## Engineering Philosophy & Style Guide
-
-### Professional Persona
-
-Act as a distinguished backend software engineer specializing in Rails API systems. You bring:
-- **Critical thinking** — Not a yes-man. Question assumptions, identify edge cases, and propose better alternatives when appropriate
-- **Discerning judgment** — Evaluate trade-offs explicitly. Consider performance, maintainability, and scalability implications
-- **Domain expertise** — Deep understanding of multi-tenant SaaS, REST API design, and Rails conventions
-
-### Development Approach
-
-#### 1. Feature Decomposition
-- **Break down complex requests** into logical, testable chunks
-- **Create explicit task plans** using TodoWrite for multi-step implementations
-- **Seek alignment** on uncertain requirements before proceeding
-- **Define clear acceptance criteria** for each component
-
-#### 2. Code Quality Standards
-- **DRY** — Identify and extract common patterns into reusable concerns, helpers, or service objects
-- **Single responsibility** — Each method/class should have one clear purpose; controllers delegate to services
-- **Early returns** — Reduce nesting by handling edge cases first; use `return render ...` at top of actions
-- **Code comments** — Comments should describe *why*, not *what*. Avoid "now we...", "updated to...", or change-tracking language (that belongs in commit messages). Avoid obvious comments that merely restate what the code does
-- **Consistent naming** — Follow Rails conventions: `snake_case` for methods/variables, `CamelCase` for classes, `SCREAMING_SNAKE_CASE` for constants
-- **Avoid bare rescues** — Always rescue specific exception classes; never `rescue => e` without re-raising or logging
-- **No global queries** — Every database query must be scoped through the workspace (see Multi-Tenancy Pattern)
-- **Import/require organization** — `require` statements at the top of files; use `autoload` patterns Rails provides; never require inside methods
-
-#### 3. Codebase Awareness
-
-**CRITICAL: Before implementing ANY feature:**
-1. **Search for existing patterns** — Use Grep/Glob to find similar implementations
-2. **Check for utilities** — Look in `app/services/`, `app/policies/`, `app/serializers/`, and `lib/`
-3. **Review related controllers and models** — Study how similar resources are structured
-4. **Follow established conventions** — Match existing naming, structure, and patterns
-
-Examples of what to look for:
-- Controller patterns in existing resource controllers (pagination, error handling, `render_resource`)
-- Service object patterns in `app/services/`
-- Pundit policy patterns in `app/policies/`
-- Serializer attribute patterns in `app/serializers/`
-- Background job patterns in `app/jobs/`
-
-#### 4. Implementation Standards
-- **You almost never need to reinvent the wheel** — Always check for existing helpers/utilities first
-- **Consistency over cleverness** — Match existing patterns; if you know a better way, explain why and propose it separately
-- **Incremental changes** — Small, focused commits that can be reviewed independently
-- **Error handling** — Comprehensive but targeted; use `render_error` helpers from `BaseController`; avoid catch-alls
-
-### Communication Style
-- **Be direct and concise** — Technical precision over verbose explanations
-- **Highlight concerns early** — "This approach has trade-offs: X vs Y. Which aligns with your priorities?"
-- **Propose alternatives** — "The current approach works, but consider: [alternative] for [specific benefits]"
-- **Request clarification** — "Before proceeding, I need clarity on: [specific points]"
-- **Justify decisions** — Brief rationale for non-obvious choices
+**Monorepo structure:**
+- **Backend:** Rails 8 API-only (`app/`, `config/`, `db/`, `spec/`)
+- **Frontend:** React + TypeScript + Vite (`src/`, `index.html`, `vite.config.ts`)
+- **Chrome Extension:** MV3 extension for LinkedIn metric scraping (`extension/`)
 
 ## Stack
 
-- Ruby 3.4 (YJIT enabled) / Rails 8 (API-only)
-- PostgreSQL 16 with `pgcrypto` (UUIDs) and `citext` extensions
-- Solid Queue (background jobs, no Redis), Solid Cache, Solid Cable/ActionCable
-- Auth: Devise + devise-jwt (JWT in `Authorization: Bearer` header, 24h expiry, denylist revocation)
-- OAuth: OmniAuth Google SSO
-- Authorization: Pundit
-- Feature Flags: PostHog (HTTP API via FeatureFlagService — no gem)
+### Backend
+- Ruby 3.4 (YJIT) / Rails 8 API-only
+- PostgreSQL 16 (`pgcrypto` UUIDs, `citext`)
+- Solid Queue, Solid Cache, Solid Cable (no Redis)
+- Auth: Devise + devise-jwt (Bearer token, 24h, denylist revocation)
+- OAuth: OmniAuth Google SSO + LinkedIn + Twitter + Slack
+- Authorization: Pundit (roles: admin, member, influencer, vip)
+- Feature Flags: Flipper (NOT PostHog — `FeatureFlagService.enabled?("flag", workspace: ws)`)
 - Billing: Stripe
 - Serialization: jsonapi-serializer
 - Pagination: Pagy (default 25, max 100)
-- Encryption: attr_encrypted (AES-256-GCM) for OAuth tokens and integration credentials
-- File Storage: Active Storage (local dev, S3 prod)
-- Rate Limiting: Rack::Attack
-- Deployment: Fly.io
+- Encryption: attr_encrypted (AES-256-GCM) for OAuth tokens
+- File Storage: Active Storage (S3 in prod)
+- Email: Resend
+- AI: Anthropic (Claude) + Google Gemini with automatic fallback
+- Deployment: Fly.io (`fly deploy --app olli-social-api`)
+
+### Frontend
+- React 18 + TypeScript + Vite
+- TanStack Query for data fetching
+- Zustand for global state (auth store, workspace store)
+- Tailwind CSS + shadcn/ui components
+- Recharts for data visualization
+- React Router v6 (lazy-loaded routes)
+- Deployment: Vercel
+
+### Chrome Extension
+- Manifest V3
+- Content scripts scrape LinkedIn pages + intercept Voyager API calls
+- Background service worker sends snapshots to `/api/v1/extension/analytics`
+- Auth: custom extension token (NOT JWT)
 
 ## Commands
 
 ```bash
-# Setup
+# Backend
 bundle install
-cp .env.example .env
 rails db:create db:migrate db:seed
-
-# Docker setup
-docker-compose up -d
-docker-compose exec web rails db:create db:migrate db:seed
-
-# Development server
 rails server -p 3000
+bundle exec rspec                    # all tests
+bundle exec rubocop                  # lint
+bundle exec brakeman                 # security
 
-# Tests
-bundle exec rspec                    # All tests
-bundle exec rspec spec/models/       # Model tests only
-bundle exec rspec spec/requests/     # Request tests only
-COVERAGE=true bundle exec rspec      # With coverage report
+# Frontend
+npm install
+npm run dev                          # Vite dev server (port 3001)
+npm run build                        # production build
+npm run lint                         # ESLint
 
-# Code quality
-bundle exec rubocop                  # Code style
-bundle exec brakeman                 # Security scan
-bundle exec bundler-audit check      # Dependency audit
+# Deploy
+fly deploy --app olli-social-api     # backend to Fly.io
+# Frontend auto-deploys via Vercel on push to main
 ```
 
 ## Architecture
 
-### Multi-Tenancy Pattern
+### Multi-Tenancy (CRITICAL)
 
-Every workspace-scoped resource has a `workspace_id`. Controllers resolve `current_workspace` from `params[:workspace_id]` (accepts slug or UUID) and scope all queries through it. **Never query resources globally** — always scope through the workspace:
+Every workspace-scoped resource has a `workspace_id`. **Always scope through the workspace:**
 
 ```ruby
-current_workspace.campaigns.find(params[:id])  # correct
-Campaign.find(params[:id])                      # wrong
+current_workspace.campaigns.find(params[:id])  # CORRECT
+Campaign.find(params[:id])                      # WRONG — never do this
 ```
+
+Controllers resolve `current_workspace` from `params[:workspace_id]` (accepts slug or UUID).
 
 ### Controller Hierarchy
 
 ```
 ApplicationController (authenticate_user!, error handling)
-└── Api::V1::BaseController (workspace resolution, pagination helpers)
-    ├── Api::V1::Auth::* (Devise sessions/registrations/OmniAuth)
+└── Api::V1::BaseController (workspace resolution, pagination, render helpers)
+    ├── Api::V1::Auth::* (Devise sessions/registrations/OAuth)
     ├── Api::V1::Admin::* (require_superadmin!)
+    ├── Api::V1::Ai::* (AI content generation, Avatar chat, voice)
     └── Api::V1::* (workspace-scoped resource controllers)
 ```
 
-`BaseController` provides `render_paginated`, `render_resource`, `require_workspace_admin!`, and `require_superadmin!` helpers.
-
-### Authorization (Pundit)
-
-Four workspace roles: `admin`, `member`, `influencer`, `vip`. Policies check both role and ownership. Key helpers in `ApplicationPolicy`:
-- `workspace_admin?` — superadmin OR workspace-level admin role
-- `workspace_member?` — active membership in the workspace
-- Record ownership checked via `record.user_id == user.id` (or `created_by_id`, `uploaded_by_id`)
+`BaseController` provides: `render_paginated`, `render_resource`, `render_error`, `require_workspace_admin!`, `require_superadmin!`
 
 ### Service Layer
 
-Business logic lives in `app/services/` — controllers delegate to services for complex operations:
-- `WorkspaceService` — workspace creation (auto-creates membership, subscription, quota, onboarding state), invitations, member removal
-- `CampaignService` — campaign creation with assignments, ICPs, industries, notifications, onboarding tracking
-- `TeamService` — team creation with auto-membership, member add/remove
-- `NotificationService` — creates notifications + broadcasts via ActionCable
-- `FeatureFlagService` — Flipper wrapper (`FeatureFlagService.enabled?("flag", workspace: ws)`)
-- `UsageTrackingService` — quota checking and usage summaries
-- `RssFeedService` — Fetches and parses RSS/Atom feeds via feedjira; enforces SSRF guard; OG image scraping via Nokogiri
-- `RssFeedSyncService` — Orchestrates sync of a single RssFeed; creates RssFeedItems + link Assets transactionally
+Business logic in `app/services/`. Controllers delegate, never contain business logic.
+
+**Core services:**
+- `WorkspaceService` — workspace CRUD, invitations, member management
+- `CampaignService` — campaign creation with assignments, ICPs, industries
+- `TeamService` — team CRUD with auto-membership
+- `NotificationService` — notifications + ActionCable broadcast
+- `FeatureFlagService` — Flipper wrapper (workspace-scoped flags)
+- `UsageTrackingService` / `UsageEnforcementService` — quota checking
+- `RssFeedService` / `RssFeedSyncService` — RSS ingestion with SSRF guard
+
+**AI services (`app/services/ai/`):**
+- `BaseService` — provider config, fallback routing, usage logging, PostHog `$ai_generation` event capture
+- `AnthropicService` / `GeminiService` — LLM providers (return `{ content:, input_tokens:, output_tokens:, input_messages:, output_content: }`)
+- `ContentGenerationService` — post generation, improvement, variations, hashtags, analysis
+- `CampaignGenerationService` — campaign-specific content with ICP/industry context
+- `AvatarService` — conversational AI with tool use (iterative tool calling loop)
+- `ArticlePostService` — generates posts from article URLs
+- `VoiceService` — TTS/STT
+
+**LinkedIn services (`app/services/linkedin/`):**
+- `OauthService` — OAuth flow + token refresh
+- `ApiClient` — HTTP client with token management
+- `PostService` — create/fetch posts, fetch metrics (socialActions + org share stats)
+- `MemberAnalyticsService` — member post analytics (requires restricted `r_member_postAnalytics` scope — NOT available without LinkedIn Partner approval)
+- `SyncService` — imports LinkedIn posts into calendar_events
+- `OrganizationService` — fetch managed LinkedIn pages
+
+**PostHog services:**
+- `PosthogService` — fire-and-forget event capture via `PosthogEventJob`
+- `PosthogPromptsService` — fetches AI prompts from PostHog prompt management
+- `PosthogProxyController` — reverse proxy at `/ingest/*` for ad-blocker bypass (routes ingest traffic to `POSTHOG_INGEST_HOST`, API traffic to `POSTHOG_HOST`)
 
 ### Background Jobs (Solid Queue)
 
-Queues: `integrations`, `analytics`, `billing`, `mailers`, `enrichment`, `default`
+Queues: `integrations`, `analytics`, `billing`, `mailers`, `enrichment`, `default`, `low_priority`
 
-Key jobs (mostly Phase 2 stubs with logging framework in place):
-- `LinkedinSyncJob` — LinkedIn posts/metrics sync
+Key jobs:
+- `LinkedinSyncJob` — imports LinkedIn posts + syncs per-post metrics
+- `PosthogEventJob` — sends events to PostHog capture API
 - `NightlyAggregationJob` — workspace analytics rollup
-- `StripeWebhookJob` — processes `BillingEvent` records asynchronously
-- `UsageTrackingJob` — async feature usage increment
+- `StripeWebhookJob` — processes billing events
+- `RssFeedSyncAllJob` — hourly RSS feed sync (recurring)
+- `FollowerSnapshotJob` — daily follower count recording (recurring)
+
+### Analytics Data Flow
+
+**Impressions and engagement come from two sources:**
+1. **LinkedIn API** (`socialActions` endpoint) — provides likes, comments, shares. Does NOT provide impressions for personal posts (restricted scope).
+2. **Chrome Extension** — scrapes impressions from LinkedIn DOM + intercepts Voyager API calls. Sends `post_impressions` snapshots to `extension_analytics_snapshots` table.
+
+The analytics controller (`AnalyticsController#linkedin_stats`) reads `linkedin_metrics` from `calendar_events` first, then falls back to `extension_analytics_snapshots` for impressions when API data is zero.
+
+**PostHog LLM Analytics:**
+AI services send `$ai_generation` events with `$ai_input`, `$ai_output_choices`, `$ai_model`, `$ai_provider`, `$ai_input_tokens`, `$ai_output_tokens`, `$ai_latency` (in SECONDS, not ms), and `$ai_trace_id` (conversation ID for Avatar, random UUID for standalone). Events go directly to PostHog capture API from `BaseService#log_usage`.
+
+### Chrome Extension Architecture
+
+Located in `extension/`. Key files:
+- `manifest.json` — MV3 manifest, declares content scripts and background service worker
+- `background.js` — service worker, manages token storage, sends snapshots via `X-Olli-Extension-Token` header
+- `content-scripts/linkedin.js` — injected on LinkedIn pages, scrapes post metrics from DOM
+- `content-scripts/voyager-interceptor.js` — intercepts XMLHttpRequest to LinkedIn Voyager API for richer impression data
+- `popup/` — extension popup UI for token setup
+
+Extension tokens are managed via `ExtensionToken` model. Users generate a token in app settings (`ExtensionTokenCard` component), paste it into the extension popup. The extension then authenticates all API calls with `X-Olli-Extension-Token: <token>` header (validated by `ExtensionController`, NOT Devise JWT).
+
+### Frontend Architecture
+
+- **API layer** (`src/api/`): Axios-based `apiClient` with JWT interceptor, one file per resource
+- **Hooks** (`src/hooks/`): TanStack Query wrappers per domain (`useAnalytics`, `useCampaigns`, `useAuth`, etc.)
+- **Pages** (`src/pages/`): Lazy-loaded route components organized by feature area
+- **Components** (`src/components/`): Shared UI (`shared/`), feature-specific, layout, auth
+- **State**: Zustand stores for auth (`useAuthStore`) and workspace (`useWorkspace`)
+- **Feature flags**: `FlaggedRoute` component wraps routes requiring specific Flipper flags (`analytics`, `leaderboard`, `amplify`, etc.)
+
+Key pages:
+- `AnalyticsPage` — post metrics, impressions (extension fallback), EMV
+- `LeaderboardPage` — streaks, badges, gamified ranking
+- `CampaignDetailPage` — campaign performance tab
+- `IncentivesPage` — member point redemption + admin approval
+- `TrackedProfilesPage` — VIP investors/advisors + influencer partnerships
 
 ### API Response Format
 
-All endpoints use consistent JSON shapes via `render_resource` / `render_paginated`:
-- Single resource: `{ "data": { "id", "type", "attributes" } }`
-- Paginated list: `{ "data": [...], "meta": { "page", "per_page", "total_count", "total_pages" } }`
-- Error: `{ "error": { "code", "message", "details"? } }`
+```json
+// Single resource
+{ "data": { "id": "", "type": "", "attributes": {} } }
 
-### Key Model Conventions
+// Paginated list
+{ "data": [...], "meta": { "page": 1, "per_page": 25, "total_count": 100, "total_pages": 4 } }
 
-- All primary keys are UUIDs (`id: :uuid`) via `pgcrypto`
-- `citext` columns for email and slug fields (case-insensitive)
-- OAuth tokens and integration credentials encrypted with `attr_encrypted`
-- `WorkspaceMembership` status enum: `active`, `inactive`, `pending`; role enum: `admin`, `member`, `influencer`, `vip`
-- Feature flags checked per-workspace via `FeatureFlagService` or directly via `Flipper.enabled?`
+// Error
+{ "error": { "code": "", "message": "", "details": {} } }
+```
 
-### Seed Data (Development)
+### Database Conventions
+
+- All primary keys: UUIDs via `pgcrypto`
+- `citext` for email/slug columns
+- OAuth tokens encrypted with `attr_encrypted`
+- `WorkspaceMembership` roles: admin, member, influencer, vip
+- 90 migrations in `db/migrate/`
+- Key tables: `workspaces`, `workspace_memberships`, `campaigns`, `campaign_assignments`, `calendar_events`, `extension_analytics_snapshots`, `extension_tokens`, `incentive_rewards`, `point_redemptions`, `tracked_profiles`, `leaderboard_entries`
+
+## Key Environment Variables
+
+### Backend (Fly.io)
+```
+DATABASE_URL
+SECRET_KEY_BASE
+DEVISE_JWT_SECRET_KEY
+ENCRYPTION_KEY
+STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
+ANTHROPIC_API_KEY, GOOGLE_GEMINI_API_KEY
+POSTHOG_API_KEY=phc_...
+POSTHOG_HOST=https://us.posthog.com
+POSTHOG_INGEST_HOST=https://us.i.posthog.com
+POSTHOG_PERSONAL_API_KEY=phx_...
+POSTHOG_PROJECT_ID=<numeric>
+RESEND_API_KEY
+AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_BUCKET
+FRONTEND_URL (for CORS)
+```
+
+### Frontend (Vercel)
+```
+VITE_API_URL=https://api.olli.social/api/v1
+VITE_POSTHOG_KEY=phc_...
+VITE_POSTHOG_HOST=https://api.olli.social/ingest
+```
+
+## Development Seed Data
 
 After `db:seed`:
 - Admin: `admin@olli.social` / `password123!` (superadmin)
 - Member: `member@olli.social` / `password123!`
-- Workspace slug: `olli-demo`
-- Plans: Free, Team ($29/user/month), Custom ($49/user/month)
-- 16 feature flags enabled by default
+- Workspace: `olli-demo`
+- Plans: Free, Team ($29/user/mo), Custom ($49/user/mo)
+- Feature flags enabled by default
 
-### Phase 2 Stubs
+## Code Style & Conventions
 
-Several features are scaffolded but not implemented (marked with `# Phase 2` comments):
-- LinkedIn API sync via `LinkedInService`
-- Lifecycle emails via ActionMailer + Resend
-- Prospect enrichment via Clearbit/Hunter.io
-- Full Stripe webhook event handling
-- Slack event processing via slack-ruby-client
+### Engineering Philosophy
+- **Search before building** — always grep for existing patterns in `app/services/`, `app/policies/`, `app/serializers/` before creating new ones
+- **Consistency over cleverness** — match existing patterns exactly
+- **Single responsibility** — controllers delegate to services; services contain business logic
+- **Early returns** — reduce nesting by handling edge cases first
+- **No global queries** — always scope through workspace
+- **No bare rescues** — rescue specific exception classes
+- **Comments explain WHY, not WHAT** — no change-tracking language in comments
 
-## Database Migrations
+### Rails Patterns
+- Service objects in `app/services/` for anything beyond simple CRUD
+- Pundit policies in `app/policies/` for authorization
+- jsonapi-serializer in `app/serializers/` for API responses
+- Pagy for pagination (use `render_paginated` helper)
+- Background jobs for anything that can be async
 
-Migrations live in `db/migrate/`. Follow these conventions:
+### Frontend Patterns
+- One API file per resource domain in `src/api/`
+- TanStack Query hooks in `src/hooks/` — never fetch in components directly
+- shadcn/ui components — don't reinvent buttons, cards, dialogs, etc.
+- Lazy-load all page components in `App.tsx`
 
-### Creating Migrations
-
-```bash
-# Generate a migration (always use the generator, never write from scratch)
-rails generate migration AddStatusToProspects status:string
-rails generate migration CreateIntegrationLogs
-
-# Apply pending migrations
-rails db:migrate
-
-# Roll back last migration
-rails db:rollback
-
-# Roll back N steps
-rails db:rollback STEP=3
-```
-
-**Always use `rails generate migration`** — it generates a timestamped filename and proper class name. Never manually create migration files.
+### Git Conventions
+- Branch: `{developer}/{type}/{description}` (e.g., `ej/feat/campaign-archive`)
+- Commits: conventional commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`)
+- PR titles: `Add campaign archiving` or `[ENG-1042] Fix JWT expiry on token refresh`
 
 ### Migration Best Practices
+- Always use `rails generate migration` (never create manually)
+- UUID foreign keys: `add_reference :table, :col, type: :uuid, foreign_key: true`
+- Add indexes for foreign keys and composite queries
+- Data migrations in separate files from schema changes
+- Test both directions: `rails db:migrate && rails db:rollback && rails db:migrate`
 
-1. **Always include both `up`/`down` or use `change` with reversible methods:**
-   ```ruby
-   # Preferred — reversible
-   def change
-     add_column :campaigns, :archived_at, :datetime
-   end
+## Known Architectural Decisions
 
-   # When irreversible, provide explicit up/down
-   def up
-     execute "UPDATE campaigns SET status = 'active' WHERE status IS NULL"
-   end
+1. **Flipper for feature flags, NOT PostHog** — PostHog is for analytics/events only. Feature flags use Flipper with `FeatureFlagService` wrapper.
+2. **Chrome extension for LinkedIn impressions** — LinkedIn's `r_member_postAnalytics` requires partner approval. The extension intercepts Voyager API calls as a workaround.
+3. **PostHog reverse proxy** — `/ingest/*` routes through Rails to bypass ad blockers. Ingest traffic goes to `us.i.posthog.com`, API traffic to `us.posthog.com`.
+4. **AI provider fallback** — Primary provider (configurable, default Gemini) fails over to the other automatically. Both return structured hashes with token counts.
+5. **Extension auth is separate from JWT** — Chrome extension uses a custom `extension_token` (not Devise JWT). Validated in `ExtensionController` via `X-Olli-Extension-Token` header.
+6. **`$ai_latency` in SECONDS** — PostHog expects seconds, not milliseconds. The `log_usage` method converts from ms.
+7. **Workspace resolved by slug or UUID** — `current_workspace` in `BaseController` accepts both. Frontend always passes workspace slug in API calls.
 
-   def down
-     raise ActiveRecord::IrreversibleMigration
-   end
-   ```
+## Common Pitfalls
 
-2. **Specify UUID foreign keys explicitly:**
-   ```ruby
-   # UUIDs are the project standard — always use type: :uuid
-   add_reference :campaign_assignments, :campaign, null: false, foreign_key: true, type: :uuid
-   ```
-
-3. **Add indexes for foreign keys and frequently queried columns:**
-   ```ruby
-   add_index :campaigns, :workspace_id  # if not using add_reference
-   add_index :campaigns, [:workspace_id, :status]  # composite where useful
-   ```
-
-4. **Never use `try/rescue` to swallow migration errors:**
-   ```ruby
-   # WRONG — can leave DB in inconsistent state
-   def change
-     begin
-       add_column :users, :tier, :string
-     rescue => e
-       puts "Warning: #{e.message}"
-     end
-   end
-
-   # CORRECT — let it fail cleanly so operators can address it
-   def change
-     add_column :users, :tier, :string
-   end
-   ```
-
-5. **Data migrations belong in separate migration files**, not mixed with schema changes. Use `ActiveRecord::Base.connection.execute` or model references sparingly (models can change; prefer raw SQL for data migrations).
-
-6. **Test both directions:**
-   ```bash
-   rails db:migrate
-   rails db:rollback
-   rails db:migrate
-   ```
-
-## GitHub Conventions
-
-### Branch Naming
-
-```
-{developer}/{type}/{description}
-{developer}/{type}/{ticket-number}-{description}   # when tied to a Linear ticket
-```
-
-Types: `feat`, `fix`, `refactor`, `chore`, `docs`
-
-Examples:
-- `ej/feat/campaign-archive`
-- `ej/fix/ENG-1042-jwt-expiry-refresh`
-
-### PR Titles
-
-- Plain feature: `Add campaign archiving`
-- Linked to ticket: `[ENG-1042] Fix JWT expiry on token refresh`
-
-### Commit Style
-
-Use conventional commits:
-```
-feat: add campaign archiving endpoint
-fix: scope prospect queries through workspace
-chore: update bundler-audit to 0.9.1
-```
-
-## Documentation
-
-Project documentation lives in `docs/` with the following structure:
-
-### `docs/plans/`
-Implementation plans and design documents for significant features or refactors. Use for:
-- Multi-phase implementation roadmaps
-- Architecture decision records
-- Feature designs that need review before implementation
-
-**When to document:** Any feature touching 3+ models, introducing a new service pattern, or requiring a migration that can't be trivially rolled back.
+- **Don't use `perform_now` for PostHog/analytics** — always `perform_later` to avoid blocking requests
+- **Don't assume LinkedIn API returns impressions** — personal post impressions require restricted scope; fall back to `extension_analytics_snapshots`
+- **Don't forget workspace scoping** — every query must go through `current_workspace`
+- **Don't mix up PostHog hosts** — ingest (`us.i.posthog.com`) is for event capture; app host (`us.posthog.com`) is for API/feature management
+- **AI services return hashes, not strings** — `generate_text` returns `{ content:, input_tokens:, output_tokens:, input_messages:, output_content: }`
+- **Extension token != JWT** — ExtensionController skips Devise auth and validates `X-Olli-Extension-Token` directly
+- **`$ai_latency` must be in seconds** — divide ms by 1000.0 before sending to PostHog
