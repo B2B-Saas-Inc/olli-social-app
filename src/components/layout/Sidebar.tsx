@@ -28,7 +28,7 @@ const navItems: NavItem[] = [
   { label: 'Prospecting',   icon: Search,          path: 'prospecting',   flag: 'prospecting' },
   { label: 'Inbox',         icon: Inbox,           path: 'inbox',         flag: 'social_inbox' },
   { label: 'Incentives',    icon: Gift,            path: 'incentives',    flag: 'incentives' },
-  { label: 'Partnerships',  icon: Handshake,       path: 'partnerships',  flag: 'influencers' },
+  { label: 'Partnerships',  icon: Handshake,       path: 'partnerships',  flag: 'partnerships' },
   { label: 'Referrals',     icon: Share2,          path: 'referrals',     flag: 'referrals' },
 ]
 
