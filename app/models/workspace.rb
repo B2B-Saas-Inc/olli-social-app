@@ -21,6 +21,8 @@ has_many :notifications, dependent: :destroy
 
 has_many :amplification_posts, dependent: :destroy
 
+has_many :extension_tokens, dependent: :destroy
+
 has_one :workspace_subscription, dependent: :destroy
 has_one :subscription_plan, through: :workspace_subscription
 has_one :usage_quota, dependent: :destroy
