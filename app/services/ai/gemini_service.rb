@@ -21,11 +21,24 @@ module Ai
       }
 
       response = request_with_backoff(body: body)
-      extract_text(response)
+      text = extract_text(response)
+      usage = response.dig("usageMetadata") || {}
+
+      input_messages = []
+      input_messages << { role: "system", content: system_prompt } if system_prompt.present?
+      input_messages << { role: "user", content: prompt }
+
+      {
+        content: text,
+        input_tokens: usage["promptTokenCount"],
+        output_tokens: usage["candidatesTokenCount"],
+        input_messages: input_messages,
+        output_content: text
+      }
     end
 
     # Generate a response with function calling support.
-    # Returns { content:, tool_calls:, input_tokens:, output_tokens: }
+    # Returns { content:, tool_calls:, input_tokens:, output_tokens:, input_messages:, output_content: }
     def generate_with_tools(messages:, tools:, system_prompt: nil)
       contents = build_chat_contents(messages, system_prompt: system_prompt)
       gemini_tools = build_gemini_tools(tools)
@@ -42,7 +55,10 @@ module Ai
       end
 
       response = request_with_backoff(body: body)
-      parse_tool_response(response)
+      result = parse_tool_response(response)
+      result[:input_messages] = messages
+      result[:output_content] = result[:content]
+      result
     end
 
     def generate_json(prompt:, schema:)
@@ -55,12 +71,14 @@ module Ai
         CRITICAL: Your entire response must be ONLY valid JSON. No text before or after. No markdown fences.
       PROMPT
 
-      text = generate_text(prompt: json_prompt, temperature: 0.3, max_tokens: 4096)
+      result = generate_text(prompt: json_prompt, temperature: 0.3, max_tokens: 4096)
+      text = result[:content]
       parse_json_response(text)
     rescue JSON::ParserError => e
       Rails.logger.warn("[GeminiService] JSON parse failed, retrying with correction: #{e.message}")
       retry_prompt = "Your previous response was not valid JSON. Convert this content into the requested JSON format:\n\n#{text}\n\nSchema: #{schema.to_json}\n\nRespond with ONLY valid JSON."
-      retry_text = generate_text(prompt: retry_prompt, temperature: 0.1, max_tokens: 4096)
+      retry_result = generate_text(prompt: retry_prompt, temperature: 0.1, max_tokens: 4096)
+      retry_text = retry_result[:content]
       begin
         parse_json_response(retry_text)
       rescue JSON::ParserError => e2

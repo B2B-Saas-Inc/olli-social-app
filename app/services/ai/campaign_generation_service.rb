@@ -171,8 +171,15 @@ module Ai
 
       input_tokens  = estimate_tokens(prompt)
       output_tokens = estimate_tokens(result.to_json)
-      log_usage(user: user, workspace: workspace, feature: feature,
-                input_tokens: input_tokens, output_tokens: output_tokens)
+      log_usage(
+        user: user,
+        workspace: workspace,
+        feature: feature,
+        input_tokens: input_tokens,
+        output_tokens: output_tokens,
+        input_messages: [{ role: "user", content: prompt }],
+        output_content: result.to_json
+      )
 
       { recommendations: recommendations, tokens_used: input_tokens + output_tokens }
     end
