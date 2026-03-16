@@ -21,11 +21,18 @@ module Ai
       Product: %<product_name>s - %<product_description>s
       Target ICP(s): %<target_icps>s
       Target Industry(s): %<target_industries>s
+      Workspace Industry: %<workspace_industry>s
+      Workspace Company Size: %<workspace_company_size>s
 
       # Custom Instructions
       Company Instructions (highest priority): %<company_instructions>s
       User Instructions (medium priority): %<user_instructions>s
       Per-request Prompt (lowest priority): %<optional_prompt>s
+      Prompt Template Instructions (apply if set): %<prompt_instructions>s
+
+      # Voice & Tone Reference
+      Writing samples from this user (match their voice):
+      %<writing_samples>s
 
       # Guidelines
       - **Tone**: Based your tone on the campaign purpose (%<campaign_purpose>s). Readers should not be able to detect that the output is written by AI.
@@ -76,11 +83,18 @@ module Ai
       User Role: %<user_role>s
       Campaign Purpose: %<campaign_purpose>s
       Product: %<product_name>s - %<product_description>s
+      Workspace Industry: %<workspace_industry>s
+      Workspace Company Size: %<workspace_company_size>s
 
       # Custom Instructions
       Company Instructions (highest priority): %<company_instructions>s
       User Instructions (medium priority): %<user_instructions>s
       Per-request Prompt (lowest priority): %<optional_prompt>s
+      Prompt Template Instructions (apply if set): %<prompt_instructions>s
+
+      # Voice & Tone Reference
+      Writing samples from this user (match their voice):
+      %<writing_samples>s
 
       # DM Opener Guidelines
       - Keep messages conversational and authentic, not salesy
@@ -111,7 +125,8 @@ module Ai
       Do not include any text before or after the JSON.
     PROMPT
 
-    def generate_for_campaign(campaign:, snippet_body:, is_dm:, platform:, optional_prompt: nil, user:, workspace:)
+    def generate_for_campaign(campaign:, snippet_body:, is_dm:, platform:, optional_prompt: nil,
+                               user:, workspace:, prompt_instructions: nil)
       feature = "campaign_generate"
       check_quota!(workspace: workspace, feature: feature)
 
@@ -138,6 +153,10 @@ module Ai
         company_instructions: workspace.settings&.dig("ai_instructions").presence || "None",
         user_instructions:    user.ai_instructions.presence || "None",
         optional_prompt:      optional_prompt.presence || "None",
+        workspace_industry:   workspace.industry.presence || "Not specified",
+        workspace_company_size: workspace.company_size.presence || "Not specified",
+        prompt_instructions:  prompt_instructions.presence || "None",
+        writing_samples:      fetch_writing_samples(user, workspace),
       }
 
       cache_key = is_dm ? "ai_prompt:dm_prompt" : "ai_prompt:post_prompt"
@@ -186,6 +205,12 @@ module Ai
 
     private
 
+    def fetch_writing_samples(user, workspace)
+      samples = WritingSample.for_user_in_workspace(user.id, workspace.id).order(created_at: :desc).first(3)
+      return "None provided" if samples.empty?
+      samples.map.with_index(1) { |s, i| "Sample #{i} (#{s.platform || 'general'}):\n#{s.content.truncate(500)}" }.join("\n\n")
+    end
+
     # Supports both {{camelCase}} Handlebars-style and %<snake_case>s Ruby-format templates.
     # Handlebars keys map to snake_case vars; dot-notation (e.g. {{product.name}}) is also resolved.
     TEMPLATE_VAR_MAP = {
@@ -208,6 +233,10 @@ module Ai
       "companyInstructions" => :company_instructions,
       "userInstructions"    => :user_instructions,
       "optionalPrompt"      => :optional_prompt,
+      "workspaceIndustry"   => :workspace_industry,
+      "workspaceCompanySize" => :workspace_company_size,
+      "promptInstructions"  => :prompt_instructions,
+      "writingSamples"      => :writing_samples,
     }.freeze
 
     def render_prompt(template, vars)

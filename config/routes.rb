@@ -147,6 +147,10 @@ Rails.application.routes.draw do
         # Tracked Profiles (VIP + Influencer)
         resources :tracked_profiles, only: [:index, :show, :create, :update, :destroy]
 
+        # Compose Prompts & Writing Samples
+        resources :compose_prompts, only: [:index, :create, :update, :destroy]
+        resources :writing_samples, only: [:index, :create, :destroy]
+
         # Incentives & Rewards
         resources :incentive_rewards, only: [:index, :show, :create, :update, :destroy]
         resources :point_redemptions, only: [:index, :create] do
@@ -305,6 +309,8 @@ Rails.application.routes.draw do
         end
 
         resources :audit_logs, only: [:index]
+
+        resources :compose_prompts, only: [:index, :create, :update, :destroy]
       end
     end
   end

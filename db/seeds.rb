@@ -210,4 +210,8 @@ puts " Member: member@olli.social / password123!"
 puts " Workspace: olli-demo"
 end
 
+
+# ── System Compose Prompts ──
+load Rails.root.join("db/seeds/compose_prompts.rb")
+
 puts "Seeding complete!"
