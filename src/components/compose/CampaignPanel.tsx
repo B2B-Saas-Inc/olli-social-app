@@ -29,7 +29,7 @@ function substituteVariables(text: string, values: Record<string, string>): stri
   })
 }
 
-// ── Types ──
+// -- Types --
 
 interface CampaignPanelProps {
   platform: string
@@ -38,7 +38,7 @@ interface CampaignPanelProps {
 
 type View = 'campaigns' | 'snippets' | 'results'
 
-// ── Spinner ──
+// -- Spinner --
 
 function Spinner() {
   return (
@@ -48,9 +48,9 @@ function Spinner() {
   )
 }
 
-// ── Campaign List Item ──
+// -- Campaign Card (grid-friendly) --
 
-function CampaignItem({
+function CampaignCard({
   campaign,
   onClick,
 }: {
@@ -62,7 +62,7 @@ function CampaignItem({
     <button
       type="button"
       onClick={onClick}
-      className="w-full text-left px-3 py-3 rounded-lg border border-gray-200 hover:border-indigo-300 hover:bg-indigo-50 transition-colors group"
+      className="w-full text-left px-4 py-4 rounded-lg border border-gray-200 hover:border-indigo-300 hover:bg-indigo-50 transition-colors group"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-medium text-gray-900 group-hover:text-indigo-700 truncate">
@@ -75,13 +75,13 @@ function CampaignItem({
         )}
       </div>
       {campaign.description && (
-        <p className="mt-1 text-xs text-gray-500 truncate">{campaign.description}</p>
+        <p className="mt-1 text-xs text-gray-500 line-clamp-2">{campaign.description}</p>
       )}
     </button>
   )
 }
 
-// ── Snippet Button ──
+// -- Snippet Button --
 
 function SnippetButton({
   snippet,
@@ -107,7 +107,7 @@ function SnippetButton({
   )
 }
 
-// ── Recommendation Card ──
+// -- Recommendation Card --
 
 function RecommendationCard({
   recommendation,
@@ -133,7 +133,7 @@ function RecommendationCard({
   )
 }
 
-// ── Generation Form ──
+// -- Generation Form --
 
 function GenerationForm({
   campaign,
@@ -182,7 +182,7 @@ function GenerationForm({
   }, [campaign.id, resolvedSnippet, isDm, platform, prompt, generateMutation])
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 max-w-2xl">
       {/* Selected snippet preview */}
       <div className="px-3 py-2 bg-gray-50 rounded-lg border border-gray-200">
         <p className="text-xs font-medium text-gray-500 mb-1">Selected snippet</p>
@@ -328,7 +328,7 @@ function GenerationForm({
   )
 }
 
-// ── Main Panel ──
+// -- Main Panel (full-width, responsive grid) --
 
 export function CampaignPanel({ platform, onInsert }: CampaignPanelProps) {
   const { workspaceId } = useWorkspace()
@@ -344,7 +344,7 @@ export function CampaignPanel({ platform, onInsert }: CampaignPanelProps) {
 
   const campaigns = campaignsQuery.data?.campaigns ?? []
 
-  // ── Navigation helpers ──
+  // -- Navigation helpers --
 
   const handleSelectCampaign = useCallback((campaign: Campaign) => {
     setSelectedCampaign(campaign)
@@ -372,7 +372,7 @@ export function CampaignPanel({ platform, onInsert }: CampaignPanelProps) {
     setSelectedSnippet(null)
   }, [])
 
-  // ── Header ──
+  // -- Header --
 
   const showBack = view !== 'campaigns'
   const headerTitle =
@@ -383,7 +383,7 @@ export function CampaignPanel({ platform, onInsert }: CampaignPanelProps) {
         : 'Generate Content'
 
   return (
-    <div className="w-72 flex-shrink-0 bg-white border-r border-gray-200 flex flex-col h-full">
+    <div className="bg-white rounded-lg border border-gray-200">
       {/* Header */}
       <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-200">
         {showBack && (
@@ -400,11 +400,11 @@ export function CampaignPanel({ platform, onInsert }: CampaignPanelProps) {
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="p-4">
 
-        {/* Campaign list view */}
+        {/* Campaign list view -- responsive grid */}
         {view === 'campaigns' && (
-          <div className="space-y-2">
+          <div>
             {campaignsQuery.isLoading && <Spinner />}
 
             {campaignsQuery.error && (
@@ -417,19 +417,21 @@ export function CampaignPanel({ platform, onInsert }: CampaignPanelProps) {
               <p className="text-sm text-gray-500 text-center py-6">No active campaigns</p>
             )}
 
-            {campaigns.map((campaign) => (
-              <CampaignItem
-                key={campaign.id}
-                campaign={campaign}
-                onClick={() => handleSelectCampaign(campaign)}
-              />
-            ))}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {campaigns.map((campaign) => (
+                <CampaignCard
+                  key={campaign.id}
+                  campaign={campaign}
+                  onClick={() => handleSelectCampaign(campaign)}
+                />
+              ))}
+            </div>
           </div>
         )}
 
         {/* Snippet list view */}
         {view === 'snippets' && selectedCampaign && (
-          <div className="space-y-2">
+          <div className="space-y-2 max-w-2xl">
             {(!selectedCampaign.messaging_snippets ||
               selectedCampaign.messaging_snippets.length === 0) ? (
               <p className="text-sm text-gray-500 text-center py-6">No snippets available</p>
