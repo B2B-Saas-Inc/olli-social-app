@@ -75,13 +75,15 @@ function PromptFillDialog({
   platform,
   onInsert,
 }: {
-  prompt: ComposePrompt
+  prompt: ComposePrompt | null
   open: boolean
   onOpenChange: (open: boolean) => void
   platform: string
   onInsert: (content: string, draftId?: string) => void
 }) {
   const { workspaceId } = useWorkspace()
+
+  if (!prompt) return null
   const [varValues, setVarValues] = useState<Record<string, string>>({})
   const [instructions, setInstructions] = useState(prompt.instructions || '')
   const [savingIndex, setSavingIndex] = useState<number | null>(null)
@@ -453,37 +455,35 @@ function PromptsAdminDialog({
         </div>
       </DialogContent>
 
-      {formOpen && (
-        <PromptFormDialog
-          open={formOpen}
-          onOpenChange={setFormOpen}
-          initial={editing}
-          campaignId={campaignId}
-          loading={createMut.isPending || updateMut.isPending}
-          onSubmit={(data) => {
-            if (editing) {
-              updateMut.mutate(
-                { promptId: editing.id, data },
-                {
-                  onSuccess: () => {
-                    toast.success('Prompt updated')
-                    setFormOpen(false)
-                  },
-                  onError: () => toast.error('Failed to update'),
-                },
-              )
-            } else {
-              createMut.mutate(data, {
+      <PromptFormDialog
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        initial={editing}
+        campaignId={campaignId}
+        loading={createMut.isPending || updateMut.isPending}
+        onSubmit={(data) => {
+          if (editing) {
+            updateMut.mutate(
+              { promptId: editing.id, data },
+              {
                 onSuccess: () => {
-                  toast.success('Prompt created')
+                  toast.success('Prompt updated')
                   setFormOpen(false)
                 },
-                onError: () => toast.error('Failed to create'),
-              })
-            }
-          }}
-        />
-      )}
+                onError: () => toast.error('Failed to update'),
+              },
+            )
+          } else {
+            createMut.mutate(data, {
+              onSuccess: () => {
+                toast.success('Prompt created')
+                setFormOpen(false)
+              },
+              onError: () => toast.error('Failed to create'),
+            })
+          }
+        }}
+      />
     </Dialog>
   )
 }
@@ -619,25 +619,21 @@ export function PromptsPanel({ platform, onInsert }: PromptsPanelProps) {
       )}
 
       {/* Fill dialog */}
-      {selectedPrompt && (
-        <PromptFillDialog
-          prompt={selectedPrompt}
-          open={!!selectedPrompt}
-          onOpenChange={(open) => {
-            if (!open) setSelectedPrompt(null)
-          }}
-          platform={platform}
-          onInsert={onInsert}
-        />
-      )}
+      <PromptFillDialog
+        prompt={selectedPrompt}
+        open={!!selectedPrompt}
+        onOpenChange={(open) => {
+          if (!open) setSelectedPrompt(null)
+        }}
+        platform={platform}
+        onInsert={onInsert}
+      />
 
       {/* Admin dialog */}
-      {adminOpen && (
-        <PromptsAdminDialog
-          open={adminOpen}
-          onOpenChange={setAdminOpen}
-        />
-      )}
+      <PromptsAdminDialog
+        open={adminOpen}
+        onOpenChange={setAdminOpen}
+      />
     </div>
   )
 }

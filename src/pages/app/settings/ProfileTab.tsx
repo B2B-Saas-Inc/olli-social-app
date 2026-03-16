@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/table'
 import { getInitials } from '@/lib/utils'
 import { EnhancedFeatureGate } from '@/components/shared/FeatureGate'
+import { WritingSamplesTab } from './WritingSamplesTab'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -116,6 +117,8 @@ export function ProfileTab() {
       <EnhancedFeatureGate feature="api_access" upgradeMessage="API keys require a Team or Custom plan.">
         <ApiKeysCard />
       </EnhancedFeatureGate>
+
+      <WritingSamplesTab />
     </div>
   )
 }
