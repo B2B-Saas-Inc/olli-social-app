@@ -39,6 +39,8 @@ has_many :referral_received, class_name: "Referral", foreign_key: :referred_user
 
 has_many :amplification_participants, dependent: :destroy
 
+has_many :extension_tokens, dependent: :destroy
+
 belongs_to :referrer, class_name: "User", foreign_key: :referred_by_id, optional: true, inverse_of: :referrals_made
 
 # Validations
