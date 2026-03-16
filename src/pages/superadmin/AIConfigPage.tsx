@@ -1,8 +1,19 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { CheckCircle, XCircle, Loader2 } from 'lucide-react'
+import { CheckCircle, XCircle, Loader2, Plus, Pencil, Trash2 } from 'lucide-react'
 import { adminApi } from '@/api/admin'
+import {
+  useAdminComposePrompts,
+  useCreateAdminComposePrompt,
+  useUpdateAdminComposePrompt,
+  useDeleteAdminComposePrompt,
+} from '@/hooks/useComposePrompts'
+import type {
+  ComposePrompt,
+  ComposePromptCategory,
+  CreateComposePromptInput,
+} from '@/api/composePrompts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -12,6 +23,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from '@/components/ui/dialog'
+import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import type { AITestResult } from '@/types/admin'
 
 const PROVIDERS = [
@@ -34,12 +49,193 @@ const PROMPT_VARS: Record<string, string> = {
   dm_prompt: '{{targetPlatform}}, {{snippet}}, {{userRole}}, {{campaignPurpose}}, {{product.name}}, {{product.description}}, {{companyInstructions}}, {{userInstructions}}, {{optionalPrompt}}',
 }
 
+const COMPOSE_CATEGORIES: { value: ComposePromptCategory; label: string }[] = [
+  { value: 'thought_leadership', label: 'Thought Leadership' },
+  { value: 'storytelling', label: 'Storytelling' },
+  { value: 'engagement', label: 'Engagement' },
+  { value: 'educational', label: 'Educational' },
+  { value: 'product', label: 'Product' },
+  { value: 'custom', label: 'Custom' },
+]
+
+const COMPOSE_CATEGORY_COLORS: Record<ComposePromptCategory, string> = {
+  thought_leadership: 'bg-blue-100 text-blue-800',
+  storytelling: 'bg-purple-100 text-purple-800',
+  engagement: 'bg-green-100 text-green-800',
+  educational: 'bg-amber-100 text-amber-800',
+  product: 'bg-rose-100 text-rose-800',
+  custom: 'bg-gray-100 text-gray-800',
+}
+
 // Build model options ensuring the current saved value is always present
 function buildModelOptions(fetchedModels: string[], currentModel: string): string[] {
   if (!currentModel) return fetchedModels
   if (fetchedModels.includes(currentModel)) return fetchedModels
   return fetchedModels.length > 0 ? [currentModel, ...fetchedModels] : [currentModel]
 }
+
+// -- Compose Prompt Form Dialog for Superadmin --
+
+function ComposePromptFormDialog({
+  open,
+  onOpenChange,
+  initial,
+  onSubmit,
+  loading,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  initial?: ComposePrompt | null
+  onSubmit: (data: CreateComposePromptInput) => void
+  loading: boolean
+}) {
+  const [title, setTitle] = useState(initial?.title ?? '')
+  const [category, setCategory] = useState<ComposePromptCategory>(
+    initial?.category ?? 'custom',
+  )
+  const [body, setBody] = useState(initial?.body ?? '')
+  const [instrs, setInstrs] = useState(initial?.instructions ?? '')
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{initial ? 'Edit System Prompt' : 'Add System Prompt'}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          <div>
+            <Label>Title</Label>
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Industry Hot Take" />
+          </div>
+          <div>
+            <Label>Category</Label>
+            <Select value={category} onValueChange={(v) => setCategory(v as ComposePromptCategory)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {COMPOSE_CATEGORIES.map((c) => (
+                  <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Body <span className="text-xs text-muted-foreground font-normal">(use {'{{variable}}'} for placeholders)</span></Label>
+            <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a {{tone}} post about {{topic}}..." rows={6} className="font-mono text-sm" />
+          </div>
+          <div>
+            <Label>Default Instructions (optional)</Label>
+            <Textarea value={instrs} onChange={(e) => setInstrs(e.target.value)} placeholder="Additional context..." rows={3} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={() => onSubmit({ title, category, body, instructions: instrs || null })} disabled={!title.trim() || !body.trim() || loading}>
+            {loading ? 'Saving...' : initial ? 'Update' : 'Create'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// -- Compose Prompts Tab Content --
+
+function ComposePromptsTab() {
+  const { data: prompts = [], isLoading } = useAdminComposePrompts()
+  const createMut = useCreateAdminComposePrompt()
+  const updateMut = useUpdateAdminComposePrompt()
+  const deleteMut = useDeleteAdminComposePrompt()
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<ComposePrompt | null>(null)
+
+  if (isLoading) return <LoadingSpinner />
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+          Manage system-wide compose prompts. These appear as templates for all workspaces.
+        </p>
+        <Button size="sm" onClick={() => { setEditing(null); setFormOpen(true) }}>
+          <Plus className="h-4 w-4 mr-1" /> Add System Prompt
+        </Button>
+      </div>
+
+      {prompts.length === 0 ? (
+        <Card>
+          <CardContent className="p-8 text-center text-muted-foreground">
+            No system compose prompts yet. Create one to get started.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {prompts.map((prompt) => (
+            <Card key={prompt.id}>
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle className="text-sm line-clamp-1">{prompt.title}</CardTitle>
+                  <Badge variant="secondary" className={`text-xs ${COMPOSE_CATEGORY_COLORS[prompt.category]}`}>
+                    {COMPOSE_CATEGORIES.find((c) => c.value === prompt.category)?.label ?? prompt.category}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <p className="text-xs text-muted-foreground line-clamp-3 font-mono">{prompt.body}</p>
+                {prompt.variables.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {prompt.variables.map((v) => (
+                      <code key={v} className="text-[10px] bg-muted px-1.5 py-0.5 rounded">{`{{${v}}}`}</code>
+                    ))}
+                  </div>
+                )}
+                <div className="flex gap-1 pt-1">
+                  <Button variant="ghost" size="sm" onClick={() => { setEditing(prompt); setFormOpen(true) }}>
+                    <Pencil className="h-3.5 w-3.5 mr-1" /> Edit
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground hover:text-destructive"
+                    onClick={() => deleteMut.mutate(prompt.id, {
+                      onSuccess: () => toast.success('Prompt deleted'),
+                      onError: () => toast.error('Failed to delete'),
+                    })}
+                  >
+                    <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {formOpen && (
+        <ComposePromptFormDialog
+          open={formOpen}
+          onOpenChange={setFormOpen}
+          initial={editing}
+          loading={createMut.isPending || updateMut.isPending}
+          onSubmit={(data) => {
+            if (editing) {
+              updateMut.mutate({ promptId: editing.id, data }, {
+                onSuccess: () => { toast.success('Prompt updated'); setFormOpen(false) },
+                onError: () => toast.error('Failed to update'),
+              })
+            } else {
+              createMut.mutate(data, {
+                onSuccess: () => { toast.success('Prompt created'); setFormOpen(false) },
+                onError: () => toast.error('Failed to create'),
+              })
+            }
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+// -- Main Page --
 
 export default function AIConfigPage() {
   const queryClient = useQueryClient()
@@ -168,6 +364,7 @@ export default function AIConfigPage() {
         <TabsList className="mb-6">
           <TabsTrigger value="providers">Providers & Models</TabsTrigger>
           <TabsTrigger value="prompts">Prompts</TabsTrigger>
+          <TabsTrigger value="compose_prompts">Compose Prompts</TabsTrigger>
           <TabsTrigger value="limits">Rate Limits</TabsTrigger>
         </TabsList>
 
@@ -212,7 +409,7 @@ export default function AIConfigPage() {
                 </Button>
                 {testResult && (
                   <div className={`p-3 rounded-lg text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
-                    <p className="font-medium">{testResult.success ? 'Success' : 'Failed'} — {testResult.latency_ms}ms</p>
+                    <p className="font-medium">{testResult.success ? 'Success' : 'Failed'} -- {testResult.latency_ms}ms</p>
                     {testResult.response_preview && <p className="mt-1 text-xs">{testResult.response_preview}</p>}
                     {testResult.error && <p className="mt-1 text-xs">{testResult.error}</p>}
                   </div>
@@ -314,6 +511,10 @@ export default function AIConfigPage() {
               </div>
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="compose_prompts">
+          <ComposePromptsTab />
         </TabsContent>
 
         <TabsContent value="limits">

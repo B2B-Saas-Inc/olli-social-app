@@ -11,6 +11,8 @@ import { useAIUsage } from '@/hooks/useAI'
 import { AIAssistPanel } from '@/components/compose/AIAssistPanel'
 import { ArticleGallery } from '@/components/compose/ArticleGallery'
 import { CampaignPanel } from '@/components/compose/CampaignPanel'
+import { PromptsPanel } from '@/components/compose/PromptsPanel'
+import { FreeFormPanel } from '@/components/compose/FreeFormPanel'
 import { LinkedInAccountPicker, buildLinkedInAccounts } from '@/components/compose/LinkedInAccountPicker'
 import type { LinkedInAccount } from '@/components/compose/LinkedInAccountPicker'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -23,6 +25,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog'
@@ -86,7 +89,7 @@ export default function ComposePage() {
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => {
       draftsApi.update(workspace.id, activeDraftId, { content }).catch(() => {
-        // Silent fail — draft update is best-effort
+        // Silent fail -- draft update is best-effort
       })
     }, 800)
     return () => {
@@ -233,7 +236,7 @@ export default function ComposePage() {
         }
       />
 
-      {/* Article gallery — scrolls horizontally across top */}
+      {/* Article gallery -- scrolls horizontally across top */}
       <ArticleGallery
         activeCampaignId={activeCampaignId}
         onArticleSelect={(item: RssFeedItem) => {
@@ -242,125 +245,146 @@ export default function ComposePage() {
         }}
       />
 
-      <div className="flex gap-6">
-        {/* Campaign Panel — fixed left sidebar */}
-        <div className="w-72 flex-shrink-0">
-          <CampaignPanel platform={platform} onInsert={handleInsertContent} />
-        </div>
+      {/* Main content area: tabs + editor */}
+      <div className={cn('grid gap-6', isAIPanelOpen ? 'lg:grid-cols-1' : 'grid-cols-1')}>
+        {/* Tabbed panels */}
+        <Tabs defaultValue="campaigns" className="w-full">
+          <TabsList>
+            <TabsTrigger value="campaigns">Campaigns</TabsTrigger>
+            <TabsTrigger value="prompts">Prompts</TabsTrigger>
+            <TabsTrigger value="freeform">Free Form</TabsTrigger>
+          </TabsList>
 
-        {/* Editor + optional AI panel */}
-        <div className={cn('flex-1 grid gap-6', isAIPanelOpen ? 'lg:grid-cols-2' : 'grid-cols-1')}>
-          {/* Editor */}
-          <div className="space-y-4">
+          <TabsContent value="campaigns" className="mt-4">
+            <CampaignPanel platform={platform} onInsert={handleInsertContent} />
+          </TabsContent>
+
+          <TabsContent value="prompts" className="mt-4">
+            <PromptsPanel
+              platform={platform}
+              onInsert={(content, draftId) => handleInsertContent(content, draftId)}
+            />
+          </TabsContent>
+
+          <TabsContent value="freeform" className="mt-4">
+            <FreeFormPanel
+              content={content}
+              onChange={setContent}
+              platform={platform}
+            />
+          </TabsContent>
+        </Tabs>
+
+        {/* Shared Editor */}
+        <div className="space-y-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base">Content Editor</CardTitle>
+                <Select value={platform} onValueChange={setPlatform}>
+                  <SelectTrigger className="w-36">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PLATFORMS.map((p) => (
+                      <SelectItem key={p.value} value={p.value}>
+                        {p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Textarea
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder={`Write your ${platform} post here...`}
+                className="min-h-[250px] resize-none"
+              />
+              <div className="flex items-center justify-between text-xs">
+                <span className={cn(isOverLimit ? 'text-destructive font-medium' : 'text-muted-foreground')}>
+                  {characterCount} / {charLimit} characters
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleClear}
+                    disabled={!content}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                    Clear
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleCopy}
+                    disabled={!content}
+                  >
+                    <Copy className="h-3.5 w-3.5 mr-1" />
+                    Copy
+                  </Button>
+                </div>
+              </div>
+
+              {/* Publish actions */}
+              {platform === 'linkedin' && (
+                <div className="flex gap-2 pt-1 border-t">
+                  <Button
+                    size="sm"
+                    onClick={openPostNow}
+                    disabled={!content.trim() || isOverLimit}
+                  >
+                    <Send className="h-3.5 w-3.5 mr-1" />
+                    Post Now
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={openSchedule}
+                    disabled={!content.trim() || isOverLimit}
+                  >
+                    <Calendar className="h-3.5 w-3.5 mr-1" />
+                    Schedule
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* AI Usage */}
+          {aiUsage && (
             <Card>
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base">Content Editor</CardTitle>
-                  <Select value={platform} onValueChange={setPlatform}>
-                    <SelectTrigger className="w-36">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PLATFORMS.map((p) => (
-                        <SelectItem key={p.value} value={p.value}>
-                          {p.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-medium">AI Usage This Month</span>
+                  <Badge variant="secondary" className="text-xs">
+                    {usagePercent}%
+                  </Badge>
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <Textarea
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  placeholder={`Write your ${platform} post here...`}
-                  className="min-h-[250px] resize-none"
-                />
-                <div className="flex items-center justify-between text-xs">
-                  <span className={cn(isOverLimit ? 'text-destructive font-medium' : 'text-muted-foreground')}>
-                    {characterCount} / {charLimit} characters
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleClear}
-                      disabled={!content}
-                    >
-                      <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                      Clear
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleCopy}
-                      disabled={!content}
-                    >
-                      <Copy className="h-3.5 w-3.5 mr-1" />
-                      Copy
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Publish actions */}
-                {platform === 'linkedin' && (
-                  <div className="flex gap-2 pt-1 border-t">
-                    <Button
-                      size="sm"
-                      onClick={openPostNow}
-                      disabled={!content.trim() || isOverLimit}
-                    >
-                      <Send className="h-3.5 w-3.5 mr-1" />
-                      Post Now
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={openSchedule}
-                      disabled={!content.trim() || isOverLimit}
-                    >
-                      <Calendar className="h-3.5 w-3.5 mr-1" />
-                      Schedule
-                    </Button>
-                  </div>
-                )}
+                <Progress value={usagePercent} className="h-2" />
+                <p className="text-xs text-muted-foreground mt-1">
+                  {aiUsage.current_month_tokens.toLocaleString()} /{' '}
+                  {aiUsage.monthly_token_limit.toLocaleString()} tokens
+                </p>
               </CardContent>
             </Card>
-
-            {/* AI Usage */}
-            {aiUsage && (
-              <Card>
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium">AI Usage This Month</span>
-                    <Badge variant="secondary" className="text-xs">
-                      {usagePercent}%
-                    </Badge>
-                  </div>
-                  <Progress value={usagePercent} className="h-2" />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {aiUsage.current_month_tokens.toLocaleString()} /{' '}
-                    {aiUsage.monthly_token_limit.toLocaleString()} tokens
-                  </p>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-
-          {/* AI Assist Panel */}
-          {isAIPanelOpen && (
-            <AIAssistPanel
-              isOpen={isAIPanelOpen}
-              onClose={() => setIsAIPanelOpen(false)}
-              currentContent={content}
-              platform={platform}
-              onInsertContent={handleInsertContent}
-              onAppendContent={handleAppendContent}
-            />
           )}
         </div>
       </div>
+
+      {/* AI Assist Panel (slide-out overlay) */}
+      {isAIPanelOpen && (
+        <AIAssistPanel
+          isOpen={isAIPanelOpen}
+          onClose={() => setIsAIPanelOpen(false)}
+          currentContent={content}
+          platform={platform}
+          onInsertContent={handleInsertContent}
+          onAppendContent={handleAppendContent}
+        />
+      )}
 
       {/* Post Now Dialog */}
       <Dialog open={postNowOpen} onOpenChange={setPostNowOpen}>

@@ -2,16 +2,28 @@ import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { ArrowLeft, UserPlus, Trash2, Pencil, BarChart3, Eye, Heart, DollarSign, Users } from 'lucide-react'
+import { ArrowLeft, UserPlus, Trash2, Pencil, BarChart3, Eye, Heart, DollarSign, Users, Plus, FileText } from 'lucide-react'
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
   ResponsiveContainer,
 } from 'recharts'
 import { useWorkspace } from '@/hooks/useWorkspace'
+import { useRole } from '@/hooks/useRole'
 import { campaignsApi } from '@/api/campaigns'
 import { draftsApi } from '@/api/drafts'
 import { calendarApi } from '@/api/calendar'
 import { useCampaignMetrics } from '@/hooks/useAnalytics'
+import {
+  useComposePrompts,
+  useCreateComposePrompt,
+  useUpdateComposePrompt,
+  useDeleteComposePrompt,
+} from '@/hooks/useComposePrompts'
+import type {
+  ComposePrompt,
+  ComposePromptCategory,
+  CreateComposePromptInput,
+} from '@/api/composePrompts'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { StatusBadge } from '@/components/shared/StatusBadge'
@@ -19,14 +31,22 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from '@/components/ui/dialog'
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select'
 import { formatDate, formatNumber, getInitials, platformColor, cn } from '@/lib/utils'
 import { CampaignForm } from './CampaignForm'
 import type { MessagingSnippet, UpdateCampaignInput } from '@/types'
 import type { CampaignMetrics, MemberContribution } from '@/types/analytics'
 
-// ── Helpers (shared with CampaignForm) ──
+// -- Helpers (shared with CampaignForm) --
 
 function getSnippetType(text: string): 'exact' | 'theme' {
   const t = text.trim()
@@ -62,7 +82,25 @@ const LENGTH_LABELS: Record<string, string> = {
   days: 'Fixed Days',
 }
 
-// ── Snippet Card ──
+const COMPOSE_CATEGORIES: { value: ComposePromptCategory; label: string }[] = [
+  { value: 'thought_leadership', label: 'Thought Leadership' },
+  { value: 'storytelling', label: 'Storytelling' },
+  { value: 'engagement', label: 'Engagement' },
+  { value: 'educational', label: 'Educational' },
+  { value: 'product', label: 'Product' },
+  { value: 'custom', label: 'Custom' },
+]
+
+const COMPOSE_CATEGORY_COLORS: Record<string, string> = {
+  thought_leadership: 'bg-blue-100 text-blue-800',
+  storytelling: 'bg-purple-100 text-purple-800',
+  engagement: 'bg-green-100 text-green-800',
+  educational: 'bg-amber-100 text-amber-800',
+  product: 'bg-rose-100 text-rose-800',
+  custom: 'bg-gray-100 text-gray-800',
+}
+
+// -- Snippet Card --
 
 function SnippetCard({ snippet }: { snippet: MessagingSnippet }) {
   const type = getSnippetType(snippet.text)
@@ -85,7 +123,7 @@ function SnippetCard({ snippet }: { snippet: MessagingSnippet }) {
   )
 }
 
-// ── Performance Tab ──
+// -- Performance Tab --
 
 function PerformanceMetricCard({ title, value, icon: Icon, color }: {
   title: string
@@ -125,61 +163,24 @@ function PerformanceTab({ campaignId }: { campaignId: string }) {
     <div className="space-y-6">
       {/* Summary bar */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <PerformanceMetricCard
-          title="Total Posts"
-          value={metrics.total_posts}
-          icon={BarChart3}
-          color="bg-blue-100 text-blue-600"
-        />
-        <PerformanceMetricCard
-          title="Total Impressions"
-          value={metrics.total_impressions}
-          icon={Eye}
-          color="bg-indigo-100 text-indigo-600"
-        />
-        <PerformanceMetricCard
-          title="EMV"
-          value={`$${formatNumber(Math.round(metrics.emv_usd))}`}
-          icon={DollarSign}
-          color="bg-emerald-100 text-emerald-600"
-        />
-        <PerformanceMetricCard
-          title="Engagement Rate"
-          value={`${metrics.engagement_rate.toFixed(2)}%`}
-          icon={Heart}
-          color="bg-pink-100 text-pink-600"
-        />
-        <PerformanceMetricCard
-          title="Participants"
-          value={metrics.participating_members}
-          icon={Users}
-          color="bg-purple-100 text-purple-600"
-        />
+        <PerformanceMetricCard title="Total Posts" value={metrics.total_posts} icon={BarChart3} color="bg-blue-100 text-blue-600" />
+        <PerformanceMetricCard title="Total Impressions" value={metrics.total_impressions} icon={Eye} color="bg-indigo-100 text-indigo-600" />
+        <PerformanceMetricCard title="EMV" value={`$${formatNumber(Math.round(metrics.emv_usd))}`} icon={DollarSign} color="bg-emerald-100 text-emerald-600" />
+        <PerformanceMetricCard title="Engagement Rate" value={`${metrics.engagement_rate.toFixed(2)}%`} icon={Heart} color="bg-pink-100 text-pink-600" />
+        <PerformanceMetricCard title="Participants" value={metrics.participating_members} icon={Users} color="bg-purple-100 text-purple-600" />
       </div>
 
       {/* Daily impressions chart */}
       {metrics.daily_impressions && metrics.daily_impressions.length > 0 && (
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Daily Impressions</CardTitle>
-          </CardHeader>
+          <CardHeader><CardTitle className="text-base">Daily Impressions</CardTitle></CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
               <AreaChart data={metrics.daily_impressions}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis
-                  dataKey="date"
-                  tickFormatter={(v) => {
-                    const d = new Date(v)
-                    return `${d.getMonth() + 1}/${d.getDate()}`
-                  }}
-                  fontSize={12}
-                />
+                <XAxis dataKey="date" tickFormatter={(v) => { const d = new Date(v); return `${d.getMonth() + 1}/${d.getDate()}` }} fontSize={12} />
                 <YAxis allowDecimals={false} fontSize={12} />
-                <RechartsTooltip
-                  labelFormatter={(v) => formatDate(v as string)}
-                  formatter={(value: number) => [formatNumber(value), 'Impressions']}
-                />
+                <RechartsTooltip labelFormatter={(v) => formatDate(v as string)} formatter={(value: number) => [formatNumber(value), 'Impressions']} />
                 <Area type="monotone" dataKey="impressions" stroke="#6366f1" fill="#6366f180" />
               </AreaChart>
             </ResponsiveContainer>
@@ -190,9 +191,7 @@ function PerformanceTab({ campaignId }: { campaignId: string }) {
       {/* Member contribution table */}
       {metrics.by_member && metrics.by_member.length > 0 && (
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Member Contributions</CardTitle>
-          </CardHeader>
+          <CardHeader><CardTitle className="text-base">Member Contributions</CardTitle></CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -215,9 +214,7 @@ function PerformanceTab({ campaignId }: { campaignId: string }) {
                           <div className="flex items-center gap-2">
                             <Avatar className="h-7 w-7">
                               <AvatarImage src={member.photo_url || undefined} />
-                              <AvatarFallback className="text-xs">
-                                {getInitials(member.display_name)}
-                              </AvatarFallback>
+                              <AvatarFallback className="text-xs">{getInitials(member.display_name)}</AvatarFallback>
                             </Avatar>
                             <span className="font-medium">{member.display_name || 'Unknown'}</span>
                           </div>
@@ -225,12 +222,8 @@ function PerformanceTab({ campaignId }: { campaignId: string }) {
                         <td className="py-3 text-right">{member.posts_count}</td>
                         <td className="py-3 text-right">{formatNumber(member.impressions)}</td>
                         <td className="py-3 text-right">{formatNumber(member.engagement)}</td>
-                        <td className="py-3 text-right text-emerald-600">
-                          ${formatNumber(Math.round(member.emv_usd))}
-                        </td>
-                        <td className="py-3 text-right text-muted-foreground">
-                          {member.pct_of_total.toFixed(1)}%
-                        </td>
+                        <td className="py-3 text-right text-emerald-600">${formatNumber(Math.round(member.emv_usd))}</td>
+                        <td className="py-3 text-right text-muted-foreground">{member.pct_of_total.toFixed(1)}%</td>
                       </tr>
                     ))}
                 </tbody>
@@ -243,7 +236,175 @@ function PerformanceTab({ campaignId }: { campaignId: string }) {
   )
 }
 
-// ── Page ──
+// -- Prompts Tab --
+
+function CampaignPromptFormDialog({
+  open,
+  onOpenChange,
+  initial,
+  campaignId,
+  onSubmit,
+  loading,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  initial?: ComposePrompt | null
+  campaignId: string
+  onSubmit: (data: CreateComposePromptInput) => void
+  loading: boolean
+}) {
+  const [title, setTitle] = useState(initial?.title ?? '')
+  const [category, setCategory] = useState<ComposePromptCategory>(initial?.category ?? 'custom')
+  const [body, setBody] = useState(initial?.body ?? '')
+  const [instrs, setInstrs] = useState(initial?.instructions ?? '')
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{initial ? 'Edit Campaign Prompt' : 'Add Campaign Prompt'}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          <div>
+            <Label>Title</Label>
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Product Launch Post" />
+          </div>
+          <div>
+            <Label>Category</Label>
+            <Select value={category} onValueChange={(v) => setCategory(v as ComposePromptCategory)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {COMPOSE_CATEGORIES.map((c) => (
+                  <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Body <span className="text-xs text-muted-foreground font-normal">(use {'{{variable}}'} for placeholders)</span></Label>
+            <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a post about {{topic}}..." rows={6} className="font-mono text-sm" />
+          </div>
+          <div>
+            <Label>Default Instructions (optional)</Label>
+            <Textarea value={instrs} onChange={(e) => setInstrs(e.target.value)} placeholder="Additional context..." rows={3} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={() => onSubmit({ title, category, body, instructions: instrs || null, campaign_id: campaignId })} disabled={!title.trim() || !body.trim() || loading}>
+            {loading ? 'Saving...' : initial ? 'Update' : 'Create'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function PromptsTab({ campaignId }: { campaignId: string }) {
+  const { isAdmin } = useRole()
+  const { data: prompts = [], isLoading } = useComposePrompts({ campaignId })
+  const createMut = useCreateComposePrompt()
+  const updateMut = useUpdateComposePrompt()
+  const deleteMut = useDeleteComposePrompt()
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<ComposePrompt | null>(null)
+
+  // Filter to only campaign-specific prompts
+  const campaignPrompts = prompts.filter((p) => p.campaign_id === campaignId)
+
+  if (isLoading) return <LoadingSpinner />
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+          Prompts specific to this campaign. These appear in the Compose page when this campaign is active.
+        </p>
+        {isAdmin && (
+          <Button size="sm" onClick={() => { setEditing(null); setFormOpen(true) }}>
+            <Plus className="h-4 w-4 mr-1" /> Add Prompt
+          </Button>
+        )}
+      </div>
+
+      {campaignPrompts.length === 0 ? (
+        <Card>
+          <CardContent className="p-8 text-center text-muted-foreground">
+            No campaign-specific prompts yet.{isAdmin ? ' Create one to help team members generate content.' : ''}
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {campaignPrompts.map((prompt) => (
+            <Card key={prompt.id}>
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle className="text-sm line-clamp-1">{prompt.title}</CardTitle>
+                  <Badge variant="secondary" className={`text-xs ${COMPOSE_CATEGORY_COLORS[prompt.category] ?? ''}`}>
+                    {COMPOSE_CATEGORIES.find((c) => c.value === prompt.category)?.label ?? prompt.category}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <p className="text-xs text-muted-foreground line-clamp-3">{prompt.body}</p>
+                {prompt.variables.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {prompt.variables.map((v) => (
+                      <code key={v} className="text-[10px] bg-muted px-1.5 py-0.5 rounded">{`{{${v}}}`}</code>
+                    ))}
+                  </div>
+                )}
+                {isAdmin && (
+                  <div className="flex gap-1 pt-1">
+                    <Button variant="ghost" size="sm" onClick={() => { setEditing(prompt); setFormOpen(true) }}>
+                      <Pencil className="h-3.5 w-3.5 mr-1" /> Edit
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-muted-foreground hover:text-destructive"
+                      onClick={() => deleteMut.mutate(prompt.id, {
+                        onSuccess: () => toast.success('Prompt deleted'),
+                        onError: () => toast.error('Failed to delete'),
+                      })}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {formOpen && (
+        <CampaignPromptFormDialog
+          open={formOpen}
+          onOpenChange={setFormOpen}
+          initial={editing}
+          campaignId={campaignId}
+          loading={createMut.isPending || updateMut.isPending}
+          onSubmit={(data) => {
+            if (editing) {
+              updateMut.mutate({ promptId: editing.id, data }, {
+                onSuccess: () => { toast.success('Prompt updated'); setFormOpen(false) },
+                onError: () => toast.error('Failed to update'),
+              })
+            } else {
+              createMut.mutate(data, {
+                onSuccess: () => { toast.success('Prompt created'); setFormOpen(false) },
+                onError: () => toast.error('Failed to create'),
+              })
+            }
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+// -- Page --
 
 export default function CampaignDetailPage() {
   const { campaignId } = useParams<{ campaignId: string }>()
@@ -322,7 +483,7 @@ export default function CampaignDetailPage() {
         }
       />
 
-      {/* Tabs: Details | Performance */}
+      {/* Tabs: Details | Performance | Prompts */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
         <TabsList>
           <TabsTrigger value="details">Details</TabsTrigger>
@@ -330,10 +491,18 @@ export default function CampaignDetailPage() {
             <BarChart3 className="h-4 w-4 mr-1" />
             Performance
           </TabsTrigger>
+          <TabsTrigger value="prompts">
+            <FileText className="h-4 w-4 mr-1" />
+            Prompts
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="performance" className="mt-6">
           <PerformanceTab campaignId={campaignId!} />
+        </TabsContent>
+
+        <TabsContent value="prompts" className="mt-6">
+          <PromptsTab campaignId={campaignId!} />
         </TabsContent>
 
         <TabsContent value="details" className="mt-6">
