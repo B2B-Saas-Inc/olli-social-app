@@ -107,6 +107,13 @@ export default function ComposePage() {
     (i) => i.platform === 'linkedin' && i.status === 'active'
   ) ?? null
 
+  useEffect(() => {
+    if (linkedinIntegration && !selectedAccount) {
+      const accounts = buildLinkedInAccounts(linkedinIntegration)
+      if (accounts.length > 0) setSelectedAccount(accounts[0])
+    }
+  }, [linkedinIntegration, selectedAccount])
+
   const postNowMutation = useMutation({
     mutationFn: async (account: LinkedInAccount) => {
       let draftId = activeDraftId
@@ -267,11 +274,7 @@ export default function ComposePage() {
           </TabsContent>
 
           <TabsContent value="freeform" className="mt-4">
-            <FreeFormPanel
-              content={content}
-              onChange={setContent}
-              platform={platform}
-            />
+            <FreeFormPanel />
           </TabsContent>
         </Tabs>
 
@@ -295,6 +298,15 @@ export default function ComposePage() {
                 </Select>
               </div>
             </CardHeader>
+            {platform === 'linkedin' && linkedinIntegration && (
+              <div className="px-6 pb-2">
+                <LinkedInAccountPicker
+                  integration={linkedinIntegration}
+                  value={selectedAccount}
+                  onChange={setSelectedAccount}
+                />
+              </div>
+            )}
             <CardContent className="space-y-3">
               <Textarea
                 value={content}
