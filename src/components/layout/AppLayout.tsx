@@ -4,6 +4,7 @@ import { useWorkspace } from '@/hooks/useWorkspace'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { TrialBanner } from '@/components/shared/TrialBanner'
+import { ImpersonationBanner } from '@/components/shared/ImpersonationBanner'
 import { FeatureGate } from '@/components/shared/FeatureGate'
 import { AvatarChat } from '@/components/ai/AvatarChat'
 import { ConversationList } from '@/components/ai/ConversationList'
@@ -100,6 +101,7 @@ export function AppLayout() {
     <div className="flex h-screen overflow-hidden">
       <Sidebar />
       <div className="flex flex-1 flex-col overflow-hidden">
+        <ImpersonationBanner />
         <TrialBanner />
         <Topbar />
         <main className="flex-1 overflow-y-auto bg-background p-6">

@@ -230,13 +230,25 @@ module Api
 
         # POST /api/v1/admin/workspaces/:id/impersonate
         def impersonate
-          owner = @workspace.owner
+          target_user = if params[:user_id].present?
+            user = User.find_by(id: params[:user_id])
+            unless user
+              return render_error("User not found.", status: :not_found)
+            end
+            membership = @workspace.workspace_memberships.find_by(user: user, status: :active)
+            unless membership
+              return render_error("User is not an active member of this workspace.", status: :unprocessable_entity)
+            end
+            user
+          else
+            @workspace.owner
+          end
 
-          unless owner
+          unless target_user
             return render_error("Workspace has no owner.", status: :unprocessable_entity)
           end
 
-          token = Warden::JWTAuth::UserEncoder.new.call(owner, :user, nil).first
+          token = Warden::JWTAuth::UserEncoder.new.call(target_user, :user, nil).first
 
           AdminAuditLog.create!(
             admin: current_user,
@@ -245,19 +257,21 @@ module Api
             resource_id: @workspace.id,
             metadata: {
               workspace_name: @workspace.name,
-              owner_email: owner.email,
-              impersonated_user_id: owner.id
+              target_user_email: target_user.email,
+              target_user_id: target_user.id,
+              impersonated_as_owner: target_user.id == @workspace.owner&.id
             }
           )
 
           render json: {
             token: token,
             user: {
-              id: owner.id,
-              email: owner.email,
-              display_name: owner.display_name,
-              photo_url: owner.photo_url
+              id: target_user.id,
+              email: target_user.email,
+              display_name: target_user.display_name,
+              photo_url: target_user.photo_url
             },
+            workspace_id: @workspace.id,
             expires_at: 1.hour.from_now.iso8601
           }
         end
@@ -320,4 +334,3 @@ module Api
     end
   end
 end
-
