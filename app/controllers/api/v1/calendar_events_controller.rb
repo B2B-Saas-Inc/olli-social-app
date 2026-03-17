@@ -258,7 +258,7 @@ module Api
         params.require(:calendar_event).permit(
           :title, :content, :platform, :scheduled_for,
           :campaign_id, :assigned_to_id, :status,
-          recurrence: [:frequency, :interval, :end_type, :occurrences, :ends_on]
+          recurrence: [:frequency, :interval, :end_type, :occurrences, :ends_on, days_of_week: []]
         )
       end
 

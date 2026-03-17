@@ -44,13 +44,14 @@ const eventSchema = z.object({
 type EventForm = z.infer<typeof eventSchema>
 
 function estimateOccurrences(
-  endType: 'after_occurrences' | 'by_date',
+  endType: 'after_occurrences' | 'by_date' | 'never',
   occurrences: number,
   scheduledFor: string,
   endsOn: string,
   frequency: 'daily' | 'weekly' | 'monthly',
   interval: number
 ): number {
+  if (endType === 'never') return 365
   if (endType === 'after_occurrences') return occurrences
   if (!scheduledFor || !endsOn) return 0
   const daysPer = { daily: 1, weekly: 7, monthly: 30 }[frequency]
@@ -73,9 +74,10 @@ export default function CalendarPage() {
   const [repeatEnabled, setRepeatEnabled] = useState(false)
   const [recurrenceFrequency, setRecurrenceFrequency] = useState<'daily' | 'weekly' | 'monthly'>('weekly')
   const [recurrenceInterval, setRecurrenceInterval] = useState(1)
-  const [recurrenceEndType, setRecurrenceEndType] = useState<'after_occurrences' | 'by_date'>('after_occurrences')
+  const [recurrenceEndType, setRecurrenceEndType] = useState<'after_occurrences' | 'by_date' | 'never'>('after_occurrences')
   const [recurrenceOccurrences, setRecurrenceOccurrences] = useState(4)
   const [recurrenceEndsOn, setRecurrenceEndsOn] = useState('')
+  const [recurrenceDaysOfWeek, setRecurrenceDaysOfWeek] = useState<number[]>([])
 
   // Scope dialog state
   const [scopeDialogOpen, setScopeDialogOpen] = useState(false)
@@ -113,7 +115,12 @@ export default function CalendarPage() {
             end_type: recurrenceEndType,
             ...(recurrenceEndType === 'after_occurrences'
               ? { occurrences: recurrenceOccurrences }
-              : { ends_on: recurrenceEndsOn }),
+              : recurrenceEndType === 'by_date'
+              ? { ends_on: recurrenceEndsOn }
+              : {}),
+            ...(recurrenceFrequency === 'weekly' && recurrenceDaysOfWeek.length > 0
+              ? { days_of_week: recurrenceDaysOfWeek }
+              : {}),
           }
         : undefined
 
@@ -128,6 +135,7 @@ export default function CalendarPage() {
       setRecurrenceInterval(1)
       setRecurrenceOccurrences(4)
       setRecurrenceEndsOn('')
+      setRecurrenceDaysOfWeek([])
     },
     onError: () => toast.error('Failed to create event'),
   })
@@ -356,7 +364,10 @@ export default function CalendarPage() {
                     <Label className="text-xs">Frequency</Label>
                     <Select
                       value={recurrenceFrequency}
-                      onValueChange={(v) => setRecurrenceFrequency(v as typeof recurrenceFrequency)}
+                      onValueChange={(v) => {
+                        setRecurrenceFrequency(v as typeof recurrenceFrequency)
+                        if (v !== 'weekly') setRecurrenceDaysOfWeek([])
+                      }}
                     >
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -377,11 +388,38 @@ export default function CalendarPage() {
                   </div>
                 </div>
 
+                {recurrenceFrequency === 'weekly' && (
+                  <div className="space-y-1">
+                    <Label className="text-xs">Repeat on</Label>
+                    <div className="flex gap-1">
+                      {(['S', 'M', 'T', 'W', 'T', 'F', 'S'] as const).map((label, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() =>
+                            setRecurrenceDaysOfWeek((prev) =>
+                              prev.includes(idx) ? prev.filter((d) => d !== idx) : [...prev, idx]
+                            )
+                          }
+                          className={cn(
+                            'h-8 w-8 rounded-full text-xs font-medium border transition-colors',
+                            recurrenceDaysOfWeek.includes(idx)
+                              ? 'bg-primary text-primary-foreground border-primary'
+                              : 'bg-background text-muted-foreground border-input hover:bg-accent'
+                          )}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="space-y-2">
                   <Label className="text-xs">Ends</Label>
                   <RadioGroup
                     value={recurrenceEndType}
-                    onValueChange={(v) => setRecurrenceEndType(v as typeof recurrenceEndType)}
+                    onValueChange={(v) => setRecurrenceEndType(v as 'after_occurrences' | 'by_date' | 'never')}
                     className="space-y-1"
                   >
                     <div className="flex items-center gap-2">
@@ -408,6 +446,10 @@ export default function CalendarPage() {
                         onChange={(e) => setRecurrenceEndsOn(e.target.value)}
                         disabled={recurrenceEndType !== 'by_date'}
                       />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <RadioGroupItem value="never" id="never" />
+                      <label htmlFor="never" className="text-sm">Never</label>
                     </div>
                   </RadioGroup>
                 </div>
