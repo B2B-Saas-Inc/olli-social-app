@@ -22,3 +22,8 @@ production:
     queue: default
     schedule: at 6am every day
     description: "Record daily follower counts for all active LinkedIn integrations"
+  linkedin_sync_all:
+    class: Recurring::LinkedinSyncAllJob
+    queue: default
+    schedule: every 3 hours
+    description: "Enqueue LinkedIn metric sync for all connected workspaces"

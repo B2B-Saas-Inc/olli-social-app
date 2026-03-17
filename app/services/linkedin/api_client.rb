@@ -64,7 +64,7 @@ def connection
     conn.headers["Authorization"] = "Bearer #{@integration.access_token}"  
     conn.headers["Content-Type"] = "application/json"  
     conn.headers["X-Restli-Protocol-Version"] = "2.0.0"  
-    conn.headers["LinkedIn-Version"] = 1.month.ago.strftime("%Y%m")  
+    conn.headers["LinkedIn-Version"] = "202402"  
     conn.adapter Faraday.default_adapter  
   end  
 end  

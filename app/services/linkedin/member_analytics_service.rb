@@ -66,37 +66,44 @@ module Linkedin
 
     # Fetch per-post impression data for a list of post URNs
     # LinkedIn's memberCreatorPostAnalytics can filter by specific posts
-    def fetch_post_impressions(post_urns)
-      return {} if post_urns.blank?
-
+    def fetch_post_impressions(post_urns = nil)
       linkedin_member_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
       return {} if linkedin_member_id.blank?
 
       member_urn = "urn:li:member:#{linkedin_member_id}"
+
+      data = @client.get(MEMBER_POST_ANALYTICS_ENDPOINT, params: {
+        q: "memberCreator",
+        memberCreator: member_urn,
+        "timeIntervals.timeGranularityType": "DAY",
+        "timeIntervals.start": (90.days.ago.to_i * 1000).to_s,
+        "timeIntervals.end": (Time.current.to_i * 1000).to_s
+      })
+
+      elements = data["elements"] || []
       results = {}
 
-      # LinkedIn API accepts up to 20 post URNs at a time
-      post_urns.each_slice(20) do |batch|
-        data = @client.get(MEMBER_POST_ANALYTICS_ENDPOINT, params: {
-          q: "memberCreator",
-          memberCreator: member_urn,
-          "shares[0]": batch.first # API filters by share/post URN
-        })
+      elements.each do |el|
+        urn = el["share"] || el["ugcPost"]
+        next unless urn.present?
 
-        (data["elements"] || []).each do |el|
-          urn = el.dig("organizationalEntity") || el.dig("share") || el.dig("ugcPost")
-          next unless urn
+        entry = {
+          impressions: el["impressionCount"].to_i,
+          unique_impressions: el["uniqueImpressionsCount"].to_i,
+          likes: el["likeCount"].to_i,
+          comments: el["commentCount"].to_i,
+          shares: el["shareCount"].to_i,
+          clicks: el["clickCount"].to_i
+        }
 
-          results[urn] = {
-            impressions:        el["impressionCount"].to_i,
-            unique_impressions: el["uniqueImpressionsCount"].to_i,
-            likes:              el["likeCount"].to_i,
-            comments:           el["commentCount"].to_i,
-            shares:             el["shareCount"].to_i,
-            clicks:             el["clickCount"].to_i
-          }
+        if results[urn]
+          results[urn].each_key { |k| results[urn][k] += entry[k] }
+        else
+          results[urn] = entry
         end
       end
+
+      results.select! { |urn, _| post_urns.include?(urn) } if post_urns.present?
 
       results
     rescue StandardError => e
