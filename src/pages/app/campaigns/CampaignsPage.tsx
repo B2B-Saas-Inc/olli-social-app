@@ -27,6 +27,7 @@ import { usePagination } from '@/hooks/usePagination'
 import { useDebounce } from '@/hooks/useDebounce'
 import { CampaignForm } from './CampaignForm'
 import type { Campaign, CreateCampaignInput } from '@/types'
+import { RequireAdmin } from '@/components/shared/RequireAdmin'
 
 const PURPOSE_COLORS: Record<string, string> = {
   awareness: 'bg-blue-100 text-blue-800',
@@ -86,10 +87,12 @@ export default function CampaignsPage() {
         title="Campaigns"
         description="Organize and track your content campaigns"
         action={
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            New Campaign
-          </Button>
+          <RequireAdmin>
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              New Campaign
+            </Button>
+          </RequireAdmin>
         }
       />
 
@@ -196,16 +199,18 @@ function CampaignCard({
                 <Pencil className="h-4 w-4 mr-2" />
                 View
               </DropdownMenuItem>
-              <DropdownMenuItem
-                className="text-destructive"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onDelete()
-                }}
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                Delete
-              </DropdownMenuItem>
+              <RequireAdmin>
+                <DropdownMenuItem
+                  className="text-destructive"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onDelete()
+                  }}
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete
+                </DropdownMenuItem>
+              </RequireAdmin>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

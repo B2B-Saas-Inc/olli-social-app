@@ -27,6 +27,7 @@ import {
 import { formatDate, formatRelative, formatNumber } from '@/lib/utils'
 import type { ColumnDef } from '@tanstack/react-table'
 import type { TrackedProfile, CreateTrackedProfileInput } from '@/types/analytics'
+import { RequireAdmin } from '@/components/shared/RequireAdmin'
 
 // ── Invite Status Badge ──
 
@@ -101,14 +102,16 @@ function VIPsTab() {
       header: '',
       cell: ({ row }) => (
         <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-destructive"
-            onClick={() => handleDelete(row.original.id)}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
+          <RequireAdmin>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground hover:text-destructive"
+              onClick={() => handleDelete(row.original.id)}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </RequireAdmin>
         </div>
       ),
     },
@@ -119,10 +122,12 @@ function VIPsTab() {
   return (
     <>
       <div className="flex justify-end mb-4">
-        <Button onClick={() => setAddOpen(true)}>
-          <UserPlus className="h-4 w-4 mr-2" />
-          Add VIP
-        </Button>
+        <RequireAdmin>
+          <Button onClick={() => setAddOpen(true)}>
+            <UserPlus className="h-4 w-4 mr-2" />
+            Add VIP
+          </Button>
+        </RequireAdmin>
       </div>
 
       {!profiles || profiles.length === 0 ? (
@@ -233,14 +238,16 @@ function InfluencersTab() {
       header: '',
       cell: ({ row }) => (
         <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-destructive"
-            onClick={() => handleDelete(row.original.id)}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
+          <RequireAdmin>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground hover:text-destructive"
+              onClick={() => handleDelete(row.original.id)}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </RequireAdmin>
         </div>
       ),
     },
@@ -251,10 +258,12 @@ function InfluencersTab() {
   return (
     <>
       <div className="flex justify-end mb-4">
-        <Button onClick={() => setAddOpen(true)}>
-          <UserPlus className="h-4 w-4 mr-2" />
-          Add Influencer
-        </Button>
+        <RequireAdmin>
+          <Button onClick={() => setAddOpen(true)}>
+            <UserPlus className="h-4 w-4 mr-2" />
+            Add Influencer
+          </Button>
+        </RequireAdmin>
       </div>
 
       {!profiles || profiles.length === 0 ? (

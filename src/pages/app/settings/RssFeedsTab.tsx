@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { formatDate } from '@/lib/utils'
 import type { RssFeed } from '@/types'
+import { RequireAdmin } from '@/components/shared/RequireAdmin'
 
 const feedSchema = z.object({
   url: z.string().url('Must be a valid URL'),
@@ -126,9 +127,11 @@ export function RssFeedsTab() {
               Add RSS/Atom feeds to surface articles in your compose view and as library assets. Feeds sync hourly.
             </p>
           </div>
-          <Button size="sm" onClick={() => setDialogOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" /> Add Feed
-          </Button>
+          <RequireAdmin>
+            <Button size="sm" onClick={() => setDialogOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" /> Add Feed
+            </Button>
+          </RequireAdmin>
         </CardHeader>
         <CardContent>
           {feeds.length === 0 ? (
@@ -140,9 +143,11 @@ export function RssFeedsTab() {
                 <p className="font-medium">No feeds yet</p>
                 <p className="text-sm text-muted-foreground">Add an RSS or Atom feed URL to get started</p>
               </div>
-              <Button size="sm" onClick={() => setDialogOpen(true)}>
-                <Plus className="mr-2 h-4 w-4" /> Add Feed
-              </Button>
+              <RequireAdmin>
+                <Button size="sm" onClick={() => setDialogOpen(true)}>
+                  <Plus className="mr-2 h-4 w-4" /> Add Feed
+                </Button>
+              </RequireAdmin>
             </div>
           ) : (
             <div className="space-y-3">
@@ -181,14 +186,16 @@ export function RssFeedsTab() {
                       <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${syncingId === feed.id ? 'animate-spin' : ''}`} />
                       Sync
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-9 w-9 hover:text-destructive"
-                      onClick={() => setDeleteId(feed.id)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <RequireAdmin>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-9 w-9 hover:text-destructive"
+                        onClick={() => setDeleteId(feed.id)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </RequireAdmin>
                   </div>
                 </div>
               ))}

@@ -45,6 +45,7 @@ import { formatDate, formatNumber, getInitials, platformColor, cn } from '@/lib/
 import { CampaignForm } from './CampaignForm'
 import type { MessagingSnippet, UpdateCampaignInput } from '@/types'
 import type { CampaignMetrics, MemberContribution } from '@/types/analytics'
+import { RequireAdmin } from '@/components/shared/RequireAdmin'
 
 // -- Helpers (shared with CampaignForm) --
 
@@ -475,10 +476,12 @@ export default function CampaignDetailPage() {
         action={
           <div className="flex items-center gap-2">
             <StatusBadge status={campaign.status} />
-            <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-              <Pencil className="h-4 w-4 mr-2" />
-              Edit
-            </Button>
+            <RequireAdmin>
+              <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+                <Pencil className="h-4 w-4 mr-2" />
+                Edit
+              </Button>
+            </RequireAdmin>
           </div>
         }
       />

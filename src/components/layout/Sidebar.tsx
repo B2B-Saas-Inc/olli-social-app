@@ -7,12 +7,14 @@ import {
 import { cn } from '@/lib/utils'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 import { useModuleFlag } from '@/hooks/usePlanFeatures'
+import { useRole } from '@/hooks/useRole'
 
 interface NavItem {
   label: string
   icon: React.ComponentType<{ className?: string }>
   path: string
   flag?: string
+  adminOnly?: boolean
 }
 
 const navItems: NavItem[] = [
@@ -33,14 +35,16 @@ const navItems: NavItem[] = [
 ]
 
 const bottomItems: NavItem[] = [
-  { label: 'Billing',  icon: CreditCard, path: 'billing' },
-  { label: 'Settings', icon: Settings,   path: 'settings' },
+  { label: 'Billing',  icon: CreditCard, path: 'billing',  adminOnly: true },
+  { label: 'Settings', icon: Settings,   path: 'settings', adminOnly: true },
   { label: 'Help',     icon: HelpCircle, path: 'help' },
 ]
 
 function NavItemLink({ item }: { item: NavItem }) {
   const enabled = useModuleFlag(item.flag ?? '__always_enabled__')
+  const { isAdmin } = useRole()
   if (!enabled) return null
+  if (item.adminOnly && !isAdmin) return null
 
   return (
     <li>

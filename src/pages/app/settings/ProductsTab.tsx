@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { getInitials } from '@/lib/utils'
 import type { Product, CreateProductInput } from '@/types'
+import { RequireAdmin } from '@/components/shared/RequireAdmin'
 
 interface MetadataEntry {
   key: string
@@ -302,18 +303,22 @@ export function ProductsTab() {
           <h3 className="text-lg font-semibold">Products</h3>
           <p className="text-sm text-muted-foreground">Manage products and assign team members.</p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" /> New Product
-        </Button>
+        <RequireAdmin>
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="mr-2 h-4 w-4" /> New Product
+          </Button>
+        </RequireAdmin>
       </div>
 
       {products.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <p className="text-muted-foreground mb-4">No products yet. Create your first product to link it to campaigns.</p>
-            <Button onClick={() => setCreateOpen(true)}>
-              <Plus className="mr-2 h-4 w-4" /> Create Product
-            </Button>
+            <RequireAdmin>
+              <Button onClick={() => setCreateOpen(true)}>
+                <Plus className="mr-2 h-4 w-4" /> Create Product
+              </Button>
+            </RequireAdmin>
           </CardContent>
         </Card>
       ) : (
@@ -332,12 +337,16 @@ export function ProductsTab() {
                     <Button variant="ghost" size="icon" className="h-7 w-7" title="Manage members" onClick={() => setMembersProduct(product)}>
                       <Users className="h-3.5 w-3.5" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditProduct(product)}>
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 hover:text-destructive" onClick={() => setDeleteId(product.id)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    <RequireAdmin>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditProduct(product)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    </RequireAdmin>
+                    <RequireAdmin>
+                      <Button variant="ghost" size="icon" className="h-7 w-7 hover:text-destructive" onClick={() => setDeleteId(product.id)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </RequireAdmin>
                   </div>
                 </div>
                 {product.metadata && Object.keys(product.metadata).length > 0 && (

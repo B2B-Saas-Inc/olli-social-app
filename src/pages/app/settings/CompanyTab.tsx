@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { RequireAdmin } from '@/components/shared/RequireAdmin'
 
 const INDUSTRIES = [
   'Advertising & Marketing',
@@ -224,9 +225,11 @@ export function CompanyTab() {
               Your workspace URL: app.olli.social
             </p>
           </div>
-          <Button onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending}>
-            {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
-          </Button>
+          <RequireAdmin>
+            <Button onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending}>
+              {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </RequireAdmin>
         </CardContent>
       </Card>
 
@@ -369,9 +372,11 @@ export function CompanyTab() {
           <Button variant="outline" size="sm" onClick={addMisspelling}>
             <Plus className="mr-2 h-3 w-3" /> Add Misspelling
           </Button>
-          <Button onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending} size="sm">
-            {updateMutation.isPending ? 'Saving...' : 'Save'}
-          </Button>
+          <RequireAdmin>
+            <Button onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending} size="sm">
+              {updateMutation.isPending ? 'Saving...' : 'Save'}
+            </Button>
+          </RequireAdmin>
         </CardContent>
       </Card>
 
@@ -406,9 +411,11 @@ export function CompanyTab() {
               ))}
             </div>
           )}
-          <Button onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending} size="sm">
-            {updateMutation.isPending ? 'Saving...' : 'Save'}
-          </Button>
+          <RequireAdmin>
+            <Button onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending} size="sm">
+              {updateMutation.isPending ? 'Saving...' : 'Save'}
+            </Button>
+          </RequireAdmin>
         </CardContent>
       </Card>
 
@@ -427,9 +434,11 @@ export function CompanyTab() {
             placeholder="E.g. Always use formal language. Avoid competitor mentions. Focus on enterprise B2B customers..."
             rows={4}
           />
-          <Button onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending} size="sm">
-            {updateMutation.isPending ? 'Saving...' : 'Save'}
-          </Button>
+          <RequireAdmin>
+            <Button onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending} size="sm">
+              {updateMutation.isPending ? 'Saving...' : 'Save'}
+            </Button>
+          </RequireAdmin>
         </CardContent>
       </Card>
 
@@ -444,7 +453,9 @@ export function CompanyTab() {
               <p className="font-medium text-sm">Delete Workspace</p>
               <p className="text-sm text-muted-foreground">This will permanently delete the workspace and all its data.</p>
             </div>
-            <Button variant="destructive" size="sm">Delete Workspace</Button>
+            <RequireAdmin>
+              <Button variant="destructive" size="sm">Delete Workspace</Button>
+            </RequireAdmin>
           </div>
         </CardContent>
       </Card>
