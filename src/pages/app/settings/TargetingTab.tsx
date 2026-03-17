@@ -19,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { formatDate } from '@/lib/utils'
 import type { ICP, Industry } from '@/types'
+import { RequireAdmin } from '@/components/shared/RequireAdmin'
 
 // ── Schemas ──
 
@@ -348,29 +349,31 @@ export function TargetingTab() {
             <Button size="sm" variant="outline" onClick={() => downloadTemplate('industries-template.csv')}>
               <Download className="mr-2 h-4 w-4" /> Template
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={importIndustriesMutation.isPending}
-              onClick={() => industryFileRef.current?.click()}
-            >
-              <Upload className="mr-2 h-4 w-4" />
-              {importIndustriesMutation.isPending ? 'Importing...' : 'Upload CSV'}
-            </Button>
-            <input
-              ref={industryFileRef}
-              type="file"
-              accept=".csv"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) importIndustriesMutation.mutate(file)
-                e.target.value = ''
-              }}
-            />
-            <Button size="sm" onClick={() => openIndustryDialog()}>
-              <Plus className="mr-2 h-4 w-4" /> Add Industry
-            </Button>
+            <RequireAdmin>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={importIndustriesMutation.isPending}
+                onClick={() => industryFileRef.current?.click()}
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                {importIndustriesMutation.isPending ? 'Importing...' : 'Upload CSV'}
+              </Button>
+              <input
+                ref={industryFileRef}
+                type="file"
+                accept=".csv"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (file) importIndustriesMutation.mutate(file)
+                  e.target.value = ''
+                }}
+              />
+              <Button size="sm" onClick={() => openIndustryDialog()}>
+                <Plus className="mr-2 h-4 w-4" /> Add Industry
+              </Button>
+            </RequireAdmin>
           </div>
         </CardHeader>
         <CardContent>
@@ -403,19 +406,21 @@ export function TargetingTab() {
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{formatDate(industry.created_at)}</TableCell>
                     <TableCell>
-                      <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openIndustryDialog(industry)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 hover:text-destructive"
-                          onClick={() => setDeleteIndustryId(industry.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
+                      <RequireAdmin>
+                        <div className="flex gap-1">
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openIndustryDialog(industry)}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 hover:text-destructive"
+                            onClick={() => setDeleteIndustryId(industry.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </RequireAdmin>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -433,29 +438,31 @@ export function TargetingTab() {
             <Button size="sm" variant="outline" onClick={() => downloadTemplate('icps-template.csv')}>
               <Download className="mr-2 h-4 w-4" /> Template
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={importIcpsMutation.isPending}
-              onClick={() => icpFileRef.current?.click()}
-            >
-              <Upload className="mr-2 h-4 w-4" />
-              {importIcpsMutation.isPending ? 'Importing...' : 'Upload CSV'}
-            </Button>
-            <input
-              ref={icpFileRef}
-              type="file"
-              accept=".csv"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) importIcpsMutation.mutate(file)
-                e.target.value = ''
-              }}
-            />
-            <Button size="sm" onClick={() => openIcpDialog()}>
-              <Plus className="mr-2 h-4 w-4" /> Add ICP
-            </Button>
+            <RequireAdmin>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={importIcpsMutation.isPending}
+                onClick={() => icpFileRef.current?.click()}
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                {importIcpsMutation.isPending ? 'Importing...' : 'Upload CSV'}
+              </Button>
+              <input
+                ref={icpFileRef}
+                type="file"
+                accept=".csv"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (file) importIcpsMutation.mutate(file)
+                  e.target.value = ''
+                }}
+              />
+              <Button size="sm" onClick={() => openIcpDialog()}>
+                <Plus className="mr-2 h-4 w-4" /> Add ICP
+              </Button>
+            </RequireAdmin>
           </div>
         </CardHeader>
         <CardContent>
@@ -488,19 +495,21 @@ export function TargetingTab() {
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{formatDate(icp.created_at)}</TableCell>
                     <TableCell>
-                      <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openIcpDialog(icp)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 hover:text-destructive"
-                          onClick={() => setDeleteIcpId(icp.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
+                      <RequireAdmin>
+                        <div className="flex gap-1">
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openIcpDialog(icp)}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 hover:text-destructive"
+                            onClick={() => setDeleteIcpId(icp.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </RequireAdmin>
                     </TableCell>
                   </TableRow>
                 ))}

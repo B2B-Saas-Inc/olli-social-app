@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatDate } from '@/lib/utils'
 import type { Integration } from '@/types'
+import { RequireAdmin } from '@/components/shared/RequireAdmin'
 
 interface LinkedinOrg {
   id: string
@@ -189,14 +190,18 @@ export function IntegrationsTab() {
                           <RefreshCw className="mr-1 h-3 w-3" /> Sync
                         </Button>
                       )}
-                      <Button variant="outline" size="sm" onClick={() => handleDisconnect(platform.key)}>
-                        Disconnect
-                      </Button>
+                      <RequireAdmin>
+                        <Button variant="outline" size="sm" onClick={() => handleDisconnect(platform.key)}>
+                          Disconnect
+                        </Button>
+                      </RequireAdmin>
                     </>
                   ) : (
-                    <Button onClick={() => handleConnect(platform.key)}>
-                      Connect
-                    </Button>
+                    <RequireAdmin>
+                      <Button onClick={() => handleConnect(platform.key)}>
+                        Connect
+                      </Button>
+                    </RequireAdmin>
                   )}
                 </div>
               </div>

@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { formatDate, getInitials } from '@/lib/utils'
 import type { Team, CreateTeamInput } from '@/types'
+import { RequireAdmin } from '@/components/shared/RequireAdmin'
 
 const inviteSchema = z.object({
   email: z.string().email('Please enter a valid email'),
@@ -256,9 +257,11 @@ export function TeamTab() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Team Members</CardTitle>
-              <Button onClick={() => setInviteOpen(true)}>
-                <UserPlus className="mr-2 h-4 w-4" /> Invite Member
-              </Button>
+              <RequireAdmin>
+                <Button onClick={() => setInviteOpen(true)}>
+                  <UserPlus className="mr-2 h-4 w-4" /> Invite Member
+                </Button>
+              </RequireAdmin>
             </CardHeader>
             <CardContent>
               <Table>
@@ -387,9 +390,11 @@ export function TeamTab() {
                 <h3 className="text-base font-semibold">Teams</h3>
                 <p className="text-sm text-muted-foreground">Organize members into focused teams.</p>
               </div>
-              <Button onClick={openCreateTeam}>
-                <Plus className="mr-2 h-4 w-4" /> New Team
-              </Button>
+              <RequireAdmin>
+                <Button onClick={openCreateTeam}>
+                  <Plus className="mr-2 h-4 w-4" /> New Team
+                </Button>
+              </RequireAdmin>
             </div>
             {teamsQuery.isLoading ? (
               <LoadingSpinner />
@@ -398,7 +403,9 @@ export function TeamTab() {
                 <CardContent className="flex flex-col items-center justify-center py-10 text-center">
                   <Users className="h-10 w-10 text-muted-foreground mb-3" />
                   <p className="text-muted-foreground">No teams yet.</p>
-                  <Button variant="outline" size="sm" className="mt-3" onClick={openCreateTeam}>Create Team</Button>
+                  <RequireAdmin>
+                    <Button variant="outline" size="sm" className="mt-3" onClick={openCreateTeam}>Create Team</Button>
+                  </RequireAdmin>
                 </CardContent>
               </Card>
             ) : (
