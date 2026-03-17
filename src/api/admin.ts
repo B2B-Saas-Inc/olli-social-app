@@ -45,8 +45,10 @@ export const adminApi = {
     await apiClient.delete(`/admin/workspaces/${id}`)
   },
 
-  async impersonateWorkspace(id: string): Promise<{ token: string; user: User; expires_at: string }> {
-    const response = await apiClient.post(`/admin/workspaces/${id}/impersonate`)
+  async impersonateWorkspace(id: string, userId?: string): Promise<{ token: string; user: User; workspace_id: string; expires_at: string }> {
+    const body: Record<string, unknown> = {}
+    if (userId) body.user_id = userId
+    const response = await apiClient.post(`/admin/workspaces/${id}/impersonate`, body)
     return response.data
   },
 
@@ -232,4 +234,3 @@ export const adminApi = {
     }
   },
 }
-

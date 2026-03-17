@@ -37,6 +37,7 @@ export default function WorkspaceDetailPage() {
   const queryClient = useQueryClient()
   const [selectedPlanId, setSelectedPlanId] = useState<string>('')
   const [memberLimit, setMemberLimit] = useState<string>('')
+  const [selectedMemberId, setSelectedMemberId] = useState<string>('')
 
   const { data: ws, isLoading } = useQuery({
     queryKey: ['admin', 'workspace', id],
@@ -59,13 +60,34 @@ export default function WorkspaceDetailPage() {
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin', 'workspace', id] }); toast.success('Workspace unsuspended') },
   })
 
+  // Resolve which member to impersonate: selected dropdown value, or fall back to owner
+  const impersonateTargetId = selectedMemberId || ws?.owner?.id || ''
+
   const impersonateMut = useMutation({
-    mutationFn: () => adminApi.impersonateWorkspace(id!),
+    mutationFn: () => {
+      const userId = impersonateTargetId !== ws?.owner?.id ? impersonateTargetId : undefined
+      return adminApi.impersonateWorkspace(id!, userId)
+    },
     onSuccess: (data) => {
-      toast.success(`Impersonating ${data.user.email}`)
+      // Save admin token for later restoration
       localStorage.setItem('olli_admin_token', localStorage.getItem('olli_jwt') || '')
+
+      // Set impersonated user's token
       localStorage.setItem('olli_jwt', data.token)
-      window.location.href = '/app'
+
+      // Store impersonation metadata for banner display and auto-revert
+      const meta = {
+        email: data.user.email,
+        workspaceName: ws?.name ?? 'Unknown workspace',
+        expiresAt: data.expires_at,
+        workspaceId: data.workspace_id,
+      }
+      localStorage.setItem('olli_impersonation_meta', JSON.stringify(meta))
+
+      toast.success(`Impersonating ${data.user.email}`)
+
+      // Navigate to the app (hard navigation to reset all state)
+      window.location.href = '/'
     },
   })
 
@@ -86,6 +108,12 @@ export default function WorkspaceDetailPage() {
     return <div className="flex items-center justify-center h-64"><p className="text-muted-foreground">Loading...</p></div>
   }
 
+  // Build a display label for the selected impersonation target
+  const selectedMember = (ws.members || []).find((m) => m.id === impersonateTargetId)
+  const impersonateLabel = selectedMember
+    ? `${selectedMember.display_name || selectedMember.email.split('@')[0]} (${selectedMember.role})`
+    : 'Owner'
+
   return (
     <div>
       <button onClick={() => navigate('/superadmin/workspaces')} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4">
@@ -102,10 +130,34 @@ export default function WorkspaceDetailPage() {
             <HealthBar score={ws.health_score} />
           </div>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => impersonateMut.mutate()} disabled={impersonateMut.isPending}>
+        <div className="flex items-center gap-2">
+          {/* Member selector for impersonation */}
+          <Select
+            value={impersonateTargetId}
+            onValueChange={setSelectedMemberId}
+          >
+            <SelectTrigger className="w-48">
+              <SelectValue placeholder="Select member..." />
+            </SelectTrigger>
+            <SelectContent>
+              {(ws.members || []).map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  {m.display_name || m.email.split('@')[0]}
+                  {m.role === 'owner' ? ' (owner)' : ` (${m.role})`}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => impersonateMut.mutate()}
+            disabled={impersonateMut.isPending || !impersonateTargetId}
+          >
             <UserCheck className="h-4 w-4 mr-1" /> Impersonate
           </Button>
+
           {ws.suspended ? (
             <Button variant="outline" size="sm" onClick={() => unsuspendMut.mutate()} disabled={unsuspendMut.isPending}>
               <CheckCircle className="h-4 w-4 mr-1" /> Unsuspend
@@ -309,4 +361,3 @@ export default function WorkspaceDetailPage() {
     </div>
   )
 }
-

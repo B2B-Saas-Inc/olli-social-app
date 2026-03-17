@@ -4,6 +4,7 @@ import {
   Brain, Settings2, Flag, ArrowLeft
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { ImpersonationBanner } from '@/components/shared/ImpersonationBanner'
 
 const navItems = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/superadmin' },
@@ -60,6 +61,7 @@ export default function SuperadminLayout() {
       </aside>
 
       <div className="flex flex-1 flex-col overflow-hidden">
+        <ImpersonationBanner />
         <header className="flex h-16 items-center border-b border-border bg-white px-6">
           <h2 className="text-lg font-semibold">Super Admin</h2>
         </header>
@@ -70,4 +72,3 @@ export default function SuperadminLayout() {
     </div>
   )
 }
-
