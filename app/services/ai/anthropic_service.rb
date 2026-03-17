@@ -36,6 +36,30 @@ module Ai
       }
     end
 
+    # Generate a response with function calling support.
+    # Returns { content:, tool_calls:, input_tokens:, output_tokens:, input_messages:, output_content: }
+    # Matches the same signature and return shape as GeminiService#generate_with_tools
+    # so AvatarService#call_with_tools can use either provider interchangeably.
+    def generate_with_tools(messages:, tools:, system_prompt: nil)
+      anthropic_tools = build_anthropic_tools(tools)
+      anthropic_messages = build_chat_messages(messages)
+
+      body = {
+        model: config[:model],
+        max_tokens: 4096,
+        temperature: 0.7,
+        messages: anthropic_messages,
+        tools: anthropic_tools
+      }
+      body[:system] = system_prompt if system_prompt.present?
+
+      response = request_with_backoff(body: body)
+      result = parse_tool_response(response)
+      result[:input_messages] = messages
+      result[:output_content] = result[:content]
+      result
+    end
+
     def generate_json(prompt:, schema:)
       json_prompt = <<~PROMPT
         #{prompt}
@@ -72,6 +96,89 @@ module Ai
       raise JSON::ParserError, "No JSON found in response" unless json_match
 
       JSON.parse(json_match[1])
+    end
+
+    # Convert Olli tool definitions to Anthropic format.
+    # Olli format: { name:, description:, parameters: { type: "object", properties: {...} } }
+    # Anthropic format: { name:, description:, input_schema: { type: "object", properties: {...} } }
+    def build_anthropic_tools(tool_defs)
+      tool_defs.map do |t|
+        tool = { name: t[:name], description: t[:description] }
+        tool[:input_schema] = t[:parameters] if t[:parameters].present?
+        tool
+      end
+    end
+
+    # Convert conversation messages to Anthropic's message format.
+    # Handles user, assistant (with optional tool_calls), and tool result messages.
+    def build_chat_messages(messages)
+      result = []
+
+      messages.each do |msg|
+        case msg[:role]
+        when "system"
+          # Anthropic uses top-level `system` param, skip in messages
+          next
+        when "user"
+          result << { role: "user", content: msg[:content] }
+        when "assistant"
+          content_blocks = []
+          content_blocks << { type: "text", text: msg[:content] } if msg[:content].present?
+
+          if msg[:tool_calls].present?
+            msg[:tool_calls].each do |tc|
+              content_blocks << {
+                type: "tool_use",
+                id: tc[:id] || "tool_#{SecureRandom.hex(8)}",
+                name: tc[:name],
+                input: tc[:input] || {}
+              }
+            end
+          end
+
+          result << { role: "assistant", content: content_blocks } if content_blocks.any?
+        when "tool"
+          result << {
+            role: "user",
+            content: [{
+              type: "tool_result",
+              tool_use_id: msg[:tool_call_id] || "tool_#{SecureRandom.hex(8)}",
+              content: msg[:content].is_a?(String) ? msg[:content] : msg[:content].to_json
+            }]
+          }
+        end
+      end
+
+      result
+    end
+
+    # Parse Anthropic response into the same shape as GeminiService#parse_tool_response.
+    # Returns: { content:, tool_calls: [{id:, name:, input:}], input_tokens:, output_tokens: }
+    def parse_tool_response(response)
+      content_blocks = response["content"] || []
+      usage = response["usage"] || {}
+
+      result = {
+        content: nil,
+        tool_calls: [],
+        input_tokens: usage["input_tokens"] || 0,
+        output_tokens: usage["output_tokens"] || 0
+      }
+
+      content_blocks.each do |block|
+        case block["type"]
+        when "text"
+          result[:content] = [result[:content], block["text"]].compact.join("")
+        when "tool_use"
+          result[:tool_calls] << {
+            id: block["id"],
+            name: block["name"],
+            input: block["input"] || {}
+          }
+        end
+      end
+
+      result
     end
 
     def request_with_backoff(body:)
