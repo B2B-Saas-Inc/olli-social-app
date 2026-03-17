@@ -38,6 +38,7 @@ module Ai
       - **Tone**: Based your tone on the campaign purpose (%<campaign_purpose>s). Readers should not be able to detect that the output is written by AI.
       - **Content**: Base the posts on the campaign, company, user, team, and product details provided.
       - **Keywords**: Incorporate keywords from the target ICP, industry, and product information.
+      - **Block List**: Never use these words or phrases: %<brand_block_list>s
       - **IMPORTANT**: The requester's title, team name, and product name are CONTEXT ONLY. DO NOT explicitly mention them. DO NOT use emojis. DO NOT use cliche phrases, terms, or em dashes.
 
       # Requirements
@@ -54,7 +55,7 @@ module Ai
       3. **Summarize**: Explain benefits concisely and engagingly.
       4. **Engage**: Encourage interaction by asking a question or prompting discussion.
 
-      **Generate 3-5 distinct posts** based on all provided context. Each post should be tailored to %<target_platform>s.
+      **Generate 3-5 distinct posts** based on all provided context. Each post MUST be a separate item in the recommendations array. Keep each post under 200 words. Do NOT combine multiple posts into one. Each post should be tailored to %<target_platform>s.
 
       # CRITICAL: Respond with valid JSON only in this format:
       {
@@ -104,11 +105,12 @@ module Ai
       - Personalize based on the recipient's likely interests or role
       - Avoid overly formal language - sound human and approachable
       - Create intrigue without being misleading
+      - **Block List**: Never use these words or phrases: %<brand_block_list>s
       - Do not mention the company name, product name, or your job title/role
       - The user's role, team, and product info are CONTEXT ONLY - do NOT explicitly reference them
 
       # Goal
-      Generate 3-5 distinct conversational DM openers.
+      Generate 3-5 distinct conversational DM openers. Each DM opener MUST be a separate item in the recommendations array. Keep each opener under 200 words. Do NOT combine multiple openers into one.
 
       # CRITICAL: Respond with valid JSON only in this format:
       {
@@ -157,6 +159,7 @@ module Ai
         workspace_company_size: workspace.company_size.presence || "Not specified",
         prompt_instructions:  prompt_instructions.presence || "None",
         writing_samples:      fetch_writing_samples(user, workspace),
+        brand_block_list:     workspace.settings&.dig("brand_block_list")&.join(", ").presence || "None",
       }
 
       cache_key = is_dm ? "ai_prompt:dm_prompt" : "ai_prompt:post_prompt"
@@ -169,6 +172,7 @@ module Ai
         properties: {
           recommendations: {
             type: "array",
+            minItems: 3,
             items: {
               type: "object",
               properties: {
@@ -187,6 +191,19 @@ module Ai
       end
 
       recommendations = Array(result["recommendations"]).first(5)
+
+      # Retry once if fewer than 3 recommendations were returned
+      if recommendations.length < 3
+        retry_prompt = prompt + "\n\nIMPORTANT: Your previous response only contained #{recommendations.length} post(s). You MUST return exactly 3-5 separate items in the recommendations array. Each item must be a distinct post. Return valid JSON with 3-5 recommendations."
+        retry_result = with_fallback do |service|
+          service.generate_json(prompt: retry_prompt, schema: schema)
+        end
+        retry_recs = Array(retry_result["recommendations"]).first(5)
+        if retry_recs.length >= 3
+          result = retry_result
+          recommendations = retry_recs
+        end
+      end
 
       input_tokens  = estimate_tokens(prompt)
       output_tokens = estimate_tokens(result.to_json)
@@ -237,6 +254,7 @@ module Ai
       "workspaceCompanySize" => :workspace_company_size,
       "promptInstructions"  => :prompt_instructions,
       "writingSamples"      => :writing_samples,
+      "brandBlockList"     => :brand_block_list,
     }.freeze
 
     def render_prompt(template, vars)
