@@ -190,9 +190,10 @@ export interface Asset {
 export interface RecurrenceRule {
   frequency: 'daily' | 'weekly' | 'monthly'
   interval: number
-  end_type: 'after_occurrences' | 'by_date'
+  end_type: 'after_occurrences' | 'by_date' | 'never'
   occurrences?: number
   ends_on?: string
+  days_of_week?: number[]
 }
 
 export interface CalendarEvent {
