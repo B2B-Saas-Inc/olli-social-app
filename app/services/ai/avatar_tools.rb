@@ -35,7 +35,17 @@ module Ai
         delete_draft_definition,
         update_calendar_event_definition,
         delete_calendar_event_definition,
-        get_integrations_definition
+        get_integrations_definition,
+
+        # Sprint 2: Feature Parity (8 new)
+        get_amplification_posts_definition,
+        create_amplification_post_definition,
+        join_amplification_post_definition,
+        get_leaderboard_definition,
+        get_writing_samples_definition,
+        get_compose_prompts_definition,
+        get_draft_definition,
+        linkedin_direct_post_definition
       ]
     end
 
@@ -66,6 +76,15 @@ module Ai
       when "update_calendar_event" then update_calendar_event(input)
       when "delete_calendar_event" then delete_calendar_event(input)
       when "get_integrations" then get_integrations(input)
+      # Sprint 2: Feature Parity
+      when "get_amplification_posts" then get_amplification_posts(input)
+      when "create_amplification_post" then create_amplification_post(input)
+      when "join_amplification_post" then join_amplification_post(input)
+      when "get_leaderboard" then get_leaderboard(input)
+      when "get_writing_samples" then get_writing_samples(input)
+      when "get_compose_prompts" then get_compose_prompts(input)
+      when "get_draft" then get_draft(input)
+      when "linkedin_direct_post" then linkedin_direct_post(input)
       else
         { error: "Unknown tool: #{tool_name}" }
       end
@@ -557,6 +576,173 @@ module Ai
       }
     end
 
+
+    # ── Sprint 2: Feature Parity Tools ──
+
+    def get_amplification_posts(input)
+      posts = @workspace.amplification_posts
+      posts = posts.where(status: input["status"]) if input["status"].present?
+      posts = posts.limit(input["limit"] || 20).order(created_at: :desc)
+
+      {
+        amplification_posts: posts.map { |p|
+          {
+            id: p.id,
+            content_preview: p.content_preview&.truncate(200),
+            platform: p.platform,
+            status: p.status,
+            participants_count: p.participants.count,
+            post_url: p.post_url,
+            created_at: p.created_at
+          }
+        },
+        total: posts.count
+      }
+    end
+
+    def create_amplification_post(input)
+      event = @workspace.calendar_events.find(input["calendar_event_id"])
+
+      amp_post = @workspace.amplification_posts.new(
+        calendar_event: event,
+        platform: input["platform"] || event.platform || "linkedin",
+        content_preview: input["content_preview"] || event.body&.truncate(200),
+        message: input["message"],
+        post_url: input["post_url"],
+        status: "active",
+        created_by: @user
+      )
+
+      if amp_post.save
+        { success: true, amplification_post: { id: amp_post.id, status: amp_post.status, platform: amp_post.platform } }
+      else
+        { success: false, errors: amp_post.errors.full_messages }
+      end
+    end
+
+    def join_amplification_post(input)
+      amp_post = @workspace.amplification_posts.find(input["amplification_post_id"])
+
+      participant = amp_post.participants.find_or_create_by(user: @user)
+
+      {
+        success: true,
+        message: "Joined amplification for '#{amp_post.content_preview&.truncate(50)}'",
+        participants_count: amp_post.participants.count
+      }
+    rescue ActiveRecord::RecordNotFound
+      { error: "Amplification post not found" }
+    end
+
+    def get_leaderboard(input)
+      period = input["period"] || "month"
+      scope = @workspace.leaderboard_entries.for_period(period)
+      scope = scope.where(team_id: input["team_id"]) if input["team_id"].present?
+      scope = scope.order(total_points: :desc).limit(input["limit"] || 10)
+
+      {
+        leaderboard: scope.map.with_index(1) { |entry, rank|
+          {
+            rank: rank,
+            user_name: entry.user&.display_name || entry.user&.email,
+            total_points: entry.total_points,
+            posts_published: entry.posts_published,
+            total_engagement: entry.total_engagement,
+            amplification_actions: entry.amplification_actions
+          }
+        },
+        period: period,
+        total_participants: scope.count
+      }
+    end
+
+    def get_writing_samples(input)
+      samples = @workspace.writing_samples.limit(input["limit"] || 20).order(created_at: :desc)
+
+      {
+        writing_samples: samples.map { |s|
+          {
+            id: s.id,
+            title: s.title,
+            content: s.content,
+            platform: s.platform,
+            created_at: s.created_at
+          }
+        },
+        total: samples.count
+      }
+    end
+
+    def get_compose_prompts(input)
+      prompts = @workspace.compose_prompts.limit(input["limit"] || 20).order(created_at: :desc)
+
+      {
+        compose_prompts: prompts.map { |p|
+          {
+            id: p.id,
+            title: p.title,
+            prompt_text: p.prompt_text,
+            platform: p.platform,
+            tone: p.tone,
+            length: p.length,
+            created_at: p.created_at
+          }
+        },
+        total: prompts.count
+      }
+    end
+
+    def get_draft(input)
+      draft = @workspace.drafts.find(input["draft_id"])
+
+      {
+        draft: {
+          id: draft.id,
+          content: draft.content,
+          platform: draft.platform,
+          status: draft.status,
+          user: draft.user&.display_name || draft.user&.email,
+          campaign_id: draft.campaign_id,
+          scheduled_for: draft.scheduled_for,
+          created_at: draft.created_at,
+          updated_at: draft.updated_at
+        }
+      }
+    end
+
+    def linkedin_direct_post(input)
+      integration = if input["integration_id"].present?
+        @workspace.integrations.find(input["integration_id"])
+      else
+        @workspace.integrations.where(platform: "linkedin", status: :active).first
+      end
+
+      raise "No active LinkedIn integration found. Connect LinkedIn first." unless integration
+
+      # Create the draft
+      draft = @workspace.drafts.create!(
+        content: input["content"],
+        platform: "linkedin",
+        campaign_id: input["campaign_id"],
+        user: @user,
+        integration_id: integration.id,
+        status: :publishing
+      )
+
+      # Publish immediately
+      author_type = input["author_type"] || "member"
+      PublishLinkedinPostJob.perform_later(draft, author_type: author_type)
+
+      {
+        success: true,
+        draft: { id: draft.id, platform: "linkedin", status: "publishing" },
+        integration: integration.account_name,
+        message: "Post is being published to LinkedIn as #{author_type}. It may take a moment to appear."
+      }
+    rescue ActiveRecord::RecordNotFound
+      { error: "Integration not found" }
+    end
+
     # ── Tool JSON Schema Definitions ──
 
     def get_campaigns_definition
@@ -962,6 +1148,151 @@ module Ai
               description: "Filter by specific platform"
             }
           }
+        }
+      }
+
+    # ── Sprint 2: Feature Parity Tool Definitions ──
+
+    def get_amplification_posts_definition
+      {
+        name: "get_amplification_posts",
+        description: "List posts in the amplification queue. Amplification posts are content shared " \
+                     "with team members for coordinated engagement (likes, comments, reshares).",
+        parameters: {
+          type: "object",
+          properties: {
+            status: {
+              type: "string",
+              enum: %w[active completed expired],
+              description: "Filter by amplification status"
+            },
+            limit: { type: "integer", description: "Max results (default: 20)" }
+          }
+        }
+      }
+    end
+
+    def create_amplification_post_definition
+      {
+        name: "create_amplification_post",
+        description: "Add a post to the amplification queue for team members to engage with " \
+                     "(like, comment, reshare). Requires the original post/calendar event ID.",
+        parameters: {
+          type: "object",
+          properties: {
+            calendar_event_id: { type: "string", description: "UUID of the published post/calendar event to amplify" },
+            platform: {
+              type: "string",
+              enum: %w[linkedin twitter],
+              description: "Platform the post is on (default: linkedin)"
+            },
+            content_preview: { type: "string", description: "Preview text for team members" },
+            message: { type: "string", description: "Optional message to team about how to engage" },
+            post_url: { type: "string", description: "Public URL of the live post" }
+          },
+          required: ["calendar_event_id"]
+        }
+      }
+    end
+
+    def join_amplification_post_definition
+      {
+        name: "join_amplification_post",
+        description: "Join an amplification post as a participant, signaling that you will engage " \
+                     "with the post (like, comment, or reshare it).",
+        parameters: {
+          type: "object",
+          properties: {
+            amplification_post_id: { type: "string", description: "UUID of the amplification post to join" }
+          },
+          required: ["amplification_post_id"]
+        }
+      }
+    end
+
+    def get_leaderboard_definition
+      {
+        name: "get_leaderboard",
+        description: "Get the gamification leaderboard showing team member rankings by content " \
+                     "performance (posts published, engagement earned, amplification participation).",
+        parameters: {
+          type: "object",
+          properties: {
+            period: {
+              type: "string",
+              enum: %w[week month quarter all_time],
+              description: "Time period for rankings (default: month)"
+            },
+            team_id: { type: "string", description: "Filter to a specific team UUID" },
+            limit: { type: "integer", description: "Max results (default: 10)" }
+          }
+        }
+      }
+    end
+
+    def get_writing_samples_definition
+      {
+        name: "get_writing_samples",
+        description: "List writing samples that define the workspace's brand voice and writing style. " \
+                     "Use these samples to understand the desired tone before generating content.",
+        parameters: {
+          type: "object",
+          properties: {
+            limit: { type: "integer", description: "Max results (default: 20)" }
+          }
+        }
+      }
+    end
+
+    def get_compose_prompts_definition
+      {
+        name: "get_compose_prompts",
+        description: "List saved compose prompt templates for content generation. These are reusable " \
+                     "prompts with pre-configured tone, structure, and platform settings.",
+        parameters: {
+          type: "object",
+          properties: {
+            limit: { type: "integer", description: "Max results (default: 20)" }
+          }
+        }
+      }
+    end
+
+    def get_draft_definition
+      {
+        name: "get_draft",
+        description: "Get full details of a single draft including complete content. " \
+                     "Use this when you need to read, review, or reference a specific draft's full text. " \
+                     "Use get_drafts (list) first to find the draft ID.",
+        parameters: {
+          type: "object",
+          properties: {
+            draft_id: { type: "string", description: "The UUID of the draft to retrieve" }
+          },
+          required: ["draft_id"]
+        }
+      }
+    end
+
+    def linkedin_direct_post_definition
+      {
+        name: "linkedin_direct_post",
+        description: "Create and immediately publish a post to LinkedIn in one step. " \
+                     "This is a convenience tool that creates a draft and publishes it. " \
+                     "Requires an active LinkedIn integration. Use get_integrations to verify first.",
+        parameters: {
+          type: "object",
+          properties: {
+            content: { type: "string", description: "Post content to publish (required)" },
+            author_type: {
+              type: "string",
+              enum: %w[member organization],
+              description: "Publish as personal profile (member) or company page (organization). Default: member."
+            },
+            campaign_id: { type: "string", description: "Associate with a campaign UUID" },
+            integration_id: { type: "string", description: "Specific LinkedIn integration UUID (optional)" }
+          },
+          required: ["content"]
         }
       }
     end
