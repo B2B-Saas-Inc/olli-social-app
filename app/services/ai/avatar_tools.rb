@@ -9,6 +9,7 @@ module Ai
 
     def tool_definitions
       [
+        # Existing 18 tools
         get_campaigns_definition,
         create_campaign_definition,
         update_campaign_definition,
@@ -26,7 +27,15 @@ module Ai
         get_assets_definition,
         generate_content_definition,
         get_visitor_sessions_definition,
-        get_notifications_definition
+        get_notifications_definition,
+
+        # Sprint 1: Write Gaps (6 new)
+        publish_draft_definition,
+        update_draft_definition,
+        delete_draft_definition,
+        update_calendar_event_definition,
+        delete_calendar_event_definition,
+        get_integrations_definition
       ]
     end
 
@@ -50,6 +59,13 @@ module Ai
       when "generate_content" then generate_content(input)
       when "get_visitor_sessions" then get_visitor_sessions(input)
       when "get_notifications" then get_notifications(input)
+      # Sprint 1: Write Gaps
+      when "publish_draft" then publish_draft(input)
+      when "update_draft" then update_draft(input)
+      when "delete_draft" then delete_draft(input)
+      when "update_calendar_event" then update_calendar_event(input)
+      when "delete_calendar_event" then delete_calendar_event(input)
+      when "get_integrations" then get_integrations(input)
       else
         { error: "Unknown tool: #{tool_name}" }
       end
@@ -422,6 +438,125 @@ module Ai
       }
     end
 
+    # ── Sprint 1: Write Gap Tools ──
+
+    def publish_draft(input)
+      draft = @workspace.drafts.find(input["draft_id"])
+
+      integration = if input["integration_id"].present?
+        @workspace.integrations.find(input["integration_id"])
+      else
+        @workspace.integrations.where(platform: draft.platform, status: :active).first
+      end
+
+      raise "No active #{draft.platform} integration found. Connect #{draft.platform} first." unless integration
+
+      author_type = input["author_type"] || "member"
+      draft.update!(integration_id: integration.id, status: :publishing)
+      PublishLinkedinPostJob.perform_later(draft, author_type: author_type)
+
+      {
+        success: true,
+        draft: {
+          id: draft.id,
+          content: draft.content&.truncate(100),
+          platform: draft.platform,
+          status: "publishing",
+          integration: integration.account_name
+        },
+        message: "Draft is being published to #{draft.platform}. It may take a moment to appear."
+      }
+    rescue ActiveRecord::RecordNotFound
+      { error: "Draft not found with ID: #{input['draft_id']}" }
+    end
+
+    def update_draft(input)
+      draft = @workspace.drafts.find(input["draft_id"])
+
+      attrs = {}
+      attrs[:content] = input["content"] if input.key?("content")
+      attrs[:platform] = input["platform"] if input["platform"].present?
+      attrs[:campaign_id] = input["campaign_id"] if input.key?("campaign_id")
+      attrs[:scheduled_for] = input["scheduled_for"] if input.key?("scheduled_for")
+
+      if draft.update(attrs)
+        {
+          success: true,
+          draft: {
+            id: draft.id,
+            content: draft.content&.truncate(200),
+            platform: draft.platform,
+            campaign_id: draft.campaign_id,
+            scheduled_for: draft.scheduled_for,
+            updated_at: draft.updated_at
+          }
+        }
+      else
+        { success: false, errors: draft.errors.full_messages }
+      end
+    end
+
+    def delete_draft(input)
+      draft = @workspace.drafts.find(input["draft_id"])
+      title = draft.content&.truncate(50)
+      draft.destroy!
+      { success: true, message: "Draft deleted: '#{title}'" }
+    end
+
+    def update_calendar_event(input)
+      event = @workspace.calendar_events.find(input["event_id"])
+
+      attrs = {}
+      attrs[:title] = input["title"] if input["title"].present?
+      attrs[:body] = input["content"] if input.key?("content")
+      attrs[:platform] = input["platform"] if input["platform"].present?
+      attrs[:scheduled_for] = input["scheduled_for"] if input.key?("scheduled_for")
+      attrs[:campaign_id] = input["campaign_id"] if input.key?("campaign_id")
+
+      if event.update(attrs)
+        {
+          success: true,
+          event: {
+            id: event.id,
+            title: event.title,
+            platform: event.platform,
+            scheduled_for: event.scheduled_for,
+            status: event.status,
+            updated_at: event.updated_at
+          }
+        }
+      else
+        { success: false, errors: event.errors.full_messages }
+      end
+    end
+
+    def delete_calendar_event(input)
+      event = @workspace.calendar_events.find(input["event_id"])
+      title = event.title
+      scheduled = event.scheduled_for
+      event.destroy!
+      { success: true, message: "Calendar event '#{title}' (scheduled for #{scheduled}) deleted." }
+    end
+
+    def get_integrations(input)
+      scope = @workspace.integrations
+      scope = scope.where(platform: input["platform"]) if input["platform"].present?
+
+      {
+        integrations: scope.map { |i|
+          {
+            id: i.id,
+            platform: i.platform,
+            status: i.status,
+            account_name: i.account_name,
+            connected_at: i.created_at,
+            last_synced_at: i.last_synced_at
+          }
+        },
+        total: scope.count
+      }
+    end
+
     # ── Tool JSON Schema Definitions ──
 
     def get_campaigns_definition
@@ -710,6 +845,125 @@ module Ai
         }
       }
     end
+
+    # ── Sprint 1: Write Gap Tool Definitions ──
+
+    def publish_draft_definition
+      {
+        name: "publish_draft",
+        description: "Publish a draft immediately to the connected social platform (e.g., LinkedIn). " \
+                     "The draft must exist and the workspace must have the target platform connected. " \
+                     "Use get_drafts first to find the draft ID, and get_integrations to verify a " \
+                     "connected account exists.",
+        parameters: {
+          type: "object",
+          properties: {
+            draft_id: { type: "string", description: "The UUID of the draft to publish" },
+            integration_id: {
+              type: "string",
+              description: "Specific integration UUID to publish through. If omitted, uses the workspace's default active integration for the draft's platform."
+            },
+            author_type: {
+              type: "string",
+              enum: %w[member organization],
+              description: "Publish as personal profile (member) or company page (organization). Default: member."
+            }
+          },
+          required: ["draft_id"]
+        }
+      }
+    end
+
+    def update_draft_definition
+      {
+        name: "update_draft",
+        description: "Update an existing content draft. Can change content, platform, campaign association, or scheduled time.",
+        parameters: {
+          type: "object",
+          properties: {
+            draft_id: { type: "string", description: "The UUID of the draft to update" },
+            content: { type: "string", description: "New content for the draft" },
+            platform: {
+              type: "string",
+              enum: %w[linkedin twitter facebook instagram],
+              description: "Change target platform"
+            },
+            campaign_id: { type: "string", description: "Associate with a campaign UUID" },
+            scheduled_for: { type: "string", format: "date-time", description: "Schedule for publishing (ISO 8601)" }
+          },
+          required: ["draft_id"]
+        }
+      }
+    end
+
+    def delete_draft_definition
+      {
+        name: "delete_draft",
+        description: "Delete a content draft permanently. Use get_drafts first to find the draft ID.",
+        parameters: {
+          type: "object",
+          properties: {
+            draft_id: { type: "string", description: "The UUID of the draft to delete" }
+          },
+          required: ["draft_id"]
+        }
+      }
+    end
+
+    def update_calendar_event_definition
+      {
+        name: "update_calendar_event",
+        description: "Update a scheduled calendar event. Can reschedule, change content, platform, or campaign association.",
+        parameters: {
+          type: "object",
+          properties: {
+            event_id: { type: "string", description: "The calendar event UUID" },
+            title: { type: "string", description: "New title" },
+            content: { type: "string", description: "New post content" },
+            platform: {
+              type: "string",
+              enum: %w[linkedin twitter facebook instagram],
+              description: "Change target platform"
+            },
+            scheduled_for: { type: "string", format: "date-time", description: "New publish datetime (ISO 8601)" },
+            campaign_id: { type: "string", description: "Associate with a campaign UUID" }
+          },
+          required: ["event_id"]
+        }
+      }
+    end
+
+    def delete_calendar_event_definition
+      {
+        name: "delete_calendar_event",
+        description: "Cancel and delete a scheduled calendar event/post.",
+        parameters: {
+          type: "object",
+          properties: {
+            event_id: { type: "string", description: "The calendar event UUID to delete" }
+          },
+          required: ["event_id"]
+        }
+      }
+    end
+
+    def get_integrations_definition
+      {
+        name: "get_integrations",
+        description: "List connected social platform integrations and their status. " \
+                     "Shows which platforms (LinkedIn, Twitter, Slack) are connected, active, " \
+                     "and available for publishing. Check this before attempting to publish a draft.",
+        parameters: {
+          type: "object",
+          properties: {
+            platform: {
+              type: "string",
+              enum: %w[linkedin twitter slack],
+              description: "Filter by specific platform"
+            }
+          }
+        }
+      }
+    end
   end
 end
-
