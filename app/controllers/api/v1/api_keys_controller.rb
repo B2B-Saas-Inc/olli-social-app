@@ -2,6 +2,7 @@ module Api
   module V1
     class ApiKeysController < BaseController
       before_action :check_api_access_available, only: :create
+      before_action :require_workspace_admin!, only: [:create, :destroy]
 
       # GET /api/v1/profile/api_keys
       def index

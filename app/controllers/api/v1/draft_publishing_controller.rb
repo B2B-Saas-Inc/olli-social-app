@@ -8,6 +8,7 @@ module Api
 
       # POST /api/v1/workspaces/:workspace_id/drafts/:draft_id/publish_now
       def publish_now
+        authorize @draft
         event = build_calendar_event(scheduled_for: Time.current, status: :published)
 
         unless event.save
@@ -21,6 +22,7 @@ module Api
 
       # POST /api/v1/workspaces/:workspace_id/drafts/:draft_id/schedule
       def schedule
+        authorize @draft
         scheduled_for = parse_scheduled_for
         return if performed?
 
