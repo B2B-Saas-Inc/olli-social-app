@@ -45,7 +45,11 @@ module Ai
         get_writing_samples_definition,
         get_compose_prompts_definition,
         get_draft_definition,
-        linkedin_direct_post_definition
+        linkedin_direct_post_definition,
+
+        # Sprint 5: Cross-System (2 new)
+        reply_to_linkedin_conversation_definition,
+        get_onboarding_status_definition
       ]
     end
 
@@ -85,6 +89,9 @@ module Ai
       when "get_compose_prompts" then get_compose_prompts(input)
       when "get_draft" then get_draft(input)
       when "linkedin_direct_post" then linkedin_direct_post(input)
+      # Sprint 5: Cross-System
+      when "reply_to_linkedin_conversation" then reply_to_linkedin_conversation(input)
+      when "get_onboarding_status" then get_onboarding_status(input)
       else
         { error: "Unknown tool: #{tool_name}" }
       end
@@ -743,6 +750,43 @@ module Ai
       { error: "Integration not found" }
     end
 
+
+    # ── Sprint 5: Cross-System Tools ──
+
+    def reply_to_linkedin_conversation(input)
+      integration = @workspace.integrations.where(platform: "linkedin", status: :active).first
+      raise "No active LinkedIn integration found" unless integration
+
+      # Delegate to the LinkedIn messaging service
+      result = Integrations::LinkedinMessagingService.new(
+        workspace: @workspace,
+        integration: integration
+      ).reply(
+        conversation_id: input["conversation_id"],
+        message: input["message"]
+      )
+
+      { success: true, message: "Reply sent to LinkedIn conversation #{input['conversation_id']}" }
+    end
+
+    def get_onboarding_status(input)
+      onboarding = @workspace.onboarding
+      checklist = @workspace.checklist_items
+
+      {
+        completed: onboarding&.completed?,
+        progress_percentage: onboarding&.progress_percentage || 0,
+        checklist: checklist.map { |item|
+          {
+            name: item.name,
+            description: item.description,
+            completed: item.completed?,
+            completed_at: item.completed_at
+          }
+        }
+      }
+    end
+
     # ── Tool JSON Schema Definitions ──
 
     def get_campaigns_definition
@@ -1293,6 +1337,35 @@ module Ai
             integration_id: { type: "string", description: "Specific LinkedIn integration UUID (optional)" }
           },
           required: ["content"]
+        }
+      }
+    end
+
+    # ── Sprint 5: Cross-System Tool Definitions ──
+
+    def reply_to_linkedin_conversation_definition
+      {
+        name: "reply_to_linkedin_conversation",
+        description: "Send a reply in a LinkedIn messaging conversation. Requires an active LinkedIn integration.",
+        parameters: {
+          type: "object",
+          properties: {
+            conversation_id: { type: "string", description: "LinkedIn conversation ID" },
+            message: { type: "string", description: "Reply message text" }
+          },
+          required: ["conversation_id", "message"]
+        }
+      }
+    end
+
+    def get_onboarding_status_definition
+      {
+        name: "get_onboarding_status",
+        description: "Check onboarding progress for the workspace. Shows which setup steps are " \
+                     "completed and what remains (connect LinkedIn, add team members, etc.).",
+        parameters: {
+          type: "object",
+          properties: {}
         }
       }
     end
