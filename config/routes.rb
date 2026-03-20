@@ -142,6 +142,7 @@ Rails.application.routes.draw do
 
         # Analytics & Leaderboard
         get :analytics,   to: "analytics#index"
+        get "analytics/posts", to: "analytics#posts"
         get :leaderboard, to: "leaderboard#index"
 
         # Tracked Profiles (VIP + Influencer)

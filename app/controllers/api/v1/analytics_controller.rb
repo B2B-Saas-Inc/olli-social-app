@@ -34,6 +34,124 @@ module Api
         }
       end
 
+      # GET /api/v1/workspaces/:workspace_id/analytics/posts
+      # Enhanced post-level analytics with EMV and follower data
+      def posts
+        period = params[:period] || "current_month"
+        start_date, end_date = resolve_period(period)
+
+        # Trigger an async background metrics sync if LinkedIn is connected and stale (>1 hour)
+        trigger_linkedin_sync_if_stale
+
+        linkedin_posts = current_workspace.calendar_events
+          .where(platform: "linkedin", status: :published, scheduled_for: start_date..end_date)
+          .includes(:user)
+
+        # Build extension snapshot lookup for fallback impressions
+        ext_impressions = extension_impression_snapshots(start_date, end_date)
+
+        total_impressions = 0
+        total_likes = 0
+        total_comments = 0
+        total_shares = 0
+        total_clicks = 0
+
+        post_entries = linkedin_posts.map do |post|
+          metrics = post.linkedin_metrics || {}
+          impressions = effective_impressions(post, ext_impressions)
+          likes = metrics["likes"].to_i
+          comments = metrics["comments"].to_i
+          shares = metrics["shares"].to_i
+          clicks = metrics["clicks"].to_i
+
+          total_impressions += impressions
+          total_likes += likes
+          total_comments += comments
+          total_shares += shares
+          total_clicks += clicks
+
+          {
+            id: post.id,
+            content_preview: post.content&.truncate(120),
+            platform: post.platform,
+            published_at: post.scheduled_for&.iso8601,
+            impressions: impressions,
+            likes: likes,
+            comments: comments,
+            shares: shares,
+            clicks: clicks,
+            engagement_rate: impressions > 0 ?
+              ((likes + comments + shares).to_f / impressions * 100).round(2) : 0.0,
+            author: post.user ? {
+              id: post.user.id,
+              display_name: post.user.display_name || post.user.full_name,
+              photo_url: post.user.try(:photo_url)
+            } : nil
+          }
+        end
+
+        total_engagement = total_likes + total_comments + total_shares
+        engagement_rate = total_impressions > 0 ?
+          (total_engagement.to_f / total_impressions * 100).round(2) : 0.0
+
+        # Earned Media Value: industry average ~$5.22 per 1000 impressions for LinkedIn
+        emv_usd = (total_impressions / 1000.0 * 5.22).round(2)
+
+        # Follower data
+        follower_snapshot = latest_follower_snapshot
+        follower_count = follower_snapshot&.dig("data", "count").to_i
+
+        # Follower delta: compare with snapshot from 30 days ago
+        older_snapshot = ExtensionAnalyticsSnapshot
+          .where(workspace_id: current_workspace.id)
+          .by_type("follower_growth")
+          .where("collected_at <= ?", 30.days.ago)
+          .recent
+          .first
+        older_count = older_snapshot&.dig("data", "count").to_i
+        follower_delta = follower_count > 0 && older_count > 0 ? follower_count - older_count : nil
+
+        # Also check FollowerSnapshot model for follower data
+        if follower_count == 0
+          latest_fs = FollowerSnapshot
+            .where(workspace_id: current_workspace.id, platform: "linkedin")
+            .order(snapshot_date: :desc)
+            .first
+          follower_count = latest_fs&.follower_count.to_i if latest_fs
+
+          older_fs = FollowerSnapshot
+            .where(workspace_id: current_workspace.id, platform: "linkedin")
+            .where("snapshot_date <= ?", 30.days.ago)
+            .order(snapshot_date: :desc)
+            .first
+          if latest_fs && older_fs
+            follower_delta = latest_fs.follower_count.to_i - older_fs.follower_count.to_i
+          end
+        end
+
+        render json: {
+          data: {
+            total_impressions: total_impressions,
+            total_likes: total_likes,
+            total_comments: total_comments,
+            total_shares: total_shares,
+            total_clicks: total_clicks,
+            total_engagement: total_engagement,
+            engagement_rate: engagement_rate,
+            emv_usd: emv_usd,
+            follower_count: follower_count,
+            follower_delta: follower_delta,
+            posts: post_entries
+          },
+          meta: {
+            period: period,
+            start_date: start_date,
+            end_date: end_date,
+            generated_at: Time.current
+          }
+        }
+      end
+
       private
 
       def workspace_stats
@@ -124,6 +242,15 @@ module Api
         # Surface follower count from extension snapshots if available
         follower_snapshot = latest_follower_snapshot
         follower_count = follower_snapshot&.dig("data", "count").to_i
+
+        # Also check FollowerSnapshot model for follower data
+        if follower_count == 0
+          latest_fs = FollowerSnapshot
+            .where(workspace_id: current_workspace.id, platform: "linkedin")
+            .order(snapshot_date: :desc)
+            .first
+          follower_count = latest_fs&.follower_count.to_i if latest_fs
+        end
 
         total_engagement = total_likes + total_comments + total_shares
         engagement_rate = total_impressions > 0 ?

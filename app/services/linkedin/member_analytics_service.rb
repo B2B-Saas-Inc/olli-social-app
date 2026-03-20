@@ -66,6 +66,12 @@ module Linkedin
 
     # Fetch per-post impression data for a list of post URNs
     # LinkedIn's memberCreatorPostAnalytics can filter by specific posts
+    #
+    # IMPORTANT: LinkedIn's /rest/posts API returns post IDs in one URN format
+    # (e.g. urn:li:share:123) but the memberCreatorPostAnalytics endpoint may
+    # return the same post keyed by a different URN format (e.g. urn:li:ugcPost:123).
+    # We normalize by extracting the numeric ID suffix so lookups succeed
+    # regardless of URN type prefix mismatch.
     def fetch_post_impressions(post_urns = nil)
       linkedin_member_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
       return {} if linkedin_member_id.blank?
@@ -103,7 +109,32 @@ module Linkedin
         end
       end
 
-      results.select! { |urn, _| post_urns.include?(urn) } if post_urns.present?
+      # If specific post URNs were requested, match by numeric ID suffix to handle
+      # URN type mismatches (e.g. urn:li:share:123 vs urn:li:ugcPost:123)
+      if post_urns.present?
+        requested_ids = post_urns.each_with_object({}) do |urn, map|
+          numeric_id = extract_numeric_id(urn)
+          map[numeric_id] = urn if numeric_id
+        end
+
+        matched = {}
+        results.each do |api_urn, metrics|
+          api_id = extract_numeric_id(api_urn)
+          next unless api_id
+
+          # Check if this API URN's numeric ID matches any requested URN
+          if requested_ids.key?(api_id)
+            original_urn = requested_ids[api_id]
+            if matched[original_urn]
+              matched[original_urn].each_key { |k| matched[original_urn][k] += metrics[k] }
+            else
+              matched[original_urn] = metrics.dup
+            end
+          end
+        end
+
+        return matched
+      end
 
       results
     rescue StandardError => e
@@ -127,6 +158,20 @@ module Linkedin
     rescue StandardError => e
       Rails.logger.error("[MemberAnalyticsService] Error fetching follower count: #{e.class}: #{e.message}")
       nil
+    end
+
+    private
+
+    # Extract the numeric ID from a LinkedIn URN.
+    # Handles formats like:
+    #   urn:li:share:7000000000
+    #   urn:li:ugcPost:7000000000
+    #   urn:li:activity:7000000000
+    # Returns the numeric suffix as a string, or nil if not found.
+    def extract_numeric_id(urn)
+      return nil unless urn.is_a?(String)
+      match = urn.match(/(\d{5,})$/)
+      match ? match[1] : nil
     end
   end
 end

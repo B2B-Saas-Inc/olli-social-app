@@ -17,10 +17,20 @@ class LinkedinSyncJob < ApplicationJob
     # Step 2: Fetch per-post metrics for published posts missing metrics
     post_service = Linkedin::PostService.new(integration)
 
+    # Include posts that previously synced with zero impressions (likely due to
+    # URN mismatch bug) -- re-sync them if their synced_at is older than 1 hour
+    # so the fixed MemberAnalyticsService can populate correct impression data.
     posts_to_sync = workspace.calendar_events
       .where(platform: "linkedin", status: :published)
       .where.not(linkedin_post_id: [nil, ""])
-      .where("linkedin_metrics = '{}' OR linkedin_metrics IS NULL OR linkedin_metrics->>'synced_at' IS NULL OR linkedin_metrics->>'synced_at' < ?", 1.hour.ago.iso8601)
+      .where(
+        "linkedin_metrics = '{}' OR linkedin_metrics IS NULL " \
+        "OR linkedin_metrics->>'synced_at' IS NULL " \
+        "OR linkedin_metrics->>'synced_at' < ? " \
+        "OR (linkedin_metrics->>'impressions' = '0' AND linkedin_metrics->>'synced_at' < ?)",
+        1.hour.ago.iso8601,
+        24.hours.ago.iso8601
+      )
       .order(scheduled_for: :desc)
 
     Rails.logger.info("[LinkedinSyncJob] Syncing metrics for #{posts_to_sync.count} posts in workspace #{workspace_id}")
