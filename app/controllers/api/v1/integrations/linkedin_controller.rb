@@ -76,11 +76,13 @@ before_action :require_integration, only: %i[disconnect sync organizations selec
 
     # POST /api/v1/workspaces/:workspace_id/integrations/linkedin/sync
     def sync
-      LinkedinSyncJob.perform_now(current_workspace.id)
+      # perform_later — sync takes 60+ seconds (100+ posts × 0.5s sleep + API calls).
+      # perform_now blocks the Puma worker and causes browser timeout.
+      LinkedinSyncJob.perform_later(current_workspace.id)
 
       render json: {
         data: { synced: true },
-        meta: { message: "LinkedIn sync completed" }
+        meta: { message: "LinkedIn sync queued" }
       }, status: :ok
     end
 
