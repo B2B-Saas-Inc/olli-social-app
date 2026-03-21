@@ -2,7 +2,10 @@
 # frozen_string_literal: true
 module Linkedin
 class OrganizationService
-ORGANIZATION_ACLS_ENDPOINT = "/rest/organizationAcls"
+# organizationAcls is v2-only (no REST equivalent); LinkedIn-Version header
+# is silently ignored for /v2/* paths so it's safe to use alongside v202603.
+ORGANIZATION_ACLS_ENDPOINT = "/v2/organizationAcls"
+# organizations details available on both v2 and REST; use REST for consistency.
 ORGANIZATIONS_ENDPOINT = "/rest/organizations"
 
 def initialize(integration)  
@@ -36,22 +39,19 @@ end
 private
 
 def fetch_organization_acls
-  linkedin_user_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
-  return [] if linkedin_user_id.blank?
-
   data = @client.get(ORGANIZATION_ACLS_ENDPOINT, params: {
     q: "roleAssignee",
-    roleAssignee: "urn:li:person:#{linkedin_user_id}",
     role: "ADMINISTRATOR",
-    state: "APPROVED"
+    state: "APPROVED",
+    projection: "(elements*(organization,roleAssignee))"
   })
 
   data["elements"] || []
 end
 
 def extract_org_id(acl)
-  # REST API returns organizationUrn (e.g. "urn:li:organization:12345")
-  org_urn = acl["organizationUrn"] || acl["organization"]
+  # v2 API returns "organization" as the URN field (e.g. "urn:li:organization:12345")
+  org_urn = acl["organization"]
   return nil unless org_urn
 
   org_urn.split(":").last
