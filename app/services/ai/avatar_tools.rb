@@ -1194,6 +1194,7 @@ module Ai
           }
         }
       }
+    end
 
     # ── Sprint 2: Feature Parity Tool Definitions ──
 
