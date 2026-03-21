@@ -232,7 +232,7 @@ Rails.application.routes.draw do
       end
 
       # -- Chrome Extension API (token-based auth, not JWT) --
-      namespace :extension, controller: "extension" do
+      scope path: "extension", controller: "extension" do
         post :analytics
         get  :status
       end
