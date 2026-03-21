@@ -44,7 +44,9 @@ export function ExtensionTokenCard() {
     })
   }
 
-  const isConnected = !!token?.last_used_at
+  // Token exists = connected. last_used_at is only set after first analytics
+  // push, not on status checks, so it can't gate the connected state.
+  const isConnected = !!token
 
   return (
     <Card>

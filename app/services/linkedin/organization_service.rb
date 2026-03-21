@@ -18,8 +18,8 @@ def fetch_organizations
 end
 
 def fetch_organization_details(org_id)
-  # REST API uses the full URN as the resource identifier
-  data = @client.get("#{ORGANIZATIONS_ENDPOINT}/urn:li:organization:#{org_id}")
+  # REST API: use numeric ID directly (no URN in path — colons aren't valid)
+  data = @client.get("#{ORGANIZATIONS_ENDPOINT}/#{org_id}")
 
   {
     id: org_id,
@@ -29,7 +29,7 @@ def fetch_organization_details(org_id)
     logo_url: extract_logo_url(data),
     organization_type: data["organizationType"]
   }
-rescue Faraday::ResourceNotFound
+rescue Faraday::ResourceNotFound, Faraday::ClientError
   nil
 end
 

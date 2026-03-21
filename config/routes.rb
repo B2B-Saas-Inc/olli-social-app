@@ -165,6 +165,9 @@ Rails.application.routes.draw do
         # Chrome Extension token management (JWT auth)
         resource :extension_token, only: [:show, :create, :destroy], controller: "extension_tokens"
 
+        # Chrome Extension analytics snapshots (profile views, search appearances, SSI)
+        resources :extension_snapshots, only: [:index], controller: "extension_snapshots"
+
         # [Phase 6] LinkedIn Analytics
         resource :linkedin_analytics, only: [:show]
 
