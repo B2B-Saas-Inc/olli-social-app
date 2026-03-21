@@ -222,7 +222,7 @@ FRONTEND_URL (for CORS)
 
 ### Frontend (Vercel)
 ```
-VITE_API_URL=https://api.olli.social/api/v1
+VITE_API_URL=https://api.olli.social/v1
 VITE_POSTHOG_KEY=phc_...
 VITE_POSTHOG_HOST=https://api.olli.social/ingest
 ```
