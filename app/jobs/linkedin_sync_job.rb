@@ -27,9 +27,8 @@ class LinkedinSyncJob < ApplicationJob
         "linkedin_metrics = '{}' OR linkedin_metrics IS NULL " \
         "OR linkedin_metrics->>'synced_at' IS NULL " \
         "OR linkedin_metrics->>'synced_at' < ? " \
-        "OR (linkedin_metrics->>'impressions' = '0' AND linkedin_metrics->>'synced_at' < ?)",
-        1.hour.ago.iso8601,
-        24.hours.ago.iso8601
+        "OR linkedin_metrics->>'impressions' = '0'",
+        1.hour.ago.iso8601
       )
       .order(scheduled_for: :desc)
 

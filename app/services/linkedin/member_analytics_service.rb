@@ -64,76 +64,55 @@ module Linkedin
       {}
     end
 
-    # Fetch per-post impression data for a list of post URNs
-    # LinkedIn's memberCreatorPostAnalytics can filter by specific posts
+    # Fetch per-post impression data for a list of post URNs.
     #
-    # IMPORTANT: LinkedIn's /rest/posts API returns post IDs in one URN format
-    # (e.g. urn:li:share:123) but the memberCreatorPostAnalytics endpoint may
-    # return the same post keyed by a different URN format (e.g. urn:li:ugcPost:123).
-    # We normalize by extracting the numeric ID suffix so lookups succeed
-    # regardless of URN type prefix mismatch.
+    # LinkedIn's memberCreatorPostAnalytics with timeGranularityType=DAY returns
+    # daily AGGREGATES across all posts — elements have no "share"/"ugcPost" field.
+    # To get per-post data you must filter the request by the specific post URN
+    # using shares[0]=<urn> or ugcPosts[0]=<urn> with timeGranularityType=ALL.
+    # We make one request per URN and aggregate across any returned elements.
     def fetch_post_impressions(post_urns = nil)
       linkedin_member_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
       return {} if linkedin_member_id.blank?
 
       member_urn = "urn:li:member:#{linkedin_member_id}"
-
-      data = @client.get(MEMBER_POST_ANALYTICS_ENDPOINT, params: {
-        q: "memberCreator",
-        memberCreator: member_urn,
-        "timeIntervals.timeGranularityType": "DAY",
-        "timeIntervals.start": (90.days.ago.to_i * 1000).to_s,
-        "timeIntervals.end": (Time.current.to_i * 1000).to_s
-      })
-
-      elements = data["elements"] || []
+      urns_to_fetch = Array(post_urns).presence || []
       results = {}
 
-      elements.each do |el|
-        urn = el["share"] || el["ugcPost"]
-        next unless urn.present?
+      urns_to_fetch.each do |post_urn|
+        # LinkedIn requires the post URN in the correct filter key.
+        # ugcPost URNs use "ugcPosts[0]", share URNs use "shares[0]".
+        post_filter_key = post_urn.include?("ugcPost") ? "ugcPosts[0]" : "shares[0]"
 
-        entry = {
-          impressions: el["impressionCount"].to_i,
-          unique_impressions: el["uniqueImpressionsCount"].to_i,
-          likes: el["likeCount"].to_i,
-          comments: el["commentCount"].to_i,
-          shares: el["shareCount"].to_i,
-          clicks: el["clickCount"].to_i
+        params = {
+          q: "memberCreator",
+          memberCreator: member_urn,
+          "timeIntervals.timeGranularityType": "ALL",
+          "timeIntervals.start": (90.days.ago.to_i * 1000).to_s,
+          "timeIntervals.end": (Time.current.to_i * 1000).to_s,
+          post_filter_key => post_urn
         }
 
-        if results[urn]
-          results[urn].each_key { |k| results[urn][k] += entry[k] }
-        else
-          results[urn] = entry
-        end
-      end
+        data = @client.get(MEMBER_POST_ANALYTICS_ENDPOINT, params: params)
+        elements = data["elements"] || []
+        next if elements.empty?
 
-      # If specific post URNs were requested, match by numeric ID suffix to handle
-      # URN type mismatches (e.g. urn:li:share:123 vs urn:li:ugcPost:123)
-      if post_urns.present?
-        requested_ids = post_urns.each_with_object({}) do |urn, map|
-          numeric_id = extract_numeric_id(urn)
-          map[numeric_id] = urn if numeric_id
-        end
-
-        matched = {}
-        results.each do |api_urn, metrics|
-          api_id = extract_numeric_id(api_urn)
-          next unless api_id
-
-          # Check if this API URN's numeric ID matches any requested URN
-          if requested_ids.key?(api_id)
-            original_urn = requested_ids[api_id]
-            if matched[original_urn]
-              matched[original_urn].each_key { |k| matched[original_urn][k] += metrics[k] }
-            else
-              matched[original_urn] = metrics.dup
-            end
-          end
+        # Aggregate all returned elements (typically 1 for ALL granularity)
+        entry = elements.each_with_object(
+          impressions: 0, unique_impressions: 0,
+          likes: 0, comments: 0, shares: 0, clicks: 0
+        ) do |el, acc|
+          acc[:impressions]        += el["impressionCount"].to_i
+          acc[:unique_impressions] += el["uniqueImpressionsCount"].to_i
+          acc[:likes]              += el["likeCount"].to_i
+          acc[:comments]           += el["commentCount"].to_i
+          acc[:shares]             += el["shareCount"].to_i
+          acc[:clicks]             += el["clickCount"].to_i
         end
 
-        return matched
+        results[post_urn] = entry
+      rescue StandardError => e
+        Rails.logger.error("[MemberAnalyticsService] Error fetching impressions for #{post_urn}: #{e.class}: #{e.message}")
       end
 
       results
