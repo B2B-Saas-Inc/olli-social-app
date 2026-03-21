@@ -130,7 +130,9 @@ function ExtensionMetricsSection() {
   const { data: searchAppearances } = useExtensionSnapshots('search_appearances')
   const { data: ssiSnapshots } = useExtensionSnapshots('ssi_score')
 
-  const isConnected = !!token?.last_used_at
+  // Consider connected if token exists — last_used_at is only set after the
+  // first analytics push, not on status checks, so it can't gate the UI.
+  const isConnected = !!token
 
   if (!token) {
     return (

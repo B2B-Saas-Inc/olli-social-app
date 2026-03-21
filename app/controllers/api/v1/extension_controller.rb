@@ -40,6 +40,7 @@ module Api
       # GET /api/v1/extension/status
       # Returns connection status for the extension popup
       def status
+        @extension_token.touch_last_used!
         render json: {
           data: {
             connected: true,
