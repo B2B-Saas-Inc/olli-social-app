@@ -34,25 +34,26 @@ rescue StandardError => e
 end
 
 def sync_organization_posts
-  org_service = OrganizationService.new(@integration)
-  organizations = org_service.fetch_organizations
+  # Only sync the org explicitly associated with this workspace.
+  # The user may be admin of many LinkedIn pages — importing all of them
+  # would bleed unrelated company posts into this workspace's calendar.
+  selected_org_id = @integration.platform_settings&.dig("selected_organization_id")
+  return unless selected_org_id.present?
 
-  Rails.logger.info("[LinkedinSync] Found #{organizations.size} organizations")
+  org = {
+    id: selected_org_id,
+    name: @integration.platform_settings&.dig("selected_organization_name")
+  }
 
   post_service = PostService.new(@integration)
+  posts = post_service.fetch_organization_posts(organization_id: org[:id], count: 50)
+  Rails.logger.info("[LinkedinSync] Fetched #{posts.size} posts for org #{org[:id]} (#{org[:name]})")
 
-  organizations.each do |org|
-    posts = post_service.fetch_organization_posts(organization_id: org[:id], count: 50)
-    Rails.logger.info("[LinkedinSync] Fetched #{posts.size} posts for org #{org[:id]} (#{org[:name]})")
-    posts.each do |post|
-      sync_post_to_calendar(post, author_type: "organization", organization: org)
-    end
-  rescue StandardError => e
-    Rails.logger.error("[LinkedinSync] Error syncing org #{org[:id]} posts: #{e.class}: #{e.message}")
-    Rails.logger.error(e.backtrace&.first(5)&.join("\n"))
+  posts.each do |post|
+    sync_post_to_calendar(post, author_type: "organization", organization: org)
   end
 rescue StandardError => e
-  Rails.logger.error("[LinkedinSync] Error fetching organizations: #{e.class}: #{e.message}")
+  Rails.logger.error("[LinkedinSync] Error syncing org #{selected_org_id} posts: #{e.class}: #{e.message}")
   Rails.logger.error(e.backtrace&.first(5)&.join("\n"))
 end
 
