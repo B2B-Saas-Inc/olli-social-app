@@ -2,7 +2,14 @@ max_threads_count = ENV.fetch("RAILS_MAX_THREADS", 5)
 min_threads_count = ENV.fetch("RAILS_MIN_THREADS") { max_threads_count }
 threads min_threads_count, max_threads_count
 
-worker_timeout 3600 if ENV.fetch("RAILS_ENV", "development") == "development"
+if ENV.fetch("RAILS_ENV", "development") == "development"
+  worker_timeout 3600
+else
+  # SolidQueue jobs run in Puma worker threads (SOLID_QUEUE_IN_PUMA=true).
+  # LinkedIn sync processes 100+ posts with API calls — needs headroom beyond
+  # the default 60s or Puma kills workers mid-job.
+  worker_timeout 300
+end
 
 port ENV.fetch("PORT", 3000)
 

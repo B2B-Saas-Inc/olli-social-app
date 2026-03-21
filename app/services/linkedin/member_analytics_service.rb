@@ -17,7 +17,7 @@ module Linkedin
       linkedin_member_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
       return {} if linkedin_member_id.blank?
 
-      member_urn = "urn:li:member:#{linkedin_member_id}"
+      member_urn = "urn:li:person:#{linkedin_member_id}"
 
       data = @client.get(MEMBER_POST_ANALYTICS_ENDPOINT, params: {
         q: "memberCreator",
@@ -75,7 +75,7 @@ module Linkedin
       linkedin_member_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
       return {} if linkedin_member_id.blank?
 
-      member_urn = "urn:li:member:#{linkedin_member_id}"
+      member_urn = "urn:li:person:#{linkedin_member_id}"
       urns_to_fetch = Array(post_urns).presence || []
       results = {}
 
@@ -126,7 +126,7 @@ module Linkedin
       linkedin_member_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
       return nil if linkedin_member_id.blank?
 
-      member_urn = "urn:li:member:#{linkedin_member_id}"
+      member_urn = "urn:li:person:#{linkedin_member_id}"
 
       data = @client.get(MEMBER_NETWORK_INFO_ENDPOINT, params: {
         q: "member",
