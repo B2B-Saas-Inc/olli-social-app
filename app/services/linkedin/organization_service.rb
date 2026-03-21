@@ -13,26 +13,19 @@ def initialize(integration)
   @integration = integration  
 end
 
-def fetch_organizations  
-  acls = fetch_organization_acls  
+def fetch_organizations
+  acls = fetch_organization_acls
   org_ids = acls.map { |acl| extract_org_id(acl) }.compact
+  return [] if org_ids.empty?
 
-  org_ids.map { |id| fetch_organization_details(id) }.compact  
+  # Batch multiGet — one request for all orgs, avoids per-org rate limit hits
+  fetch_organizations_batch(org_ids)
 end
 
 def fetch_organization_details(org_id)
-  # REST API: use numeric ID directly (no URN in path — colons aren't valid)
-  data = @client.get("#{ORGANIZATIONS_ENDPOINT}/#{org_id}")
-
-  {
-    id: org_id,
-    name: data["localizedName"] || data["name"],
-    description: data["localizedDescription"],
-    vanity_name: data["vanityName"],
-    logo_url: extract_logo_url(data),
-    organization_type: data["organizationType"]
-  }
-rescue Faraday::ResourceNotFound, Faraday::ClientError
+  results = fetch_organizations_batch([org_id])
+  results.first
+rescue StandardError
   nil
 end
 
@@ -55,6 +48,28 @@ def extract_org_id(acl)
   return nil unless org_urn
 
   org_urn.split(":").last
+end
+
+def fetch_organizations_batch(org_ids)
+  # v2 batch multiGet: GET /v2/organizations?ids=List(id1,id2,...)
+  # Returns { "results": { "id1": { org data }, ... } }
+  ids_param = "List(#{org_ids.join(',')})"
+  data = @client.get("/v2/organizations", params: { ids: ids_param })
+
+  results = data["results"] || {}
+  results.map do |org_id, org_data|
+    next nil unless org_data.is_a?(Hash)
+    {
+      id: org_id,
+      name: org_data["localizedName"],
+      description: org_data.dig("description", "localized")&.values&.first,
+      vanity_name: org_data["vanityName"],
+      logo_url: extract_logo_url(org_data),
+      organization_type: org_data["organizationType"]
+    }
+  end.compact
+rescue Faraday::ResourceNotFound, Faraday::ClientError
+  []
 end
 
 def extract_logo_url(data)
