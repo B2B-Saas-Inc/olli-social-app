@@ -6,6 +6,7 @@ belongs_to :subscription_plan
 
 # Enums
 enum :status, { active: 0, past_due: 1, canceled: 2, trialing: 3, incomplete: 4 }, prefix: true
+enum :billing_type, { stripe: 'stripe', manual: 'manual', invoice: 'invoice' }, default: 'stripe'
 
 # Validations
 validates :workspace_id, uniqueness: true
@@ -27,4 +28,3 @@ def monthly_revenue_cents
 user_count * price_per_user_cents
 end
 end
-
