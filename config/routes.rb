@@ -273,6 +273,13 @@ Rails.application.routes.draw do
             post  :impersonate
             patch :update_subscription
           end
+
+          # Manual invoices for enterprise billing
+          resources :manual_invoices, only: [:create] do
+            member do
+              patch :mark_paid
+            end
+          end
         end
 
         resources :users, only: [:index, :show, :update, :destroy] do
@@ -287,7 +294,11 @@ Rails.application.routes.draw do
           end
         end
 
-        resources :subscription_plans, only: [:index, :show, :create, :update]
+        resources :subscription_plans, only: [:index, :show, :create, :update] do
+          member do
+            post :archive
+          end
+        end
 
         resources :feature_flags, only: [:index, :show, :create, :update, :destroy] do
           member do
@@ -318,3 +329,4 @@ Rails.application.routes.draw do
       end
     end
   end
+end
