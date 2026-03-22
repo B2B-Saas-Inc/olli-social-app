@@ -2,6 +2,7 @@ module Api
 module V1
 class BaseController < ApplicationController
 include Pagy::Backend
+include Billable
 
   before_action :set_current_workspace, if: :workspace_scoped?
   before_action :enforce_api_key_plan!, if: :workspace_scoped?
@@ -108,4 +109,3 @@ include Pagy::Backend
 end  
 end
 end
-

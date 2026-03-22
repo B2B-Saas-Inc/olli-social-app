@@ -3,6 +3,10 @@
 module Api
   module V1
     class BillingController < BaseController
+      # Billing must be accessible even without an active subscription
+      # so users can view plans, upgrade, or manage their payment methods.
+      skip_before_action :enforce_active_subscription
+
       before_action :require_workspace_admin!, except: [:show]
 
       # GET /api/v1/workspaces/:workspace_id/billing

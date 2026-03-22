@@ -1,6 +1,10 @@
 module Api
 module V1
 class OnboardingController < BaseController
+  # Onboarding must be accessible without an active subscription
+  # so new users can complete their setup flow.
+  skip_before_action :enforce_active_subscription
+
   # GET /api/v1/workspaces/:workspace_id/onboarding
   def show
     onboarding = find_or_initialize_onboarding
@@ -99,4 +103,3 @@ class OnboardingController < BaseController
 end
 end
 end
-

@@ -34,15 +34,18 @@ end
 private
 
 def handle_subscription_created(data)  
-  billing_service_for(data).sync_subscription(data)  
+  result = billing_service_for(data).sync_subscription(data)
+  sync_posthog_after_subscription_change(result) if result
 end
 
 def handle_subscription_updated(data)  
-  billing_service_for(data).sync_subscription(data)  
+  result = billing_service_for(data).sync_subscription(data)
+  sync_posthog_after_subscription_change(result) if result
 end
 
 def handle_subscription_deleted(data)  
-  billing_service_for(data).cancel_subscription(data)  
+  result = billing_service_for(data).cancel_subscription(data)
+  sync_posthog_after_subscription_change(result) if result
 end
 
 def handle_payment_succeeded(data)  
@@ -150,6 +153,31 @@ def handle_checkout_completed(data)
   if subscription && subscription.stripe_customer_id.blank? && data["customer"].present?  
     subscription.update!(stripe_customer_id: data["customer"])  
   end  
+end
+
+# Sync workspace plan data to PostHog for feature flag targeting,
+# and bust the PostHog flags cache so new flags take effect immediately.
+def sync_posthog_after_subscription_change(workspace_subscription)
+  workspace = workspace_subscription.workspace
+  return unless workspace
+
+  # Bust the PostHog flags cache so updated plan flags take effect immediately
+  Rails.cache.delete("posthog_flags_#{workspace.id}")
+
+  # Sync plan data to PostHog for flag targeting
+  begin
+    PosthogService.group_identify(
+      workspace.id,
+      {
+        plan_slug: workspace_subscription.subscription_plan&.slug,
+        subscription_status: workspace_subscription.status,
+        member_count: workspace.active_member_count
+      }
+    ) if defined?(PosthogService)
+  rescue => e
+    Rails.logger.warn("[WebhookService] PostHog group sync failed: #{e.message}")
+    # Non-fatal -- don't let PostHog failure break webhook processing
+  end
 end
 
 def find_workspace_by_customer(customer_id)  

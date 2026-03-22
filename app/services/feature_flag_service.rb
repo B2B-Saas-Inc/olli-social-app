@@ -2,6 +2,10 @@
 
 # Feature flag service backed by PostHog.
 # Uses the PostHog Decide API for flag evaluation and the Feature Flags API for management.
+#
+# Local overrides (FeatureFlagOverride) take precedence over PostHog flags.
+# PostHog failures are handled gracefully: last-known-good cache is used as
+# fallback, and paid workspaces fail-open when no cache is available.
 class FeatureFlagService
   API_KEY = ENV.fetch("POSTHOG_API_KEY", "").freeze
   PERSONAL_API_KEY = ENV["POSTHOG_PERSONAL_API_KEY"].freeze
@@ -10,12 +14,19 @@ class FeatureFlagService
   DECIDE_HOST = ENV.fetch("POSTHOG_HOST", "https://us.i.posthog.com").freeze
 
   CACHE_TTL = 1.minute
+  FALLBACK_CACHE_TTL = 24.hours
 
   class << self
     # Check if a single flag is enabled for a given context.
     def enabled?(flag_name, workspace: nil, user: nil)
       distinct_id = resolve_distinct_id(workspace: workspace, user: user)
       return false if distinct_id.blank?
+
+      # Check local override first
+      if workspace
+        local_override = FeatureFlagOverride.find_by(workspace_id: workspace.id, flag_name: flag_name.to_s)
+        return local_override.enabled if local_override
+      end
 
       cache_key = "posthog_ff:#{flag_name}:#{distinct_id}"
       Rails.cache.fetch(cache_key, expires_in: CACHE_TTL) do
@@ -32,14 +43,19 @@ class FeatureFlagService
       distinct_id = resolve_distinct_id(workspace: workspace, user: user)
       return {} if distinct_id.blank?
 
-      cache_key = "posthog_ff_all:#{distinct_id}:#{workspace&.id}"
-      Rails.cache.fetch(cache_key, expires_in: CACHE_TTL) do
-        result = decide(distinct_id, groups: workspace_group(workspace))
-        (result["featureFlags"] || {}).transform_values { |v| !!v }
+      posthog_flags = fetch_flags(workspace, distinct_id)
+
+      # Merge local overrides (takes precedence over PostHog)
+      if workspace
+        local_overrides = FeatureFlagOverride
+          .where(workspace_id: workspace.id)
+          .pluck(:flag_name, :enabled)
+          .to_h
+
+        posthog_flags.merge(local_overrides)
+      else
+        posthog_flags
       end
-    rescue StandardError => e
-      Rails.logger.warn("[FeatureFlagService] Flags fetch failed: #{e.message}")
-      {}
     end
 
     # --- Management API (for admin CRUD) ---
@@ -88,6 +104,47 @@ class FeatureFlagService
     def workspace_group(workspace)
       return {} unless workspace
       { "workspace" => workspace.id.to_s }
+    end
+
+    # Fetch flags from PostHog with dual-TTL caching and fail-open for paid workspaces.
+    #
+    # On success: cache result at 1-minute TTL for freshness, and also write a
+    # 24-hour fallback cache entry for resilience.
+    #
+    # On failure: return the last-known-good fallback cache. If no cache exists,
+    # paid workspaces get all module flags enabled (fail-open) while free
+    # workspaces get an empty hash (fail-closed).
+    def fetch_flags(workspace, distinct_id)
+      cache_key = "posthog_ff_all:#{distinct_id}:#{workspace&.id}"
+      fallback_key = "posthog_flags_fallback_#{workspace&.id}"
+
+      Rails.cache.fetch(cache_key, expires_in: CACHE_TTL) do
+        result = decide(distinct_id, groups: workspace_group(workspace))
+        flags = (result["featureFlags"] || {}).transform_values { |v| !!v }
+        Rails.cache.write(fallback_key, flags, expires_in: FALLBACK_CACHE_TTL)
+        flags
+      end
+    rescue StandardError => e
+      Rails.logger.warn("[FeatureFlagService] PostHog unavailable: #{e.message}")
+      cached = Rails.cache.read(fallback_key)
+      return cached if cached.present?
+
+      # For paid workspaces, fail open; for free, fail closed
+      if paid_workspace?(workspace)
+        default_paid_flags
+      else
+        {}
+      end
+    end
+
+    def paid_workspace?(workspace)
+      return false unless workspace
+      workspace.workspace_subscription&.active? || workspace.workspace_subscription&.trialing?
+    end
+
+    def default_paid_flags
+      # Return all known module flags as enabled when PostHog is down
+      %w[amplify analytics api_access incentives influencers leaderboard prospecting referrals social_inbox].index_with(true)
     end
 
     # Call PostHog's /decide endpoint to evaluate all flags at once

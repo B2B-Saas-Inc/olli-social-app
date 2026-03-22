@@ -1,7 +1,11 @@
 module Api
 module V1
 class SupportTicketsController < BaseController
-before_action :set_ticket, only: [:show, :update]
+  # Support must be accessible without an active subscription
+  # so users can reach out for help regardless of billing status.
+  skip_before_action :enforce_active_subscription
+
+  before_action :set_ticket, only: [:show, :update]
 
   # GET /api/v1/workspaces/:workspace_id/support_tickets  
   def index  
@@ -87,4 +91,3 @@ before_action :set_ticket, only: [:show, :update]
 end  
 end
 end
-

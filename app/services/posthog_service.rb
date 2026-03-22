@@ -72,5 +72,22 @@ class PosthogService
         timestamp: Time.current.iso8601
       )
     end
+
+    # Sync workspace group properties to PostHog for feature flag targeting.
+    # This allows PostHog to target flags based on plan, subscription status, etc.
+    def group_identify(workspace_id, properties = {})
+      return if API_KEY.blank?
+
+      PosthogEventJob.perform_later(
+        distinct_id: "workspace_#{workspace_id}",
+        event: "$groupidentify",
+        properties: {
+          "$group_type" => "workspace",
+          "$group_key" => workspace_id.to_s,
+          "$group_set" => properties.deep_stringify_keys
+        },
+        timestamp: Time.current.iso8601
+      )
+    end
   end
 end

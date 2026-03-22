@@ -99,13 +99,22 @@ export function useWithinLimit(workspaceSlug: string, feature: string): boolean 
   return (used as number) < (limit as number)
 }
 
-// Returns true if module flag is enabled (fail-open: true while loading or unknown)
+// Returns true if module flag is enabled.
+// While loading: fail-open for paid plans, fail-closed for free/unknown plans.
+// After loading: returns the flag value, defaulting to false for unknown flags.
 export function useModuleFlag(flag: string): boolean {
   const { workspaceSlug } = useWorkspace()
-  const { flags, isLoading } = usePlanFeatures(workspaceSlug)
+  const { flags, plan, isLoading } = usePlanFeatures(workspaceSlug)
 
-  if (isLoading || !flags) return true
+  if (isLoading) {
+    // Fail-open for paid plans, fail-closed for free/unknown
+    return plan != null && plan !== 'free'
+  }
 
-  const value = (flags as Record<string, boolean>)[flag]
-  return value !== false // unknown flags default to visible
+  if (!flags) {
+    // No flags data after loading — same logic: paid plans get access
+    return plan != null && plan !== 'free'
+  }
+
+  return (flags as Record<string, boolean>)[flag] ?? false
 }

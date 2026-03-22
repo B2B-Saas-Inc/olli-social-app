@@ -42,7 +42,8 @@ class PlanFeatureService
   end
 
   def features
-    plan_features = PLAN_FEATURES[current_plan_slug] || PLAN_FEATURES["free"]
+    plan = @workspace.workspace_subscription&.subscription_plan
+    plan_features = features_for(plan)
 
     # When manually overridden, user_count on the subscription acts as the enforced member cap
     sub = @workspace.workspace_subscription
@@ -74,7 +75,51 @@ class PlanFeatureService
     @workspace.workspace_subscription&.subscription_plan&.slug || "free"
   end
 
+  # Prefer DB-driven features; fall back to hardcoded constant
+  def features_for(plan)
+    db_features = plan.respond_to?(:features) ? plan.features : nil
+    db_limits = plan.respond_to?(:limits) ? plan.limits : nil
+
+    if db_features.present? || db_limits.present?
+      {
+        features: (db_features || {}).with_indifferent_access,
+        limits: (db_limits || {}).with_indifferent_access
+      }.then { |data| merge_db_features(data) }
+    else
+      PLAN_FEATURES[plan&.slug] || PLAN_FEATURES["free"]
+    end
+  rescue NoMethodError
+    # plan is nil or doesn't respond to expected methods
+    PLAN_FEATURES[current_plan_slug] || PLAN_FEATURES["free"]
+  end
+
   private
+
+  # Merge DB features and limits into a single flat hash matching the
+  # PLAN_FEATURES constant structure so feature_enabled? and within_limit?
+  # continue to work without changes.
+  def merge_db_features(data)
+    merged = {}.with_indifferent_access
+
+    # DB features column stores an array of enabled feature names, e.g.
+    # ["ai_content_generation", "avatar_chat", "pixel_tracking"]
+    # Convert to boolean hash entries.
+    features = data[:features]
+    if features.is_a?(Array)
+      features.each { |f| merged[f.to_sym] = true }
+    elsif features.is_a?(Hash)
+      features.each { |k, v| merged[k.to_sym] = v }
+    end
+
+    # DB limits column stores a hash of limit names to values, e.g.
+    # {"max_members": 25, "max_ai_tokens_per_month": 1000000}
+    limits = data[:limits]
+    if limits.is_a?(Hash)
+      limits.each { |k, v| merged[k.to_sym] = v }
+    end
+
+    merged
+  end
 
   def active_members_count
     @workspace.workspace_memberships.where(status: :active).count
@@ -93,4 +138,3 @@ class PlanFeatureService
       .sum("COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0)")
   end
 end
-
