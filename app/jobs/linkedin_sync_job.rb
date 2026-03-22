@@ -19,7 +19,7 @@ class LinkedinSyncJob < ApplicationJob
 
     # Include posts that previously synced with zero impressions (likely due to
     # URN mismatch bug) -- re-sync them if their synced_at is older than 1 hour
-    # so the fixed MemberAnalyticsService can populate correct impression data.
+    # so the fixed code can populate correct impression data.
     posts_to_sync = workspace.calendar_events
       .where(platform: "linkedin", status: :published)
       .where.not(linkedin_post_id: [nil, ""])
@@ -63,7 +63,12 @@ class LinkedinSyncJob < ApplicationJob
   private
 
   def sync_post_metrics(event, post_service)
-    response = post_service.fetch_post_metrics(event.linkedin_post_id)
+    # Pass the event's author_type so PostService uses the correct LinkedIn API
+    # for fetching impressions (organization vs personal).
+    response = post_service.fetch_post_metrics(
+      event.linkedin_post_id,
+      author_type: event.author_type
+    )
 
     return false unless response[:success]
 

@@ -107,8 +107,16 @@ def fetch_analytics(organization_id: nil)
   }
 end
 
-# Fetch metrics for a single post by its URN/ID
-def fetch_post_metrics(post_urn)
+# Fetch metrics for a single post by its URN/ID.
+#
+# author_type: "organization" or "personal" — determines which LinkedIn API
+# to use for impression/click data.  The previous implementation tried to
+# infer this from the URN string (post_urn.include?("organization")), but
+# LinkedIn post URNs are always "urn:li:share:..." or "urn:li:ugcPost:..."
+# regardless of whether the author is a person or an organization, so the
+# check never matched and organization posts always fell through to the
+# personal branch, returning 0 impressions.
+def fetch_post_metrics(post_urn, author_type: nil)
   encoded_urn = ERB::Util.url_encode(post_urn)
 
   data = @client.get("#{SOCIAL_ACTIONS_ENDPOINT}/#{encoded_urn}")
@@ -120,18 +128,18 @@ def fetch_post_metrics(post_urn)
   impressions = 0
   clicks = 0
 
-  if post_urn.include?("organization")
+  if author_type == "organization"
     # Organization posts: use organizationalEntityShareStatistics
     org_id = @integration.platform_settings&.dig("selected_organization_id")
     if org_id
       stats = fetch_single_post_statistics(post_urn, org_id)
       impressions = stats[:impressions]
       clicks = stats[:clicks]
+    else
+      Rails.logger.warn("[Linkedin::PostService] Cannot fetch org impressions: selected_organization_id missing for integration #{@integration.id}")
     end
   else
     # Personal posts: use memberCreatorPostAnalytics via MemberAnalyticsService
-    # This fixes the gap where personal posts always showed zero impressions
-    # because the code never called the member analytics endpoint.
     member_service = MemberAnalyticsService.new(@integration)
     member_stats = member_service.fetch_post_impressions([post_urn])
     if member_stats[post_urn]
