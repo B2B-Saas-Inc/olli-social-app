@@ -233,7 +233,18 @@ module Api
           total_clicks += metrics["clicks"].to_i
         end
 
-        # Fallback: if API-sourced impressions are zero, pull from extension snapshots
+        # Fallback 1: if API-sourced impressions are still zero, try aggregate
+        # org stats stored on the integration by the sync job
+        if total_impressions == 0
+          integration = current_workspace.integrations.find_by(platform: "linkedin", status: :active)
+          org_aggregate = integration&.platform_settings&.dig("org_aggregate_impressions").to_i
+          total_impressions = org_aggregate if org_aggregate > 0
+
+          org_clicks = integration&.platform_settings&.dig("org_aggregate_clicks").to_i
+          total_clicks = org_clicks if org_clicks > 0 && total_clicks == 0
+        end
+
+        # Fallback 2: pull from extension snapshots
         if total_impressions == 0
           extension_impressions = extension_impression_snapshots(start_date, end_date)
           total_impressions = extension_impressions.values.sum

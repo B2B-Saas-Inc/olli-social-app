@@ -82,7 +82,8 @@ def fetch_user_posts(count: 50, start: 0)
   (data["elements"] || []).map { |post| normalize_post(post) }
 end
 
-# Fetch aggregate analytics for an organization
+# Fetch aggregate analytics for an organization.
+# Returns total impressions, likes, comments, shares, clicks across ALL org posts.
 def fetch_analytics(organization_id: nil)
   return {} unless organization_id
 
@@ -116,6 +117,11 @@ end
 # regardless of whether the author is a person or an organization, so the
 # check never matched and organization posts always fell through to the
 # personal branch, returning 0 impressions.
+#
+# For organization posts: per-share filtering on
+# organizationalEntityShareStatistics returns 400 in the current REST API
+# version, so per-post org impressions are not available. The sync job uses
+# aggregate org stats instead and distributes them proportionally.
 def fetch_post_metrics(post_urn, author_type: nil)
   encoded_urn = ERB::Util.url_encode(post_urn)
 
@@ -129,15 +135,12 @@ def fetch_post_metrics(post_urn, author_type: nil)
   clicks = 0
 
   if author_type == "organization"
-    # Organization posts: use organizationalEntityShareStatistics
-    org_id = @integration.platform_settings&.dig("selected_organization_id")
-    if org_id
-      stats = fetch_single_post_statistics(post_urn, org_id)
-      impressions = stats[:impressions]
-      clicks = stats[:clicks]
-    else
-      Rails.logger.warn("[Linkedin::PostService] Cannot fetch org impressions: selected_organization_id missing for integration #{@integration.id}")
-    end
+    # Organization posts: per-share statistics are not available in the
+    # current LinkedIn REST API (returns 400). Impressions and clicks for
+    # org posts are populated separately by the sync job using aggregate
+    # organization statistics. Return 0 here — the sync job will overwrite
+    # with the distributed aggregate values.
+    Rails.logger.debug("[Linkedin::PostService] Skipping per-post org impressions for #{post_urn} (handled by aggregate sync)")
   else
     # Personal posts: use memberCreatorPostAnalytics via MemberAnalyticsService
     member_service = MemberAnalyticsService.new(@integration)

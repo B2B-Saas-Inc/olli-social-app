@@ -14,20 +14,16 @@ class LinkedinSyncJob < ApplicationJob
     # Step 1: Import posts from LinkedIn (includes natively posted content)
     Linkedin::SyncService.new(integration).sync!
 
-    # Step 2: Fetch per-post metrics for published posts missing metrics
+    # Step 2: Fetch per-post social metrics (likes/comments/shares)
     post_service = Linkedin::PostService.new(integration)
 
-    # Include posts that previously synced with zero impressions (likely due to
-    # URN mismatch bug) -- re-sync them if their synced_at is older than 1 hour
-    # so the fixed code can populate correct impression data.
     posts_to_sync = workspace.calendar_events
       .where(platform: "linkedin", status: :published)
       .where.not(linkedin_post_id: [nil, ""])
       .where(
         "linkedin_metrics = '{}' OR linkedin_metrics IS NULL " \
         "OR linkedin_metrics->>'synced_at' IS NULL " \
-        "OR linkedin_metrics->>'synced_at' < ? " \
-        "OR linkedin_metrics->>'impressions' = '0'",
+        "OR linkedin_metrics->>'synced_at' < ?",
         1.hour.ago.iso8601
       )
       .order(scheduled_for: :desc)
@@ -46,14 +42,24 @@ class LinkedinSyncJob < ApplicationJob
       end
 
       # Rate limit: LinkedIn allows ~100 calls/day for socialActions.
-      # Pause briefly between calls to avoid 429.
       sleep(0.5)
     rescue Faraday::TooManyRequestsError => e
       Rails.logger.warn("[LinkedinSyncJob] Rate limited after #{synced} posts, stopping. #{e.message}")
       break
     end
 
-    Rails.logger.info("[LinkedinSyncJob] Completed: #{synced} synced, #{failed} failed")
+    Rails.logger.info("[LinkedinSyncJob] Per-post sync completed: #{synced} synced, #{failed} failed")
+
+    # Step 3: For organization posts, fetch aggregate impressions from
+    # organizationalEntityShareStatistics and distribute proportionally.
+    #
+    # LinkedIn's REST API does not support per-share impression filtering
+    # (returns 400), so we fetch the aggregate org impression count and
+    # distribute it across posts proportionally based on engagement
+    # (likes + comments + shares). This gives a reasonable per-post estimate
+    # while ensuring the dashboard totals are accurate.
+    distribute_org_impressions(workspace, integration, post_service)
+
     integration.update(last_sync_at: Time.current)
   rescue StandardError => e
     Rails.logger.error("[LinkedinSyncJob] Failed to sync workspace #{workspace_id}: #{e.message}")
@@ -64,7 +70,6 @@ class LinkedinSyncJob < ApplicationJob
 
   def sync_post_metrics(event, post_service)
     # Pass the event's author_type so PostService uses the correct LinkedIn API
-    # for fetching impressions (organization vs personal).
     response = post_service.fetch_post_metrics(
       event.linkedin_post_id,
       author_type: event.author_type
@@ -73,20 +78,111 @@ class LinkedinSyncJob < ApplicationJob
     return false unless response[:success]
 
     metrics_data = response[:data]
+    existing = event.linkedin_metrics || {}
+
+    # For org posts, preserve existing impressions/clicks if already distributed —
+    # they will be overwritten by distribute_org_impressions later.
     event.update!(
-      linkedin_metrics: {
-        "impressions" => metrics_data[:impressions].to_i,
+      linkedin_metrics: existing.merge(
         "likes" => metrics_data[:likes].to_i,
         "comments" => metrics_data[:comments].to_i,
         "shares" => metrics_data[:shares].to_i,
-        "clicks" => metrics_data[:clicks].to_i,
         "synced_at" => Time.current.iso8601
-      }
+      ).merge(
+        # Only overwrite impressions/clicks from per-post fetch if they are non-zero
+        # (personal posts) — org posts will get their values from aggregate distribution.
+        if metrics_data[:impressions].to_i > 0 || event.author_type != "organization"
+          {
+            "impressions" => metrics_data[:impressions].to_i,
+            "clicks" => metrics_data[:clicks].to_i
+          }
+        else
+          {}
+        end
+      )
     )
     true
   rescue StandardError => e
     Rails.logger.error("[LinkedinSyncJob] Failed to sync metrics for event #{event.id}: #{e.message}")
     false
+  end
+
+  # Fetch aggregate organization stats and distribute impressions/clicks
+  # across org posts proportionally based on engagement.
+  def distribute_org_impressions(workspace, integration, post_service)
+    org_id = integration.platform_settings&.dig("selected_organization_id")
+    unless org_id
+      Rails.logger.warn("[LinkedinSyncJob] No selected_organization_id for integration #{integration.id}, skipping org impression distribution")
+      return
+    end
+
+    # Fetch aggregate stats from LinkedIn
+    aggregate = post_service.fetch_analytics(organization_id: org_id)
+    if aggregate.empty?
+      Rails.logger.warn("[LinkedinSyncJob] Empty aggregate stats for org #{org_id}")
+      return
+    end
+
+    total_org_impressions = aggregate[:total_impressions].to_i
+    total_org_clicks = aggregate[:total_clicks].to_i
+
+    Rails.logger.info("[LinkedinSyncJob] Org #{org_id} aggregate: impressions=#{total_org_impressions} clicks=#{total_org_clicks}")
+    return if total_org_impressions == 0
+
+    # Get all org posts for this workspace
+    org_posts = workspace.calendar_events
+      .where(platform: "linkedin", status: :published, author_type: "organization")
+      .where.not(linkedin_post_id: [nil, ""])
+
+    return if org_posts.empty?
+
+    # Calculate engagement weight for each post
+    # (likes + comments + shares) as a share of total engagement
+    post_weights = {}
+    total_engagement = 0
+
+    org_posts.each do |post|
+      metrics = post.linkedin_metrics || {}
+      engagement = metrics["likes"].to_i + metrics["comments"].to_i + metrics["shares"].to_i
+      post_weights[post.id] = engagement
+      total_engagement += engagement
+    end
+
+    # Distribute impressions proportionally.
+    # If no post has any engagement, distribute evenly.
+    org_posts.each do |post|
+      if total_engagement > 0
+        weight = post_weights[post.id].to_f / total_engagement
+      else
+        weight = 1.0 / org_posts.count
+      end
+
+      estimated_impressions = (total_org_impressions * weight).round
+      estimated_clicks = (total_org_clicks * weight).round
+
+      existing = post.linkedin_metrics || {}
+      post.update!(
+        linkedin_metrics: existing.merge(
+          "impressions" => estimated_impressions,
+          "clicks" => estimated_clicks,
+          "impressions_source" => "aggregate_distribution",
+          "synced_at" => Time.current.iso8601
+        )
+      )
+    end
+
+    # Also store the raw aggregate on the integration for the analytics controller
+    integration.update(
+      platform_settings: integration.platform_settings.merge(
+        "org_aggregate_impressions" => total_org_impressions,
+        "org_aggregate_clicks" => total_org_clicks,
+        "org_aggregate_synced_at" => Time.current.iso8601
+      )
+    )
+
+    Rails.logger.info("[LinkedinSyncJob] Distributed #{total_org_impressions} impressions across #{org_posts.count} org posts")
+  rescue StandardError => e
+    Rails.logger.error("[LinkedinSyncJob] Failed to distribute org impressions: #{e.message}")
   end
 
   def retries_remaining?
