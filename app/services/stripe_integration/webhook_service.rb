@@ -1,4 +1,3 @@
-
 # frozen_string_literal: true
 module StripeIntegration
 class WebhookService
@@ -8,6 +7,9 @@ end
 
 def process(event_id:, event_type:, data:)  
   Rails.logger.info("[StripeWebhook] Processing event: #{event_type} (#{event_id})")
+
+  # Issue #4 — Webhook idempotency: skip events we have already processed
+  return :already_processed if BillingEvent.exists?(stripe_event_id: event_id)
 
   case event_type  
   when "customer.subscription.created"  
@@ -82,9 +84,11 @@ def handle_payment_failed(data)
 
   invoice.save!
 
-  # Mark subscription as past_due  
+  # Issue #36 — Only mark past_due if subscription is in a state that can transition
   subscription = workspace.workspace_subscription  
-  subscription&.update!(status: :past_due) if subscription&.status_active?
+  if subscription && %w[active trialing].include?(subscription.status)
+    subscription.update!(status: :past_due)
+  end
 
   log_billing_event(workspace, "invoice.payment_failed", {  
     stripe_invoice_id: data["id"],  
@@ -166,13 +170,16 @@ def billing_service_for(data)
   end  
 end
 
-def log_billing_event(workspace, event_type, data)  
+# Issue #24 — Schema column is `payload`, not `data`
+# Issue #23 — Log + report errors instead of silently swallowing them
+def log_billing_event(workspace, event_type, payload_data)  
   workspace.billing_events.create!(  
     event_type: event_type,  
-    data: data  
+    payload: payload_data  
   )  
 rescue StandardError => e  
   Rails.logger.error("[StripeWebhook] Failed to log billing event: #{e.message}")  
+  Sentry.capture_exception(e) if defined?(Sentry)
 end
 
 # Handles case where workspace cannot be found from customer ID  
