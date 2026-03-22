@@ -8,7 +8,22 @@ validates :workspace_id, uniqueness: true
 
 # Methods
 def limit_for(feature)
-limits.fetch(feature.to_s, 0)
+limits.fetch(feature.to_s, nil)
+end
+
+def unlimited?(feature)
+limit = limit_for(feature)
+limit.nil? || limit == -1
+end
+
+def blocked?(feature)
+limit_for(feature) == 0
+end
+
+def within_quota?(feature, period: nil)
+return false if blocked?(feature)
+return true if unlimited?(feature)
+usage_for(feature, period: period) < limit_for(feature)
 end
 
 def usage_for(feature, period: nil)
@@ -19,15 +34,14 @@ workspace.feature_usages
 end
 
 def quota_remaining(feature, period: nil)
-limit = limit_for(feature)
-return Float::INFINITY if limit.zero? || limit >= 999
-[limit - usage_for(feature, period: period), 0].max
+return 0 if blocked?(feature)
+return Float::INFINITY if unlimited?(feature)
+[limit_for(feature) - usage_for(feature, period: period), 0].max
 end
 
 def quota_exceeded?(feature, period: nil)
-limit = limit_for(feature)
-return false if limit.zero? || limit >= 999
-usage_for(feature, period: period) >= limit
+return true if blocked?(feature)
+return false if unlimited?(feature)
+usage_for(feature, period: period) >= limit_for(feature)
 end
 end
-
