@@ -28,23 +28,19 @@ module Api
 
       # POST /api/v1/workspaces/:workspace_id/billing/checkout
       def checkout
-        price_id = params[:price_id]
-
-        unless price_id.present?
-          return render json: {
-            error: { code: "bad_request", message: "price_id is required." }
-          }, status: :bad_request
-        end
+        # Issue #5 — Validate price_id against known active plans before sending to Stripe
+        plan = SubscriptionPlan.active.find_by(stripe_price_id: params[:price_id])
+        return render json: { error: 'Invalid or unavailable plan' }, status: :unprocessable_entity unless plan
 
         PosthogService.capture(
           distinct_id: current_user.id,
           event: "checkout_started",
-          properties: { workspace_id: current_workspace.id, price_id: price_id }
+          properties: { workspace_id: current_workspace.id, price_id: plan.stripe_price_id }
         )
 
         service = ::StripeIntegration::BillingService.new(current_workspace)
         session = service.create_checkout_session(
-          price_id: price_id,
+          price_id: plan.stripe_price_id,
           success_url: "#{frontend_url}/billing?status=success",
           cancel_url: "#{frontend_url}/billing"
         )
