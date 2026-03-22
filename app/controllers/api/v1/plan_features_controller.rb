@@ -3,6 +3,10 @@
 module Api
   module V1
     class PlanFeaturesController < BaseController
+      # Plan features must be accessible without an active subscription
+      # so the frontend can display upgrade prompts and current plan info.
+      skip_before_action :enforce_active_subscription
+
       MODULE_FLAGS = %w[
         amplify analytics api_access incentives influencers
         leaderboard prospecting referrals social_inbox
