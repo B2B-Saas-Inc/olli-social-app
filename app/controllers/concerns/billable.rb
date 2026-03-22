@@ -26,6 +26,7 @@ module Billable
 
   def enforce_active_subscription
     return unless respond_to?(:current_workspace, true)
+    return if current_workspace.nil?
     subscription = current_workspace&.workspace_subscription
     return if subscription&.active? || subscription&.trialing?
     render json: {
@@ -37,6 +38,7 @@ module Billable
 
   def enforce_feature_access(feature_name)
     return unless respond_to?(:current_workspace, true)
+    return if current_workspace.nil?
     service = UsageEnforcementService.new(current_workspace)
     service.check_feature_access!(feature_name)
   rescue UsageEnforcementService::FeatureNotAvailableError => e
