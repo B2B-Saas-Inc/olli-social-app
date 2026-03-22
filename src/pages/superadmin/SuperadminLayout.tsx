@@ -1,7 +1,7 @@
 import { Outlet, NavLink, Link } from 'react-router-dom'
 import {
   LayoutDashboard, Building2, Users, Bell,
-  Brain, Settings2, Flag, ArrowLeft
+  Brain, Settings2, Flag, ArrowLeft, CreditCard
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ImpersonationBanner } from '@/components/shared/ImpersonationBanner'
@@ -10,6 +10,7 @@ const navItems = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/superadmin' },
   { label: 'Workspaces', icon: Building2, path: '/superadmin/workspaces' },
   { label: 'Users', icon: Users, path: '/superadmin/users' },
+  { label: 'Plans', icon: CreditCard, path: '/superadmin/plans' },
   { label: 'Notifications', icon: Bell, path: '/superadmin/notifications' },
   { label: 'AI Dashboard', icon: Brain, path: '/superadmin/ai-dashboard' },
   { label: 'AI Config', icon: Settings2, path: '/superadmin/ai-config' },
