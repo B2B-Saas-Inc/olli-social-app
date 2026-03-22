@@ -88,7 +88,8 @@ export function IntegrationsTab() {
     queryKey: ['linkedin-orgs', workspaceId],
     queryFn: () => integrationsApi.linkedin.organizations(workspaceId) as Promise<LinkedinOrg[]>,
     enabled: !!linkedinIntegration && !!workspaceId,
-    retry: false,
+    retry: 1,
+    retryDelay: 2000,
   })
 
   const handleConnect = async (platform: string) => {
@@ -216,9 +217,19 @@ export function IntegrationsTab() {
                   {orgsQuery.isLoading ? (
                     <p className="text-sm text-muted-foreground">Loading company pages...</p>
                   ) : orgsQuery.isError ? (
-                    <p className="text-sm text-muted-foreground">
-                      Company page linking requires organization admin permissions. Reconnect LinkedIn to enable this feature.
-                    </p>
+                    <div className="space-y-2">
+                      <p className="text-sm text-muted-foreground">
+                        Could not load company pages. This may be due to LinkedIn API rate limits or expired permissions.
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <Button variant="outline" size="sm" onClick={() => orgsQuery.refetch()}>
+                          <RefreshCw className="mr-1 h-3 w-3" /> Retry
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleConnect('linkedin')}>
+                          Reconnect LinkedIn
+                        </Button>
+                      </div>
+                    </div>
                   ) : (orgsQuery.data?.length ?? 0) > 0 ? (
                     <div className="space-y-1">
                       <Select
@@ -246,9 +257,14 @@ export function IntegrationsTab() {
                       )}
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground">
-                      No company pages found. Make sure you have administrator access to a LinkedIn company page.
-                    </p>
+                    <div className="space-y-2">
+                      <p className="text-sm text-muted-foreground">
+                        No company pages found. You must be an administrator of a LinkedIn company page to link it here.
+                      </p>
+                      <Button variant="outline" size="sm" onClick={() => orgsQuery.refetch()}>
+                        <RefreshCw className="mr-1 h-3 w-3" /> Refresh
+                      </Button>
+                    </div>
                   )}
                 </div>
               )}

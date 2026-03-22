@@ -28,7 +28,7 @@ hard_limit = 250
 soft_limit = 200
 
 [[http_service.checks]]
-grace_period = "10s"
+grace_period = "30s"
 interval = "15s"
 method = "GET"
 timeout = "5s"
@@ -39,4 +39,3 @@ size = "shared-cpu-4x"
 memory = "4096mb"
 cpu_kind = "shared"
 cpus = 4
-
