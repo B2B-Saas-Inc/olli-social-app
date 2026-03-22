@@ -39,6 +39,7 @@ const AdminNotificationsPage = lazy(() => import('@/pages/superadmin/AdminNotifi
 const AIDashboardPage = lazy(() => import('@/pages/superadmin/AIDashboardPage'))
 const AIConfigPage = lazy(() => import('@/pages/superadmin/AIConfigPage'))
 const FeatureFlagsPage = lazy(() => import('@/pages/superadmin/FeatureFlagsPage'))
+const PlansAdminPage = lazy(() => import('@/pages/superadmin/PlansAdminPage'))
 const InvitationAcceptPage = lazy(() => import('@/pages/InvitationAcceptPage'))
 
 // Phase 5: New lazy-loaded pages
@@ -138,6 +139,7 @@ export default function App() {
             <Route path="workspaces/:id" element={<AppSuspense><WorkspaceDetailPage /></AppSuspense>} />
             <Route path="users" element={<AppSuspense><UsersAdminPage /></AppSuspense>} />
             <Route path="users/:id" element={<AppSuspense><UserDetailPage /></AppSuspense>} />
+            <Route path="plans" element={<AppSuspense><PlansAdminPage /></AppSuspense>} />
             <Route path="notifications" element={<AppSuspense><AdminNotificationsPage /></AppSuspense>} />
             <Route path="ai-dashboard" element={<AppSuspense><AIDashboardPage /></AppSuspense>} />
             <Route path="ai-config" element={<AppSuspense><AIConfigPage /></AppSuspense>} />
