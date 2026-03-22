@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import {
   Crown, CreditCard, Activity, Users, ExternalLink, RefreshCw,
-  TrendingUp, Mail, CheckCircle2
+  TrendingUp, Mail, CheckCircle2, Send
 } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { billingApi } from '@/api/billing'
@@ -11,10 +11,15 @@ import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { formatDate, formatCurrency } from '@/lib/utils'
 import { StatusBadge } from '@/components/shared/StatusBadge'
+import { BillingErrorBoundary } from '@/components/billing/BillingErrorBoundary'
+import { apiClient } from '@/api/client'
 import type { SubscriptionPlan } from '@/types'
 
 const FEATURE_LABELS: Record<string, string> = {
@@ -67,12 +72,49 @@ export default function BillingPage() {
   const queryClient = useQueryClient()
   const [activeTab, setActiveTab] = useState('overview')
 
+  // --- Task 4: Detect checkout success from URL ---
+  const searchParams = new URLSearchParams(window.location.search)
+  const checkoutSuccess = searchParams.get('status') === 'success'
+  const [showSuccessBanner, setShowSuccessBanner] = useState(checkoutSuccess)
+
   const billingQuery = useQuery({
     queryKey: ['billing', workspaceId],
     queryFn: () => billingApi.getBillingInfo(workspaceId),
     enabled: !!workspaceId,
     refetchInterval: false,
   })
+
+  // --- Task 4: Poll subscription status after checkout success ---
+  useEffect(() => {
+    if (!checkoutSuccess || !workspaceId) return
+
+    let pollCount = 0
+    const maxPolls = 15 // 15 * 2s = 30s
+    const initialPlanSlug = billingQuery.data?.current_plan?.slug
+
+    const interval = setInterval(async () => {
+      pollCount++
+      try {
+        await queryClient.invalidateQueries({ queryKey: ['billing', workspaceId] })
+        const freshData = queryClient.getQueryData<typeof billingQuery.data>(['billing', workspaceId])
+        // Stop polling if plan changed or max polls reached
+        if (
+          (freshData?.current_plan?.slug && freshData.current_plan.slug !== initialPlanSlug) ||
+          pollCount >= maxPolls
+        ) {
+          clearInterval(interval)
+          // Clean up URL param
+          const url = new URL(window.location.href)
+          url.searchParams.delete('status')
+          window.history.replaceState({}, '', url.toString())
+        }
+      } catch {
+        // Silently continue polling
+      }
+    }, 2000)
+
+    return () => clearInterval(interval)
+  }, [checkoutSuccess, workspaceId, queryClient]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const invoicesQuery = useQuery({
     queryKey: ['invoices', workspaceId],
@@ -96,6 +138,42 @@ export default function BillingPage() {
     onError: () => toast.error('Failed to open billing portal.'),
   })
 
+  // --- Task 1: Trial start mutation ---
+  const trialMutation = useMutation({
+    mutationFn: (priceId: string) => billingApi.startTrial(workspaceId, priceId),
+    onSuccess: () => {
+      toast.success('Trial started! Enjoy your 14-day free trial.')
+      queryClient.invalidateQueries({ queryKey: ['billing', workspaceId] })
+    },
+    onError: (error: any) => {
+      const message = error?.response?.data?.error?.message || error?.message || 'Failed to start trial.'
+      toast.error(message)
+    },
+  })
+
+  // --- Task 5: Contact Sales form state ---
+  const [showContactForm, setShowContactForm] = useState(false)
+  const [contactForm, setContactForm] = useState({
+    name: '',
+    company: '',
+    email: '',
+    user_count: '',
+    message: '',
+  })
+  const [contactSubmitted, setContactSubmitted] = useState(false)
+
+  const contactSalesMutation = useMutation({
+    mutationFn: async (data: typeof contactForm) => {
+      const response = await apiClient.post('/contact_sales', data)
+      return response.data
+    },
+    onSuccess: () => {
+      setContactSubmitted(true)
+      setContactForm({ name: '', company: '', email: '', user_count: '', message: '' })
+    },
+    onError: () => toast.error('Failed to send message. Please try again.'),
+  })
+
   const billing = billingQuery.data
   const invoices = invoicesQuery.data?.invoices || []
   const usage = billing?.usage
@@ -106,10 +184,38 @@ export default function BillingPage() {
   const isCustom = currentPlanSlug === 'custom'
   const healthPct = healthScore(usage?.ai_requests_used || 0, usage?.ai_requests_limit || 0)
 
+  // --- Task 1: Determine if trial button should show ---
+  // Show trial button for free-plan workspaces that haven't had a trial before
+  const isFreePlan = billing?.current_plan?.free || !billing?.current_plan
+  const hasHadTrial = !!billing?.trial_ends_at
+  const isCurrentlyTrialing = billing?.subscription_status === 'trialing'
+  const showTrialButton = isFreePlan && !hasHadTrial && !isCurrentlyTrialing
+
+  // Find the first non-free, non-custom plan with a stripe_price_id for the trial
+  const trialPlan = plans.find(p => !p.free && p.slug !== 'custom' && p.stripe_price_id)
+
   if (billingQuery.isLoading) return <LoadingSpinner />
 
   return (
+    <BillingErrorBoundary>
     <div className="space-y-6 p-6">
+      {/* Task 4: Optimistic checkout success banner */}
+      {showSuccessBanner && (
+        <div className="rounded-lg bg-green-50 border border-green-200 p-4 mb-6">
+          <div className="flex items-center justify-between">
+            <p className="text-green-800 font-medium">
+              Your plan has been upgraded! Your new features will be available shortly.
+            </p>
+            <button
+              onClick={() => setShowSuccessBanner(false)}
+              className="text-green-600 hover:text-green-800 text-sm"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
@@ -149,7 +255,7 @@ export default function BillingPage() {
           <TabsTrigger value="team">Team Usage</TabsTrigger>
         </TabsList>
 
-        {/* ── Overview Tab ── */}
+        {/* -- Overview Tab -- */}
         <TabsContent value="overview" className="space-y-4 mt-4">
           <div className="grid gap-4 md:grid-cols-2">
             {/* Current Plan */}
@@ -185,6 +291,26 @@ export default function BillingPage() {
                   </div>
                 </div>
 
+                {/* Task 1: Trial Button */}
+                {showTrialButton && trialPlan && (
+                  <div className="border-t pt-4">
+                    <Button
+                      className="w-full"
+                      onClick={() => trialMutation.mutate(trialPlan.stripe_price_id)}
+                      disabled={trialMutation.isPending}
+                    >
+                      {trialMutation.isPending ? (
+                        <>
+                          <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                          Starting Trial...
+                        </>
+                      ) : (
+                        'Start 14-Day Free Trial'
+                      )}
+                    </Button>
+                  </div>
+                )}
+
                 {/* Upgrade / Subscribe options */}
                 {!isCustom && (
                   <div className="border-t pt-4 space-y-2">
@@ -201,18 +327,129 @@ export default function BillingPage() {
                           disabled={checkoutMutation.isPending || !plan.stripe_price_id}
                         >
                           {isCurrent
-                            ? `Subscribe to ${plan.name} – ${planPrice(plan)}`
-                            : `Upgrade to ${plan.name} – ${planPrice(plan)}`}
+                            ? `Subscribe to ${plan.name} -- ${planPrice(plan)}`
+                            : `Upgrade to ${plan.name} -- ${planPrice(plan)}`}
                         </Button>
                       )
                     })}
-                    <Button
-                      variant="outline"
-                      className="w-full"
-                      onClick={() => { window.location.href = 'mailto:sales@olli.social' }}
-                    >
-                      Contact Sales for Custom Plan
-                    </Button>
+
+                    {/* Task 5: Contact Sales button/form */}
+                    {!showContactForm ? (
+                      <Button
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => setShowContactForm(true)}
+                      >
+                        Contact Sales for Custom Plan
+                      </Button>
+                    ) : null}
+                  </div>
+                )}
+
+                {/* Task 5: Contact Sales Form */}
+                {showContactForm && !contactSubmitted && (
+                  <div className="border-t pt-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium">Contact Sales</p>
+                      <button
+                        onClick={() => setShowContactForm(false)}
+                        className="text-sm text-muted-foreground hover:text-foreground"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                    <div className="space-y-2">
+                      <div>
+                        <Label htmlFor="contact-name">Name</Label>
+                        <Input
+                          id="contact-name"
+                          value={contactForm.name}
+                          onChange={(e) => setContactForm(prev => ({ ...prev, name: e.target.value }))}
+                          placeholder="Your name"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="contact-company">Company</Label>
+                        <Input
+                          id="contact-company"
+                          value={contactForm.company}
+                          onChange={(e) => setContactForm(prev => ({ ...prev, company: e.target.value }))}
+                          placeholder="Company name"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="contact-email">Email</Label>
+                        <Input
+                          id="contact-email"
+                          type="email"
+                          value={contactForm.email}
+                          onChange={(e) => setContactForm(prev => ({ ...prev, email: e.target.value }))}
+                          placeholder="you@company.com"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="contact-users">Number of Users</Label>
+                        <Input
+                          id="contact-users"
+                          type="number"
+                          value={contactForm.user_count}
+                          onChange={(e) => setContactForm(prev => ({ ...prev, user_count: e.target.value }))}
+                          placeholder="e.g. 25"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="contact-message">Message</Label>
+                        <Textarea
+                          id="contact-message"
+                          value={contactForm.message}
+                          onChange={(e) => setContactForm(prev => ({ ...prev, message: e.target.value }))}
+                          placeholder="Tell us about your needs..."
+                          rows={3}
+                        />
+                      </div>
+                      <Button
+                        className="w-full"
+                        onClick={() => contactSalesMutation.mutate(contactForm)}
+                        disabled={
+                          contactSalesMutation.isPending ||
+                          !contactForm.name.trim() ||
+                          !contactForm.email.trim()
+                        }
+                      >
+                        {contactSalesMutation.isPending ? (
+                          <>
+                            <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                            Sending...
+                          </>
+                        ) : (
+                          <>
+                            <Send className="mr-2 h-4 w-4" />
+                            Send Message
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Task 5: Contact Sales success state */}
+                {contactSubmitted && (
+                  <div className="border-t pt-4">
+                    <div className="rounded-lg bg-green-50 border border-green-200 p-4 text-center">
+                      <CheckCircle2 className="h-8 w-8 text-green-600 mx-auto mb-2" />
+                      <p className="text-green-800 font-medium">
+                        Thanks! We will be in touch shortly.
+                      </p>
+                      <button
+                        onClick={() => {
+                          setContactSubmitted(false)
+                          setShowContactForm(false)
+                        }}
+                        className="text-sm text-green-600 hover:text-green-800 mt-2"
+                      >
+                        Done
+                      </button>
+                    </div>
                   </div>
                 )}
               </CardContent>
@@ -237,13 +474,13 @@ export default function BillingPage() {
                     <span className="text-sm font-medium">
                       {billing?.current_period_end
                         ? formatDate(billing.current_period_end)
-                        : '—'}
+                        : '\u2014'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Customer ID</span>
                     <span className="text-sm font-mono text-muted-foreground">
-                      {billing?.stripe_customer_id ? '···' : '—'}
+                      {billing?.stripe_customer_id ? '\u00b7\u00b7\u00b7' : '\u2014'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
@@ -257,11 +494,13 @@ export default function BillingPage() {
                 {isCustom || currentPlanSlug === 'team' ? (
                   <div className="border-t pt-4 text-center space-y-2">
                     <p className="text-sm text-muted-foreground">Need to add more than 10 teammates?</p>
-                    <Button variant="outline" size="sm" asChild>
-                      <a href="mailto:sales@olli.social">
-                        <Mail className="mr-2 h-4 w-4" />
-                        Contact Sales
-                      </a>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowContactForm(true)}
+                    >
+                      <Mail className="mr-2 h-4 w-4" />
+                      Contact Sales
                     </Button>
                   </div>
                 ) : null}
@@ -270,7 +509,7 @@ export default function BillingPage() {
           </div>
         </TabsContent>
 
-        {/* ── Usage & Limits Tab ── */}
+        {/* -- Usage & Limits Tab -- */}
         <TabsContent value="usage" className="space-y-4 mt-4">
           <div className="grid gap-4 md:grid-cols-2">
             {/* Usage This Month */}
@@ -368,7 +607,7 @@ export default function BillingPage() {
           </Card>
         </TabsContent>
 
-        {/* ── Billing History Tab ── */}
+        {/* -- Billing History Tab -- */}
         <TabsContent value="history" className="mt-4">
           <Card>
             <CardHeader>
@@ -401,7 +640,7 @@ export default function BillingPage() {
                       <TableRow key={invoice.id}>
                         <TableCell>{formatDate(invoice.paid_at || invoice.created_at)}</TableCell>
                         <TableCell>
-                          {formatDate(invoice.period_start)} – {formatDate(invoice.period_end)}
+                          {formatDate(invoice.period_start)} -- {formatDate(invoice.period_end)}
                         </TableCell>
                         <TableCell className="font-medium">
                           {formatCurrency(invoice.amount_cents)}
@@ -428,7 +667,7 @@ export default function BillingPage() {
           </Card>
         </TabsContent>
 
-        {/* ── Team Usage Tab ── */}
+        {/* -- Team Usage Tab -- */}
         <TabsContent value="team" className="space-y-4 mt-4">
           <Card>
             <CardHeader>
@@ -458,7 +697,7 @@ export default function BillingPage() {
                       <TableRow key={member.user_id}>
                         <TableCell>
                           <div>
-                            <p className="font-medium">{member.display_name || '—'}</p>
+                            <p className="font-medium">{member.display_name || '\u2014'}</p>
                             <p className="text-xs text-muted-foreground">{member.email}</p>
                           </div>
                         </TableCell>
@@ -502,6 +741,7 @@ export default function BillingPage() {
         </TabsContent>
       </Tabs>
     </div>
+    </BillingErrorBoundary>
   )
 }
 
@@ -523,7 +763,7 @@ function UsageRow({
       <div className="flex items-center justify-between text-sm">
         <span className="text-muted-foreground">{label}</span>
         <span className="font-medium tabular-nums">
-          {used.toLocaleString()} / {limit >= 999 ? '∞' : limit.toLocaleString()}
+          {used.toLocaleString()} / {limit >= 999 ? '\u221e' : limit.toLocaleString()}
         </span>
       </div>
       {showBar && limit < 999 && (
@@ -548,10 +788,10 @@ function LimitRow({
   plans: SubscriptionPlan[]
 }) {
   function displayLimit(plan: SubscriptionPlan, field: string): string {
-    if (plan.slug === 'custom') return '∞'
+    if (plan.slug === 'custom') return '\u221e'
     const val = plan.limits[field]
-    if (val === undefined) return '—'
-    if (val >= 999) return '∞'
+    if (val === undefined) return '\u2014'
+    if (val >= 999) return '\u221e'
     return val.toLocaleString()
   }
 
