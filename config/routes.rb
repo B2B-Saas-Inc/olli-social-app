@@ -42,6 +42,9 @@ Rails.application.routes.draw do
       get  "invitations/:token",        to: "invitation_acceptances#show"
       post "invitations/:token/accept", to: "invitation_acceptances#accept"
 
+      # -- Contact Sales (no workspace needed) --
+      post "contact_sales", to: "contact_sales#create"
+
       # -- Workspaces --
       resources :workspaces do
         # Domain verification
@@ -77,7 +80,7 @@ Rails.application.routes.draw do
         end
         resources :rss_feed_items, only: [:index, :show]
 
-        # ── Phase 5: ICPs, Industries, Products ──
+        # -- Phase 5: ICPs, Industries, Products --
         resources :icps do
           collection { post :import }
         end
