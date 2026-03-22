@@ -102,7 +102,11 @@ export function useWithinLimit(workspaceSlug: string, feature: string): boolean 
 // Returns true if module flag is enabled.
 // While loading: fail-open for paid plans, fail-closed for free/unknown plans.
 // After loading: returns the flag value, defaulting to false for unknown flags.
+// The special sentinel '__always_enabled__' always returns true (used for
+// non-gated items that still flow through the same code path).
 export function useModuleFlag(flag: string): boolean {
+  if (flag === '__always_enabled__') return true
+
   const { workspaceSlug } = useWorkspace()
   const { flags, plan, isLoading } = usePlanFeatures(workspaceSlug)
 

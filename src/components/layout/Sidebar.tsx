@@ -1,8 +1,9 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Megaphone, FolderOpen, BarChart3, Calendar,
   PenSquare, FileText, Trophy, Search, Gift, Settings,
   HelpCircle, Zap, Inbox, UserCheck, CreditCard, Share2, Handshake,
+  Lock,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
@@ -43,8 +44,30 @@ const bottomItems: NavItem[] = [
 function NavItemLink({ item }: { item: NavItem }) {
   const enabled = useModuleFlag(item.flag ?? '__always_enabled__')
   const { isAdmin } = useRole()
-  if (!enabled) return null
+  const navigate = useNavigate()
+
   if (item.adminOnly && !isAdmin) return null
+
+  // Feature-gated items that are disabled: show with a lock icon and
+  // redirect to /billing on click instead of hiding entirely.
+  if (!enabled) {
+    return (
+      <li>
+        <button
+          type="button"
+          onClick={() => navigate('/billing')}
+          className={cn(
+            'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+            'text-sidebar-foreground/50 hover:bg-sidebar-muted/10 hover:text-sidebar-foreground/70'
+          )}
+        >
+          <item.icon className="h-5 w-5" />
+          {item.label}
+          <Lock className="ml-auto h-3.5 w-3.5" />
+        </button>
+      </li>
+    )
+  }
 
   return (
     <li>
