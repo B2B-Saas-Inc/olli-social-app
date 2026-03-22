@@ -1,4 +1,3 @@
-
 # frozen_string_literal: true
 module StripeIntegration
 class BillingService
@@ -6,7 +5,6 @@ class BillingError < StandardError; end
 
 def initialize(workspace)  
   @workspace = workspace  
-  ::Stripe.api_key = ENV.fetch("STRIPE_SECRET_KEY")  
 end
 
 # Create or retrieve Stripe customer  
@@ -48,6 +46,13 @@ end
 def create_checkout_session(price_id:, success_url:, cancel_url:)  
   customer_id = ensure_customer
 
+  # Issue #34 — Build success_url with proper URI handling instead of string concatenation
+  uri = URI.parse(success_url)
+  existing_params = URI.decode_www_form(uri.query || '')
+  existing_params << ['session_id', '{CHECKOUT_SESSION_ID}']
+  uri.query = URI.encode_www_form(existing_params)
+  safe_success_url = uri.to_s
+
   ::Stripe::Checkout::Session.create(  
     customer: customer_id,  
     mode: "subscription",  
@@ -58,7 +63,7 @@ def create_checkout_session(price_id:, success_url:, cancel_url:)
         quantity: [@workspace.active_member_count, 1].max  
       }  
     ],  
-    success_url: "#{success_url}&session_id={CHECKOUT_SESSION_ID}",  
+    success_url: safe_success_url,  
     cancel_url: cancel_url,  
     subscription_data: {  
       metadata: {  
@@ -78,9 +83,9 @@ end
 def create_portal_session(return_url:)
   customer_id = ensure_customer
 
-  config = ensure_portal_configuration
+  config_id = portal_configuration_id
   params = { customer: customer_id, return_url: return_url }
-  params[:configuration] = config.id if config
+  params[:configuration] = config_id if config_id
 
   ::Stripe::BillingPortal::Session.create(params)
 rescue ::Stripe::StripeError => e
@@ -139,6 +144,9 @@ def sync_subscription(stripe_subscription_data)
     return nil  
   end
 
+  # Issue #7 — Skip sync when workspace has a manual billing override
+  return if subscription.manual_override?
+
   price_id = stripe_subscription_data.dig("items", "data", 0, "price", "id") ||  
              stripe_subscription_data.dig("items", "data", 0, "plan", "id")
 
@@ -187,7 +195,14 @@ end
 
 private
 
-def ensure_portal_configuration
+# Issue #14 — Cache the portal configuration ID to avoid re-creating on every request
+def portal_configuration_id
+  Rails.cache.fetch('stripe_portal_config_id', expires_in: 1.hour) do
+    create_portal_configuration&.id
+  end
+end
+
+def create_portal_configuration
   # Collect active price IDs for plans that have Stripe prices
   products = SubscriptionPlan.active.where.not(stripe_price_id: [nil, ""])
     .reject { |p| p.stripe_price_id&.start_with?("price_custom") }
@@ -251,13 +266,16 @@ def safe_time(timestamp)
   Time.at(timestamp.to_i)  
 end
 
-def log_billing_event(workspace, event_type, data)  
+# Issue #24 — Schema column is `payload`, not `data`
+# Issue #23 — Log + report errors instead of silently swallowing them
+def log_billing_event(workspace, event_type, payload_data)  
   workspace.billing_events.create!(  
     event_type: event_type,  
-    data: data  
+    payload: payload_data  
   )  
 rescue StandardError => e  
-  Rails.logger.error("[StripeBilling] Failed to log billing event: #{e.message}")  
+  Rails.logger.error("[BillingService] Failed to log billing event: #{e.message}")  
+  Sentry.capture_exception(e) if defined?(Sentry)
 end  
 end
 end
