@@ -1,69 +1,67 @@
 # frozen_string_literal: true
 
+# Controller: WorkspaceInvitationsController
+# Manages workspace invitations.
+# Authorized via workspace membership (admin for mutations, member for list).
 module Api
   module V1
     class WorkspaceInvitationsController < BaseController
       before_action :require_workspace_admin!, only: [:create, :destroy, :resend]
       before_action :set_invitation, only: [:destroy, :accept, :resend]
 
+      # Skip policy_scope - invitations are listed with authorize check instead
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /api/v1/workspaces/:workspace_id/invitations
       def index
-        invitations = current_workspace.workspace_invitations
-                                       .includes(:inviter)
-                                       .pending
-                                       .order(created_at: :desc)
-
-        render_paginated(invitations, WorkspaceInvitationSerializer)
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+        invitations = current_workspace.workspace_invitations.pending.order(created_at: :desc)
+        render json: { data: invitations.map { |i| serialize_invitation(i) } }
       end
 
       # POST /api/v1/workspaces/:workspace_id/invitations
       def create
-        result = WorkspaceService.new(current_user).invite_member(
-          workspace: current_workspace,
-          email: invitation_params[:email],
-          role: invitation_params[:role]
+        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
+        invitation = current_workspace.workspace_invitations.build(
+          email: params.require(:email),
+          role: params.fetch(:role, "member"),
+          inviter: current_user
         )
 
-        if result[:success]
-          render_resource(result[:invitation], WorkspaceInvitationSerializer, status: :created)
+        if invitation.save
+          InvitationMailer.invite(invitation).deliver_later
+          render json: { data: serialize_invitation(invitation) }, status: :created
         else
-          render_error(result[:error])
+          render json: {
+            error: { code: "unprocessable_entity", message: "Failed to create invitation.", details: invitation.errors.full_messages }
+          }, status: :unprocessable_entity
         end
       end
 
       # DELETE /api/v1/workspaces/:workspace_id/invitations/:id
       def destroy
+        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         @invitation.destroy!
-        render json: { message: "Invitation revoked successfully." }, status: :ok
-      end
-
-      # POST /api/v1/workspaces/:workspace_id/invitations/:id/resend
-      def resend
-        @invitation.update!(
-          expires_at: 7.days.from_now,
-          token: SecureRandom.urlsafe_base64(32)
-        )
-
-        WorkspaceMailer.invitation(@invitation.reload).deliver_later
-
-        render_resource(@invitation, WorkspaceInvitationSerializer)
+        render json: { message: "Invitation revoked." }
       end
 
       # POST /api/v1/workspaces/:workspace_id/invitations/:id/accept
       def accept
-        if @invitation.accept!(current_user)
-          # Notify workspace admins that a new member joined
-          notify_admins_of_new_member
-
-          render json: {
-            data: WorkspaceMembershipSerializer.new(
-              current_user.membership_for(current_workspace)
-            ).serializable_hash[:data],
-            message: "Invitation accepted successfully."
-          }, status: :ok
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+        service = InvitationService.new(@invitation, current_user)
+        result = service.accept!
+        if result[:success]
+          render json: { data: result[:membership], message: "Invitation accepted." }
         else
-          render_error("Unable to accept invitation. It may have expired.")
+          render json: { error: { code: "unprocessable_entity", message: result[:error] } }, status: :unprocessable_entity
         end
+      end
+
+      # POST /api/v1/workspaces/:workspace_id/invitations/:id/resend
+      def resend
+        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
+        InvitationMailer.invite(@invitation).deliver_later
+        render json: { message: "Invitation resent." }
       end
 
       private
@@ -72,35 +70,15 @@ module Api
         @invitation = current_workspace.workspace_invitations.find(params[:id])
       end
 
-      def invitation_params
-        params.require(:invitation).permit(:email, :role)
-      end
-
-      def notify_admins_of_new_member
-        notification_service = NotificationService.new(workspace: current_workspace)
-
-        admin_memberships = current_workspace.workspace_memberships
-                                             .where(role: [:owner, :admin], status: :active)
-                                             .includes(:user)
-
-        admin_memberships.each do |membership|
-          admin = membership.user
-          next if admin.id == current_user.id
-
-          notification_service.notify(
-            user: admin,
-            title: "New Member Joined",
-            notification_type: "invitation_accepted",
-            body: "#{current_user.display_name || current_user.email} joined #{current_workspace.name}.",
-            link: "/settings/members",
-            metadata: {
-              new_user_id: current_user.id,
-              new_user_email: current_user.email
-            }
-          )
-        end
-      rescue StandardError => e
-        Rails.logger.error("[WorkspaceInvitations] Failed to notify admins of new member: #{e.message}")
+      def serialize_invitation(invitation)
+        {
+          id: invitation.id, type: "workspace_invitation",
+          attributes: {
+            email: invitation.email, role: invitation.role, status: invitation.status,
+            inviter_name: invitation.inviter&.display_name,
+            created_at: invitation.created_at, expires_at: invitation.expires_at
+          }
+        }
       end
     end
   end
