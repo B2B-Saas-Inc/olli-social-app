@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class PixelConfig < ApplicationRecord
 include WorkspaceScoped
 include Auditable
