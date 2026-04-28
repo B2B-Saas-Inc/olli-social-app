@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateSubscriptionPlans < ActiveRecord::Migration[8.0]
 def change
 create_table :subscription_plans, id: :uuid do |t|
