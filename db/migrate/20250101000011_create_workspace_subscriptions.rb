@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateWorkspaceSubscriptions < ActiveRecord::Migration[8.0]
 def change
 create_table :workspace_subscriptions, id: :uuid do |t|
