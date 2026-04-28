@@ -1,28 +1,29 @@
 # frozen_string_literal: true
 
 class Draft < ApplicationRecord
-include WorkspaceScoped
-include Auditable
+  include WorkspaceScoped
+  include Auditable
+  include TextSanitizable
 
-belongs_to :user
-belongs_to :campaign, optional: true
+  # Sanitize user-supplied text fields to strip HTML tags before persistence.
+  sanitize_fields :content, :title
 
-# Active Storage
-has_many_attached :files
+  belongs_to :user
+  belongs_to :campaign, optional: true
+  belongs_to :integration, optional: true
 
-PLATFORMS = %w[linkedin twitter facebook instagram slack].freeze
+  has_one_attached :image
 
-# Validations
-validates :content, presence: true, length: { maximum: 10_000 }
-validates :platform, inclusion: { in: PLATFORMS }, allow_blank: true
+  # Enums
+  enum :platform, { linkedin: 0, twitter: 1, facebook: 2, instagram: 3 }, prefix: true
+  enum :status, { draft: 0, scheduled: 1, publishing: 2, published: 3, failed: 4, archived: 5 }, prefix: true
 
-# Scopes
-scope :by_user, ->(user_id) { where(user_id: user_id) }
-scope :by_platform, ->(platform) { where(platform: platform) }
-scope :scheduled, -> { where.not(scheduled_for: nil) }
-scope :unscheduled, -> { where(scheduled_for: nil) }
-scope :upcoming, -> { where("scheduled_for > ?", Time.current).order(scheduled_for: :asc) }
-scope :by_campaign, ->(campaign_id) { where(campaign_id: campaign_id) }
-scope :search_content, ->(query) { where("content ILIKE ?", "%#{sanitize_sql_like(query)}%") }
+  # Validations
+  validates :content, presence: true
+  validates :platform, presence: true
+
+  # Scopes
+  scope :recent, -> { order(updated_at: :desc) }
+  scope :scheduled_before, ->(time) { where("scheduled_for <= ?", time) }
+  scope :ready_to_publish, -> { where(status: :scheduled).scheduled_before(Time.current) }
 end
-
