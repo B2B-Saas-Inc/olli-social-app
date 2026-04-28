@@ -88,10 +88,13 @@ module Ai
           properties["$ai_output_choices"] = [{ "role" => "assistant", "content" => output_content }]
         end
 
+        posthog_breaker = Rails.application.config.circuit_breakers[:posthog]
+        posthog_breaker.call do
         conn = Faraday.new(url: PosthogService::HOST) do |f|
           f.request :json
           f.adapter Faraday.default_adapter
           f.options.timeout = 5
+          f.options.open_timeout = 3
         end
         conn.post("/capture/") do |req|
           req.headers["Content-Type"] = "application/json"
@@ -103,6 +106,9 @@ module Ai
             properties: properties
           }.to_json
         end
+        end # posthog_breaker.call
+      rescue CircuitBreaker::CircuitOpenError
+        Rails.logger.debug("[AI] PostHog circuit breaker open -- skipping $ai_generation event")
       rescue StandardError => e
         Rails.logger.warn("[AI] Failed to send $ai_generation to PostHog: #{e.message}")
       end
