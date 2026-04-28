@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class CreateVisitorSessions < ActiveRecord::Migration[8.0]
 def change
 create_table :visitor_sessions, id: :uuid do |t|

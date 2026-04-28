@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class CreatePixelConfigs < ActiveRecord::Migration[8.0]
 def change
 create_table :pixel_configs, id: :uuid do |t|

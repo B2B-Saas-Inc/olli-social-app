@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class CreateAIUsageLogs < ActiveRecord::Migration[8.0]
 def change
 create_table :ai_usage_logs, id: :uuid do |t|

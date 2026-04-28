@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class UsageTrackingService
 attr_reader :workspace
 

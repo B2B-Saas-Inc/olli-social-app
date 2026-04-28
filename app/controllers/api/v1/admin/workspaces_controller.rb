@@ -1,17 +1,12 @@
-# frozen_string_literal: true
-
 module Api
   module V1
     module Admin
-      # Admin controller for managing workspaces, including impersonation.
-      # Requires superadmin privileges for all actions.
       class WorkspacesController < BaseController
         before_action :require_superadmin!
         before_action :set_workspace, only: [:show, :update, :destroy, :suspend, :unsuspend, :impersonate, :update_subscription]
         skip_before_action :set_current_workspace
 
         # GET /api/v1/admin/workspaces
-        # Lists all workspaces with filtering and pagination.
         def index
           workspaces = Workspace.includes(:owner, :workspace_subscription, :subscription_plan)
 
@@ -53,7 +48,6 @@ module Api
         end
 
         # GET /api/v1/admin/workspaces/:id
-        # Shows detailed workspace information including members, subscription, and integrations.
         def show
           members = @workspace.workspace_memberships
                               .includes(:user)
@@ -157,7 +151,6 @@ module Api
         end
 
         # PATCH /api/v1/admin/workspaces/:id
-        # Updates workspace attributes (admin-level).
         def update
           if @workspace.update(admin_workspace_params)
             AdminAuditLog.create!(
@@ -180,7 +173,6 @@ module Api
         end
 
         # DELETE /api/v1/admin/workspaces/:id
-        # Permanently deletes a workspace (admin-level).
         def destroy
           AdminAuditLog.create!(
             admin: current_user,
@@ -194,7 +186,6 @@ module Api
         end
 
         # POST /api/v1/admin/workspaces/:id/suspend
-        # Suspends a workspace, preventing all member access.
         def suspend
           @workspace.update!(
             suspended_at: Time.current,
@@ -217,7 +208,6 @@ module Api
         end
 
         # POST /api/v1/admin/workspaces/:id/unsuspend
-        # Removes suspension from a workspace, restoring member access.
         def unsuspend
           @workspace.update!(
             suspended_at: nil,
@@ -240,16 +230,7 @@ module Api
         end
 
         # POST /api/v1/admin/workspaces/:id/impersonate
-        #
-        # Issues a scoped impersonation JWT for debugging/support purposes.
-        #
-        # SECURITY: Impersonation tokens are distinct from regular login tokens:
-        # - Short expiry (1 hour instead of 24 hours)
-        # - Custom claims: impersonation=true, impersonated_by=admin_user_id
-        # - Blocked from sensitive endpoints by ImpersonationGuard concern
-        # - Every impersonation event is logged to AdminAuditLog
         def impersonate
-          # Determine the target user (specified user or workspace owner)
           target_user = if params[:user_id].present?
             user = User.find_by(id: params[:user_id])
             unless user
@@ -268,26 +249,8 @@ module Api
             return render_error("Workspace has no owner.", status: :unprocessable_entity)
           end
 
-          # Build a scoped impersonation JWT with custom claims and short expiry.
-          # This token is intentionally different from a standard login JWT:
-          # - 1-hour expiry (vs 24-hour for normal tokens)
-          # - impersonation: true claim identifies it as an impersonation token
-          # - impersonated_by: admin user ID for audit trail
-          impersonation_payload = {
-            sub: target_user.id,
-            impersonation: true,
-            impersonated_by: current_user.id,
-            iat: Time.current.to_i,
-            exp: 1.hour.from_now.to_i,
-            jti: SecureRandom.uuid
-          }
+          token = Warden::JWTAuth::UserEncoder.new.call(target_user, :user, nil).first
 
-          # Encode the JWT using the same secret as Devise JWT for compatibility
-          # with the existing authentication middleware
-          jwt_secret = ENV.fetch("DEVISE_JWT_SECRET_KEY") { Rails.application.credentials.devise_jwt_secret_key }
-          token = JWT.encode(impersonation_payload, jwt_secret, "HS256")
-
-          # Log the impersonation event for audit compliance
           AdminAuditLog.create!(
             admin: current_user,
             action: "impersonate",
@@ -297,9 +260,7 @@ module Api
               workspace_name: @workspace.name,
               target_user_email: target_user.email,
               target_user_id: target_user.id,
-              impersonated_as_owner: target_user.id == @workspace.owner&.id,
-              token_expires_at: 1.hour.from_now.iso8601,
-              token_jti: impersonation_payload[:jti]
+              impersonated_as_owner: target_user.id == @workspace.owner&.id
             }
           )
 
@@ -312,13 +273,11 @@ module Api
               photo_url: target_user.photo_url
             },
             workspace_id: @workspace.id,
-            expires_at: 1.hour.from_now.iso8601,
-            impersonation: true
+            expires_at: 1.hour.from_now.iso8601
           }
         end
 
         # PATCH /api/v1/admin/workspaces/:id/update_subscription
-        # Updates the workspace subscription plan (admin-level).
         def update_subscription
           plan = SubscriptionPlan.find(params[:plan_id])
           user_count = params[:user_count].present? ? params[:user_count].to_i : nil
@@ -386,12 +345,10 @@ module Api
 
         private
 
-        # Find the workspace by ID for member actions
         def set_workspace
           @workspace = Workspace.find(params[:id])
         end
 
-        # Permitted parameters for admin workspace updates
         def admin_workspace_params
           params.require(:workspace).permit(:name, :description, :health_score,
                                             :domain, :domain_verified, settings: {})

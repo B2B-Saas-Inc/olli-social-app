@@ -1,10 +1,18 @@
 # frozen_string_literal: true
 
+# Controller: NotificationPreferencesController
+# Manages notification preferences for the current user in a workspace.
+# Authorized via workspace membership.
 module Api
   module V1
     class NotificationPreferencesController < BaseController
+      # Skip policy_scope - singleton resource
+      skip_after_action :verify_policy_scoped
+
       # GET /api/v1/workspaces/:workspace_id/notification_preferences
+      # Returns the current user's notification preferences.
       def show
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         pref = NotificationPreference.for(current_user, current_workspace)
 
         render json: {
@@ -23,37 +31,22 @@ module Api
       end
 
       # PATCH /api/v1/workspaces/:workspace_id/notification_preferences
+      # Updates the current user's notification preferences.
       def update
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         pref = NotificationPreference.for(current_user, current_workspace)
+        pref.update!(preferences: params.require(:preferences).to_unsafe_h)
 
-        if pref.update_preferences(preference_params)
-          render json: {
-            data: {
-              id: pref.id,
-              type: "notification_preference",
-              attributes: {
-                preferences: pref.preferences,
-                updated_at: pref.updated_at
-              }
-            },
-            message: "Notification preferences updated successfully."
-          }
-        else
-          render json: {
-            error: {
-              code: "unprocessable_entity",
-              message: "Failed to update notification preferences.",
-              details: pref.errors.full_messages
+        render json: {
+          data: {
+            id: pref.id,
+            type: "notification_preference",
+            attributes: {
+              preferences: pref.preferences,
+              updated_at: pref.updated_at
             }
-          }, status: :unprocessable_entity
-        end
-      end
-
-      private
-
-      def preference_params
-        # Accept nested hash of { category => { channel => boolean } }
-        params.require(:notification_preference).permit!.to_h
+          }
+        }
       end
     end
   end

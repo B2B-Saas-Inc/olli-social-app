@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class CreateApiKeys < ActiveRecord::Migration[8.0]
   def change
     create_table :api_keys, id: :uuid do |t|

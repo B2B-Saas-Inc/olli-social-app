@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class CreateSupportTicketMessages < ActiveRecord::Migration[8.0]
 def change
 create_table :support_ticket_messages, id: :uuid do |t|

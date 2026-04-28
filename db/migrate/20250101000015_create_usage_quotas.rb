@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class CreateUsageQuotas < ActiveRecord::Migration[8.0]
 def change
 create_table :usage_quotas, id: :uuid do |t|

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class CreateRecurrenceSeries < ActiveRecord::Migration[8.1]
   def change
     create_table :recurrence_series, id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

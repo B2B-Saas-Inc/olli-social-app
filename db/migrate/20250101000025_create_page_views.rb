@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class CreatePageViews < ActiveRecord::Migration[8.0]
 def change
 create_table :page_views, id: :uuid do |t|

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class CreateOnboardingStates < ActiveRecord::Migration[8.0]
 def change
 create_table :onboarding_states, id: :uuid do |t|

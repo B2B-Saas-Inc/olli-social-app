@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class NightlyAggregationJob < ApplicationJob
 queue_as :analytics
 

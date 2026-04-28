@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class Invoice < ApplicationRecord
 include WorkspaceScoped
 include Auditable

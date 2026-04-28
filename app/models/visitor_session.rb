@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class VisitorSession < ApplicationRecord
 include WorkspaceScoped
 include Auditable

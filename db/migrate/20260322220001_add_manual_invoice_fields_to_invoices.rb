@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class AddManualInvoiceFieldsToInvoices < ActiveRecord::Migration[8.0]
   def change
     add_column :invoices, :currency, :string, default: 'usd', null: false

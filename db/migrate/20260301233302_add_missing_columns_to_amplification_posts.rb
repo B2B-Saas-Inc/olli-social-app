@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class AddMissingColumnsToAmplificationPosts < ActiveRecord::Migration[8.1]
   def change
     add_reference :amplification_posts, :submitted_by, null: false, foreign_key: { to_table: :users }, type: :uuid

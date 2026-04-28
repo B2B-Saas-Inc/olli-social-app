@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class AddCampaignAttributionToCalendarEvents < ActiveRecord::Migration[8.0]
   def change
     add_column :calendar_events, :campaign_id, :bigint

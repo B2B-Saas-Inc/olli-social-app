@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class ProspectEnrichmentJob < ApplicationJob
 queue_as :enrichment
 

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class AmplificationParticipant < ApplicationRecord
 belongs_to :amplification_post
 belongs_to :user

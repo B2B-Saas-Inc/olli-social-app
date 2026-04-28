@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class SupportTicket < ApplicationRecord
 include WorkspaceScoped
 include Auditable

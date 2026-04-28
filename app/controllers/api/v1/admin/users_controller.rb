@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 module Api
   module V1
     module Admin
@@ -10,7 +8,6 @@ module Api
         skip_before_action :set_current_workspace
 
         # GET /api/v1/admin/users
-        # Lists all users with optional filters for search, admin status, and disabled state.
         def index
           users = User.all
 
@@ -27,14 +24,79 @@ module Api
         end
 
         # GET /api/v1/admin/users/:id
-        # Returns detailed user profile with memberships, AI usage, activity, and tickets.
-        # All subsections are individually wrapped in error handling to prevent
-        # partial failures from blocking the entire response.
         def show
-          memberships = load_user_memberships
-          ai_usage_summary = load_ai_usage_summary
-          recent_activity = load_recent_activity
-          recent_tickets = load_recent_tickets
+          memberships = begin
+            @user.workspace_memberships.includes(:workspace).map do |m|
+              {
+                id: m.id,
+                workspace_id: m.workspace_id,
+                workspace_name: m.workspace&.name,
+                workspace_slug: m.workspace&.slug,
+                role: m.role,
+                status: m.status,
+                joined_at: m.created_at
+              }
+            end
+          rescue => e
+            Rails.logger.warn("Admin::UsersController#show memberships error for user #{@user.id}: #{e.message}")
+            []
+          end
+
+          ai_usage_30d = nil
+          ai_by_feature = []
+          ai_usage_summary = { total_tokens: 0, total_cost_cents: 0, total_requests: 0, by_feature: [] }
+          begin
+            ai_usage_30d = @user.ai_usage_logs.where("created_at >= ?", 30.days.ago)
+            ai_by_feature = ai_usage_30d.group(:feature).select(
+              "feature",
+              "SUM(input_tokens + output_tokens) AS total_tokens",
+              "SUM(cost_cents) AS total_cost"
+            ).map do |row|
+              { feature: row.feature, tokens: row.total_tokens.to_i, cost_cents: row.total_cost.to_i }
+            end
+            ai_usage_summary = {
+              total_tokens: ai_usage_30d.sum(:input_tokens) + ai_usage_30d.sum(:output_tokens),
+              total_cost_cents: ai_usage_30d.sum(:cost_cents),
+              total_requests: ai_usage_30d.count,
+              by_feature: ai_by_feature
+            }
+          rescue => e
+            Rails.logger.warn("Admin::UsersController#show ai_usage error for user #{@user.id}: #{e.message}")
+          end
+
+          recent_activity = begin
+            AdminAuditLog
+              .where(resource_type: "User", resource_id: @user.id)
+              .or(AdminAuditLog.where(admin_id: @user.id))
+              .recent.limit(20).map do |log|
+              {
+                id: log.id,
+                action: log.action,
+                resource_type: log.resource_type,
+                resource_id: log.resource_id,
+                changes: log.metadata,
+                admin_id: log.admin_id,
+                created_at: log.created_at
+              }
+            end
+          rescue => e
+            Rails.logger.warn("Admin::UsersController#show recent_activity error for user #{@user.id}: #{e.message}")
+            []
+          end
+
+          recent_tickets = begin
+            @user.support_tickets.recent.limit(10).map do |ticket|
+              {
+                id: ticket.id,
+                subject: ticket.subject,
+                status: ticket.status,
+                created_at: ticket.created_at
+              }
+            end
+          rescue => e
+            Rails.logger.warn("Admin::UsersController#show recent_tickets error for user #{@user.id}: #{e.message}")
+            []
+          end
 
           render json: {
             data: {
@@ -62,23 +124,16 @@ module Api
             }
           }
         rescue => e
-          # Log full error details server-side for debugging.
-          # SECURITY: Do NOT include e.message in the response body -
-          # it may contain SQL fragments, model names, or stack traces.
-          Rails.logger.error(
-            "[Admin::UsersController#show] Failed for user #{@user&.id}: " \\
-            "#{e.class} - #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}"
-          )
+          Rails.logger.error("Admin::UsersController#show failed for user #{@user.id}: #{e.class} - #{e.message}")
           render json: {
             error: {
               code: "internal_error",
-              message: "Failed to load user details"
+              message: "Failed to load user details. #{e.message}"
             }
           }, status: :internal_server_error
         end
 
         # PATCH /api/v1/admin/users/:id
-        # Updates user attributes (display_name, email, superadmin flag).
         def update
           if @user.update(admin_user_params)
             AdminAuditLog.create!(
@@ -101,7 +156,6 @@ module Api
         end
 
         # DELETE /api/v1/admin/users/:id
-        # Permanently deletes a user account. Cannot delete own account.
         def destroy
           if @user == current_user
             return render_error("Cannot delete your own account via admin.", status: :forbidden)
@@ -120,7 +174,6 @@ module Api
         end
 
         # POST /api/v1/admin/users/:id/disable
-        # Disables a user account. Cannot disable own account.
         def disable
           if @user == current_user
             return render_error("Cannot disable your own account.", status: :forbidden)
@@ -143,7 +196,6 @@ module Api
         end
 
         # POST /api/v1/admin/users/:id/enable
-        # Re-enables a disabled user account.
         def enable
           @user.update!(disabled_at: nil)
 
@@ -162,7 +214,6 @@ module Api
         end
 
         # POST /api/v1/admin/users/:id/reset_password
-        # Sends password reset instructions to the user's email.
         def reset_password
           @user.send_reset_password_instructions
 
@@ -174,11 +225,10 @@ module Api
             metadata: { email: @user.email }
           )
 
-          render json: { message: "Password reset email sent." }
+          render json: { message: "Password reset email sent to #{@user.email}." }
         end
 
         # POST /api/v1/admin/users/:id/toggle_superadmin
-        # Toggles the superadmin flag. Cannot change own status.
         def toggle_superadmin
           if @user == current_user
             return render_error("Cannot change your own superadmin status.", status: :forbidden)
@@ -196,17 +246,16 @@ module Api
           )
 
           render json: {
-            message: "User superadmin status updated.",
+            message: "User superadmin status set to #{new_status}.",
             data: UserSerializer.new(@user.reload).serializable_hash[:data]
           }
         end
 
         # POST /api/v1/admin/users/:id/add_to_workspace
-        # Adds the user to a workspace with the specified role.
         def add_to_workspace
           ws_param = params[:workspace_id].to_s.strip
           workspace = Workspace.find_by(slug: ws_param) || Workspace.find_by(id: ws_param)
-          return render_error("Workspace not found.", status: :not_found) unless workspace
+          return render_error("Workspace '#{ws_param}' not found.", status: :not_found) unless workspace
 
           role = params.fetch(:role, "member")
 
@@ -223,7 +272,7 @@ module Api
           )
 
           render json: {
-            message: "User added to workspace.",
+            message: "#{@user.display_name || @user.email} added to #{workspace.name} as #{role}.",
             data: {
               id: membership.id,
               workspace_id: workspace.id,
@@ -237,7 +286,6 @@ module Api
         end
 
         # PATCH /api/v1/admin/users/:id/update_membership
-        # Updates the user's role or status in a workspace.
         def update_membership
           workspace = resolve_workspace(params[:workspace_id])
           return render_error("Workspace not found.", status: :not_found) unless workspace
@@ -272,7 +320,6 @@ module Api
         end
 
         # DELETE /api/v1/admin/users/:id/remove_from_workspace
-        # Removes the user from a workspace by destroying their membership.
         def remove_from_workspace
           workspace = resolve_workspace(params[:workspace_id])
           return render_error("Workspace not found.", status: :not_found) unless workspace
@@ -289,107 +336,28 @@ module Api
             metadata: { workspace_id: params[:workspace_id], workspace_name: workspace_name }
           )
 
-          render json: { message: "User removed from workspace." }
+          render json: { message: "#{@user.display_name || @user.email} removed from #{workspace_name}." }
         end
 
         private
 
-        # Sets the target user from the URL parameter.
         def set_user
           @user = User.find(params[:id])
         end
 
-        # Permitted parameters for admin user updates.
         def admin_user_params
           params.require(:user).permit(:display_name, :superadmin, :email)
         end
 
-        # Permitted parameters for membership updates.
         def membership_params
           params.permit(:role, :status)
         end
 
-        # Resolves a workspace by slug or ID.
         def resolve_workspace(id_or_slug)
           Workspace.find_by(slug: id_or_slug.to_s.strip) || Workspace.find_by(id: id_or_slug.to_s.strip)
-        end
-
-        # Loads workspace memberships for the user, with error isolation.
-        def load_user_memberships
-          @user.workspace_memberships.includes(:workspace).map do |m|
-            {
-              id: m.id,
-              workspace_id: m.workspace_id,
-              workspace_name: m.workspace&.name,
-              workspace_slug: m.workspace&.slug,
-              role: m.role,
-              status: m.status,
-              joined_at: m.created_at
-            }
-          end
-        rescue => e
-          Rails.logger.warn("[Admin::UsersController#show] memberships error for user #{@user.id}: #{e.class} - #{e.message}")
-          []
-        end
-
-        # Loads 30-day AI usage summary, with error isolation.
-        def load_ai_usage_summary
-          ai_usage_30d = @user.ai_usage_logs.where("created_at >= ?", 30.days.ago)
-          ai_by_feature = ai_usage_30d.group(:feature).select(
-            "feature",
-            "SUM(input_tokens + output_tokens) AS total_tokens",
-            "SUM(cost_cents) AS total_cost"
-          ).map do |row|
-            { feature: row.feature, tokens: row.total_tokens.to_i, cost_cents: row.total_cost.to_i }
-          end
-
-          {
-            total_tokens: ai_usage_30d.sum(:input_tokens) + ai_usage_30d.sum(:output_tokens),
-            total_cost_cents: ai_usage_30d.sum(:cost_cents),
-            total_requests: ai_usage_30d.count,
-            by_feature: ai_by_feature
-          }
-        rescue => e
-          Rails.logger.warn("[Admin::UsersController#show] ai_usage error for user #{@user.id}: #{e.class} - #{e.message}")
-          { total_tokens: 0, total_cost_cents: 0, total_requests: 0, by_feature: [] }
-        end
-
-        # Loads recent admin audit log entries for the user, with error isolation.
-        def load_recent_activity
-          AdminAuditLog
-            .where(resource_type: "User", resource_id: @user.id)
-            .or(AdminAuditLog.where(admin_id: @user.id))
-            .recent.limit(20).map do |log|
-            {
-              id: log.id,
-              action: log.action,
-              resource_type: log.resource_type,
-              resource_id: log.resource_id,
-              changes: log.metadata,
-              admin_id: log.admin_id,
-              created_at: log.created_at
-            }
-          end
-        rescue => e
-          Rails.logger.warn("[Admin::UsersController#show] recent_activity error for user #{@user.id}: #{e.class} - #{e.message}")
-          []
-        end
-
-        # Loads recent support tickets for the user, with error isolation.
-        def load_recent_tickets
-          @user.support_tickets.recent.limit(10).map do |ticket|
-            {
-              id: ticket.id,
-              subject: ticket.subject,
-              status: ticket.status,
-              created_at: ticket.created_at
-            }
-          end
-        rescue => e
-          Rails.logger.warn("[Admin::UsersController#show] recent_tickets error for user #{@user.id}: #{e.class} - #{e.message}")
-          []
         end
       end
     end
   end
 end
+

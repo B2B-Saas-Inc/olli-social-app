@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class AddFieldsToCampaigns < ActiveRecord::Migration[8.1]
   def change
     add_column :campaigns, :campaign_length_type, :integer, default: 0, null: false

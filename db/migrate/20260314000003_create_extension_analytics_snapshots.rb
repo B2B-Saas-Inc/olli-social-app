@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class CreateExtensionAnalyticsSnapshots < ActiveRecord::Migration[8.0]
   def change
     create_table :extension_analytics_snapshots do |t|

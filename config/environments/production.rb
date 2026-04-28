@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "active_support/core_ext/integer/time"
 
 Rails.application.configure do
@@ -19,14 +17,7 @@ config.force_ssl = false
 
 config.logger = ActiveSupport::TaggedLogging.logger(STDOUT)
 config.log_tags = [:request_id]
-# Production log level: :info by default. Never use :debug in production
-  # as it logs full SQL queries, request bodies, and other sensitive data.
-  # Override via RAILS_LOG_LEVEL env var if needed (e.g. "warn" for quieter logs).
-  #
-  # Enforce a floor of :info to prevent accidental :debug in production.
-  requested_level = ENV.fetch("RAILS_LOG_LEVEL", "info").to_sym
-  safe_levels = %i[info warn error fatal unknown]
-  config.log_level = safe_levels.include?(requested_level) ? requested_level : :info
+config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
 
 config.action_mailer.perform_caching = false
 config.action_mailer.delivery_method = :resend

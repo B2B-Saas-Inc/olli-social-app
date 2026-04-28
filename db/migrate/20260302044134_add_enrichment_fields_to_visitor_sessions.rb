@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class AddEnrichmentFieldsToVisitorSessions < ActiveRecord::Migration[8.1]
   def change
     add_column :visitor_sessions, :job_title, :string
