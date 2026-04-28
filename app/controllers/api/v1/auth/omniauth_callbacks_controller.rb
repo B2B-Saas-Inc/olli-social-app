@@ -71,6 +71,34 @@ skip_before_action :authenticate_user!
         )
         user.skip_confirmation!
         user.save!
+      # Handles OAuth callback flows for Google (and potentially other providers).
+      # This controller skips authenticate_user! since the user is not yet
+      # authenticated. It implements its own disabled-account check before
+      # issuing a JWT token.
+        skip_before_action :reject_disabled_user!
+        # POST /auth/google_oauth2/callback
+        # Processes the Google OAuth2 callback, creates or finds the user,
+        # and issues a JWT token via redirect.
+          # MEDIUM-9: Reject disabled/suspended accounts at the OAuth level.
+          # A disabled user should not be able to authenticate and receive a
+          # fresh JWT token, even if their Google account is still valid.
+          if user.disabled_at.present?
+            return redirect_to(
+              "#{frontend_url}/auth/callback?error=account_suspended",
+              allow_other_host: true
+            # Store OAuth tokens for future use
+            # Generate JWT token
+            redirect_to "#{frontend_url}/auth/callback?token=#{token}", allow_other_host: true
+        # GET /auth/:provider (fallback for unconfigured providers)
+        # GET /auth/failure (called by OmniAuth on provider errors)
+              message: "OAuth authentication failed: #{params[:message]}"
+        # Find an existing user by OAuth token or email, or create a new one.
+        # @param auth_data [OmniAuth::AuthHash] the OAuth response
+        # @return [User]
+          return oauth_token.user if oauth_token
+        # Persist the OAuth access/refresh tokens for the user.
+        # @param user [User]
+        # @param auth_data [OmniAuth::AuthHash]
       end
 
       user  
