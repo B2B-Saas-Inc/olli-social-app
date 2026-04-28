@@ -511,6 +511,16 @@ module Api
           .where("collected_at <= ?", 30.days.ago)
           .recent
           .first
+
+        follower_count = follower_snapshot&.dig("data", "count").to_i
+
+        # Compare with 30 days ago for delta
+        older_snapshot = ExtensionAnalyticsSnapshot
+          .where(workspace_id: current_workspace.id)
+          .by_type("follower_growth")
+          .where("collected_at <= ?", 30.days.ago)
+          .recent
+          .first
         older_count = older_snapshot&.dig("data", "count").to_i
         follower_delta = follower_count > 0 && older_count > 0 ? follower_count - older_count : nil
 
