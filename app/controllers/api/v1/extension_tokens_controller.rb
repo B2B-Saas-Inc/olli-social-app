@@ -1,12 +1,20 @@
 # frozen_string_literal: true
 
+# Controller: ExtensionTokensController
+# Manages Chrome extension tokens for the current user.
+# Authorized via workspace membership.
 module Api
   module V1
     class ExtensionTokensController < BaseController
       before_action :require_workspace_admin!, only: [:create, :destroy]
+
+      # Skip policy_scope - singleton resource
+      skip_after_action :verify_policy_scoped
+
       # GET /api/v1/workspaces/:workspace_id/extension_token
-      # Returns existing active token or generates a new one
+      # Returns the active extension token or nil.
       def show
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         token = current_user.extension_tokens
           .where(workspace: current_workspace)
           .active
@@ -21,42 +29,50 @@ module Api
       end
 
       # POST /api/v1/workspaces/:workspace_id/extension_token
-      # Generates a fresh extension token (revokes any existing)
+      # Generates a fresh extension token (revokes existing ones).
       def create
-        # Revoke any existing active tokens for this user+workspace
+        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         current_user.extension_tokens
           .where(workspace: current_workspace)
           .active
           .update_all(expires_at: Time.current)
 
-        token = ExtensionToken.create!(
-          user: current_user,
-          workspace: current_workspace
+        token = current_user.extension_tokens.create!(
+          workspace: current_workspace,
+          expires_at: 90.days.from_now,
+          metadata: { extension_version: params[:extension_version] }
         )
 
-        render json: { data: serialize_token(token) }, status: :created
+        render json: {
+          data: serialize_token(token),
+          meta: { raw_token: token.raw_token, warning: "Store this token securely." }
+        }, status: :created
       end
 
       # DELETE /api/v1/workspaces/:workspace_id/extension_token
-      # Revokes all active tokens for the user
+      # Revokes all active extension tokens.
       def destroy
-        current_user.extension_tokens
+        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
+        count = current_user.extension_tokens
           .where(workspace: current_workspace)
           .active
           .update_all(expires_at: Time.current)
 
-        render json: { data: nil, meta: { message: "Extension token revoked" } }
+        render json: { message: "#{count} token(s) revoked." }
       end
 
       private
 
       def serialize_token(token)
         {
-          token: token.token,
-          created_at: token.created_at,
-          expires_at: token.expires_at,
-          last_used_at: token.last_used_at,
-          extension_version: token.metadata["extension_version"]
+          id: token.id,
+          type: "extension_token",
+          attributes: {
+            active: token.active?,
+            expires_at: token.expires_at,
+            last_used_at: token.last_used_at,
+            created_at: token.created_at
+          }
         }
       end
     end
