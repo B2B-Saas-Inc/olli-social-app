@@ -4,7 +4,7 @@
 #
 # Reduces tool context window overhead by only sending relevant tools to the LLM.
 # Uses keyword matching to infer intent from the user's message, then returns a
-# scoped RubyPi::Tools::Registry containing only the matching tool categories.
+# scoped ::RubyPi::Tools::Registry containing only the matching tool categories.
 #
 # If no intent keywords are matched, the full registry is returned so the LLM
 # can still access any tool it needs (graceful fallback).
@@ -45,7 +45,7 @@ module Ai
       workspace: %w[workspace setting brand voice industry product team member asset notification integration onboarding]
     }.freeze
 
-    # @param registry [RubyPi::Tools::Registry] The full tool registry to subset from.
+    # @param registry [::RubyPi::Tools::Registry] The full tool registry to subset from.
     def initialize(registry)
       @registry = registry
     end
@@ -57,7 +57,7 @@ module Ai
     # match, returns the full registry as a fallback.
     #
     # @param message [String] The user's natural language message.
-    # @return [RubyPi::Tools::Registry] A registry subset (or full registry if no match).
+    # @return [::RubyPi::Tools::Registry] A registry subset (or full registry if no match).
     def route(message)
       matched_categories = infer_categories(message.downcase)
 
