@@ -37,6 +37,7 @@ module Api
       # Generates a fresh extension token (revokes any existing)
       def create
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
+        # Revoke any existing active tokens for this user+workspace
         current_user.extension_tokens
           .where(workspace: current_workspace)
           .active
@@ -51,6 +52,7 @@ module Api
         render json: {
           data: serialize_token(token),
           meta: { raw_token: token.raw_token, warning: "Store this token securely." }
+        # Create a new token -- the raw_token virtual attribute is set during creation
         token = ExtensionToken.create!(
           user: current_user,
           workspace: current_workspace
@@ -66,11 +68,13 @@ module Api
       def destroy
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         count = current_user.extension_tokens
+        current_user.extension_tokens
           .where(workspace: current_workspace)
           .active
           .update_all(expires_at: Time.current)
 
         render json: { message: "#{count} token(s) revoked." }
+        render json: { data: nil, meta: { message: "Extension token revoked" } }
       end
 
       private

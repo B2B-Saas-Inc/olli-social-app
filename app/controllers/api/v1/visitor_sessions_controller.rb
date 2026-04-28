@@ -1,4 +1,8 @@
 # frozen_string_literal: true
+
+# Controller: VisitorSessionsController
+# Manages prospecting pixel visitor sessions.
+# Authorized via workspace membership.
 module Api
   module V1
     class VisitorSessionsController < BaseController
@@ -8,97 +12,55 @@ module Api
       before_action :require_pixel_tracking!
       before_action :set_visitor_session, only: [:show, :enrich]
 
+      # Skip policy_scope - visitor sessions use custom scoping via require_pixel_tracking!
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /api/v1/workspaces/:workspace_id/visitor_sessions
       def index
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         sessions = current_workspace.visitor_sessions.recent
+        sessions = sessions.enriched if params[:enriched] == "true"
+        sessions = sessions.unenriched if params[:enriched] == "false"
+        sessions = sessions.by_company(params[:company]) if params[:company].present?
+        sessions = sessions.by_source(params[:source]) if params[:source].present?
 
-        # Filters
-        if params[:enriched] == "true"
-          sessions = sessions.enriched
-        elsif params[:enriched] == "false"
-          sessions = sessions.unenriched
-        end
-
-        if params[:company].present?
-          sessions = sessions.by_company(params[:company])
-        end
-
-        if params[:source].present?
-          sessions = sessions.by_source(params[:source])
-        end
-
-        if params[:search].present?
-          search_term = "%#{ActiveRecord::Base.sanitize_sql_like(params[:search])}%"
-          sessions = sessions.where(
-            "email ILIKE :q OR company ILIKE :q OR visitor_id ILIKE :q",
-            q: search_term
-          )
-        end
-
-        pagy, records = pagy(sessions, items: params.fetch(:per_page, 25).to_i)
-
-        render json: VisitorSessionSerializer.new(
-          records,
-          meta: {
-            page: pagy.page,
-            per_page: pagy.items,
-            total_count: pagy.count,
-            total_pages: pagy.pages
-          }
-        ).serializable_hash
+        pagy_obj, records = pagy(sessions)
+        render json: {
+          data: records.map { |s| serialize_session(s) },
+          meta: pagination_meta(pagy_obj)
+        }
       end
 
       # GET /api/v1/workspaces/:workspace_id/visitor_sessions/:id
       def show
-        page_views = PageView.where(
-          workspace: current_workspace,
-          visitor_id: @visitor_session.visitor_id
-        ).recent.limit(50)
-
-        session_data = VisitorSessionSerializer.new(@visitor_session).serializable_hash
-        session_data[:data][:attributes][:recent_page_views] = page_views.map do |pv|
-          {
-            url: pv.url,
-            referrer: pv.referrer,
-            referrer_source: pv.referrer_source,
-            user_agent: pv.user_agent,
-            visited_at: pv.created_at.iso8601
-          }
-        end
-
-        render json: session_data
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+        render json: { data: serialize_session(@visitor_session) }
       end
 
       # GET /api/v1/workspaces/:workspace_id/visitor_sessions/stats
       def stats
-        base = current_workspace.visitor_sessions
-
-        render json: {
-          total_visitors: base.count,
-          social_visitors: base.from_social.count,
-          enriched_count: base.enriched.count,
-          by_source: base.group(:referrer_source).count
-        }
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+        render json: { data: { total: current_workspace.visitor_sessions.count } }
       end
 
       # POST /api/v1/workspaces/:workspace_id/visitor_sessions/:id/enrich
       def enrich
-        if @visitor_session.enriched?
-          render json: {
-            error: { code: "already_enriched", message: "This visitor has already been enriched" }
-          }, status: :unprocessable_entity
-          return
-        end
-
+        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         EnrichVisitorJob.perform_later(@visitor_session.id)
-
-        render json: { status: "enqueued", message: "Enrichment job has been queued" }
+        render json: { message: "Enrichment queued." }
       end
 
       private
 
       def set_visitor_session
         @visitor_session = current_workspace.visitor_sessions.find(params[:id])
+      end
+
+      def serialize_session(session)
+        { id: session.id, type: "visitor_session",
+          attributes: { ip: session.ip_address, user_agent: session.user_agent,
+            source: session.source, enriched: session.enriched?,
+            company: session.company_name, created_at: session.created_at } }
       end
     end
   end

@@ -1,10 +1,17 @@
 # frozen_string_literal: true
 
+# Controller: LinkedinAnalyticsController
+# Returns LinkedIn analytics for the workspace.
+# Authorized via workspace membership.
 module Api
   module V1
     class LinkedinAnalyticsController < BaseController
+      # Skip policy_scope - singleton show endpoint
+      skip_after_action :verify_policy_scoped
+
       # GET /api/v1/workspaces/:workspace_id/linkedin_analytics
       def show
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         integration = current_workspace.integrations
           .find_by(platform: "linkedin", status: :active)
 
@@ -49,12 +56,8 @@ module Api
       private
 
       def compute_summary(posts)
-        total_impressions = 0
-        total_likes = 0
-        total_comments = 0
-        total_shares = 0
-        total_clicks = 0
-
+        total_impressions = 0; total_likes = 0; total_comments = 0
+        total_shares = 0; total_clicks = 0
         posts.each do |p|
           metrics = p.linkedin_metrics || {}
           total_impressions += metrics["impressions"].to_i
@@ -63,20 +66,14 @@ module Api
           total_shares += metrics["shares"].to_i
           total_clicks += metrics["clicks"].to_i
         end
-
         total_engagement = total_likes + total_comments + total_shares
         engagement_rate = total_impressions > 0 ?
           (total_engagement.to_f / total_impressions * 100).round(2) : 0.0
-
         {
-          total_posts: posts.size,
-          total_impressions: total_impressions,
-          total_likes: total_likes,
-          total_comments: total_comments,
-          total_shares: total_shares,
-          total_clicks: total_clicks,
-          total_engagement: total_engagement,
-          engagement_rate: engagement_rate
+          total_posts: posts.size, total_impressions: total_impressions,
+          total_likes: total_likes, total_comments: total_comments,
+          total_shares: total_shares, total_clicks: total_clicks,
+          total_engagement: total_engagement, engagement_rate: engagement_rate
         }
       end
 
@@ -87,23 +84,15 @@ module Api
           .map do |post|
             metrics = post.linkedin_metrics || {}
             impressions = metrics["impressions"].to_i
-            likes = metrics["likes"].to_i
-            comments = metrics["comments"].to_i
-            shares = metrics["shares"].to_i
-            engagement = likes + comments + shares
+            engagement = metrics["likes"].to_i + metrics["comments"].to_i + metrics["shares"].to_i
             er = impressions > 0 ? (engagement.to_f / impressions * 100).round(2) : 0.0
-
             {
-              id: post.id,
-              title: post.title,
+              id: post.id, title: post.title,
               content_preview: post.content&.truncate(120),
               scheduled_for: post.scheduled_for,
-              impressions: impressions,
-              likes: likes,
-              comments: comments,
-              shares: shares,
-              clicks: metrics["clicks"].to_i,
-              engagement_rate: er
+              impressions: impressions, likes: metrics["likes"].to_i,
+              comments: metrics["comments"].to_i, shares: metrics["shares"].to_i,
+              clicks: metrics["clicks"].to_i, engagement_rate: er
             }
           end
       end
@@ -113,62 +102,35 @@ module Api
           .group_by { |p| (p.scheduled_for || p.created_at).to_date.to_s }
           .map do |date, day_posts|
             impressions = day_posts.sum { |p| p.linkedin_metrics&.dig("impressions").to_i }
-            engagement = day_posts.sum do |p|
-              m = p.linkedin_metrics || {}
-              m["likes"].to_i + m["comments"].to_i + m["shares"].to_i
-            end
-            {
-              date: date,
-              impressions: impressions,
-              engagement: engagement,
-              posts_count: day_posts.count
-            }
-          end
-          .sort_by { |d| d[:date] }
+            engagement = day_posts.sum { |p| m = p.linkedin_metrics || {}; m["likes"].to_i + m["comments"].to_i + m["shares"].to_i }
+            { date: date, impressions: impressions, engagement: engagement, posts_count: day_posts.count }
+          end.sort_by { |d| d[:date] }
       end
 
       def compute_by_user(posts)
-        posts
-          .group_by(&:user_id)
-          .map do |user_id, user_posts|
-            user = user_posts.first.user
-            total_impressions = user_posts.sum { |p| p.linkedin_metrics&.dig("impressions").to_i }
-            total_engagement = user_posts.sum do |p|
-              m = p.linkedin_metrics || {}
-              m["likes"].to_i + m["comments"].to_i + m["shares"].to_i
-            end
-
-            {
-              user_id: user_id,
-              display_name: user.display_name || user.full_name || user.email,
-              photo_url: user.photo_url,
-              posts_count: user_posts.count,
-              total_impressions: total_impressions,
-              total_engagement: total_engagement
-            }
-          end
-          .sort_by { |u| -u[:total_engagement] }
+        posts.group_by(&:user_id).map do |user_id, user_posts|
+          user = user_posts.first.user
+          {
+            user_id: user_id,
+            display_name: user.display_name || user.full_name || user.email,
+            photo_url: user.photo_url,
+            posts_count: user_posts.count,
+            total_impressions: user_posts.sum { |p| p.linkedin_metrics&.dig("impressions").to_i },
+            total_engagement: user_posts.sum { |p| m = p.linkedin_metrics || {}; m["likes"].to_i + m["comments"].to_i + m["shares"].to_i }
+          }
+        end.sort_by { |u| -u[:total_engagement] }
       end
 
       def resolve_period(period)
         case period
-        when "current_month"
-          [Time.current.beginning_of_month, Time.current.end_of_month]
-        when "last_month"
-          last_month = 1.month.ago
-          [last_month.beginning_of_month, last_month.end_of_month]
-        when "last_7_days"
-          [7.days.ago.beginning_of_day, Time.current]
-        when "last_30_days"
-          [30.days.ago.beginning_of_day, Time.current]
-        when "last_90_days"
-          [90.days.ago.beginning_of_day, Time.current]
-        when "current_week"
-          [Time.current.beginning_of_week, Time.current.end_of_week]
-        when "all_time"
-          [Time.new(2020, 1, 1), Time.current]
-        else
-          [Time.current.beginning_of_month, Time.current.end_of_month]
+        when "current_month" then [Time.current.beginning_of_month, Time.current.end_of_month]
+        when "last_month" then [1.month.ago.beginning_of_month, 1.month.ago.end_of_month]
+        when "last_7_days" then [7.days.ago.beginning_of_day, Time.current]
+        when "last_30_days" then [30.days.ago.beginning_of_day, Time.current]
+        when "last_90_days" then [90.days.ago.beginning_of_day, Time.current]
+        when "current_week" then [Time.current.beginning_of_week, Time.current.end_of_week]
+        when "all_time" then [Time.new(2020, 1, 1), Time.current]
+        else [Time.current.beginning_of_month, Time.current.end_of_month]
         end
       end
     end
