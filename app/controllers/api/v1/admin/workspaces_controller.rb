@@ -2,9 +2,7 @@ module Api
   module V1
     module Admin
       class WorkspacesController < BaseController
-        before_action :require_superadmin!
         before_action :set_workspace, only: [:show, :update, :destroy, :suspend, :unsuspend, :impersonate, :update_subscription]
-        skip_before_action :set_current_workspace
 
         # GET /api/v1/admin/workspaces
         def index
