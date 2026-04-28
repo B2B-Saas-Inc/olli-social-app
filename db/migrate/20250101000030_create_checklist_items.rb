@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateChecklistItems < ActiveRecord::Migration[8.0]
 def change
 create_table :checklist_items, id: :uuid do |t|
