@@ -4,8 +4,13 @@
 # New routes are marked with comments.
 
 Rails.application.routes.draw do
-  # Health check
+  # Health check -- Rails built-in (minimal, for container probes)
   get "up" => "rails/health#show", as: :rails_health_check
+
+  # Custom health check -- comprehensive checks including database,
+  # cache, and Solid Queue worker health. Returns 200 if all systems
+  # are operational, 503 with diagnostic details if degraded.
+  get "health", to: "health#show"
 
   # [Phase 6] PostHog reverse proxy for ad-blocker bypass
   match "ingest/*path", to: "posthog_proxy#proxy", via: :all, format: false
