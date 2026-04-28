@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "ruby_pi"
+
 # AvatarToolRegistry — Registers all 34 avatar AI tools using the ruby-pi DSL.
 #
 # Tools are organized by domain category and can be subsetted by intent.
