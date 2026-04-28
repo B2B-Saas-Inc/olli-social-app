@@ -204,13 +204,13 @@ module Ai
     def build_agent(messages:, conversation:, &block)
       agent = RubyPi::Agent.new(
         system_prompt: resolved_system_prompt,
-        messages: messages,
         model: primary_model,
-        tools: avatar_tools.tool_definitions,
+        tools: build_tool_registry,
         max_iterations: MAX_TOOL_ITERATIONS,
         transform_context: build_transform,
         before_tool_call: method(:log_tool_call_start),
-        after_tool_call: ->(tc, result) { handle_tool_call_end(tc, result, conversation) }
+        after_tool_call: ->(tc, result) { handle_tool_call_end(tc, result, conversation) },
+        user_data: { workspace: @workspace, user: @user }
       )
 
       # Register streaming event subscriptions when a block is provided
@@ -320,6 +320,18 @@ module Ai
     # @return [Ai::AvatarTools]
     def avatar_tools
       @avatar_tools ||= Ai::AvatarTools.new(workspace: @workspace, user: @user)
+    end
+
+    # Wraps the legacy AvatarTools definitions in a RubyPi::Tools::Registry.
+    # The published gem's Agent requires a Registry (not a raw array) because
+    # the Executor looks up tools by name via Registry#find. Phase 2
+    # (AvatarToolRegistry) replaces this adapter entirely.
+    #
+    # @return [RubyPi::Tools::Registry]
+    def build_tool_registry
+      registry = RubyPi::Tools::Registry.new
+      avatar_tools.tool_definitions.each { |tool| registry.register(tool) }
+      registry
     end
 
     # Callback fired before each tool call — logs the tool name for observability.
