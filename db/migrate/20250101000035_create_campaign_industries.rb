@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateCampaignIndustries < ActiveRecord::Migration[8.0]
 def change
 create_table :campaign_industries, id: false do |t|
