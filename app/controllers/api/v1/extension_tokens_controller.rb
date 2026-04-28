@@ -13,8 +13,6 @@ module Api
 
       # GET /api/v1/workspaces/:workspace_id/extension_token
       # Returns the active extension token or nil.
-      # GET /api/v1/workspaces/:workspace_id/extension_token
-      # Returns existing active token or generates a new one
       def show
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         token = current_user.extension_tokens
@@ -31,10 +29,8 @@ module Api
       end
 
       # POST /api/v1/workspaces/:workspace_id/extension_token
-      # Generates a fresh extension token (revokes existing ones).
       # Generates a fresh extension token (revokes any existing).
       # Returns the raw plaintext token ONCE -- it cannot be retrieved again.
-      # Generates a fresh extension token (revokes any existing)
       def create
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         current_user.extension_tokens
@@ -51,19 +47,11 @@ module Api
         render json: {
           data: serialize_token(token),
           meta: { raw_token: token.raw_token, warning: "Store this token securely." }
-        # Create a new token -- the raw_token virtual attribute is set during creation
-        token = ExtensionToken.create!(
-          user: current_user,
-          workspace: current_workspace
-        )
-
-        render json: { data: serialize_token(token) }, status: :created
+        }, status: :created
       end
 
       # DELETE /api/v1/workspaces/:workspace_id/extension_token
-      # Revokes all active extension tokens.
       # Revokes all active tokens for the user in this workspace.
-      # Revokes all active tokens for the user
       def destroy
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         count = current_user.extension_tokens
@@ -80,13 +68,14 @@ module Api
         {
           id: token.id,
           type: "extension_token",
+          token: token.token,
           attributes: {
             active: token.active?,
             expires_at: token.expires_at,
             last_used_at: token.last_used_at,
-            created_at: token.created_at
-          }
-          token: token.token,
+            created_at: token.created_at,
+            extension_version: token.metadata["extension_version"]
+          },
           created_at: token.created_at,
           expires_at: token.expires_at,
           last_used_at: token.last_used_at,
