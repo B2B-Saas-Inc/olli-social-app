@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class AddDescriptionAndCriteriaToIndustries < ActiveRecord::Migration[8.0]
   def change
     add_column :industries, :description, :text
