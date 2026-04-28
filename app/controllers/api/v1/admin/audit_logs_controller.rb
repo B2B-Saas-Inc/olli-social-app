@@ -2,8 +2,6 @@ module Api
   module V1
     module Admin
       class AuditLogsController < BaseController
-        before_action :require_superadmin!
-        skip_before_action :set_current_workspace
 
         # GET /api/v1/admin/audit_logs
         def index
@@ -38,4 +36,3 @@ module Api
     end
   end
 end
-
