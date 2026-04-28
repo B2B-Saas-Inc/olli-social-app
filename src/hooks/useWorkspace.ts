@@ -29,10 +29,19 @@ export function useWorkspace() {
     }
   }, [currentWorkspace, workspaces, setCurrentWorkspace])
 
-  // Derive whether workspaces actually exist from query data,
-  // not from Zustand (which lags behind by one render due to useEffect sync).
-  const queryWorkspaces = workspacesQuery.data?.workspaces
-  const hasWorkspaces = queryWorkspaces ? queryWorkspaces.length > 0 : workspaces.length > 0
+  // Derive whether workspaces exist from query data directly, bypassing
+  // the Zustand sync lag.  Falls back to the store for the case where the
+  // query hasn't fired yet but persisted state is available.
+  const fetchedWorkspaces = workspacesQuery.data?.workspaces
+  const hasWorkspaces = fetchedWorkspaces
+    ? fetchedWorkspaces.length > 0
+    : workspaces.length > 0
+
+  // Consider loading until the query has settled successfully.
+  // isLoading (isPending && isFetching) covers the initial fetch, but we
+  // also need to treat the state as "loading" while we have no decisive
+  // answer: i.e. no fetched data AND no persisted workspace.
+  const settled = workspacesQuery.isFetched || currentWorkspace !== null
 
   return {
     workspace: currentWorkspace,
@@ -40,7 +49,7 @@ export function useWorkspace() {
     workspaceSlug: currentWorkspace?.slug || '',
     workspaces,
     hasWorkspaces,
-    isLoading: workspacesQuery.isLoading,
+    isLoading: !settled,
     error: workspacesQuery.error,
     refetch: workspacesQuery.refetch,
   }

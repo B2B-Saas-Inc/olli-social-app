@@ -92,10 +92,14 @@ export function AppLayout() {
   const [isAvatarOpen, setIsAvatarOpen] = useState(false)
   const { workspace, isLoading, hasWorkspaces } = useWorkspace()
 
+  // Still resolving workspaces — show nothing until we know for sure.
+  if (isLoading) {
+    return null
+  }
+
   // No workspace available — redirect to onboarding.
-  // Check hasWorkspaces (derived from query data) to avoid a race condition
-  // where isLoading becomes false before the useEffect syncs workspaces to Zustand.
-  if (!isLoading && !workspace && !hasWorkspaces) {
+  // hasWorkspaces is derived from query data to avoid Zustand sync lag.
+  if (!workspace && !hasWorkspaces) {
     return <Navigate to="/onboarding" replace />
   }
 
