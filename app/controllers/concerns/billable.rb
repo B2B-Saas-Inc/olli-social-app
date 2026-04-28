@@ -27,8 +27,19 @@ module Billable
   def enforce_active_subscription
     return unless respond_to?(:current_workspace, true)
     return if current_workspace.nil?
+
     subscription = current_workspace&.workspace_subscription
-    return if subscription&.active? || subscription&.trialing?
+
+    # No subscription record — allow access; feature limits are enforced
+    # separately by PlanFeatureService (defaults to free-tier caps).
+    return if subscription.nil?
+
+    # Manual-override subscriptions are always treated as active
+    # (SysAdmin-assigned plans bypass Stripe billing).
+    return if subscription.manual_override?
+
+    return if subscription.active? || subscription.trialing?
+
     render json: {
       error: 'Active subscription required',
       code: 'subscription_required',
