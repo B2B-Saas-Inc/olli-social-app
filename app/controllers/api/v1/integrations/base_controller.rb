@@ -33,58 +33,68 @@ before_action :set_current_workspace, if: :workspace_scoped?
       current_workspace.integrations.exists?(platform: controller_platform, status: :active)  
     end
 
-    private
+# Controller: Integrations::BaseController
+# Base controller for OAuth integration flows (LinkedIn, Slack, Twitter).
+# Skips Pundit verification since integration auth uses OAuth state tokens.
+module Api
+  module V1
+    module Integrations
+      class BaseController < Api::V1::BaseController
+        before_action :set_current_workspace, if: :workspace_scoped?
 
-    # Find the integration for the current platform scoped to the workspace  
-    def current_integration  
-      @current_integration ||= begin  
-        platform = controller_platform  
-        current_workspace.integrations.find_by!(platform: platform, status: :active)  
-      end  
-    end
+        # Skip Pundit - integration controllers use OAuth state + workspace
+        # membership checks via set_current_workspace and require_integration
+        skip_after_action :verify_authorized
+        skip_after_action :verify_policy_scoped
 
-    # Require that the integration exists and is active  
-    def require_integration  
-      current_integration  
-    rescue ActiveRecord::RecordNotFound  
-      render json: {  
-        error: {  
-          code: "integration_not_found",  
-          message: "No active #{controller_platform} integration found for this workspace. Please connect your account first."  
-        }  
-      }, status: :not_found  
-    end
+        private
 
-    # Check if integration is connected  
-    def integration_connected?  
-      current_workspace.integrations.exists?(platform: controller_platform, status: :active)  
-    end
+        # Find the integration for the current platform scoped to the workspace
+        def current_integration
+          @current_integration ||= begin
+            platform = controller_platform
+            current_workspace.integrations.find_by!(platform: platform, status: :active)
+          end
+        end
 
-    # Determine the platform from the controller namespace  
-    def controller_platform
-      # Extract from controller name: Api::V1::Integrations::LinkedinController -> "linkedin"
-      self.class.name.demodulize.sub("Controller", "").downcase
-    rescue StandardError
-      params[:platform] || "unknown"
-    end
+        # Require that the integration exists and is active
+        def require_integration
+          current_integration
+        rescue ActiveRecord::RecordNotFound
+          render json: {
+            error: {
+              code: "integration_not_found",
+              message: "No active #{controller_platform} integration found for this workspace."
+            }
+          }, status: :not_found
+        end
 
-    # Encode OAuth state as a signed, encrypted token  
-    def encode_oauth_state(data)  
-      payload = data.merge(timestamp: Time.current.to_i)  
-      Rails.application.message_verifier(:oauth_state).generate(payload)  
-    end
+        def integration_connected?
+          current_workspace.integrations.exists?(platform: controller_platform, status: :active)
+        end
 
-    # Decode and verify OAuth state token  
-    def decode_oauth_state(state)  
-      return nil if state.blank?
+        def controller_platform
+module Api
+  module V1
+    module Integrations
+      # Base controller for all integration controllers (LinkedIn, Slack, Twitter).
+      # Provides shared OAuth state encoding/decoding and integration lookup helpers.
+      #
+      # SECURITY: OAuth state handling uses server-side session storage keyed by a
+      # random nonce to prevent IDOR attacks. The state parameter sent to the OAuth
+      # provider contains only a signed nonce -- never user_id or workspace_id.
+      class BaseController < Api::V1::BaseController
+        before_action :set_current_workspace, if: :workspace_scoped?
 
-      data = Rails.application.message_verifier(:oauth_state).verify(state)
+        private
 
-      # Reject states older than 10 minutes  
-      if data[:timestamp] && (Time.current.to_i - data[:timestamp]) > 600  
-        Rails.logger.warn("[OAuth] State token expired")  
-        return nil  
-      end
+        # Find the integration for the current platform scoped to the workspace
+        def current_integration
+          @current_integration ||= begin
+            platform = controller_platform
+            current_workspace.integrations.find_by!(platform: platform, status: :active)
+          end
+        end
 
         # Require that the integration exists and is active
         def require_integration
