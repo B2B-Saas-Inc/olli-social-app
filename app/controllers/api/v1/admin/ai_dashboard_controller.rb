@@ -2,8 +2,6 @@ module Api
   module V1
     module Admin
       class AiDashboardController < BaseController
-        before_action :require_superadmin!
-        skip_before_action :set_current_workspace
 
         # GET /api/v1/admin/ai_dashboard
         def show
@@ -198,4 +196,3 @@ module Api
     end
   end
 end
-
