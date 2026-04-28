@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateCampaignProducts < ActiveRecord::Migration[8.1]
   def change
     create_table :campaign_products, id: :uuid do |t|
