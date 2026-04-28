@@ -20,6 +20,15 @@ scope :past_due, -> { where(status: :past_due) }
 scope :expiring_soon, -> { where("current_period_end < ?", 7.days.from_now) }
 
 # Methods
+
+# The status enum uses `prefix: true`, so Rails generates `status_active?`
+# and `status_trialing?` instead of `active?` and `trialing?`.
+# Billable#enforce_active_subscription calls `subscription.active?` and
+# `subscription.trialing?`, so we provide plain-name wrappers here.
+def active?
+status_active?
+end
+
 def trialing?
 status_trialing? && trial_ends_at.present? && trial_ends_at > Time.current
 end
