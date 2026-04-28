@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class SubscriptionPlanSerializer
 include JSONAPI::Serializer
 
