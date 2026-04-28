@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "ruby_pi"
+
 module Ai
   # AvatarService — AI avatar agent powered by the ruby-pi harness.
   #
