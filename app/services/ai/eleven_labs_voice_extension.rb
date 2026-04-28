@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "ruby_pi"
+
 # ElevenLabsVoiceExtension — Voice synthesis extension for the Olli avatar.
 # Extends ::RubyPi::Extensions::Base to hook into agent lifecycle events.
 # Triggers ElevenLabs TTS on agent_end and emits audio via the SSE stream.
