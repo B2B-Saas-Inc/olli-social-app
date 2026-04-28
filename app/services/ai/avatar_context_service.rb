@@ -21,7 +21,7 @@ module Ai
       @workspace = workspace
     end
 
-    # Returns a hash suitable for storage in RubyPi::Agent::State#user_data.
+    # Returns a hash suitable for storage in ::RubyPi::Agent::State#user_data.
     # Each key maps to a distinct context dimension:
     #
     # - :workspace_context — Formatted text block for system prompt injection
