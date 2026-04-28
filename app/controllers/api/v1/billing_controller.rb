@@ -1,8 +1,5 @@
 # frozen_string_literal: true
 
-# Controller: BillingController
-# Manages billing, subscriptions, trials, and invoices for the workspace.
-# Authorized via workspace membership (show) and admin role (mutations).
 module Api
   module V1
     class BillingController < BaseController
@@ -12,14 +9,8 @@ module Api
 
       before_action :require_workspace_admin!, except: [:show]
 
-      # Skip policy_scope - billing is not a standard index/resource pattern
-      skip_after_action :verify_policy_scoped
-
       # GET /api/v1/workspaces/:workspace_id/billing
-      # Returns billing state, plan, subscription, usage, and available plans.
-      # Returns the current billing state: plan, subscription, usage, and available plans.
       def show
-        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         subscription = current_workspace.workspace_subscription
         plan = subscription&.subscription_plan
 
@@ -45,7 +36,6 @@ module Api
         # Validate price_id against known active plans before sending to Stripe
         # Issue #5 — Validate price_id against known active plans before sending to Stripe
         plan = SubscriptionPlan.active.find_by(stripe_price_id: params[:price_id])
-        return render json: { error: "Invalid or unavailable plan" }, status: :unprocessable_entity unless plan
         return render json: { error: 'Invalid or unavailable plan' }, status: :unprocessable_entity unless plan
 
         PosthogService.capture(
@@ -67,10 +57,7 @@ module Api
       end
 
       # POST /api/v1/workspaces/:workspace_id/billing/portal
-      # Creates a Stripe Customer Portal session.
-      # Creates a Stripe Customer Portal session for self-service billing management.
       def portal
-        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         service = ::StripeIntegration::BillingService.new(current_workspace)
         session = service.create_portal_session(
           return_url: "#{frontend_url}/billing"
@@ -82,7 +69,6 @@ module Api
       end
 
       # POST /api/v1/workspaces/:workspace_id/billing/trial
-      # Starts a trial subscription. Validates price_id against known plans.
       def trial
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
       # Starts a trial subscription for the workspace.
@@ -109,10 +95,7 @@ module Api
       end
 
       # GET /api/v1/workspaces/:workspace_id/billing/invoices
-      # Returns paginated invoices.
-      # Returns paginated invoice history for the workspace.
       def invoices
-        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         invoice_records = current_workspace.invoices.order(created_at: :desc)
         render_paginated(invoice_records, InvoiceSerializer)
       end
@@ -121,14 +104,11 @@ module Api
 
       def plan_data(plan)
         {
-          id: plan.id, name: plan.name, slug: plan.slug,
           id: plan.id,
           name: plan.name,
           slug: plan.slug,
           price_per_user_cents: plan.price_per_user_cents,
           price_per_user_dollars: plan.price_per_user_dollars,
-          features: plan.features, limits: plan.limits,
-          active: plan.active, free: plan.free?,
           features: plan.features,
           limits: plan.limits,
           active: plan.active,
@@ -140,6 +120,7 @@ module Api
       def usage_data
         quota = current_workspace.usage_quota
         return {} unless quota
+
         ai_logs = current_workspace.ai_usage_logs.this_month
         {
           members_used: current_workspace.active_member_count,
@@ -159,8 +140,6 @@ module Api
         memberships.map do |membership|
           user_logs = current_workspace.ai_usage_logs.this_month.where(user: membership.user)
           {
-            user_id: membership.user.id, display_name: membership.user.display_name,
-            email: membership.user.email, role: membership.role,
             user_id: membership.user.id,
             display_name: membership.user.display_name,
             email: membership.user.email,
