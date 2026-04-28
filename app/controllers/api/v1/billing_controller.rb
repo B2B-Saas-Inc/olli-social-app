@@ -15,6 +15,7 @@ module Api
 
       # GET /api/v1/workspaces/:workspace_id/billing
       # Returns billing state, plan, subscription, usage, and available plans.
+      # Returns the current billing state: plan, subscription, usage, and available plans.
       def show
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         subscription = current_workspace.workspace_subscription
@@ -40,6 +41,7 @@ module Api
       # Creates a Stripe Checkout session for the given plan.
       def checkout
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
+        # Validate price_id against known active plans before sending to Stripe
         plan = SubscriptionPlan.active.find_by(stripe_price_id: params[:price_id])
         return render json: { error: "Invalid or unavailable plan" }, status: :unprocessable_entity unless plan
 
@@ -63,6 +65,7 @@ module Api
 
       # POST /api/v1/workspaces/:workspace_id/billing/portal
       # Creates a Stripe Customer Portal session.
+      # Creates a Stripe Customer Portal session for self-service billing management.
       def portal
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         service = ::StripeIntegration::BillingService.new(current_workspace)
@@ -79,6 +82,13 @@ module Api
       # Starts a trial subscription. Validates price_id against known plans.
       def trial
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
+      # Starts a trial subscription for the workspace.
+      # Security: Validates price_id against the SubscriptionPlan allowlist
+      # to prevent arbitrary Stripe price IDs from being submitted.
+      def trial
+        # Validate price_id against known active plans (same as checkout).
+        # This prevents attackers from passing arbitrary Stripe price IDs
+        # that could create subscriptions to unintended plans or prices.
         plan = SubscriptionPlan.active.find_by(stripe_price_id: params.require(:price_id))
         unless plan
           return render json: {
@@ -107,6 +117,7 @@ module Api
 
       # GET /api/v1/workspaces/:workspace_id/billing/invoices
       # Returns paginated invoices.
+      # Returns paginated invoice history for the workspace.
       def invoices
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         invoice_records = current_workspace.invoices.order(created_at: :desc)
@@ -115,6 +126,7 @@ module Api
 
       private
 
+      # Serializes a subscription plan into a consistent hash format.
       def plan_data(plan)
         {
           id: plan.id, name: plan.name, slug: plan.slug,
@@ -126,6 +138,7 @@ module Api
         }
       end
 
+      # Computes current workspace usage against plan quotas.
       def usage_data
         quota = current_workspace.usage_quota
         return {} unless quota
@@ -143,6 +156,7 @@ module Api
         }
       end
 
+      # Computes per-member AI usage data for the team usage breakdown.
       def team_usage_data
         memberships = current_workspace.workspace_memberships.active_members.includes(:user)
         memberships.map do |membership|
@@ -156,6 +170,7 @@ module Api
         end
       end
 
+      # Returns the configured frontend URL for redirect callbacks.
       def frontend_url
         ENV.fetch("FRONTEND_URL", "http://localhost:5173")
       end
