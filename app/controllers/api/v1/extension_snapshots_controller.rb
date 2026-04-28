@@ -1,27 +1,38 @@
 # frozen_string_literal: true
 
+# Controller: ExtensionSnapshotsController
+# Returns Chrome extension analytics snapshots for the current user.
+# Authorized via workspace membership.
 module Api
   module V1
     class ExtensionSnapshotsController < BaseController
+      # Skip policy_scope - index is scoped to current user, not a standard resource
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /v1/workspaces/:workspace_id/extension_snapshots
-      # Returns the latest snapshot(s) for a given type, scoped to the current user
+      # Returns snapshots for the current user in the workspace.
       def index
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         scope = ExtensionAnalyticsSnapshot
           .where(workspace_id: current_workspace.id, user_id: current_user.id)
 
-        scope = scope.by_type(params[:snapshot_type]) if params[:snapshot_type].present?
-
-        snapshots = scope.recent.limit(10)
+        scope = scope.by_type(params[:type]) if params[:type].present?
+        scope = scope.recent.limit(params.fetch(:limit, 30).to_i.clamp(1, 100))
 
         render json: {
-          data: snapshots.map { |s|
-            {
-              id: s.id,
-              snapshot_type: s.snapshot_type,
-              data: s.data,
-              collected_at: s.collected_at
-            }
-          }
+          data: scope.map { |s| serialize_snapshot(s) }
+        }
+      end
+
+      private
+
+      def serialize_snapshot(snapshot)
+        {
+          id: snapshot.id,
+          type: snapshot.snapshot_type,
+          data: snapshot.data,
+          collected_at: snapshot.collected_at,
+          created_at: snapshot.created_at
         }
       end
     end
