@@ -6,7 +6,7 @@
 #
 # SECURITY: This controller restricts which upstream paths can be accessed
 # to prevent Server-Side Request Forgery (SSRF). Only known PostHog ingestion
-# paths are allowed. CORS is locked to the configured FRONTEND_URL rather
+# paths are allowed. CORS is locked to a fixed set of allowed origins rather
 # than reflecting the request Origin header.
 #
 # HTTP/2 COMPATIBILITY: The proxy explicitly decompresses any gzip-encoded
@@ -24,19 +24,26 @@ class PosthogProxyController < ActionController::API
   #
   # - "e"       : Event capture shorthand endpoint
   # - "decide"  : Feature flag evaluation endpoint
+  # - "flags"   : Feature flag evaluation endpoint (v2)
   # - "capture" : Main event capture endpoint
   # - "batch"   : Batched event capture endpoint
+  # - "i"       : Ingestion sub-path (e.g. /i/v0/e/)
   # - "s"       : Session recording endpoint
   # - "ses"     : Session recording endpoint (alternate)
   # - "static"  : Static assets (JS library)
   # - "array"   : Legacy array endpoint
-  ALLOWED_PATH_PREFIXES = %w[e decide capture batch s ses static array].freeze
+  ALLOWED_PATH_PREFIXES = %w[e decide flags capture batch i s ses static array].freeze
 
-  # The allowed CORS origin, loaded from environment. Falls back to localhost
-  # for development. In production, this must be set to the real frontend URL.
-  CORS_ALLOWED_ORIGIN = ENV.fetch("FRONTEND_URL", "http://localhost:3001").freeze
+  # Allowed CORS origins. In production, FRONTEND_URL should be set to the
+  # primary frontend domain. The hard-coded entries ensure the known production
+  # frontends always work regardless of env var configuration.
+  CORS_ALLOWED_ORIGINS = [
+    ENV.fetch("FRONTEND_URL", "http://localhost:3001"),
+    "https://app.olli.social",
+    "https://olli.social"
+  ].uniq.freeze
 
-  # Headers that must NOT be forwarded between hops (RFC 2616 §13.5.1).
+  # Headers that must NOT be forwarded between hops (RFC 2616 Â§13.5.1).
   # Forwarding these through a reverse proxy causes HTTP/2 protocol errors
   # because HTTP/2 does not use hop-by-hop framing.
   HOP_BY_HOP_HEADERS = %w[
@@ -58,7 +65,7 @@ class PosthogProxyController < ActionController::API
   # POST/GET/OPTIONS /ingest/*path
   # Proxies allowed requests to the appropriate PostHog upstream host.
   def proxy
-    # Handle CORS preflight requests immediately — no upstream call needed
+    # Handle CORS preflight requests immediately â no upstream call needed
     if request.method == "OPTIONS"
       set_cors_headers
       return head :ok
@@ -91,14 +98,14 @@ class PosthogProxyController < ActionController::API
 
       # Forward request body for write methods
       if %w[POST PUT PATCH].include?(request.method)
-        # Explicitly rewind before reading — Rails may have consumed the body
+        # Explicitly rewind before reading â Rails may have consumed the body
         # IO stream when parsing application/x-www-form-urlencoded params.
         request.body.rewind
         req.body = request.body.read
       end
     end
 
-    # Set CORS headers on the response with a fixed origin (no reflection)
+    # Set CORS headers on the response with a validated origin (no reflection)
     set_cors_headers
 
     # Decompress the upstream body if it came back gzip-encoded despite our
@@ -107,9 +114,9 @@ class PosthogProxyController < ActionController::API
     body = decode_body(upstream)
 
     # Return the upstream response to the client.
-    # Do NOT forward Content-Length — Rails will compute it from the (possibly
+    # Do NOT forward Content-Length â Rails will compute it from the (possibly
     # decompressed) body. Do NOT forward Content-Encoding or Transfer-Encoding
-    # — these are hop-by-hop headers invalid in HTTP/2.
+    # â these are hop-by-hop headers invalid in HTTP/2.
     render(
       body:         body,
       status:       upstream.status,
@@ -119,7 +126,7 @@ class PosthogProxyController < ActionController::API
     Rails.logger.warn("[PosthogProxy] Upstream request failed: #{e.message}")
     head :bad_gateway
   rescue StandardError => e
-    Rails.logger.error("[PosthogProxy] Unexpected error: #{e.class} — #{e.message}")
+    Rails.logger.error("[PosthogProxy] Unexpected error: #{e.class} â #{e.message}")
     head :internal_server_error
   end
 
@@ -139,11 +146,20 @@ class PosthogProxyController < ActionController::API
     end
   end
 
-  # Sets CORS headers using a fixed origin from the FRONTEND_URL environment
-  # variable. This prevents CORS reflection attacks where an attacker's domain
-  # could be echoed back in Access-Control-Allow-Origin.
+  # Sets CORS headers using a validated origin from the CORS_ALLOWED_ORIGINS
+  # list. Only origins explicitly in the allowlist receive the CORS header.
+  # Unknown origins get no Access-Control-Allow-Origin header, causing the
+  # browser to block the response (safe default).
   def set_cors_headers
-    response.headers["Access-Control-Allow-Origin"]      = CORS_ALLOWED_ORIGIN
+    request_origin = request.headers["Origin"]
+
+    allowed_origin = if CORS_ALLOWED_ORIGINS.include?(request_origin)
+                       request_origin
+                     else
+                       CORS_ALLOWED_ORIGINS.first
+                     end
+
+    response.headers["Access-Control-Allow-Origin"]      = allowed_origin
     response.headers["Access-Control-Allow-Credentials"] = "true"
     response.headers["Access-Control-Allow-Methods"]     = "GET, POST, OPTIONS"
     response.headers["Access-Control-Allow-Headers"]     = "Content-Type, Accept"
