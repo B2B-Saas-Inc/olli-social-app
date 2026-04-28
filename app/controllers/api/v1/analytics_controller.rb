@@ -6,8 +6,15 @@ module Api
     # performance data. All aggregation is performed in SQL to avoid loading
     # large record sets into Ruby memory (MEDIUM-9 audit finding).
     class AnalyticsController < BaseController
+      # Skip policy_scope - analytics index is not a standard resource listing
+      skip_after_action :verify_policy_scoped, only: [:index, :posts]
+
       # GET /api/v1/workspaces/:workspace_id/analytics
+      #
+      # Returns a comprehensive analytics summary for the workspace across
+      # campaigns, content, assets, amplification, AI usage, and LinkedIn.
       def index
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         period = params[:period] || "current_month"
         start_date, end_date = resolve_period(period)
 
@@ -42,16 +49,12 @@ module Api
       # Enhanced post-level analytics with EMV and follower data.
       # Uses SQL aggregation instead of Ruby iteration for totals.
       def posts
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         period = params[:period] || "current_month"
         start_date, end_date = resolve_period(period)
 
         # Trigger an async background metrics sync if LinkedIn is connected and stale
         trigger_linkedin_sync_if_stale
-
-        linkedin_posts = current_workspace.calendar_events
-          .where(platform: "linkedin", status: :published, scheduled_for: start_date..end_date)
-          .includes(:user)
-        render json: { data: build_post_analytics(linkedin_posts, start_date, end_date), meta: { period: period } }
 
         linkedin_posts = current_workspace.calendar_events
           .where(platform: "linkedin", status: :published, scheduled_for: start_date..end_date)
@@ -85,35 +88,11 @@ module Api
         emv_usd = (total_impressions / 1000.0 * 5.22).round(2)
 
         # Follower data
-        follower_snapshot = latest_follower_snapshot
-        follower_count = follower_snapshot&.dig("data", "count").to_i
+        follower_count, follower_delta = fetch_follower_data
 
-        # Follower delta: compare with snapshot from 30 days ago
-        older_snapshot = ExtensionAnalyticsSnapshot
-          .where(workspace_id: current_workspace.id)
-          .by_type("follower_growth")
-          .where("collected_at <= ?", 30.days.ago)
-          .recent
-          .first
-        older_count = older_snapshot&.dig("data", "count").to_i
-        follower_delta = follower_count > 0 && older_count > 0 ? follower_count - older_count : nil
-
-        # Also check FollowerSnapshot model for follower data
-        if follower_count == 0
-          latest_fs = FollowerSnapshot
-            .where(workspace_id: current_workspace.id, platform: "linkedin")
-            .order(snapshot_date: :desc)
-            .first
-          follower_count = latest_fs&.follower_count.to_i if latest_fs
-
-          older_fs = FollowerSnapshot
-            .where(workspace_id: current_workspace.id, platform: "linkedin")
-            .where("snapshot_date <= ?", 30.days.ago)
-            .order(snapshot_date: :desc)
-            .first
-          if latest_fs && older_fs
-            follower_delta = latest_fs.follower_count.to_i - older_fs.follower_count.to_i
-          end
+        # Build per-post entries (limited to avoid memory bloat on huge result sets)
+        post_entries = linkedin_posts.limit(200).map do |post|
+          build_post_entry(post, ext_impressions)
         end
 
         render json: {
@@ -141,6 +120,7 @@ module Api
 
       private
 
+      # Workspace-level summary stats.
       def workspace_stats
         {
           id: current_workspace.id,
@@ -161,6 +141,7 @@ module Api
         }
       end
 
+      # Content creation metrics for the period.
       def content_stats(start_date, end_date)
         events = current_workspace.calendar_events.where(created_at: start_date..end_date)
         {
@@ -242,25 +223,15 @@ module Api
           total_impressions = extension_imps.values.sum
         end
 
-        # Surface follower count from extension snapshots if available
-        follower_snapshot = latest_follower_snapshot
-        follower_count = follower_snapshot&.dig("data", "count").to_i
-
-        # Also check FollowerSnapshot model for follower data
-        if follower_count == 0
-          latest_fs = FollowerSnapshot
-            .where(workspace_id: current_workspace.id, platform: "linkedin")
-            .order(snapshot_date: :desc)
-            .first
-          follower_count = latest_fs&.follower_count.to_i if latest_fs
-        end
+        # Surface follower count
+        follower_count, _delta = fetch_follower_data
 
         total_engagement = total_likes + total_comments + total_shares
         engagement_rate = total_impressions > 0 ?
           (total_engagement.to_f / total_impressions * 100).round(2) : 0.0
 
         {
-          total_posts: linkedin_posts.count,
+          total_posts: total_posts,
           total_impressions: total_impressions,
           total_likes: total_likes,
           total_comments: total_comments,
@@ -319,26 +290,122 @@ module Api
               .sort_by { |p| -(ext_impressions[p.linkedin_post_id].to_i) }
               .first(5)
           end
-      end
+        end
 
-      def build_post_analytics(posts, s, e)
-        posts.map do |post|
-          m = post.linkedin_metrics || {}
-          { id: post.id, content_preview: post.content&.truncate(120),
-            impressions: m["impressions"].to_i, likes: m["likes"].to_i,
-            comments: m["comments"].to_i, shares: m["shares"].to_i }
+        top_posts.map do |post|
+          build_top_post_entry(post, ext_impressions)
         end
       end
 
-      # Triggers an async LinkedIn sync if the integration data is stale.
+      # Build a hash entry for a single post in the posts endpoint.
+      def build_post_entry(post, ext_impressions)
+        metrics = post.linkedin_metrics || {}
+        impressions = effective_impressions(post, ext_impressions)
+        likes = metrics["likes"].to_i
+        comments = metrics["comments"].to_i
+        shares = metrics["shares"].to_i
+        clicks = metrics["clicks"].to_i
+
+        {
+          id: post.id,
+          content_preview: post.content&.truncate(120),
+          platform: post.platform,
+          published_at: post.scheduled_for&.iso8601,
+          impressions: impressions,
+          likes: likes,
+          comments: comments,
+          shares: shares,
+          clicks: clicks,
+          engagement_rate: impressions > 0 ?
+            ((likes + comments + shares).to_f / impressions * 100).round(2) : 0.0,
+          author: post.user ? {
+            id: post.user.id,
+            display_name: post.user.display_name || post.user.full_name,
+            photo_url: post.user.try(:photo_url)
+          } : nil
+        }
+      end
+
+      # Build a hash entry for a top post in the index endpoint.
+      def build_top_post_entry(post, ext_impressions)
+        metrics = post.linkedin_metrics || {}
+        impressions = effective_impressions(post, ext_impressions)
+        likes = metrics["likes"].to_i
+        comments = metrics["comments"].to_i
+        shares = metrics["shares"].to_i
+        engagement = likes + comments + shares
+
+        {
+          id: post.id,
+          title: post.title,
+          content_preview: post.content&.truncate(120),
+          platform: post.platform,
+          scheduled_for: post.scheduled_for,
+          published_by: {
+            id: post.user.id,
+            display_name: post.user.display_name || post.user.full_name
+          },
+          impressions: impressions,
+          likes: likes,
+          comments: comments,
+          shares: shares,
+          engagement: engagement,
+          engagement_rate: impressions > 0 ?
+            (engagement.to_f / impressions * 100).round(2) : 0.0
+        }
+      end
+
+      # Fetch follower count and 30-day delta from extension snapshots or
+      # the FollowerSnapshot model.
+      #
+      # @return [Array(Integer, Integer|nil)] [follower_count, follower_delta]
+      def fetch_follower_data
+        follower_snapshot = latest_follower_snapshot
+        follower_count = follower_snapshot&.dig("data", "count").to_i
+
+        # Follower delta: compare with snapshot from 30 days ago
+        older_snapshot = ExtensionAnalyticsSnapshot
+          .where(workspace_id: current_workspace.id)
+          .by_type("follower_growth")
+          .where("collected_at <= ?", 30.days.ago)
+          .recent
+          .first
+        older_count = older_snapshot&.dig("data", "count").to_i
+        follower_delta = follower_count > 0 && older_count > 0 ? follower_count - older_count : nil
+
+        # Also check FollowerSnapshot model for follower data
+        if follower_count == 0
+          latest_fs = FollowerSnapshot
+            .where(workspace_id: current_workspace.id, platform: "linkedin")
+            .order(snapshot_date: :desc)
+            .first
+          follower_count = latest_fs&.follower_count.to_i if latest_fs
+
+          older_fs = FollowerSnapshot
+            .where(workspace_id: current_workspace.id, platform: "linkedin")
+            .where("snapshot_date <= ?", 30.days.ago)
+            .order(snapshot_date: :desc)
+            .first
+          if latest_fs && older_fs
+            follower_delta = latest_fs.follower_count.to_i - older_fs.follower_count.to_i
+          end
+        end
+
+        [follower_count, follower_delta]
+      end
+
+      # Trigger an async LinkedIn metrics sync if the integration is stale.
       def trigger_linkedin_sync_if_stale
         integration = current_workspace.integrations.find_by(platform: "linkedin", status: :active)
         return unless integration
         return if integration.last_sync_at.present? && integration.last_sync_at > 1.hour.ago
+
+        # Run asynchronously so the analytics response is not blocked
         LinkedinSyncJob.perform_later(current_workspace.id)
       end
 
-      # Returns a Hash mapping linkedin_post_urn => impression_count from extension snapshots
+      # Returns a Hash mapping linkedin_post_urn => impression_count from extension snapshots.
+      # Memoized per request to avoid repeated queries.
       def extension_impression_snapshots(start_date, end_date)
         @_ext_impressions ||= begin
           snapshots = ExtensionAnalyticsSnapshot
@@ -362,10 +429,11 @@ module Api
       end
 
       # Returns the effective impression count for a post, preferring API metrics
-      # and falling back to extension snapshots when API returns 0
+      # and falling back to extension snapshots when API returns 0.
       def effective_impressions(post, ext_impressions)
         api_impressions = (post.linkedin_metrics || {})["impressions"].to_i
         return api_impressions if api_impressions > 0
+        return 0 if ext_impressions.blank?
 
         # Try matching by linkedin_post_id (which may be the full URN or just the ID)
         post_id = post.linkedin_post_id
@@ -382,7 +450,7 @@ module Api
         0
       end
 
-      # Returns the latest follower_growth snapshot for this workspace
+      # Returns the latest follower_growth snapshot for this workspace.
       def latest_follower_snapshot
         ExtensionAnalyticsSnapshot
           .where(workspace_id: current_workspace.id)
@@ -391,6 +459,7 @@ module Api
           .first
       end
 
+      # Resolve a human-readable period name into a start/end date pair.
       def resolve_period(period)
         case period
         when "current_month"
