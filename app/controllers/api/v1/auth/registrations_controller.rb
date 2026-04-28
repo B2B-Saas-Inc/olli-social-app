@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+# Controller: RegistrationsController
+# Handles user registration via Devise.
+# Skips Pundit verification since registration is a public endpoint.
 module Api
   module V1
     module Auth
@@ -8,8 +11,13 @@ module Api
 
         before_action :configure_sign_up_params, only: [:create]
 
+        # Skip Pundit - registration is a public/Devise-managed endpoint
+        skip_after_action :verify_authorized, raise: false
+        skip_after_action :verify_policy_scoped, raise: false
+
         private
 
+        # Responds to successful registration with user data.
         def respond_with(current_user, _opts = {})
           if current_user.persisted?
             PosthogService.identify(user: current_user)
@@ -39,8 +47,9 @@ module Api
           end
         end
 
+        # Configures permitted parameters for sign up.
         def configure_sign_up_params
-          devise_parameter_sanitizer.permit(:sign_up, keys: [:display_name, :referred_by_id])
+          devise_parameter_sanitizer.permit(:sign_up, keys: [:display_name])
         end
       end
     end

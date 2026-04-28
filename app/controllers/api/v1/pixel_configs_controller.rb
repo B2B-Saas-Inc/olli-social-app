@@ -1,4 +1,8 @@
 # frozen_string_literal: true
+
+# Controller: PixelConfigsController
+# Manages prospecting pixel configurations.
+# Authorized via workspace membership.
 module Api
   module V1
     class PixelConfigsController < BaseController
@@ -7,46 +11,40 @@ module Api
       before_action :require_workspace_admin!, only: [:create, :destroy]
       before_action :set_pixel_config, only: [:destroy, :snippet]
 
+      # Skip policy_scope - configs are scoped by workspace/plan feature
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /api/v1/workspaces/:workspace_id/pixel_configs
       def index
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         configs = current_workspace.pixel_configs.order(created_at: :desc)
-
         render json: PixelConfigSerializer.new(configs).serializable_hash
       end
 
       # POST /api/v1/workspaces/:workspace_id/pixel_configs
       def create
+        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         config = current_workspace.pixel_configs.build(pixel_config_params)
-
         if config.save
           render json: PixelConfigSerializer.new(config).serializable_hash, status: :created
         else
           render json: {
-            error: {
-              code: "unprocessable_entity",
-              message: "Validation failed",
-              details: config.errors.full_messages
-            }
+            error: { code: "unprocessable_entity", message: "Validation failed", details: config.errors.full_messages }
           }, status: :unprocessable_entity
         end
       end
 
       # DELETE /api/v1/workspaces/:workspace_id/pixel_configs/:id
       def destroy
+        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         @pixel_config.destroy!
-        head :no_content
+        render json: { message: "Pixel config deleted." }
       end
 
       # GET /api/v1/workspaces/:workspace_id/pixel_configs/:id/snippet
       def snippet
-        api_base_url = ENV.fetch("API_BASE_URL", request.base_url + "/v1")
-
-        snippet_html = PixelSnippetService.generate(
-          pixel_id: @pixel_config.pixel_id,
-          api_base_url: api_base_url
-        )
-
-        render json: { snippet: snippet_html, pixel_id: @pixel_config.pixel_id }
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+        render json: { data: { snippet: @pixel_config.tracking_snippet } }
       end
 
       private
@@ -56,7 +54,7 @@ module Api
       end
 
       def pixel_config_params
-        params.require(:pixel_config).permit(:domain)
+        params.require(:pixel_config).permit(:name, :domain)
       end
     end
   end

@@ -1,111 +1,138 @@
+# frozen_string_literal: true
+
+# Controller: Api::V1::BaseController
+# Base controller for all authenticated API endpoints. Provides workspace
+# scoping, pagination, billing enforcement, and Pundit authorization verification.
+#
+# Security: Enforces that every action calls `authorize` (or `policy_scope` for
+# index actions) via Pundit's verify_authorized/verify_policy_scoped callbacks.
+# Controllers that use alternative auth mechanisms (e.g., require_superadmin!)
+# must explicitly skip these callbacks.
 module Api
-module V1
-class BaseController < ApplicationController
-include Pagy::Backend
-include Billable
+  module V1
+    class BaseController < ApplicationController
+      include Pagy::Backend
+      include Billable
 
-  before_action :set_current_workspace, if: :workspace_scoped?
-  before_action :enforce_api_key_plan!, if: :workspace_scoped?
+      before_action :set_current_workspace, if: :workspace_scoped?
+      before_action :enforce_api_key_plan!, if: :workspace_scoped?
 
-  private
+      # Pundit authorization enforcement: every action must call `authorize`
+      # and every index action must call `policy_scope`. Controllers that
+      # use alternative authorization (e.g., require_superadmin!) must
+      # explicitly skip these callbacks.
+      after_action :verify_authorized
+      after_action :verify_policy_scoped, only: :index
 
-  def set_current_workspace  
-    @current_workspace = current_user.workspaces.find_by!(slug: params[:workspace_id])  
-  rescue ActiveRecord::RecordNotFound  
-    # Try by UUID  
-    @current_workspace = current_user.workspaces.find(params[:workspace_id])  
+      private
+
+      # Finds and sets the current workspace from the URL slug or UUID.
+      def set_current_workspace
+        @current_workspace = current_user.workspaces.find_by!(slug: params[:workspace_id])
+      rescue ActiveRecord::RecordNotFound
+        @current_workspace = current_user.workspaces.find(params[:workspace_id])
+      end
+
+      # Returns the current workspace (set by set_current_workspace).
+      def current_workspace
+        @current_workspace
+      end
+
+      # Returns the current user's membership in the current workspace.
+      def current_membership
+        @current_membership ||= current_user.membership_for(current_workspace)
+      end
+
+      # Returns true if the request includes a workspace_id parameter.
+      def workspace_scoped?
+        params[:workspace_id].present?
+      end
+
+      # Requires the current user to be a workspace admin or superadmin.
+      def require_workspace_admin!
+        return if current_membership&.role_admin? || current_user.superadmin?
+        forbidden
+      end
+
+      # Requires the current user to be a superadmin.
+      def require_superadmin!
+        return if current_user.superadmin?
+        forbidden
+      end
+
+      # Requires the workspace plan to include pixel tracking.
+      def require_pixel_tracking!
+        return if PlanFeatureService.new(current_workspace).feature_enabled?(:pixel_tracking)
+
+        render json: {
+          error: { code: "plan_limit", message: "Pixel tracking requires a Team or Custom plan." }
+        }, status: :payment_required
+      end
+
+      # Requires the workspace plan to include API access.
+      def require_api_access!
+        return if PlanFeatureService.new(current_workspace).feature_enabled?(:api_access)
+
+        render json: {
+          error: { code: "plan_limit", message: "API access requires a Team or Custom plan." }
+        }, status: :payment_required
+      end
+
+      # Enforces API key plan access for workspace-scoped requests.
+      def enforce_api_key_plan!
+        return unless api_key_request?
+        require_api_access!
+      end
+
+      # Returns true if the request uses an API key (not JWT).
+      def api_key_request?
+        auth_header = request.headers["Authorization"]
+        auth_header&.start_with?("Bearer olli_sk_") || request.headers["X-API-Key"].present?
+      end
+
+      # Pagination helper: paginates a collection using Pagy.
+      def paginate(collection)
+        pagy, records = pagy(collection, limit: pagination_params[:per_page])
+        [pagy, records]
+      end
+
+      # Extracts and validates pagination parameters from the request.
+      def pagination_params
+        {
+          page: params.fetch(:page, 1).to_i,
+          per_page: [params.fetch(:per_page, 25).to_i, 100].min
+        }
+      end
+
+      # Builds pagination metadata from a Pagy instance.
+      def pagination_meta(pagy)
+        {
+          page: pagy.page,
+          per_page: pagy.limit,
+          total_count: pagy.count,
+          total_pages: pagy.pages
+        }
+      end
+
+      # Renders a paginated collection with a serializer.
+      def render_paginated(collection, serializer_class, **options)
+        pagy, records = paginate(collection)
+        hash = serializer_class.new(records, options).serializable_hash
+        render json: {
+          data: hash[:data],
+          included: hash[:included],
+          meta: pagination_meta(pagy)
+        }.compact
+      end
+
+      # Renders a single resource with a serializer.
+      def render_resource(resource, serializer_class, status: :ok, **options)
+        hash = serializer_class.new(resource, options).serializable_hash
+        render json: {
+          data: hash[:data],
+          included: hash[:included]
+        }.compact, status: status
+      end
+    end
   end
-
-  def current_workspace  
-    @current_workspace  
-  end
-
-  def current_membership  
-    @current_membership ||= current_user.membership_for(current_workspace)  
-  end
-
-  def workspace_scoped?  
-    params[:workspace_id].present?  
-  end
-
-  def require_workspace_admin!  
-    return if current_membership&.role_admin? || current_user.superadmin?  
-    forbidden  
-  end
-
-  def require_superadmin!
-    return if current_user.superadmin?
-    forbidden
-  end
-
-  def require_pixel_tracking!
-    return if PlanFeatureService.new(current_workspace).feature_enabled?(:pixel_tracking)
-
-    render json: {
-      error: { code: "plan_limit", message: "Pixel tracking requires a Team or Custom plan." }
-    }, status: :payment_required
-  end
-
-  def require_api_access!
-    return if PlanFeatureService.new(current_workspace).feature_enabled?(:api_access)
-
-    render json: {
-      error: { code: "plan_limit", message: "API access requires a Team or Custom plan." }
-    }, status: :payment_required
-  end
-
-  # When a request is authenticated via API key (not JWT), verify the
-  # workspace plan includes api_access. This lets users who belong to
-  # both free and paid workspaces use keys only against paid ones.
-  def enforce_api_key_plan!
-    return unless api_key_request?
-    require_api_access!
-  end
-
-  def api_key_request?
-    auth_header = request.headers["Authorization"]
-    auth_header&.start_with?("Bearer olli_sk_") || request.headers["X-API-Key"].present?
-  end
-
-  # Pagination helper  
-  def paginate(collection)  
-    pagy, records = pagy(collection, limit: pagination_params[:per_page])  
-    [pagy, records]  
-  end
-
-  def pagination_params  
-    {  
-      page: params.fetch(:page, 1).to_i,  
-      per_page: [params.fetch(:per_page, 25).to_i, 100].min  
-    }  
-  end
-
-  def pagination_meta(pagy)  
-    {  
-      page: pagy.page,  
-      per_page: pagy.limit,  
-      total_count: pagy.count,  
-      total_pages: pagy.pages  
-    }  
-  end
-
-  def render_paginated(collection, serializer_class, **options)
-    pagy, records = paginate(collection)
-    hash = serializer_class.new(records, options).serializable_hash
-    render json: {
-      data: hash[:data],
-      included: hash[:included],
-      meta: pagination_meta(pagy)
-    }.compact
-  end
-
-  def render_resource(resource, serializer_class, status: :ok, **options)
-    hash = serializer_class.new(resource, options).serializable_hash
-    render json: {
-      data: hash[:data],
-      included: hash[:included]
-    }.compact, status: status
-  end  
-end  
-end
 end
