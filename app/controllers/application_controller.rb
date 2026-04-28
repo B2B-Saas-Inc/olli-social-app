@@ -78,7 +78,10 @@ private
       render_validation_error(exception.record.errors)
     else
       render_error(exception.message, status: :unprocessable_entity, code: "UNPROCESSABLE_ENTITY")
+        return unauthorized_error
+      end
     end
+    super
   end
 
   def bad_request(exception)
