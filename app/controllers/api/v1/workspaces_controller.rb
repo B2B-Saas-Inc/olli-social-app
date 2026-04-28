@@ -8,10 +8,9 @@ module Api
 
       # GET /api/v1/workspaces
       def index
-        workspaces = current_user.workspaces
-                                 .joins(:workspace_memberships)
-                                 .where(workspace_memberships: { status: :active })
+        authorize Workspace
 
+        workspaces = policy_scope(Workspace)
         workspaces = workspaces.search_by_name(params[:q]) if params[:q].present?
 
         render_paginated(workspaces.distinct, WorkspaceSerializer)
