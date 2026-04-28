@@ -10,8 +10,8 @@ module Ai
   # calling workspace tools (campaigns, drafts, analytics, etc.) as needed to
   # fulfill user requests.
   #
-  # Tools are loaded from Ai::AvatarToolRegistry, which adapts the existing
-  # Ai::AvatarTools definitions to the ruby-pi tool DSL.
+  # Tools are loaded from Ai::AvatarToolRegistry, which defines all 34 tools
+  # using the ruby-pi Tool.define DSL with proper ::RubyPi::Tools::Definition objects.
   #
   # Models: Gemini primary with Anthropic fallback (configurable via ENV).
   #
@@ -401,24 +401,13 @@ module Ai
       )
     end
 
-    # Lazily instantiates the AvatarTools helper, which provides tool
-    # definitions and execution for all 34 workspace tools.
-    #
-    # @return [Ai::AvatarTools]
-    def avatar_tools
-      @avatar_tools ||= Ai::AvatarTools.new(workspace: @workspace, user: @user)
-    end
-
-    # Wraps the legacy AvatarTools definitions in a ::RubyPi::Tools::Registry.
-    # The published gem's Agent requires a Registry (not a raw array) because
-    # the Executor looks up tools by name via Registry#find. Phase 2
-    # (AvatarToolRegistry) replaces this adapter entirely.
+    # Builds the tool registry using AvatarToolRegistry (Phase 2).
+    # Returns a ::RubyPi::Tools::Registry loaded with all 34 tools defined
+    # via the ruby-pi Tool.define DSL, scoped to the current user/workspace.
     #
     # @return [::RubyPi::Tools::Registry]
     def build_tool_registry
-      registry = ::RubyPi::Tools::Registry.new
-      avatar_tools.tool_definitions.each { |tool| registry.register(tool) }
-      registry
+      Ai::AvatarToolRegistry.registry_for(user: @user, workspace: @workspace)
     end
 
     # Callback fired before each tool call — logs the tool name for observability.
@@ -518,3 +507,4 @@ module Ai
     end
   end
 end
+
