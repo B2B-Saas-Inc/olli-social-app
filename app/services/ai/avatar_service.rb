@@ -19,6 +19,10 @@ module Ai
   # - RubyPi::Context::Compaction auto-summarizes long conversations (12K token window)
   # - RubyPi::Context::Transform composes datetime, workspace, and user preference injections
   #
+  # Phase 5 additions:
+  # - ElevenLabsVoiceExtension registered on the agent for TTS via ElevenLabs
+  # - audio_chunk SSE events delivered to frontend for voice playback
+  #
   # Usage (streaming — preferred for frontend SSE):
   #   service = Ai::AvatarService.new(user: current_user, workspace: current_workspace)
   #   service.chat_stream(conversation_id: conv.id, message: "Create a LinkedIn post") do |event|
@@ -68,6 +72,7 @@ module Ai
     #   - text_delta  — incremental content token from the model
     #   - tool_start  — a tool invocation has begun
     #   - tool_end    — a tool invocation has completed (success/failure)
+    #   - audio_chunk — base64-encoded MP3 audio from ElevenLabs voice synthesis
     #   - done        — final assembled response content
     #   - error       — an error occurred during generation
     #
@@ -205,7 +210,11 @@ module Ai
     # iteration limits, context transforms, compaction, and lifecycle callbacks.
     #
     # When a block is given, streaming event subscriptions are registered so
-    # that text deltas, tool start/end, and errors are yielded as SSE events.
+    # that text deltas, tool start/end, audio chunks, and errors are yielded
+    # as SSE events.
+    #
+    # Phase 5: Registers the ElevenLabsVoiceExtension when voice is enabled,
+    # allowing automatic TTS synthesis on agent_end events.
     #
     # @param messages [Array<Hash>] pre-built conversation messages
     # @param conversation [AiConversation] the active conversation record
@@ -223,6 +232,11 @@ module Ai
         after_tool_call: ->(tc, result) { handle_tool_call_end(tc, result, conversation) },
         user_data: { workspace: @workspace, user: @user }
       )
+
+      # Phase 5: Register voice extension if enabled.
+      # The extension auto-subscribes to :agent_end events and handles
+      # synthesis in a background thread to avoid blocking the SSE stream.
+      agent.use(ElevenLabsVoiceExtension) if ElevenLabsVoiceExtension.enabled?
 
       # Register streaming event subscriptions when a block is provided
       if block_given?
@@ -258,6 +272,8 @@ module Ai
     # Each event type maps to an SSE event that the controller streams to the
     # client via ActionController::Live.
     #
+    # Phase 5: Includes audio_chunk handler for ElevenLabs voice synthesis events.
+    #
     # @param agent [RubyPi::Agent]
     # @yield [String] SSE event string
     def register_streaming_events(agent, &block)
@@ -276,6 +292,15 @@ module Ai
         block.call(sse_event("tool_end", {
           tool: data[:tool_name],
           success: data[:success]
+        }))
+      end
+
+      # Phase 5: Fired when ElevenLabsVoiceExtension emits audio after TTS synthesis.
+      # Delivers base64-encoded MP3 audio to the frontend via SSE for playback.
+      agent.on(:audio_chunk) do |data|
+        block.call(sse_event("audio_chunk", {
+          audio_base64: data[:audio_base64],
+          mime_type: data[:mime_type]
         }))
       end
 
