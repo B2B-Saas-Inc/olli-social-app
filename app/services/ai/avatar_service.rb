@@ -148,6 +148,9 @@ module Ai
         message: assistant_message,
         conversation: conversation
       }
+    rescue StandardError => e
+      Rails.logger.error("[AvatarService] Chat error: #{e.class}: #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}")
+      raise
     end
 
     private
@@ -446,6 +449,7 @@ module Ai
     # @return [AiMessage] the persisted assistant message record
     def save_assistant_response(conversation, result)
       content = result.respond_to?(:content) ? result.content : result.to_s
+      content = content.presence || "I'm sorry, I wasn't able to generate a response. Please try again."
       input_tokens = result.respond_to?(:input_tokens) ? result.input_tokens : nil
       output_tokens = result.respond_to?(:output_tokens) ? result.output_tokens : nil
 
@@ -507,4 +511,5 @@ module Ai
     end
   end
 end
+
 

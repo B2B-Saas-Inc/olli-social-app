@@ -132,7 +132,7 @@ module Api
         def conversations
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
 
-          convos = current_user.avatar_conversations
+          convos = current_user.ai_conversations
             .where(workspace: current_workspace)
             .order(updated_at: :desc)
             .limit(50)
@@ -152,7 +152,7 @@ module Api
         def show_conversation
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
 
-          conversation = current_user.avatar_conversations.find(params[:id])
+          conversation = current_user.ai_conversations.find(params[:id])
 
           render json: { data: serialize_conversation(conversation, include_messages: true) }
         end
@@ -169,7 +169,7 @@ module Api
         def destroy_conversation
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
 
-          conversation = current_user.avatar_conversations.find(params[:id])
+          conversation = current_user.ai_conversations.find(params[:id])
           conversation.destroy!
 
           render json: { message: "Conversation deleted." }
@@ -195,9 +195,23 @@ module Api
             updated_at: conversation.updated_at
           }
 
-          data[:messages] = conversation.messages.order(:created_at) if include_messages
+          data[:messages] = conversation.ai_messages.order(:created_at).map { |m| serialize_message(m) } if include_messages
 
           data
+        end
+
+        # Serializes an AI message for JSON response.
+        #
+        # @param message [AiMessage] the message to serialize
+        # @return [Hash] serialized message data
+        def serialize_message(message)
+          {
+            id: message.id,
+            role: message.role,
+            content: message.content,
+            tool_name: message.tool_name,
+            created_at: message.created_at
+          }.compact
         end
       end
     end

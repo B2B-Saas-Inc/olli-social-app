@@ -29,6 +29,7 @@ has_many :notifications, dependent: :destroy
 has_many :onboarding_states, dependent: :destroy
 has_many :checklist_items, dependent: :destroy
 has_many :ai_usage_logs, dependent: :destroy
+has_many :ai_conversations, dependent: :destroy
 has_many :support_tickets, dependent: :destroy
 
 has_many :team_memberships, dependent: :destroy
