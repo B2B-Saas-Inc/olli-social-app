@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # OmniAuth configuration is handled via Devise initializer.
 # This file contains additional OmniAuth middleware settings.
 OmniAuth.config.allowed_request_methods = [:post, :get]
