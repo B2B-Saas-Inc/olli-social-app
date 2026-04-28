@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateAmplificationParticipants < ActiveRecord::Migration[8.0]
 def change
 create_table :amplification_participants, id: :uuid do |t|
