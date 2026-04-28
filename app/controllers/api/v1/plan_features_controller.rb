@@ -28,7 +28,11 @@ module Api
 
         render json: {
           data: {
+            plan: service.plan_slug,
             features: raw_features,
+            usage: service.usage_summary,
+            flags: module_flags,
+            # Legacy field names kept for backward compatibility
             module_flags: module_flags,
             plan_name: service.plan_name,
             plan_slug: service.plan_slug
