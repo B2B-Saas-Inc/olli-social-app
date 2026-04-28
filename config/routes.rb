@@ -277,6 +277,13 @@ Rails.application.routes.draw do
         post "identify",  to: "pixel#identify", as: :pixel_identify
       end
 
+      # -- Avatar Tool Schemas (MCP sync endpoint) --
+      # Exposes AvatarToolRegistry schemas for olli-social-mcp to import.
+      # No workspace context required — authenticated via MCP_SHARED_SECRET.
+      namespace :ai do
+        resources :avatar_schemas, only: [:index]
+      end
+
       # -- Admin --
       namespace :admin do
         resources :workspaces, only: [:index, :show, :update, :destroy] do
