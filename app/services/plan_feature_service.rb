@@ -75,6 +75,15 @@ class PlanFeatureService
     @workspace.workspace_subscription&.subscription_plan&.slug || "free"
   end
 
+  # Public aliases used by PlanFeaturesController#show
+  def plan_slug
+    current_plan_slug
+  end
+
+  def plan_name
+    @workspace.workspace_subscription&.subscription_plan&.name || current_plan_slug.titleize
+  end
+
   # Prefer DB-driven features; fall back to hardcoded constant
   def features_for(plan)
     db_features = plan.respond_to?(:features) ? plan.features : nil

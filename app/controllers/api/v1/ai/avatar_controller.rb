@@ -73,14 +73,16 @@ module Api
         #   done         — { content: "...", conversation_id: "..." } — final response
         #   error        — { message: "..." } — error during generation
         def chat_stream
+          # Authorize before the feature flag guard so Pundit's verify_authorized
+          # after_action never raises — even on the early-return path.
+          authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
           # Feature flag guard — return 404 when streaming is disabled so the
           # frontend falls back to the synchronous POST endpoint.
           unless AVATAR_STREAMING_ENABLED
             head :not_found
             return
           end
-
-          authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
 
           message = params.require(:message)
           conversation_id = params[:conversation_id]
