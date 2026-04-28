@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CampaignAssignment < ApplicationRecord
 belongs_to :campaign
 belongs_to :user
