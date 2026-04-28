@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Solid Queue configuration
 # See config/queue.yml for queue-specific settings
 Rails.application.configure do
