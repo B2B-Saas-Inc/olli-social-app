@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class OnboardingService
 attr_reader :user, :workspace
 
