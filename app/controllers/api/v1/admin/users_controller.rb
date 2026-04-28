@@ -73,80 +73,6 @@ module Api
               created_at: ticket.created_at
             }
           end
-        def show
-        def show
-          memberships = begin
-            @user.workspace_memberships.includes(:workspace).map do |m|
-              {
-                id: m.id,
-                workspace_id: m.workspace_id,
-                workspace_name: m.workspace&.name,
-                workspace_slug: m.workspace&.slug,
-                role: m.role,
-                status: m.status,
-                joined_at: m.created_at
-              }
-            end
-          rescue => e
-            Rails.logger.warn("Admin::UsersController#show memberships error for user #{@user.id}: #{e.message}")
-            []
-          end
-
-          ai_usage_30d = nil
-          ai_by_feature = []
-          ai_usage_summary = { total_tokens: 0, total_cost_cents: 0, total_requests: 0, by_feature: [] }
-          begin
-            ai_usage_30d = @user.ai_usage_logs.where("created_at >= ?", 30.days.ago)
-            ai_by_feature = ai_usage_30d.group(:feature).select(
-              "feature",
-              "SUM(input_tokens + output_tokens) AS total_tokens",
-              "SUM(cost_cents) AS total_cost"
-            ).map do |row|
-              { feature: row.feature, tokens: row.total_tokens.to_i, cost_cents: row.total_cost.to_i }
-            end
-            ai_usage_summary = {
-              total_tokens: ai_usage_30d.sum(:input_tokens) + ai_usage_30d.sum(:output_tokens),
-              total_cost_cents: ai_usage_30d.sum(:cost_cents),
-              total_requests: ai_usage_30d.count,
-              by_feature: ai_by_feature
-            }
-          rescue => e
-            Rails.logger.warn("Admin::UsersController#show ai_usage error for user #{@user.id}: #{e.message}")
-          end
-
-          recent_activity = begin
-            AdminAuditLog
-              .where(resource_type: "User", resource_id: @user.id)
-              .or(AdminAuditLog.where(admin_id: @user.id))
-              .recent.limit(20).map do |log|
-              {
-                id: log.id,
-                action: log.action,
-                resource_type: log.resource_type,
-                resource_id: log.resource_id,
-                changes: log.metadata,
-                admin_id: log.admin_id,
-                created_at: log.created_at
-              }
-            end
-          rescue => e
-            Rails.logger.warn("Admin::UsersController#show recent_activity error for user #{@user.id}: #{e.message}")
-            []
-          end
-
-          recent_tickets = begin
-            @user.support_tickets.recent.limit(10).map do |ticket|
-              {
-                id: ticket.id,
-                subject: ticket.subject,
-                status: ticket.status,
-                created_at: ticket.created_at
-              }
-            end
-          rescue => e
-            Rails.logger.warn("Admin::UsersController#show recent_tickets error for user #{@user.id}: #{e.message}")
-            []
-          end
 
           render json: {
             data: {
@@ -173,14 +99,6 @@ module Api
               }
             }
           }
-        rescue => e
-          Rails.logger.error("Admin::UsersController#show failed for user #{@user.id}: #{e.class} - #{e.message}")
-          render json: {
-            error: {
-              code: "internal_error",
-              message: "Failed to load user details. #{e.message}"
-            }
-          }, status: :internal_server_error
         end
 
         # PATCH /api/v1/admin/users/:id
