@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateCalendarEvents < ActiveRecord::Migration[8.0]
 def change
 create_table :calendar_events, id: :uuid do |t|
