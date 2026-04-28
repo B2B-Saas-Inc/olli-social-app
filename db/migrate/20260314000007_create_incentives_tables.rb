@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateIncentivesTables < ActiveRecord::Migration[8.0]
   def change
     create_table :incentive_rewards do |t|
