@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateFeatureUsages < ActiveRecord::Migration[8.0]
 def change
 create_table :feature_usages, id: :uuid do |t|
