@@ -174,6 +174,8 @@ private
     payload[:user_id] = warden.user&.id rescue nil
     payload[:workspace_id] = @current_workspace&.id
   end
+  end
+
 # Extracts API key token from the Authorization or X-API-Key headers.
 def extract_api_key_token
   auth_header = request.headers["Authorization"]
