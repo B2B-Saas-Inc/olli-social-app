@@ -323,9 +323,7 @@ module Api
             }
           }
         rescue StripeIntegration::BillingService::BillingError => e
-          render json: {
-            error: { code: "billing_error", message: e.message }
-          }, status: :unprocessable_entity
+          render_error(e.message, status: :unprocessable_entity, code: "BILLING_ERROR")
         end
 
         private

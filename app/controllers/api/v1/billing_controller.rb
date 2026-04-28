@@ -43,7 +43,7 @@ module Api
         # Validate price_id against known active plans before sending to Stripe
         # Issue #5 — Validate price_id against known active plans before sending to Stripe
         plan = SubscriptionPlan.active.find_by(stripe_price_id: params[:price_id])
-        return render json: { error: "Invalid or unavailable plan" }, status: :unprocessable_entity unless plan
+        return render_error('Invalid or unavailable plan', status: :unprocessable_entity, code: 'INVALID_PLAN') unless plan
 
         PosthogService.capture(
           distinct_id: current_user.id,
