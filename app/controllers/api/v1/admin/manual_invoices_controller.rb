@@ -2,8 +2,6 @@ module Api
   module V1
     module Admin
       class ManualInvoicesController < BaseController
-        before_action :require_superadmin!
-        skip_before_action :set_current_workspace
 
         # POST /api/v1/admin/workspaces/:workspace_id/manual_invoices
         def create
