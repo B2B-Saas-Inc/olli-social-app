@@ -29,11 +29,17 @@ export function useWorkspace() {
     }
   }, [currentWorkspace, workspaces, setCurrentWorkspace])
 
+  // Derive whether workspaces actually exist from query data,
+  // not from Zustand (which lags behind by one render due to useEffect sync).
+  const queryWorkspaces = workspacesQuery.data?.workspaces
+  const hasWorkspaces = queryWorkspaces ? queryWorkspaces.length > 0 : workspaces.length > 0
+
   return {
     workspace: currentWorkspace,
     workspaceId: currentWorkspace?.id || '',
     workspaceSlug: currentWorkspace?.slug || '',
     workspaces,
+    hasWorkspaces,
     isLoading: workspacesQuery.isLoading,
     error: workspacesQuery.error,
     refetch: workspacesQuery.refetch,

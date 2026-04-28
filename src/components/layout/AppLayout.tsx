@@ -90,10 +90,12 @@ function AvatarSlideOver({
 
 export function AppLayout() {
   const [isAvatarOpen, setIsAvatarOpen] = useState(false)
-  const { workspace, isLoading } = useWorkspace()
+  const { workspace, isLoading, hasWorkspaces } = useWorkspace()
 
-  // No workspace available — redirect to onboarding
-  if (!isLoading && !workspace) {
+  // No workspace available — redirect to onboarding.
+  // Check hasWorkspaces (derived from query data) to avoid a race condition
+  // where isLoading becomes false before the useEffect syncs workspaces to Zustand.
+  if (!isLoading && !workspace && !hasWorkspaces) {
     return <Navigate to="/onboarding" replace />
   }
 
