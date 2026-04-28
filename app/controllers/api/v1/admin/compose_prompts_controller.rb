@@ -4,8 +4,6 @@ module Api
   module V1
     module Admin
       class ComposePromptsController < BaseController
-        before_action :require_superadmin!
-        skip_before_action :set_current_workspace
         before_action :set_compose_prompt, only: [:update, :destroy]
 
         # GET /v1/admin/compose_prompts
