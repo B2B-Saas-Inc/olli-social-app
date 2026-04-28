@@ -1,9 +1,17 @@
-class ApplicationController < ActionController::API
-include Devise::Controllers::Helpers
-include Pundit::Authorization
-include Pagy::Backend
+# frozen_string_literal: true
 
-before_action :authenticate_user!
+# Base controller for all API endpoints. Handles authentication (via Devise JWT
+# and API keys), authorization (via Pundit), and common error handling.
+#
+# Includes ImpersonationGuard to automatically block impersonation tokens
+# from accessing sensitive endpoints (password changes, billing, etc.).
+class ApplicationController < ActionController::API
+  include Devise::Controllers::Helpers
+  include Pundit::Authorization
+  include Pagy::Backend
+  include ImpersonationGuard
+
+  before_action :authenticate_user!
 
 # Specific exception handlers (most specific first)
 rescue_from ActiveRecord::RecordNotFound, with: :not_found
@@ -21,22 +29,22 @@ rescue_from StandardError, with: :internal_server_error
 
 private
 
-# Override Devise's authenticate_user! to also accept API keys.
-# Checks Authorization: Bearer olli_sk_... and X-API-Key headers
-# before falling through to the JWT strategy.
-def authenticate_user!
-  if (raw_token = extract_api_key_token)
-    api_key = ApiKey.authenticate(raw_token)
-    if api_key
-      api_key.update_column(:last_used_at, Time.current)
-      warden.set_user(api_key.user, scope: :user, store: false)
-      return
-    else
-      return unauthorized_error
+  # Override Devise's authenticate_user! to also accept API keys.
+  # Checks Authorization: Bearer olli_sk_... and X-API-Key headers
+  # before falling through to the JWT strategy.
+  def authenticate_user!
+    if (raw_token = extract_api_key_token)
+      api_key = ApiKey.authenticate(raw_token)
+      if api_key
+        api_key.update_column(:last_used_at, Time.current)
+        warden.set_user(api_key.user, scope: :user, store: false)
+        return
+      else
+        return unauthorized_error
+      end
     end
+    super
   end
-  super
-end
 
 # Extracts API key token from the Authorization or X-API-Key headers.
 def extract_api_key_token
@@ -44,8 +52,6 @@ def extract_api_key_token
   if auth_header&.start_with?("Bearer olli_sk_")
     return auth_header.delete_prefix("Bearer ")
   end
-  request.headers["X-API-Key"].presence
-end
 
 # Handles ActiveRecord::RecordNotFound with a generic 404 response.
 # Does not expose model names or query details.
