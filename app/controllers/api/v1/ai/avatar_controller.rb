@@ -57,19 +57,21 @@ module Api
         # GET /api/v1/workspaces/:workspace_id/ai/avatar/chat_stream
         #
         # Server-Sent Events (SSE) streaming endpoint for avatar chat.
-        # Streams incremental text deltas, tool execution events, and the final
-        # response as SSE events. Guarded by the AVATAR_STREAMING_ENABLED feature flag.
+        # Streams incremental text deltas, tool execution events, audio chunks
+        # from ElevenLabs voice synthesis, and the final response as SSE events.
+        # Guarded by the AVATAR_STREAMING_ENABLED feature flag.
         #
         # Params:
         #   message          [String]  (required) the user's message text
         #   conversation_id  [String]  (optional) UUID of an existing conversation
         #
         # SSE event types:
-        #   text_delta  — { content: "..." } — incremental text token
-        #   tool_start  — { tool: "tool_name" } — tool invocation started
-        #   tool_end    — { tool: "tool_name", success: true/false } — tool completed
-        #   done        — { content: "...", conversation_id: "..." } — final response
-        #   error       — { message: "..." } — error during generation
+        #   text_delta   — { content: "..." } — incremental text token
+        #   tool_start   — { tool: "tool_name" } — tool invocation started
+        #   tool_end     — { tool: "tool_name", success: true/false } — tool completed
+        #   audio_chunk  — { audio_base64: "...", mime_type: "audio/mpeg" } — ElevenLabs TTS audio
+        #   done         — { content: "...", conversation_id: "..." } — final response
+        #   error        — { message: "..." } — error during generation
         def chat_stream
           # Feature flag guard — return 404 when streaming is disabled so the
           # frontend falls back to the synchronous POST endpoint.
