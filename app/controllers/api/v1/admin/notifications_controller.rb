@@ -2,8 +2,6 @@ module Api
   module V1
     module Admin
       class NotificationsController < BaseController
-        before_action :require_superadmin!
-        skip_before_action :set_current_workspace
 
         # GET /api/v1/admin/notifications
         def index
@@ -138,4 +136,3 @@ module Api
     end
   end
 end
-
