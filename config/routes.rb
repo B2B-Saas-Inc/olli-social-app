@@ -4,13 +4,8 @@
 # New routes are marked with comments.
 
 Rails.application.routes.draw do
-  # Health check -- Rails built-in (minimal, for container probes)
+  # Health check
   get "up" => "rails/health#show", as: :rails_health_check
-
-  # Custom health check -- comprehensive checks including database,
-  # cache, and Solid Queue worker health. Returns 200 if all systems
-  # are operational, 503 with diagnostic details if degraded.
-  get "health", to: "health#show"
 
   # [Phase 6] PostHog reverse proxy for ad-blocker bypass
   match "ingest/*path", to: "posthog_proxy#proxy", via: :all, format: false
@@ -111,6 +106,7 @@ Rails.application.routes.draw do
           post :campaign_generate,  controller: "workspaces", action: :campaign_generate
 
           post   "avatar/chat",              controller: "avatar", action: :chat
+          get    "avatar/chat_stream",       controller: "avatar", action: :chat_stream
           get    "avatar/conversations",     controller: "avatar", action: :conversations
           get    "avatar/conversations/:id", controller: "avatar", action: :show_conversation,    as: :avatar_conversation
           delete "avatar/conversations/:id", controller: "avatar", action: :destroy_conversation, as: :avatar_destroy_conversation
@@ -341,3 +337,4 @@ Rails.application.routes.draw do
       end
     end
   end
+
