@@ -5,11 +5,17 @@ module Api
     # Receives analytics data pushed from the Olli Chrome extension.
     # Authentication is via extension token (not JWT) since the extension
     # operates outside the normal browser session.
+    #
+    # SECURITY:
+    # - Extension tokens are authenticated via SHA-256 digest lookup
+    #   (no plaintext tokens in the database)
+    # - Rate limiting is applied per-IP and per-token via Rack::Attack
+    #   to prevent brute-force token guessing
     class ExtensionController < ActionController::API
       before_action :authenticate_extension_token!
 
       # POST /api/v1/extension/analytics
-      # Receives a batch of analytics snapshots from the extension
+      # Receives a batch of analytics snapshots from the extension.
       def analytics
         snapshots_data = params.require(:snapshots)
 
@@ -38,7 +44,7 @@ module Api
       end
 
       # GET /api/v1/extension/status
-      # Returns connection status for the extension popup
+      # Returns connection status for the extension popup.
       def status
         @extension_token.touch_last_used!
         render json: {
@@ -61,6 +67,15 @@ module Api
 
       private
 
+      # Authenticates the request using the extension token.
+      #
+      # The token can be provided via:
+      # - X-Olli-Extension-Token header (preferred)
+      # - extension_token query/body parameter (fallback)
+      #
+      # Uses ExtensionToken.authenticate which computes a SHA-256 digest
+      # of the provided token and looks it up in the database. This ensures
+      # no plaintext tokens are ever compared or stored.
       def authenticate_extension_token!
         token_value = request.headers["X-Olli-Extension-Token"] ||
                       params[:extension_token]
@@ -69,7 +84,8 @@ module Api
           return render json: { error: { code: "UNAUTHORIZED", message: "Extension token required" } }, status: :unauthorized
         end
 
-        @extension_token = ExtensionToken.active.find_by(token: token_value)
+        # Authenticate via digest lookup (constant-time via database comparison)
+        @extension_token = ExtensionToken.authenticate(token_value)
 
         unless @extension_token
           return render json: { error: { code: "UNAUTHORIZED", message: "Invalid or expired extension token" } }, status: :unauthorized
