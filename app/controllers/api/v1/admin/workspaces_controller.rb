@@ -340,7 +340,7 @@ module Api
             }
           }
         rescue Stripe::StripeError => e
-          render json: { error: "Stripe sync failed: #{e.message}", local_update: 'succeeded' }, status: :unprocessable_entity
+          render_error("Stripe sync failed: #{e.message}", status: :unprocessable_entity, code: "STRIPE_SYNC_ERROR", details: { local_update: "succeeded" })
         end
 
         private
