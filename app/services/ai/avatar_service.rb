@@ -13,6 +13,12 @@ module Ai
   #
   # Models: Gemini primary with Anthropic fallback (configurable via ENV).
   #
+  # Phase 3 additions:
+  # - WorkspaceContextEnricher injects workspace/user/campaign context into the system prompt
+  # - AvatarContextService coordinates all context dimensions into agent state.user_data
+  # - RubyPi::Context::Compaction auto-summarizes long conversations (12K token window)
+  # - RubyPi::Context::Transform composes datetime, workspace, and user preference injections
+  #
   # Usage (streaming — preferred for frontend SSE):
   #   service = Ai::AvatarService.new(user: current_user, workspace: current_workspace)
   #   service.chat_stream(conversation_id: conv.id, message: "Create a LinkedIn post") do |event|
@@ -161,8 +167,9 @@ module Ai
     end
 
     # Assembles the message history array for the agent, including the system
-    # prompt and the most recent messages from the conversation (capped at
-    # MAX_CONTEXT_MESSAGES to stay within token limits).
+    # prompt (enriched with workspace context) and the most recent messages
+    # from the conversation (capped at MAX_CONTEXT_MESSAGES to stay within
+    # token limits).
     #
     # @param conversation [AiConversation]
     # @return [Array<Hash>] messages in OpenAI-compatible format
@@ -171,7 +178,10 @@ module Ai
         .chronological
         .last(MAX_CONTEXT_MESSAGES)
 
-      messages = [{ role: "system", content: resolved_system_prompt }]
+      # Build enriched system prompt with workspace context
+      enriched_prompt = build_enriched_system_prompt
+
+      messages = [{ role: "system", content: enriched_prompt }]
 
       history.each do |msg|
         case msg.role
@@ -192,7 +202,7 @@ module Ai
     end
 
     # Constructs the RubyPi::Agent instance with model configuration, tools,
-    # iteration limits, context transforms, and lifecycle callbacks.
+    # iteration limits, context transforms, compaction, and lifecycle callbacks.
     #
     # When a block is given, streaming event subscriptions are registered so
     # that text deltas, tool start/end, and errors are yielded as SSE events.
@@ -203,11 +213,12 @@ module Ai
     # @return [RubyPi::Agent]
     def build_agent(messages:, conversation:, &block)
       agent = RubyPi::Agent.new(
-        system_prompt: resolved_system_prompt,
+        system_prompt: build_enriched_system_prompt,
         model: primary_model,
         tools: build_tool_registry,
         max_iterations: MAX_TOOL_ITERATIONS,
         transform_context: build_transform,
+        compaction: build_compaction,
         before_tool_call: method(:log_tool_call_start),
         after_tool_call: ->(tc, result) { handle_tool_call_end(tc, result, conversation) },
         user_data: { workspace: @workspace, user: @user }
@@ -274,6 +285,28 @@ module Ai
       end
     end
 
+    # Builds the system prompt enriched with workspace context.
+    # Appends the workspace context block after the base system prompt
+    # so the LLM has full awareness of the workspace environment.
+    #
+    # @return [String]
+    def build_enriched_system_prompt
+      base_prompt = resolved_system_prompt
+      context_block = Ai::AvatarContextService.new(
+        user: @user,
+        workspace: @workspace
+      ).build[:workspace_context]
+
+      if context_block.present?
+        "#{base_prompt}\n\n---\n\n#{context_block}"
+      else
+        base_prompt
+      end
+    rescue StandardError => e
+      Rails.logger.error("[AvatarService] Failed to enrich system prompt: #{e.message}")
+      resolved_system_prompt
+    end
+
     # Resolves the system prompt using the PostHog remote prompt service,
     # falling back to a local file, then to the hardcoded default.
     #
@@ -295,22 +328,49 @@ module Ai
       DEFAULT_SYSTEM_PROMPT
     end
 
-    # Builds the context transform pipeline for the agent. Transforms are
-    # applied before each LLM call to inject dynamic context (current time,
-    # workspace metadata, etc.) into the conversation.
+    # Builds the context transform pipeline for the RubyPi agent.
+    # Composes three transforms that run in sequence before each LLM call:
     #
-    # @return [Proc] composed transform function
+    # 1. inject_datetime — Adds current date/time awareness
+    # 2. inject_workspace_context — Adds workspace/user/campaign context
+    # 3. inject_user_preferences — Adds user-specific AI instructions
+    #
+    # Context data is pre-computed once via AvatarContextService and captured
+    # in the closure, so it is not re-fetched on every LLM call.
+    #
+    # @return [RubyPi::Context::Transform]
     def build_transform
+      # Pre-build context once so it is not re-fetched on every LLM call
+      context_data = Ai::AvatarContextService.new(user: @user, workspace: @workspace).build
+
       RubyPi::Context::Transform.compose(
         # Injects the current date/time so the model knows "today"
         RubyPi::Context::Transform.inject_datetime,
 
         # Injects workspace-specific context (name, plan, member count, etc.)
-        # when available from the user_data state bag. This is populated by
-        # WorkspaceContextEnricher (planned for Phase 3).
-        RubyPi::Context::Transform.inject_workspace_context { |state|
-          state.user_data[:workspace_context]
-        }
+        RubyPi::Context::Transform.inject_workspace_context { |_state| context_data[:workspace_context] },
+
+        # Injects user-specific AI instructions and preferences
+        RubyPi::Context::Transform.inject_user_preferences { |_state| context_data[:user_preferences] }
+      )
+    end
+
+    # Builds the conversation compaction configuration.
+    # When the conversation exceeds max_tokens, older messages (beyond the
+    # preserve window) are summarized by a fast model to maintain context
+    # while staying within token limits.
+    #
+    # Configuration:
+    # - max_tokens: 12,000 — triggers compaction when conversation exceeds this
+    # - preserve_last_n: 6 — keeps the 6 most recent messages verbatim
+    # - summary_model: gemini-2.0-flash — fast, cost-effective model for summaries
+    #
+    # @return [RubyPi::Context::Compaction]
+    def build_compaction
+      RubyPi::Context::Compaction.new(
+        max_tokens: 12_000,
+        summary_model: RubyPi::LLM.model(:gemini, ENV.fetch("AVATAR_GEMINI_MODEL", "gemini-2.0-flash")),
+        preserve_last_n: 6
       )
     end
 
