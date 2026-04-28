@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class TeamService
 attr_reader :user, :workspace
 
