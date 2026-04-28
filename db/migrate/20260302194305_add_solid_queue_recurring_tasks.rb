@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class AddSolidQueueRecurringTasks < ActiveRecord::Migration[8.0]
   def change
     create_table :solid_queue_recurring_tasks do |t|
