@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CampaignIndustry < ApplicationRecord
 belongs_to :campaign
 belongs_to :industry
