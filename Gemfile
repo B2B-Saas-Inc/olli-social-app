@@ -61,7 +61,7 @@ gem "multi_json", ">= 1.15"
 # AI Agent Framework — ruby-pi provides the agent harness (think-act-observe loop),
 # multi-provider LLM abstraction, tool DSL/registry, context compaction, and
 # extension hooks used by the avatar streaming pipeline.
-gem "ruby-pi", "~> 0.1.0"
+gem "ruby-pi", "~> 0.1.0", require: "ruby_pi"
 
 # Boot optimization
 gem "bootsnap", require: false
