@@ -82,10 +82,6 @@ module Api
       # Starts a trial subscription. Validates price_id against known plans.
       def trial
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
-      # Starts a trial subscription for the workspace.
-      # Security: Validates price_id against the SubscriptionPlan allowlist
-      # to prevent arbitrary Stripe price IDs from being submitted.
-      def trial
         service = ::StripeIntegration::BillingService.new(current_workspace)
         subscription = service.start_trial(
           price_id: params.require(:price_id),
