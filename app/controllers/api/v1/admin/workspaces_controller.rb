@@ -278,50 +278,33 @@ module Api
         end
 
         # PATCH /api/v1/admin/workspaces/:id/update_subscription
+        #
+        # Delegates all Stripe API interactions to BillingService so that no
+        # direct Stripe calls are made from the controller layer (MEDIUM-3).
         def update_subscription
           plan = SubscriptionPlan.find(params[:plan_id])
           user_count = params[:user_count].present? ? params[:user_count].to_i : nil
           sync_to_stripe = params.fetch(:sync_to_stripe, true)
-          # Normalize string "false" from query params
           sync_to_stripe = false if sync_to_stripe.to_s == "false"
 
-          subscription = @workspace.workspace_subscription || @workspace.build_workspace_subscription(
-            status: :active,
-            user_count: user_count || @workspace.workspace_memberships.where(status: :active).count,
-            price_per_user_cents: plan.price_per_user_cents
+          billing = StripeIntegration::BillingService.new(@workspace)
+          subscription = billing.admin_update_subscription(
+            plan: plan,
+            user_count: user_count,
+            sync_to_stripe: sync_to_stripe,
+            manual_override: params.fetch(:manual_override, false)
           )
-
-          update_attrs = {
-            subscription_plan: plan,
-            manual_override: params.fetch(:manual_override, false),
-            price_per_user_cents: plan.price_per_user_cents
-          }
-          update_attrs[:user_count] = user_count if user_count
-
-          subscription.update!(update_attrs)
-
-          # Sync to Stripe if applicable
-          if sync_to_stripe && subscription.stripe_subscription_id.present?
-            if subscription.manual_override?
-              # Cancel Stripe subscription for manual-billed enterprise accounts
-              Stripe::Subscription.update(subscription.stripe_subscription_id, { cancel_at_period_end: true })
-              subscription.update!(billing_type: :manual)
-            elsif plan.stripe_price_id.present?
-              # Update Stripe subscription to new price
-              stripe_sub = Stripe::Subscription.retrieve(subscription.stripe_subscription_id)
-              Stripe::Subscription.update(subscription.stripe_subscription_id, {
-                items: [{ id: stripe_sub.items.data.first.id, price: plan.stripe_price_id }],
-                proration_behavior: 'create_prorations'
-              })
-            end
-          end
 
           AdminAuditLog.create!(
             admin: current_user,
             action: "update_subscription",
             resource_type: "Workspace",
             resource_id: @workspace.id,
-            metadata: { plan_name: plan.name, plan_id: plan.id, user_count: subscription.user_count, sync_to_stripe: sync_to_stripe }
+            metadata: {
+              plan_name: plan.name, plan_id: plan.id,
+              user_count: subscription.user_count,
+              sync_to_stripe: sync_to_stripe
+            }
           )
 
           render json: {
@@ -339,8 +322,10 @@ module Api
               }
             }
           }
-        rescue Stripe::StripeError => e
-          render json: { error: "Stripe sync failed: #{e.message}", local_update: 'succeeded' }, status: :unprocessable_entity
+        rescue StripeIntegration::BillingService::BillingError => e
+          render json: {
+            error: { code: "billing_error", message: e.message }
+          }, status: :unprocessable_entity
         end
 
         private
