@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class UsageTrackingJob < ApplicationJob
   queue_as :default
 
