@@ -1,22 +1,10 @@
 # frozen_string_literal: true
-
 module Api
   module V1
-    # PixelController handles cross-origin tracking pixel requests.
-    #
-    # Endpoints:
-    #   GET  /v1/pixel/:pixel_id/track.gif  -- Record a page view (returns 1x1 GIF)
-    #   POST /v1/pixel/:pixel_id/identify   -- Associate visitor with PII (email, company)
-    #
-    # CORS is restricted to an explicit origin allowlist defined in
-    # config/initializers/cors.rb (PIXEL_ALLOWED_ORIGINS env var).
-    # Responses from these endpoints never echo back PII to prevent
-    # exfiltration via cross-origin calls. See MEDIUM-1.
     class PixelController < ApplicationController
       skip_before_action :authenticate_user!
-      before_action :validate_pixel_origin
 
-      # 1x1 transparent GIF bytes (pre-computed, frozen for performance).
+      # 1x1 transparent GIF bytes
       TRANSPARENT_GIF = [
         0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00,
         0x01, 0x00, 0x80, 0x00, 0x00, 0xFF, 0xFF, 0xFF,
@@ -27,9 +15,6 @@ module Api
       ].pack("C*").freeze
 
       # GET /api/v1/pixel/:pixel_id/track.gif
-      #
-      # Records a page view asynchronously and returns a 1x1 transparent GIF.
-      # The IP address is anonymised before being enqueued.
       def track
         RecordPageViewJob.perform_later(
           pixel_id: params[:pixel_id],
@@ -49,10 +34,6 @@ module Api
       end
 
       # POST /api/v1/pixel/:pixel_id/identify
-      #
-      # Associates a visitor_id with PII fields (email, company, linkedin_url).
-      # The response intentionally contains NO PII -- only a status confirmation
-      # -- so that a cross-origin caller cannot read back sensitive data.
       def identify
         pixel = PixelConfig.active.find_by(pixel_id: params[:pixel_id])
         unless pixel
@@ -78,56 +59,26 @@ module Api
         session.last_seen_at = Time.current
         session.save!
 
-        # Return minimal, PII-free response. Do NOT echo email, company, or
-        # any visitor fields back to the caller.
         render json: { status: "ok" }, status: :ok
       end
 
       private
 
-      # Permitted parameters for the identify endpoint.
       def identify_params
         params.permit(:visitor_id, :email, :company, :linkedin_url)
       end
 
-      # Validates that the request Origin header matches the configured
-      # pixel origin allowlist. Requests without an Origin header (e.g.
-      # direct image loads for the tracking GIF) are allowed through since
-      # browsers omit Origin on simple GET requests for images.
-      def validate_pixel_origin
-        origin = request.headers["Origin"]
-        return if origin.blank? # Simple requests (img src) have no Origin
-
-        allowed = pixel_allowed_origins
-        unless allowed.any? { |allowed_origin| origin == allowed_origin }
-          Rails.logger.warn("[PixelController] Rejected request from disallowed origin: #{origin}")
-          render json: { error: { code: "forbidden", message: "Origin not allowed" } }, status: :forbidden
-        end
-      end
-
-      # Returns the list of origins permitted to call pixel endpoints.
-      # Loaded from PIXEL_ALLOWED_ORIGINS env var (comma-separated), with
-      # FRONTEND_URL always included as a default.
-      def pixel_allowed_origins
-        @pixel_allowed_origins ||= begin
-          origins = ENV.fetch("PIXEL_ALLOWED_ORIGINS", "").split(",").map(&:strip).reject(&:blank?)
-          frontend = ENV.fetch("FRONTEND_URL", "http://localhost:3001")
-          origins << frontend unless origins.include?(frontend)
-          origins
-        end
-      end
-
-      # Anonymises an IP address by zeroing out the host portion.
-      # IPv4: last octet set to 0. IPv6: last 80 bits set to 0.
       def anonymize_ip(ip)
         return ip if ip.blank?
 
         addr = IPAddr.new(ip)
         if addr.ipv4?
+          # Zero out last octet
           parts = ip.split(".")
           parts[3] = "0"
           parts.join(".")
         elsif addr.ipv6?
+          # Zero out last 80 bits
           parts = addr.to_string.split(":")
           parts[5..7] = ["0000", "0000", "0000"]
           parts.join(":")

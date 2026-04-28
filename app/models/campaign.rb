@@ -3,10 +3,6 @@
 class Campaign < ApplicationRecord
   include WorkspaceScoped
   include Auditable
-  include TextSanitizable
-
-  # Sanitize user-supplied text fields to strip HTML tags before persistence.
-  sanitize_fields :title, :description, :purpose
 
   belongs_to :creator, class_name: "User", foreign_key: :created_by_id, inverse_of: :campaigns_created
 
@@ -16,30 +12,59 @@ class Campaign < ApplicationRecord
   has_many :campaign_teams, dependent: :destroy
   has_many :teams, through: :campaign_teams
 
+  has_many :campaign_products, dependent: :destroy
+  has_many :products, through: :campaign_products
+
+  has_many :drafts, dependent: :nullify
+  has_many :calendar_events, dependent: :nullify
+
   has_many :campaign_icps, dependent: :destroy
   has_many :icps, through: :campaign_icps
 
   has_many :campaign_industries, dependent: :destroy
   has_many :industries, through: :campaign_industries
 
-  has_many :campaign_products, dependent: :destroy
-  has_many :products, through: :campaign_products
-
   has_many :campaign_rss_feeds, dependent: :destroy
   has_many :rss_feeds, through: :campaign_rss_feeds
 
-  has_many :drafts, dependent: :nullify
-  has_many :calendar_events, dependent: :nullify
-
   # Enums
+  enum :purpose, { awareness: 0, conversion: 1, engagement: 2, nurture: 3 }, prefix: true
   enum :status, { draft: 0, active: 1, completed: 2, archived: 3 }, prefix: true
+  enum :campaign_length_type, {
+    evergreen: 0,
+    custom: 1,
+    end_of_week: 2,
+    end_of_month: 3,
+    end_of_quarter: 4,
+    end_of_year: 5,
+    days: 6
+  }, prefix: :length
 
   # Validations
-  validates :title, presence: true, length: { maximum: 255 }
+  validates :title, presence: true, length: { maximum: 200 }
+  validates :status, presence: true
+  validate :end_date_after_start_date
 
   # Scopes
   scope :active_campaigns, -> { where(status: :active) }
-  scope :by_status, ->(status) { where(status: status) if status.present? }
-  scope :for_team, ->(team_id) { joins(:campaign_teams).where(campaign_teams: { team_id: team_id }) if team_id.present? }
-  scope :search_by_title, ->(query) { where("title ILIKE ?", "%#{sanitize_sql_like(query)}%") }
+  scope :by_status, ->(status) { where(status: status) }
+  scope :assigned_to, ->(user) { joins(:campaign_assignments).where(campaign_assignments: { user_id: user.id }) }
+  scope :for_team, ->(team_id) { joins(:campaign_teams).where(campaign_teams: { team_id: team_id }) }
+  scope :upcoming, -> { where("start_date > ?", Date.current) }
+  scope :current, -> { where("start_date <= ? AND (end_date IS NULL OR end_date >= ?)", Date.current, Date.current) }
+
+  # Constants
+  SNIPPET_VAR_REGEX = /\{\{\s*([^}]+?)\s*\}\}/
+
+  # Class Methods
+  def self.extract_variables(text)
+    text.to_s.scan(SNIPPET_VAR_REGEX).flatten.uniq
+  end
+
+  private
+
+  def end_date_after_start_date
+    return unless start_date.present? && end_date.present?
+    errors.add(:end_date, "must be after start date") if end_date < start_date
+  end
 end

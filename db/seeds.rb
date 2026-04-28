@@ -1,5 +1,5 @@
-# frozen_string_literal: true
 
+# frozen_string_literal: true
 puts "Seeding database..."
 
 # ── Subscription Plans ──
@@ -74,7 +74,7 @@ custom_plan.assign_attributes(
 )
 custom_plan.save!
 
-puts "  Created #{SubscriptionPlan.count} subscription plans"
+puts " Created #{SubscriptionPlan.count} subscription plans"
 
 # ── Feature Flags ──
 # Feature flags are now managed in PostHog. Module flags (amplify, analytics,
@@ -86,148 +86,128 @@ puts "  Feature flags managed by PostHog (skipping local setup)"
 # ── Development Seed Data ──
 if Rails.env.development? || Rails.env.test?
 
-  # Resolve the seed password from the environment, or generate a random one.
-  # Set SEED_PASSWORD in your .env to use a known, stable password during
-  # local development (see .env.example for details).
-  seed_password = ENV.fetch("SEED_PASSWORD") { SecureRandom.hex(16) }
-  using_random  = !ENV.key?("SEED_PASSWORD")
+# Create admin user
+admin = User.find_or_initialize_by(email: "admin@olli.social")
+admin.assign_attributes(
+display_name: "Admin User",
+password: "password123!",
+password_confirmation: "password123!",
+superadmin: true,
+confirmed_at: Time.current
+)
+admin.save!
 
-  if using_random
-    Rails.logger.warn(
-      "[seeds] SEED_PASSWORD not set -- generated a random password. " \
-      "Set SEED_PASSWORD in your .env file for a stable dev password. " \
-      "The generated password is printed below for this session only."
-    )
-  end
+# Create regular user
+member = User.find_or_initialize_by(email: "member@olli.social")
+member.assign_attributes(
+display_name: "Team Member",
+password: "password123!",
+password_confirmation: "password123!",
+confirmed_at: Time.current
+)
+member.save!
 
-  # Create admin user
-  admin = User.find_or_initialize_by(email: "admin@olli.social")
-  admin.assign_attributes(
-    display_name: "Admin User",
-    password: seed_password,
-    password_confirmation: seed_password,
-    superadmin: true,
-    confirmed_at: Time.current
-  )
-  admin.save!
+# Create test workspace
+workspace = Workspace.find_or_initialize_by(slug: "olli-demo")
+workspace.assign_attributes(
+name: "olli Demo Workspace",
+owner: admin,
+description: "A demonstration workspace for development and testing.",
+settings: {
+"allow_public_joining" => false,
+"require_invite_approval" => false,
+"default_member_role" => "member"
+}
+)
+workspace.save!
 
-  # Create regular user
-  member = User.find_or_initialize_by(email: "member@olli.social")
-  member.assign_attributes(
-    display_name: "Team Member",
-    password: seed_password,
-    password_confirmation: seed_password,
-    confirmed_at: Time.current
-  )
-  member.save!
+# Admin membership
+WorkspaceMembership.find_or_create_by!(user: admin, workspace: workspace) do |m|
+m.role = :admin
+m.status = :active
+m.joined_at = Time.current
+end
 
-  # Create test workspace
-  workspace = Workspace.find_or_initialize_by(slug: "olli-demo")
-  workspace.assign_attributes(
-    name: "olli Demo Workspace",
-    owner: admin,
-    description: "A demonstration workspace for development and testing.",
-    settings: {
-      "allow_public_joining" => false,
-      "require_invite_approval" => false,
-      "default_member_role" => "member"
-    }
-  )
-  workspace.save!
+# Member membership
+WorkspaceMembership.find_or_create_by!(user: member, workspace: workspace) do |m|
+m.role = :member
+m.status = :active
+m.joined_at = Time.current
+m.invited_by_id = admin.id
+end
 
-  # Admin membership
-  WorkspaceMembership.find_or_create_by!(user: admin, workspace: workspace) do |m|
-    m.role = :admin
-    m.status = :active
-    m.joined_at = Time.current
-  end
+# Workspace subscription (custom plan - all features enabled for dev)
+sub = WorkspaceSubscription.find_or_initialize_by(workspace: workspace)
+sub.assign_attributes(
+  subscription_plan: custom_plan,
+  status: :active,
+  current_period_start: Time.current.beginning_of_month,
+  current_period_end: Time.current.end_of_month + 1.year,
+  user_count: 2,
+  price_per_user_cents: 0
+)
+sub.save!
 
-  # Member membership
-  WorkspaceMembership.find_or_create_by!(user: member, workspace: workspace) do |m|
-    m.role = :member
-    m.status = :active
-    m.joined_at = Time.current
-    m.invited_by_id = admin.id
-  end
+# Usage quota
+quota = UsageQuota.find_or_initialize_by(workspace: workspace)
+quota.assign_attributes(
+  subscription_plan: custom_plan,
+  limits: custom_plan.limits
+)
+quota.save!
 
-  # Workspace subscription (custom plan - all features enabled for dev)
-  sub = WorkspaceSubscription.find_or_initialize_by(workspace: workspace)
-  sub.assign_attributes(
-    subscription_plan: custom_plan,
-    status: :active,
-    current_period_start: Time.current.beginning_of_month,
-    current_period_end: Time.current.end_of_month + 1.year,
-    user_count: 2,
-    price_per_user_cents: 0
-  )
-  sub.save!
+# Create a team
+team = Team.find_or_create_by!(workspace: workspace, name: "Marketing") do |t|
+t.created_by_id = admin.id
+end
 
-  # Usage quota
-  quota = UsageQuota.find_or_initialize_by(workspace: workspace)
-  quota.assign_attributes(
-    subscription_plan: custom_plan,
-    limits: custom_plan.limits
-  )
-  quota.save!
+TeamMembership.find_or_create_by!(team: team, user: admin)
+TeamMembership.find_or_create_by!(team: team, user: member)
 
-  # Create a team
-  team = Team.find_or_create_by!(workspace: workspace, name: "Marketing") do |t|
-    t.created_by_id = admin.id
-  end
+# Create sample campaign
+campaign = Campaign.find_or_create_by!(workspace: workspace, title: "Q1 Product Launch") do |c|
+c.description = "Coordinate social media push for Q1 product launch"
+c.purpose = :awareness
+c.status = :active
+c.created_by_id = admin.id
+c.start_date = Date.current
+c.end_date = Date.current + 30.days
+end
 
-  TeamMembership.find_or_create_by!(team: team, user: admin)
-  TeamMembership.find_or_create_by!(team: team, user: member)
+CampaignTeam.find_or_create_by!(campaign: campaign, team: team)
+CampaignAssignment.find_or_create_by!(campaign: campaign, user: admin)
+CampaignAssignment.find_or_create_by!(campaign: campaign, user: member)
 
-  # Create sample campaign
-  campaign = Campaign.find_or_create_by!(workspace: workspace, title: "Q1 Product Launch") do |c|
-    c.description = "Coordinate social media push for Q1 product launch"
-    c.purpose = :awareness
-    c.status = :active
-    c.created_by_id = admin.id
-    c.start_date = Date.current
-    c.end_date = Date.current + 30.days
-  end
+# Create sample draft
+Draft.find_or_create_by!(workspace: workspace, user: member, content: "Excited to share our latest product update! #innovation #tech") do |d|
+d.platform = "linkedin"
+d.campaign = campaign
+end
 
-  CampaignTeam.find_or_create_by!(campaign: campaign, team: team)
-  CampaignAssignment.find_or_create_by!(campaign: campaign, user: admin)
-  CampaignAssignment.find_or_create_by!(campaign: campaign, user: member)
+# Create sample calendar event
+CalendarEvent.find_or_create_by!(workspace: workspace, user: member, title: "Product Launch Post") do |e|
+e.content = "Big announcement coming today!"
+e.platform = "linkedin"
+e.scheduled_for = 3.days.from_now
+e.status = :scheduled
+e.campaign = campaign
+end
 
-  # Create sample draft
-  Draft.find_or_create_by!(workspace: workspace, user: member, content: "Excited to share our latest product update! #innovation #tech") do |d|
-    d.platform = "linkedin"
-    d.campaign = campaign
-  end
+# Create onboarding state
+OnboardingState.find_or_create_by!(user: admin, workspace: workspace) do |o|
+o.steps = {
+"profile_complete" => true,
+"workspace_created" => true,
+"first_member_invited" => true,
+"first_campaign_created" => true,
+"integration_connected" => false
+}
+end
 
-  # Create sample calendar event
-  CalendarEvent.find_or_create_by!(workspace: workspace, user: member, title: "Product Launch Post") do |e|
-    e.content = "Big announcement coming today!"
-    e.platform = "linkedin"
-    e.scheduled_for = 3.days.from_now
-    e.status = :scheduled
-    e.campaign = campaign
-  end
-
-  # Create onboarding state
-  OnboardingState.find_or_create_by!(user: admin, workspace: workspace) do |o|
-    o.steps = {
-      "profile_complete" => true,
-      "workspace_created" => true,
-      "first_member_invited" => true,
-      "first_campaign_created" => true,
-      "integration_connected" => false
-    }
-  end
-
-  puts "  Created development seed data"
-  puts "  Admin: admin@olli.social / #{seed_password}"
-  puts "  Member: member@olli.social / #{seed_password}"
-  puts "  Workspace: olli-demo"
-
-  if using_random
-    puts ""
-    puts "  WARNING: Using a randomly generated password for this session."
-    puts "  Set SEED_PASSWORD in your .env file for a stable development password."
-  end
+puts " Created development seed data"
+puts " Admin: admin@olli.social / password123!"
+puts " Member: member@olli.social / password123!"
+puts " Workspace: olli-demo"
 end
 
 
