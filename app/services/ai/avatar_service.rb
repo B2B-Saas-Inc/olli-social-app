@@ -3,7 +3,7 @@
 module Ai
   # AvatarService — AI avatar agent powered by the ruby-pi harness.
   #
-  # Wraps RubyPi::Agent to provide both streaming (SSE) and non-streaming chat
+  # Wraps ::RubyPi::Agent to provide both streaming (SSE) and non-streaming chat
   # interfaces for the Olli avatar. The agent executes a think-act-observe loop,
   # calling workspace tools (campaigns, drafts, analytics, etc.) as needed to
   # fulfill user requests.
@@ -16,8 +16,8 @@ module Ai
   # Phase 3 additions:
   # - WorkspaceContextEnricher injects workspace/user/campaign context into the system prompt
   # - AvatarContextService coordinates all context dimensions into agent state.user_data
-  # - RubyPi::Context::Compaction auto-summarizes long conversations (12K token window)
-  # - RubyPi::Context::Transform composes datetime, workspace, and user preference injections
+  # - ::RubyPi::Context::Compaction auto-summarizes long conversations (12K token window)
+  # - ::RubyPi::Context::Transform composes datetime, workspace, and user preference injections
   #
   # Phase 5 additions:
   # - ElevenLabsVoiceExtension registered on the agent for TTS via ElevenLabs
@@ -206,7 +206,7 @@ module Ai
       messages
     end
 
-    # Constructs the RubyPi::Agent instance with model configuration, tools,
+    # Constructs the ::RubyPi::Agent instance with model configuration, tools,
     # iteration limits, context transforms, compaction, and lifecycle callbacks.
     #
     # When a block is given, streaming event subscriptions are registered so
@@ -219,9 +219,9 @@ module Ai
     # @param messages [Array<Hash>] pre-built conversation messages
     # @param conversation [AiConversation] the active conversation record
     # @yield [String] optional SSE event string (only in streaming mode)
-    # @return [RubyPi::Agent]
+    # @return [::RubyPi::Agent]
     def build_agent(messages:, conversation:, &block)
-      agent = RubyPi::Agent.new(
+      agent = ::RubyPi::Agent.new(
         system_prompt: build_enriched_system_prompt,
         model: primary_model,
         tools: build_tool_registry,
@@ -253,14 +253,14 @@ module Ai
     #
     # Both model identifiers are configurable via environment variables.
     #
-    # @return [RubyPi::LLM::Fallback]
+    # @return [::RubyPi::LLM::Fallback]
     def primary_model
-      RubyPi::LLM::Fallback.new(
-        primary: RubyPi::LLM.model(
+      ::RubyPi::LLM::Fallback.new(
+        primary: ::RubyPi::LLM.model(
           :gemini,
           ENV.fetch("AVATAR_GEMINI_MODEL", "gemini-2.0-flash")
         ),
-        fallback: RubyPi::LLM.model(
+        fallback: ::RubyPi::LLM.model(
           :anthropic,
           ENV.fetch("AVATAR_ANTHROPIC_MODEL", "claude-3-5-sonnet-20241022")
         )
@@ -274,7 +274,7 @@ module Ai
     #
     # Phase 5: Includes audio_chunk handler for ElevenLabs voice synthesis events.
     #
-    # @param agent [RubyPi::Agent]
+    # @param agent [::RubyPi::Agent]
     # @yield [String] SSE event string
     def register_streaming_events(agent, &block)
       # Fired for each token/chunk of the model's text response
@@ -363,20 +363,20 @@ module Ai
     # Context data is pre-computed once via AvatarContextService and captured
     # in the closure, so it is not re-fetched on every LLM call.
     #
-    # @return [RubyPi::Context::Transform]
+    # @return [::RubyPi::Context::Transform]
     def build_transform
       # Pre-build context once so it is not re-fetched on every LLM call
       context_data = Ai::AvatarContextService.new(user: @user, workspace: @workspace).build
 
-      RubyPi::Context::Transform.compose(
+      ::RubyPi::Context::Transform.compose(
         # Injects the current date/time so the model knows "today"
-        RubyPi::Context::Transform.inject_datetime,
+        ::RubyPi::Context::Transform.inject_datetime,
 
         # Injects workspace-specific context (name, plan, member count, etc.)
-        RubyPi::Context::Transform.inject_workspace_context { |_state| context_data[:workspace_context] },
+        ::RubyPi::Context::Transform.inject_workspace_context { |_state| context_data[:workspace_context] },
 
         # Injects user-specific AI instructions and preferences
-        RubyPi::Context::Transform.inject_user_preferences { |_state| context_data[:user_preferences] }
+        ::RubyPi::Context::Transform.inject_user_preferences { |_state| context_data[:user_preferences] }
       )
     end
 
@@ -390,11 +390,11 @@ module Ai
     # - preserve_last_n: 6 — keeps the 6 most recent messages verbatim
     # - summary_model: gemini-2.0-flash — fast, cost-effective model for summaries
     #
-    # @return [RubyPi::Context::Compaction]
+    # @return [::RubyPi::Context::Compaction]
     def build_compaction
-      RubyPi::Context::Compaction.new(
+      ::RubyPi::Context::Compaction.new(
         max_tokens: 12_000,
-        summary_model: RubyPi::LLM.model(:gemini, ENV.fetch("AVATAR_GEMINI_MODEL", "gemini-2.0-flash")),
+        summary_model: ::RubyPi::LLM.model(:gemini, ENV.fetch("AVATAR_GEMINI_MODEL", "gemini-2.0-flash")),
         preserve_last_n: 6
       )
     end
@@ -407,14 +407,14 @@ module Ai
       @avatar_tools ||= Ai::AvatarTools.new(workspace: @workspace, user: @user)
     end
 
-    # Wraps the legacy AvatarTools definitions in a RubyPi::Tools::Registry.
+    # Wraps the legacy AvatarTools definitions in a ::RubyPi::Tools::Registry.
     # The published gem's Agent requires a Registry (not a raw array) because
     # the Executor looks up tools by name via Registry#find. Phase 2
     # (AvatarToolRegistry) replaces this adapter entirely.
     #
-    # @return [RubyPi::Tools::Registry]
+    # @return [::RubyPi::Tools::Registry]
     def build_tool_registry
-      registry = RubyPi::Tools::Registry.new
+      registry = ::RubyPi::Tools::Registry.new
       avatar_tools.tool_definitions.each { |tool| registry.register(tool) }
       registry
     end
