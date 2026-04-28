@@ -1,16 +1,16 @@
 # frozen_string_literal: true
 
 # ElevenLabsVoiceExtension — Voice synthesis extension for the Olli avatar.
-# Extends RubyPi::Extensions::Base to hook into agent lifecycle events.
+# Extends ::RubyPi::Extensions::Base to hook into agent lifecycle events.
 # Triggers ElevenLabs TTS on agent_end and emits audio via the SSE stream.
 #
 # This extension follows the ruby-pi extension pattern:
-#   - Subclasses RubyPi::Extensions::Base
+#   - Subclasses ::RubyPi::Extensions::Base
 #   - Registers event hooks via the on_event DSL
 #   - Auto-subscribes to lifecycle events when registered with an agent
 #
 # Usage:
-#   agent = RubyPi::Agent.new(...)
+#   agent = ::RubyPi::Agent.new(...)
 #   agent.use(ElevenLabsVoiceExtension) if voice_enabled?
 #
 # Required env vars:
@@ -19,7 +19,7 @@
 #   AVATAR_VOICE_ENABLED — Feature flag (default: false)
 
 module Ai
-  class ElevenLabsVoiceExtension < RubyPi::Extensions::Base
+  class ElevenLabsVoiceExtension < ::RubyPi::Extensions::Base
     # Synthesize speech when the agent completes its response.
     # Runs in a background thread to avoid blocking the SSE stream.
     # Short-circuits immediately if voice is disabled or content is blank.
@@ -55,7 +55,7 @@ module Ai
     # as a base64-encoded audio_chunk event through the agent's event system.
     #
     # @param text [String] The text to synthesize (agent response content)
-    # @param agent [RubyPi::Agent] The agent instance to emit events on
+    # @param agent [::RubyPi::Agent] The agent instance to emit events on
     def self.synthesize_and_emit(text, agent)
       # Use the standalone ElevenLabsClient for TTS synthesis.
       # This is separate from the existing Ai::VoiceService to keep
