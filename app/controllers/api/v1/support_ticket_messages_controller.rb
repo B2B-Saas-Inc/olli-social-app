@@ -1,61 +1,38 @@
 # frozen_string_literal: true
 
+# Controller: SupportTicketMessagesController
+# Manages messages within support tickets.
+# Authorized via the parent support ticket's policy.
 module Api
   module V1
     class SupportTicketMessagesController < BaseController
       before_action :set_ticket
 
-      # GET /api/v1/workspaces/:workspace_id/support_tickets/:support_ticket_id/messages
-      def index
-        messages = @ticket.support_ticket_messages.includes(:user).order(created_at: :asc)
+      # Skip policy_scope - messages are scoped by ticket, not standalone
+      skip_after_action :verify_policy_scoped
 
-        render json: {
-          data: messages.map do |msg|
-            {
-              id: msg.id,
-              type: "support_ticket_message",
-              attributes: {
-                body: msg.body,
-                created_at: msg.created_at,
-                user: {
-                  id: msg.user.id,
-                  display_name: msg.user.full_name,
-                  email: msg.user.email
-                }
-              }
-            }
-          end
-        }
+      # GET /api/v1/workspaces/:workspace_id/support_tickets/:support_ticket_id/messages
+      # Lists all messages for a support ticket.
+      def index
+        authorize @ticket, :show?, policy_class: SupportTicketPolicy
+        messages = @ticket.support_ticket_messages.includes(:user).order(created_at: :asc)
+        render json: { data: messages.map { |m| serialize_message(m) } }
       end
 
       # POST /api/v1/workspaces/:workspace_id/support_tickets/:support_ticket_id/messages
+      # Creates a new message on the support ticket.
       def create
+        authorize @ticket, :update?, policy_class: SupportTicketPolicy
         message = @ticket.support_ticket_messages.build(
           user: current_user,
-          body: params.require(:message).permit(:body)[:body]
+          body: params.require(:body)
         )
 
         if message.save
-          # Notify ticket owner of new reply (unless the replier is the owner)
-          notify_ticket_owner_of_reply(message)
-
-          render json: {
-            data: {
-              id: message.id,
-              type: "support_ticket_message",
-              attributes: {
-                body: message.body,
-                created_at: message.created_at
-              }
-            }
-          }, status: :created
+          render json: { data: serialize_message(message) }, status: :created
         else
           render json: {
-            error: {
-              code: "unprocessable_entity",
-              message: "Message creation failed.",
-              details: message.errors.full_messages
-            }
+            error: { code: "unprocessable_entity", message: "Failed to create message.", details: message.errors.full_messages }
           }, status: :unprocessable_entity
         end
       end
@@ -66,23 +43,16 @@ module Api
         @ticket = current_workspace.support_tickets.find(params[:support_ticket_id])
       end
 
-      def notify_ticket_owner_of_reply(message)
-        return if message.user_id == @ticket.user_id
-
-        NotificationService.new(workspace: current_workspace).notify(
-          user: @ticket.user,
-          title: "New Reply on Your Support Ticket",
-          notification_type: "support_ticket_reply",
-          body: "#{current_user.display_name || 'Support'} replied to: #{@ticket.subject}",
-          link: "/support/#{@ticket.id}",
-          metadata: {
-            ticket_id: @ticket.id,
-            message_id: message.id,
-            replier_id: current_user.id
+      def serialize_message(message)
+        {
+          id: message.id, type: "support_ticket_message",
+          attributes: {
+            body: message.body,
+            user_id: message.user_id,
+            user_name: message.user&.display_name || message.user&.email,
+            created_at: message.created_at
           }
-        )
-      rescue StandardError => e
-        Rails.logger.error("[SupportTicketMessages] Failed to notify ticket owner: #{e.message}")
+        }
       end
     end
   end

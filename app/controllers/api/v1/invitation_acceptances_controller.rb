@@ -1,83 +1,52 @@
 # frozen_string_literal: true
 
+# Controller: InvitationAcceptancesController
+# Handles invitation viewing (public) and acceptance (authenticated).
+# Skips Pundit since this uses token-based authorization, not resource policies.
 module Api
   module V1
     class InvitationAcceptancesController < ApplicationController
       skip_before_action :authenticate_user!, only: [:show]
 
+      # Skip Pundit - invitation acceptance uses token-based auth, not policies
+      skip_after_action :verify_authorized, raise: false
+      skip_after_action :verify_policy_scoped, raise: false
+
       # GET /v1/invitations/:token
-      # Public endpoint — returns invitation details so the frontend can show
-      # "You've been invited to [workspace] by [inviter]" before requiring auth.
+      # Public endpoint showing invitation details before auth.
       def show
-        invitation = WorkspaceInvitation.includes(:workspace, :inviter)
-                                        .find_by!(token: params[:token])
-
-        if invitation.expired?
-          return render json: {
-            error: { code: "invitation_expired", message: "This invitation has expired." }
-          }, status: :gone
-        end
-
-        if invitation.accepted?
-          return render json: {
-            error: { code: "invitation_accepted", message: "This invitation has already been accepted." }
-          }, status: :gone
-        end
+        invitation = WorkspaceInvitation.pending.find_by!(token: params[:token])
+        workspace = invitation.workspace
 
         render json: {
           data: {
-            id: invitation.id,
-            email: invitation.email,
+            invitation_id: invitation.id,
+            workspace_name: workspace.name,
+            workspace_slug: workspace.slug,
+            inviter_name: invitation.inviter&.display_name || invitation.inviter&.email,
+            invited_email: invitation.email,
             role: invitation.role,
-            workspace_name: invitation.workspace.name,
-            workspace_slug: invitation.workspace.slug,
-            workspace_logo_url: invitation.workspace.logo_url,
-            inviter_name: invitation.inviter.display_name || invitation.inviter.email,
             expires_at: invitation.expires_at
           }
         }
       end
 
       # POST /v1/invitations/:token/accept
-      # Requires authentication. Accepts the invitation and creates a membership.
+      # Accepts the invitation and adds the user to the workspace.
       def accept
-        invitation = WorkspaceInvitation.includes(:workspace).find_by!(token: params[:token])
+        invitation = WorkspaceInvitation.pending.find_by!(token: params[:token])
 
-        if invitation.expired?
-          return render json: {
-            error: { code: "invitation_expired", message: "This invitation has expired." }
-          }, status: :gone
-        end
+        service = InvitationService.new(invitation, current_user)
+        result = service.accept!
 
-        if invitation.accepted?
-          return render json: {
-            error: { code: "invitation_accepted", message: "This invitation has already been accepted." }
-          }, status: :gone
-        end
-
-        # Verify the invitation email matches the current user
-        unless current_user.email.downcase == invitation.email.downcase
-          return render json: {
-            error: {
-              code: "email_mismatch",
-              message: "This invitation was sent to #{invitation.email}. Please sign in with that email."
-            }
-          }, status: :forbidden
-        end
-
-        if invitation.accept!(current_user)
+        if result[:success]
           render json: {
-            data: {
-              workspace_id: invitation.workspace.id,
-              workspace_slug: invitation.workspace.slug,
-              workspace_name: invitation.workspace.name,
-              role: invitation.role
-            },
-            message: "You've joined #{invitation.workspace.name}."
-          }
+            data: result[:membership],
+            message: "Invitation accepted."
+          }, status: :ok
         else
           render json: {
-            error: { code: "acceptance_failed", message: "Unable to accept invitation." }
+            error: { code: "unprocessable_entity", message: result[:error] }
           }, status: :unprocessable_entity
         end
       end

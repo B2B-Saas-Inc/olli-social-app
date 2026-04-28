@@ -248,13 +248,9 @@ module Ai
       response.body
     end
 
-    # Build a Faraday connection that authenticates via the
-    # x-goog-api-key request header instead of a URL query parameter.
-    # Passing secrets in URLs risks exposure through server access logs,
-    # browser history, and network monitoring tools.
     def connection
       @connection ||= Faraday.new(url: API_BASE) do |f|
-        f.headers["x-goog-api-key"] = @api_key
+        f.params["key"] = @api_key
         f.options.timeout = 60
         f.options.open_timeout = 10
         f.adapter Faraday.default_adapter
