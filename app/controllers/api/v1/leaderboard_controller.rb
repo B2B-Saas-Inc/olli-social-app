@@ -3,13 +3,14 @@
 module Api
   module V1
     class LeaderboardController < BaseController
+      # Skip policy_scope - leaderboard index is a computed view, not a resource listing
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /api/v1/workspaces/:workspace_id/leaderboard
       def index
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         period = params[:period] || "current_month"
         start_date, end_date = resolve_period(period)
-
-        # Optionally filter by team
-        members = load_members
 
         # Optionally filter by team
         members = load_members
@@ -49,115 +50,6 @@ module Api
         memberships
       end
 
-      def build_leaderboard_entry(membership, start_date, end_date)
-        user = membership.user
-
-        # Count activities in the period
-        drafts_count = current_workspace.drafts
-                                        .where(user: user, created_at: start_date..end_date)
-                                        .count
-
-        published_count = current_workspace.calendar_events
-                                           .where(user: user, status: :published, created_at: start_date..end_date)
-                                           .count
-
-        amplifications_count = AmplificationParticipant
-                                 .joins(:amplification_post)
-                                 .where(user: user, amplification_posts: { workspace_id: current_workspace.id })
-                                 .where(created_at: start_date..end_date)
-                                 .count
-
-        # LinkedIn engagement metrics
-        linkedin_data = compute_linkedin_engagement(user, start_date, end_date)
-
-      # Returns { user_id => { likes:, comments:, shares: } } for LinkedIn engagement metrics.
-      # Uses SQL-level aggregation on the JSON column to avoid loading individual post records.
-      def batch_linkedin_metrics(user_ids, start_date, end_date)
-        rows = current_workspace.calendar_events
-          .where(user_id: user_ids, platform: "linkedin", status: :published, created_at: start_date..end_date)
-          .group(:user_id)
-          .select(
-            "user_id",
-            "COALESCE(SUM((linkedin_metrics->>'likes')::int), 0) AS total_likes",
-            "COALESCE(SUM((linkedin_metrics->>'comments')::int), 0) AS total_comments",
-            "COALESCE(SUM((linkedin_metrics->>'shares')::int), 0) AS total_shares"
-          )
-
-        result = {}
-        rows.each do |row|
-          result[row.user_id] = {
-            likes: row.total_likes,
-            comments: row.total_comments,
-            shares: row.total_shares
-          }
-        end
-        result
-      end
-
-      # Builds a leaderboard entry for a single member using pre-loaded batch data.
-      # No additional database queries are issued.
-      def build_entry_from_batch(membership, drafts, published, amplifications, linkedin, prev_drafts, prev_published, prev_amplifications, prev_linkedin)
-        user = membership.user
-        uid = user.id
-
-        drafts_count = drafts[uid] || 0
-        published_count = published[uid] || 0
-        amplifications_count = amplifications[uid] || 0
-        li = linkedin[uid] || { likes: 0, comments: 0, shares: 0 }
-
-      # Returns { user_id => draft_count } for the given period using a single GROUP BY query.
-      def batch_drafts_count(user_ids, start_date, end_date)
-        current_workspace.drafts
-          .where(user_id: user_ids, created_at: start_date..end_date)
-          .group(:user_id)
-          .count
-      end
-
-      # Returns { user_id => published_count } for the given period using a single GROUP BY query.
-      def batch_published_count(user_ids, start_date, end_date)
-        current_workspace.calendar_events
-          .where(user_id: user_ids, status: :published, created_at: start_date..end_date)
-          .group(:user_id)
-          .count
-      end
-
-      # Returns { user_id => amplification_count } for the given period using a single GROUP BY query.
-      def batch_amplifications_count(user_ids, start_date, end_date)
-        AmplificationParticipant
-          .joins(:amplification_post)
-          .where(user_id: user_ids, amplification_posts: { workspace_id: current_workspace.id })
-          .where(created_at: start_date..end_date)
-          .group(:user_id)
-          .count
-      end
-
-      # Returns { user_id => { likes:, comments:, shares: } } for LinkedIn engagement metrics.
-      # Uses SQL-level aggregation on the JSON column to avoid loading individual post records.
-      def batch_linkedin_metrics(user_ids, start_date, end_date)
-        rows = current_workspace.calendar_events
-          .where(user_id: user_ids, platform: "linkedin", status: :published, created_at: start_date..end_date)
-          .group(:user_id)
-          .select(
-            "user_id",
-            "COALESCE(SUM((linkedin_metrics->>'likes')::int), 0) AS total_likes",
-            "COALESCE(SUM((linkedin_metrics->>'comments')::int), 0) AS total_comments",
-            "COALESCE(SUM((linkedin_metrics->>'shares')::int), 0) AS total_shares"
-          )
-
-        result = {}
-        rows.each do |row|
-          result[row.user_id] = {
-            likes: row.total_likes,
-            comments: row.total_comments,
-            shares: row.total_shares
-          }
-        end
-        result
-      end
-
-      # Builds a leaderboard entry for a single member using pre-loaded batch data.
-      # No additional database queries are issued.
-      def build_entry_from_batch(membership, drafts, published, amplifications, linkedin, prev_drafts, prev_published, prev_amplifications, prev_linkedin)
       def build_leaderboard_entry(membership, start_date, end_date)
         user = membership.user
 
