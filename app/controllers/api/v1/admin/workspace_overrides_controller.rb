@@ -2,8 +2,6 @@ module Api
   module V1
     module Admin
       class WorkspaceOverridesController < BaseController
-        before_action :require_superadmin!
-        skip_before_action :set_current_workspace
 
         # POST /api/v1/admin/feature_flags/:feature_flag_id/workspace_overrides
         def create
@@ -63,4 +61,3 @@ module Api
     end
   end
 end
-
