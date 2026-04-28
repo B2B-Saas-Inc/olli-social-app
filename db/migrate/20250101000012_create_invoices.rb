@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateInvoices < ActiveRecord::Migration[8.0]
 def change
 create_table :invoices, id: :uuid do |t|
