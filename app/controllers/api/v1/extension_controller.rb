@@ -32,9 +32,9 @@ module Api
           meta: { processed_at: Time.current }
         }, status: :created
       rescue ActionController::ParameterMissing => e
-        render json: { error: e.message }, status: :unprocessable_entity
+        render_error(e.message, status: :unprocessable_entity, code: "PARAMETER_MISSING")
       rescue ActiveRecord::RecordInvalid => e
-        render json: { error: e.message }, status: :unprocessable_entity
+        render_error(e.message, status: :unprocessable_entity, code: "VALIDATION_ERROR")
       end
 
       # GET /api/v1/extension/status
@@ -66,13 +66,13 @@ module Api
                       params[:extension_token]
 
         unless token_value.present?
-          return render json: { error: "Extension token required" }, status: :unauthorized
+          return render json: { error: { code: "UNAUTHORIZED", message: "Extension token required" } }, status: :unauthorized
         end
 
         @extension_token = ExtensionToken.active.find_by(token: token_value)
 
         unless @extension_token
-          return render json: { error: "Invalid or expired extension token" }, status: :unauthorized
+          return render json: { error: { code: "UNAUTHORIZED", message: "Invalid or expired extension token" } }, status: :unauthorized
         end
       end
     end
