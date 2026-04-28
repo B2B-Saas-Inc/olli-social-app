@@ -106,12 +106,6 @@ module Ai
       rescue StandardError => e
         Rails.logger.warn("[AI] Failed to send $ai_generation to PostHog: #{e.message}")
       end
-        posthog_breaker = Rails.application.config.circuit_breakers[:posthog]
-        posthog_breaker.call do
-          f.options.open_timeout = 3
-        end # posthog_breaker.call
-      rescue CircuitBreaker::CircuitOpenError
-        Rails.logger.debug("[AI] PostHog circuit breaker open -- skipping $ai_generation event")
 
       { input_tokens: input_tokens, output_tokens: output_tokens, cost_cents: cost_cents }
     end
