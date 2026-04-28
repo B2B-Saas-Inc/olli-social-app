@@ -4,8 +4,13 @@
 # New routes are marked with comments.
 
 Rails.application.routes.draw do
-  # Health check
+  # Health check -- Rails built-in (minimal, for container probes)
   get "up" => "rails/health#show", as: :rails_health_check
+
+  # Custom health check -- comprehensive checks including database,
+  # cache, and Solid Queue worker health. Returns 200 if all systems
+  # are operational, 503 with diagnostic details if degraded.
+  get "health", to: "health#show"
 
   # [Phase 6] PostHog reverse proxy for ad-blocker bypass
   match "ingest/*path", to: "posthog_proxy#proxy", via: :all, format: false
@@ -32,6 +37,10 @@ Rails.application.routes.draw do
       get  "auth/google_oauth2",          to: "auth/omniauth_callbacks#passthru"
       get  "auth/google_oauth2/callback", to: "auth/omniauth_callbacks#google_oauth2"
       post "auth/google_oauth2/callback", to: "auth/omniauth_callbacks#google_oauth2"
+
+      # OAuth code exchange: frontend POSTs the exchange code to receive a JWT.
+      # This keeps the JWT out of URLs entirely (HIGH-3 security fix).
+      post "auth/exchange", to: "auth/omniauth_callbacks#exchange"
 
       # -- Current User Profile --
       resource :profile, controller: "users", only: [:show, :update, :destroy] do
