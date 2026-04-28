@@ -2,10 +2,8 @@ module Api
   module V1
     module Admin
       class UsersController < BaseController
-        before_action :require_superadmin!
         before_action :set_user, only: [:show, :update, :destroy, :disable, :enable, :reset_password, :toggle_superadmin,
                                        :add_to_workspace, :update_membership, :remove_from_workspace]
-        skip_before_action :set_current_workspace
 
         # GET /api/v1/admin/users
         #
@@ -363,4 +361,3 @@ module Api
     end
   end
 end
-
