@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class FeatureFlagOverride < ApplicationRecord
   belongs_to :workspace
 
