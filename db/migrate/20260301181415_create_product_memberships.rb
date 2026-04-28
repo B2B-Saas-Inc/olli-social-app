@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateProductMemberships < ActiveRecord::Migration[8.1]
   def change
     create_table :product_memberships, id: :uuid do |t|
