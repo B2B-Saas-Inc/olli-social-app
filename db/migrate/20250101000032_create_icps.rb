@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateIcps < ActiveRecord::Migration[8.0]
 def change
 create_table :icps, id: :uuid do |t|
