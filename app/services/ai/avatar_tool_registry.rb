@@ -27,6 +27,22 @@
 #   registry.subset([:get_campaigns, :create_campaign])  # => new Registry
 
 class AvatarToolRegistry
+  # Schema version — bump when tool definitions change.
+  # The MCP server uses this to detect schema staleness.
+  SCHEMA_VERSION = "1.0.0"
+
+  # Returns tool schemas in OpenAI function format for MCP consumption.
+  # Does not require user/workspace context — schema only, no implementations.
+  # The MCP server calls this via the /api/v1/ai/avatar_schemas endpoint
+  # at startup to sync its tool definitions with the Rails source of truth.
+  #
+  # @return [Array<Hash>] Tool schemas in OpenAI function-calling format.
+  def self.schema_definitions
+    # Build tools with nil user/workspace — implementations won't be called,
+    # we only need the name, description, and parameter schemas.
+    new(user: nil, workspace: nil).all_tools.map(&:to_openai_format)
+  end
+
   # Builds and returns a RubyPi::Tools::Registry containing all 34 avatar tools,
   # each bound to the given user and workspace context.
   #
