@@ -58,6 +58,11 @@ gem "dotenv-rails", "~> 3.1", groups: [:development, :test]
 gem "oj", ">= 3.16"
 gem "multi_json", ">= 1.15"
 
+# AI Agent Framework — ruby-pi provides the agent harness (think-act-observe loop),
+# multi-provider LLM abstraction, tool DSL/registry, context compaction, and
+# extension hooks used by the avatar streaming pipeline.
+gem "ruby-pi", github: "ejwhite7/ruby-pi", branch: "main"
+
 # Boot optimization
 gem "bootsnap", require: false
 

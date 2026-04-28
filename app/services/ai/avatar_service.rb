@@ -1,8 +1,31 @@
 # frozen_string_literal: true
 
 module Ai
+  # AvatarService — AI avatar agent powered by the ruby-pi harness.
+  #
+  # Wraps RubyPi::Agent to provide both streaming (SSE) and non-streaming chat
+  # interfaces for the Olli avatar. The agent executes a think-act-observe loop,
+  # calling workspace tools (campaigns, drafts, analytics, etc.) as needed to
+  # fulfill user requests.
+  #
+  # Tools are loaded from Ai::AvatarToolRegistry, which adapts the existing
+  # Ai::AvatarTools definitions to the ruby-pi tool DSL.
+  #
+  # Models: Gemini primary with Anthropic fallback (configurable via ENV).
+  #
+  # Usage (streaming — preferred for frontend SSE):
+  #   service = Ai::AvatarService.new(user: current_user, workspace: current_workspace)
+  #   service.chat_stream(conversation_id: conv.id, message: "Create a LinkedIn post") do |event|
+  #     response.stream.write(event) # yields SSE-formatted strings
+  #   end
+  #
+  # Usage (non-streaming — synchronous fallback, preserves existing behavior):
+  #   result = Ai::AvatarService.new(user: current_user, workspace: current_workspace)
+  #                              .chat(conversation_id: conv.id, message: "Show campaigns")
   class AvatarService
-    SYSTEM_PROMPT = <<~PROMPT
+    # Default system prompt used when the PostHog remote prompt is unavailable
+    # and no local prompt file exists on disk.
+    DEFAULT_SYSTEM_PROMPT = <<~PROMPT
       You are Olli, an AI assistant for social media management. You help teams create content,
       manage campaigns, analyze performance, and coordinate LinkedIn activity.
 
@@ -18,47 +41,95 @@ module Ai
       Provide specific, data-driven insights when discussing analytics or performance.
     PROMPT
 
-    MAX_TOOL_ITERATIONS = 5
+    # Maximum tool-call iterations the agent will perform per request before
+    # returning a final answer. Prevents runaway loops.
+    MAX_TOOL_ITERATIONS = 10
+
+    # Maximum number of conversation messages included in the context window.
+    # Older messages are trimmed to stay within token budgets.
     MAX_CONTEXT_MESSAGES = 50
 
+    # @param workspace [Workspace] the active workspace scope
+    # @param user [User] the authenticated user driving the conversation
     def initialize(workspace:, user:)
       @workspace = workspace
       @user = user
-      @ai_service = Ai::BaseService.new(config_prefix: "avatar")
     end
 
+    # Streaming chat: yields SSE-formatted event strings to the caller block.
+    #
+    # Events emitted:
+    #   - text_delta  — incremental content token from the model
+    #   - tool_start  — a tool invocation has begun
+    #   - tool_end    — a tool invocation has completed (success/failure)
+    #   - done        — final assembled response content
+    #   - error       — an error occurred during generation
+    #
+    # @param conversation_id [String, nil] existing conversation UUID, or nil for new
+    # @param message [String] the user's input message
+    # @yield [String] SSE-formatted event string ("data: {...}\n\n")
+    def chat_stream(conversation_id:, message:, &block)
+      return unless block_given?
+
+      conversation = find_or_create_conversation(conversation_id)
+
+      # Persist the incoming user message
+      conversation.ai_messages.create!(role: "user", content: message)
+
+      # Auto-generate a title from the first user message in the conversation
+      generate_title_if_needed(conversation)
+
+      # Build the full message context for the agent
+      messages = build_messages(conversation)
+
+      # Construct the ruby-pi agent with streaming event subscriptions
+      agent = build_agent(messages: messages, conversation: conversation, &block)
+
+      # Execute the agent loop — events fire via subscriptions above
+      result = agent.run(message)
+
+      # Persist the final assistant response
+      save_assistant_response(conversation, result)
+
+      # Yield the final "done" event with complete content
+      yield sse_event("done", {
+        content: result.content,
+        conversation_id: conversation.id
+      })
+    rescue StandardError => e
+      Rails.logger.error("[AvatarService] Streaming error: #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}")
+      yield sse_event("error", { message: e.message }) if block_given?
+    end
+
+    # Non-streaming chat (synchronous fallback).
+    #
+    # Preserves the exact interface of the original pre-Pi implementation:
+    # accepts a conversation_id and message, returns a hash with :message
+    # and :conversation keys.
+    #
+    # @param conversation_id [String, nil] existing conversation UUID, or nil for new
+    # @param message [String] the user's input message
+    # @return [Hash] { message: AiMessage, conversation: AiConversation }
     def chat(conversation_id:, message:)
       conversation = find_or_create_conversation(conversation_id)
 
-      # Add user message
+      # Persist the incoming user message
       conversation.ai_messages.create!(role: "user", content: message)
 
-      # Generate title from first user message
-      conversation.generate_title_from_first_message! if conversation.ai_messages.where(role: "user").count == 1
+      # Auto-generate a title from the first user message
+      generate_title_if_needed(conversation)
 
-      # Build message history for context
+      # Build message context
       messages = build_messages(conversation)
 
-      # Call AI with tool use (iterative loop)
-      response = call_with_tools(messages)
+      # Build the agent (no streaming subscriptions)
+      agent = build_agent(messages: messages, conversation: conversation)
 
-      iteration = 0
-      while response[:tool_calls].present? && iteration < MAX_TOOL_ITERATIONS
-        iteration += 1
-        tool_results = execute_tools(response[:tool_calls], conversation)
-        response = continue_with_tool_results(messages, response, tool_results)
-      end
+      # Execute the agent loop synchronously
+      result = agent.run(message)
 
-      # Save assistant response
-      assistant_message = conversation.ai_messages.create!(
-        role: "assistant",
-        content: response[:content],
-        input_tokens: response[:input_tokens],
-        output_tokens: response[:output_tokens]
-      )
-
-      # Log usage
-      log_usage(response, conversation)
+      # Persist and return the assistant response
+      assistant_message = save_assistant_response(conversation, result)
 
       {
         message: assistant_message,
@@ -68,6 +139,11 @@ module Ai
 
     private
 
+    # Finds an existing conversation by ID or creates a new one scoped to the
+    # current workspace and user.
+    #
+    # @param conversation_id [String, nil] UUID of an existing conversation
+    # @return [AiConversation]
     def find_or_create_conversation(conversation_id)
       if conversation_id.present?
         @workspace.ai_conversations
@@ -84,6 +160,12 @@ module Ai
       end
     end
 
+    # Assembles the message history array for the agent, including the system
+    # prompt and the most recent messages from the conversation (capped at
+    # MAX_CONTEXT_MESSAGES to stay within token limits).
+    #
+    # @param conversation [AiConversation]
+    # @return [Array<Hash>] messages in OpenAI-compatible format
     def build_messages(conversation)
       history = conversation.ai_messages
         .chronological
@@ -109,63 +191,227 @@ module Ai
       messages
     end
 
+    # Constructs the RubyPi::Agent instance with model configuration, tools,
+    # iteration limits, context transforms, and lifecycle callbacks.
+    #
+    # When a block is given, streaming event subscriptions are registered so
+    # that text deltas, tool start/end, and errors are yielded as SSE events.
+    #
+    # @param messages [Array<Hash>] pre-built conversation messages
+    # @param conversation [AiConversation] the active conversation record
+    # @yield [String] optional SSE event string (only in streaming mode)
+    # @return [RubyPi::Agent]
+    def build_agent(messages:, conversation:, &block)
+      agent = RubyPi::Agent.new(
+        system_prompt: resolved_system_prompt,
+        messages: messages,
+        model: primary_model,
+        tools: avatar_tools.tool_definitions,
+        max_iterations: MAX_TOOL_ITERATIONS,
+        transform_context: build_transform,
+        before_tool_call: method(:log_tool_call_start),
+        after_tool_call: ->(tc, result) { handle_tool_call_end(tc, result, conversation) }
+      )
+
+      # Register streaming event subscriptions when a block is provided
+      if block_given?
+        register_streaming_events(agent, &block)
+      end
+
+      agent
+    end
+
+    # Configures the primary LLM model with automatic fallback.
+    #
+    # Primary: Google Gemini (fast, cost-effective for most avatar interactions)
+    # Fallback: Anthropic Claude (higher-quality reasoning when Gemini is unavailable)
+    #
+    # Both model identifiers are configurable via environment variables.
+    #
+    # @return [RubyPi::LLM::Fallback]
+    def primary_model
+      RubyPi::LLM::Fallback.new(
+        primary: RubyPi::LLM.model(
+          :gemini,
+          ENV.fetch("AVATAR_GEMINI_MODEL", "gemini-2.0-flash")
+        ),
+        fallback: RubyPi::LLM.model(
+          :anthropic,
+          ENV.fetch("AVATAR_ANTHROPIC_MODEL", "claude-3-5-sonnet-20241022")
+        )
+      )
+    end
+
+    # Registers SSE streaming event subscriptions on the agent.
+    #
+    # Each event type maps to an SSE event that the controller streams to the
+    # client via ActionController::Live.
+    #
+    # @param agent [RubyPi::Agent]
+    # @yield [String] SSE event string
+    def register_streaming_events(agent, &block)
+      # Fired for each token/chunk of the model's text response
+      agent.on(:text_delta) do |data|
+        block.call(sse_event("text_delta", { content: data[:content] }))
+      end
+
+      # Fired when the agent begins executing a tool
+      agent.on(:tool_execution_start) do |data|
+        block.call(sse_event("tool_start", { tool: data[:tool_name] }))
+      end
+
+      # Fired when a tool execution completes
+      agent.on(:tool_execution_end) do |data|
+        block.call(sse_event("tool_end", {
+          tool: data[:tool_name],
+          success: data[:success]
+        }))
+      end
+
+      # Fired when an unrecoverable error occurs during generation
+      agent.on(:error) do |data|
+        block.call(sse_event("error", { message: data[:error].message }))
+      end
+    end
+
+    # Resolves the system prompt using the PostHog remote prompt service,
+    # falling back to a local file, then to the hardcoded default.
+    #
+    # @return [String] the resolved system prompt text
+    def resolved_system_prompt
+      @resolved_system_prompt ||= PosthogPromptsService.resolve(
+        "avatar_prompt",
+        default: local_system_prompt
+      )
+    end
+
+    # Attempts to load a system prompt from a local file on disk. Falls back
+    # to DEFAULT_SYSTEM_PROMPT if the file does not exist.
+    #
+    # @return [String]
+    def local_system_prompt
+      File.read(Rails.root.join("app/prompts/avatar_system_prompt.txt"))
+    rescue Errno::ENOENT
+      DEFAULT_SYSTEM_PROMPT
+    end
+
+    # Builds the context transform pipeline for the agent. Transforms are
+    # applied before each LLM call to inject dynamic context (current time,
+    # workspace metadata, etc.) into the conversation.
+    #
+    # @return [Proc] composed transform function
+    def build_transform
+      RubyPi::Context::Transform.compose(
+        # Injects the current date/time so the model knows "today"
+        RubyPi::Context::Transform.inject_datetime,
+
+        # Injects workspace-specific context (name, plan, member count, etc.)
+        # when available from the user_data state bag. This is populated by
+        # WorkspaceContextEnricher (planned for Phase 3).
+        RubyPi::Context::Transform.inject_workspace_context { |state|
+          state.user_data[:workspace_context]
+        }
+      )
+    end
+
+    # Lazily instantiates the AvatarTools helper, which provides tool
+    # definitions and execution for all 34 workspace tools.
+    #
+    # @return [Ai::AvatarTools]
     def avatar_tools
       @avatar_tools ||= Ai::AvatarTools.new(workspace: @workspace, user: @user)
     end
 
-    def call_with_tools(messages)
-      @ai_service.with_fallback do |provider|
-        provider.generate_with_tools(
-          messages: messages,
-          tools: avatar_tools.tool_definitions,
-          system_prompt: resolved_system_prompt
-        )
-      end
+    # Callback fired before each tool call — logs the tool name for observability.
+    #
+    # @param tool_call [Object] the tool call descriptor
+    def log_tool_call_start(tool_call)
+      Rails.logger.info("[Avatar] Calling tool: #{tool_call.name}")
     end
 
-    def execute_tools(tool_calls, conversation)
-      tool_calls.map do |tool_call|
-        result = avatar_tools.execute(tool_call[:name], tool_call[:input] || {})
+    # Callback fired after each tool call — logs success/failure and persists
+    # the tool message to the conversation for history.
+    #
+    # @param tool_call [Object] the tool call descriptor
+    # @param result [Object] the tool execution result
+    # @param conversation [AiConversation] the active conversation
+    def handle_tool_call_end(tool_call, result, conversation)
+      success = result.respond_to?(:success?) ? result.success? : true
+      Rails.logger.info("[Avatar] Tool #{tool_call.name}: #{success ? 'ok' : 'error'}")
 
-        # Persist tool message
-        conversation.ai_messages.create!(
-          role: "tool",
-          tool_name: tool_call[:name],
-          tool_input: tool_call[:input],
-          tool_result: result
-        )
-
-        { tool_name: tool_call[:name], result: result }
-      end
+      # Persist the tool execution as a message in the conversation
+      conversation.ai_messages.create!(
+        role: "tool",
+        tool_name: tool_call.name,
+        tool_input: tool_call.respond_to?(:input) ? tool_call.input : {},
+        tool_result: result.respond_to?(:to_h) ? result.to_h : result
+      )
+    rescue StandardError => e
+      Rails.logger.error("[Avatar] Failed to persist tool result: #{e.message}")
     end
 
-    def continue_with_tool_results(messages, previous_response, tool_results)
-      # Append assistant message with tool calls
-      messages << { role: "assistant", content: previous_response[:content], tool_calls: previous_response[:tool_calls] }
+    # Persists the agent's final response as an assistant message in the
+    # conversation and logs token usage.
+    #
+    # @param conversation [AiConversation] the active conversation
+    # @param result [Object] the agent's final result
+    # @return [AiMessage] the persisted assistant message record
+    def save_assistant_response(conversation, result)
+      content = result.respond_to?(:content) ? result.content : result.to_s
+      input_tokens = result.respond_to?(:input_tokens) ? result.input_tokens : nil
+      output_tokens = result.respond_to?(:output_tokens) ? result.output_tokens : nil
 
-      # Append each tool result
-      tool_results.each do |tr|
-        messages << { role: "tool", tool_name: tr[:tool_name], content: tr[:result].to_json }
-      end
+      assistant_message = conversation.ai_messages.create!(
+        role: "assistant",
+        content: content,
+        input_tokens: input_tokens,
+        output_tokens: output_tokens
+      )
 
-      call_with_tools(messages)
+      # Log token usage for billing and observability
+      log_usage(result, conversation)
+
+      assistant_message
     end
 
-    def resolved_system_prompt
-      PosthogPromptsService.resolve("avatar_prompt", default: SYSTEM_PROMPT)
+    # Auto-generates a conversation title from the first user message if one
+    # hasn't been set yet.
+    #
+    # @param conversation [AiConversation]
+    def generate_title_if_needed(conversation)
+      return unless conversation.ai_messages.where(role: "user").count == 1
+
+      conversation.generate_title_from_first_message!
+    rescue StandardError => e
+      Rails.logger.error("[Avatar] Failed to generate title: #{e.message}")
     end
 
-    def log_usage(response, conversation)
-      return unless response[:input_tokens].present? || response[:output_tokens].present?
+    # Formats a Server-Sent Event string from a type and data payload.
+    #
+    # @param type [String] the event type (text_delta, tool_start, etc.)
+    # @param data [Hash] the event payload
+    # @return [String] SSE-formatted event string
+    def sse_event(type, data)
+      "data: #{JSON.generate({ type: type }.merge(data))}\n\n"
+    end
 
-      @ai_service.log_usage(
+    # Logs token usage to the AI usage tracking system for billing and
+    # analytics dashboards.
+    #
+    # @param result [Object] the agent result containing token counts
+    # @param conversation [AiConversation] the active conversation
+    def log_usage(result, conversation)
+      input_tokens = result.respond_to?(:input_tokens) ? result.input_tokens : 0
+      output_tokens = result.respond_to?(:output_tokens) ? result.output_tokens : 0
+
+      return unless input_tokens.present? || output_tokens.present?
+
+      Ai::BaseService.new(config_prefix: "avatar").log_usage(
         user: @user,
         workspace: @workspace,
         feature: "avatar_chat",
-        input_tokens: response[:input_tokens] || 0,
-        output_tokens: response[:output_tokens] || 0,
-        input_messages: response[:input_messages],
-        output_content: response[:output_content],
+        input_tokens: input_tokens || 0,
+        output_tokens: output_tokens || 0,
         trace_id: conversation.id.to_s
       )
     rescue StandardError => e

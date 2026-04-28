@@ -107,6 +107,7 @@ Rails.application.routes.draw do
           post :campaign_generate,  controller: "workspaces", action: :campaign_generate
 
           post   "avatar/chat",              controller: "avatar", action: :chat
+          get    "avatar/chat_stream",       controller: "avatar", action: :chat_stream
           get    "avatar/conversations",     controller: "avatar", action: :conversations
           get    "avatar/conversations/:id", controller: "avatar", action: :show_conversation,    as: :avatar_conversation
           delete "avatar/conversations/:id", controller: "avatar", action: :destroy_conversation, as: :avatar_destroy_conversation
@@ -337,3 +338,4 @@ Rails.application.routes.draw do
       end
     end
   end
+
