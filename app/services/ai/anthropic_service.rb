@@ -181,10 +181,15 @@ module Ai
       result
     end
 
+    # Execute an API request with retries, timeout, and circuit breaker.
+    #
+    # The circuit breaker tracks consecutive failures and opens after 3,
+    # rejecting subsequent calls for 30 seconds (MEDIUM-10).
     def request_with_backoff(body:)
       retries = 0
 
       begin
+        anthropic_circuit_breaker.call do
         response = connection.post("/v1/messages", body.to_json)
 
         case response.status
@@ -200,6 +205,9 @@ module Ai
         else
           raise ProviderError, "Anthropic API unexpected status: #{response.status}"
         end
+      end # circuit_breaker.call
+      rescue CircuitBreaker::CircuitOpenError => e
+        raise ProviderError, e.message
       rescue RateLimitError, Faraday::TimeoutError, Faraday::ConnectionFailed => e
         retries += 1
         if retries <= MAX_RETRIES

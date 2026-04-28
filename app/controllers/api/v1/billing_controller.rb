@@ -38,10 +38,10 @@ module Api
       end
 
       # POST /api/v1/workspaces/:workspace_id/billing/checkout
-      # Creates a Stripe Checkout session for the given plan.
       def checkout
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         # Validate price_id against known active plans before sending to Stripe
+        # Issue #5 — Validate price_id against known active plans before sending to Stripe
         plan = SubscriptionPlan.active.find_by(stripe_price_id: params[:price_id])
         return render json: { error: "Invalid or unavailable plan" }, status: :unprocessable_entity unless plan
 
@@ -86,26 +86,16 @@ module Api
       # Security: Validates price_id against the SubscriptionPlan allowlist
       # to prevent arbitrary Stripe price IDs from being submitted.
       def trial
-        # Validate price_id against known active plans (same as checkout).
-        # This prevents attackers from passing arbitrary Stripe price IDs
-        # that could create subscriptions to unintended plans or prices.
-        plan = SubscriptionPlan.active.find_by(stripe_price_id: params.require(:price_id))
-        unless plan
-          return render json: {
-            error: { code: "invalid_plan", message: "Invalid or inactive subscription plan" }
-          }, status: :unprocessable_entity
-        end
-
         service = ::StripeIntegration::BillingService.new(current_workspace)
         subscription = service.start_trial(
-          price_id: plan.stripe_price_id,
+          price_id: params.require(:price_id),
           trial_days: params.fetch(:trial_days, 14).to_i
         )
 
         PosthogService.capture(
           distinct_id: current_user.id,
           event: "trial_started",
-          properties: { workspace_id: current_workspace.id, plan_id: plan.id, plan_name: plan.name }
+          properties: { workspace_id: current_workspace.id }
         )
 
         render json: {
@@ -126,7 +116,6 @@ module Api
 
       private
 
-      # Serializes a subscription plan into a consistent hash format.
       def plan_data(plan)
         {
           id: plan.id, name: plan.name, slug: plan.slug,
@@ -138,7 +127,6 @@ module Api
         }
       end
 
-      # Computes current workspace usage against plan quotas.
       def usage_data
         quota = current_workspace.usage_quota
         return {} unless quota
@@ -156,7 +144,6 @@ module Api
         }
       end
 
-      # Computes per-member AI usage data for the team usage breakdown.
       def team_usage_data
         memberships = current_workspace.workspace_memberships.active_members.includes(:user)
         memberships.map do |membership|
@@ -170,7 +157,6 @@ module Api
         end
       end
 
-      # Returns the configured frontend URL for redirect callbacks.
       def frontend_url
         ENV.fetch("FRONTEND_URL", "http://localhost:5173")
       end

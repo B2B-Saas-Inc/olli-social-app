@@ -1,4 +1,37 @@
+
 # frozen_string_literal: true
+module Api
+module V1
+module Integrations
+class BaseController < Api::V1::BaseController
+before_action :set_current_workspace, if: :workspace_scoped?
+
+    private
+
+    # Find the integration for the current platform scoped to the workspace  
+    def current_integration  
+      @current_integration ||= begin  
+        platform = controller_platform  
+        current_workspace.integrations.find_by!(platform: platform, status: :active)  
+      end  
+    end
+
+    # Require that the integration exists and is active  
+    def require_integration  
+      current_integration  
+    rescue ActiveRecord::RecordNotFound  
+      render json: {  
+        error: {  
+          code: "integration_not_found",  
+          message: "No active #{controller_platform} integration found for this workspace. Please connect your account first."  
+        }  
+      }, status: :not_found  
+    end
+
+    # Check if integration is connected  
+    def integration_connected?  
+      current_workspace.integrations.exists?(platform: controller_platform, status: :active)  
+    end
 
 # Controller: Integrations::BaseController
 # Base controller for OAuth integration flows (LinkedIn, Slack, Twitter).
@@ -230,7 +263,17 @@ module Api
           Rails.logger.warn("[OAuth] Invalid state signature")
           nil
         end
+    # Encode OAuth state as a signed, encrypted token  
+    # Decode and verify OAuth state token  
+      # Reject states older than 10 minutes  
       end
-    end
-  end
+
+      data.with_indifferent_access  
+    rescue ActiveSupport::MessageVerifier::InvalidSignature  
+      Rails.logger.warn("[OAuth] Invalid state signature")  
+      nil  
+    end  
+  end  
+end  
+end
 end

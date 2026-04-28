@@ -1,13 +1,5 @@
 # frozen_string_literal: true
 
-# Controller: LeaderboardController
-# Provides a scored leaderboard of workspace members based on content
-# creation, publishing, amplification, and LinkedIn engagement.
-#
-# Performance: Uses batch queries to compute all member scores in a
-# single pass instead of issuing per-member queries for each metric.
-# This eliminates the O(N * M) N+1 pattern where N = members and
-# M = metric types.
 module Api
   module V1
     class LeaderboardController < BaseController
@@ -15,7 +7,6 @@ module Api
       skip_after_action :verify_policy_scoped, only: :index
 
       # GET /api/v1/workspaces/:workspace_id/leaderboard
-      # Returns a ranked list of members with their activity scores.
       def index
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         period = params[:period] || "current_month"
@@ -26,36 +17,13 @@ module Api
         # Load members with eager-loaded users
         members = load_members
 
-        # Load members with eager-loaded users
+        # Optionally filter by team
         members = load_members
-        user_ids = members.map(&:user_id)
 
-        # Batch-load all metric counts in single queries instead of per-member loops.
-        # Each returns a Hash of { user_id => count }.
-        drafts_by_user = batch_drafts_count(user_ids, start_date, end_date)
-        published_by_user = batch_published_count(user_ids, start_date, end_date)
-        amplifications_by_user = batch_amplifications_count(user_ids, start_date, end_date)
-        linkedin_metrics_by_user = batch_linkedin_metrics(user_ids, start_date, end_date)
-
-        # Batch-load previous period metrics for trend computation
-        duration = end_date - start_date
-        prev_start = start_date - duration
-        prev_end = start_date
-        prev_drafts = batch_drafts_count(user_ids, prev_start, prev_end)
-        prev_published = batch_published_count(user_ids, prev_start, prev_end)
-        prev_amplifications = batch_amplifications_count(user_ids, prev_start, prev_end)
-        prev_linkedin = batch_linkedin_metrics(user_ids, prev_start, prev_end)
-
-        # Build leaderboard entries from pre-loaded data
         leaderboard = members.map do |membership|
-          build_entry_from_batch(
-            membership, drafts_by_user, published_by_user,
-            amplifications_by_user, linkedin_metrics_by_user,
-            prev_drafts, prev_published, prev_amplifications, prev_linkedin
-          )
+          build_leaderboard_entry(membership, start_date, end_date)
         end
 
-        # Sort by total score descending and assign ranks
         leaderboard.sort_by! { |entry| -entry[:score] }
         leaderboard.each_with_index { |entry, i| entry[:rank] = i + 1 }
         render json: { data: leaderboard, meta: { period: period, start_date: start_date, end_date: end_date, total_members: leaderboard.size } }
@@ -63,8 +31,6 @@ module Api
 
       private
 
-      # Loads workspace members with eager-loaded user associations.
-      # Optionally filters by team if team_id is provided.
       def load_members
         memberships = current_workspace.workspace_memberships.active_members.includes(:user)
         if params[:team_id].present?
@@ -210,22 +176,36 @@ module Api
       # Builds a leaderboard entry for a single member using pre-loaded batch data.
       # No additional database queries are issued.
       def build_entry_from_batch(membership, drafts, published, amplifications, linkedin, prev_drafts, prev_published, prev_amplifications, prev_linkedin)
+      def build_leaderboard_entry(membership, start_date, end_date)
         user = membership.user
-        uid = user.id
 
-        drafts_count = drafts[uid] || 0
-        published_count = published[uid] || 0
-        amplifications_count = amplifications[uid] || 0
-        li = linkedin[uid] || { likes: 0, comments: 0, shares: 0 }
+        # Count activities in the period
+        drafts_count = current_workspace.drafts
+                                        .where(user: user, created_at: start_date..end_date)
+                                        .count
 
-        # Score: drafts x1, published x3, amplifications x2, likes x1, comments x2, shares x3
+        published_count = current_workspace.calendar_events
+                                           .where(user: user, status: :published, created_at: start_date..end_date)
+                                           .count
+
+        amplifications_count = AmplificationParticipant
+                                 .joins(:amplification_post)
+                                 .where(user: user, amplification_posts: { workspace_id: current_workspace.id })
+                                 .where(created_at: start_date..end_date)
+                                 .count
+
+        # LinkedIn engagement metrics
+        linkedin_data = compute_linkedin_engagement(user, start_date, end_date)
+
+        # Calculate total score with LinkedIn weighting
+        # drafts: 1pt, published: 3pt, amplifications: 2pt
+        # linkedin: likes x1 + comments x2 + shares x3
         base_score = (drafts_count * 1) + (published_count * 3) + (amplifications_count * 2)
-        linkedin_score = (li[:likes] * 1) + (li[:comments] * 2) + (li[:shares] * 3)
+        linkedin_score = (linkedin_data[:likes] * 1) + (linkedin_data[:comments] * 2) + (linkedin_data[:shares] * 3)
         total_score = base_score + linkedin_score
 
-        # Compute trend from previous period batch data
-        trend = compute_batch_trend(uid, drafts_count, published_count, amplifications_count, li,
-                                    prev_drafts, prev_published, prev_amplifications, prev_linkedin)
+        # Compute trend by comparing with previous period
+        trend = compute_trend(user, start_date, end_date)
 
         {
           user: {
@@ -244,22 +224,38 @@ module Api
             drafts: drafts_count,
             published: published_count,
             amplifications: amplifications_count,
-            linkedin_likes: li[:likes],
-            linkedin_comments: li[:comments],
-            linkedin_shares: li[:shares]
+            linkedin_likes: linkedin_data[:likes],
+            linkedin_comments: linkedin_data[:comments],
+            linkedin_shares: linkedin_data[:shares]
           }
         }
       end
 
-      # Computes trend direction by comparing current vs previous period scores using batch data.
-      def compute_batch_trend(uid, drafts, published, amps, li, prev_drafts, prev_published, prev_amps, prev_li)
-        current_score = (drafts * 1) + (published * 3) + (amps * 2) +
-                        (li[:likes] * 1) + (li[:comments] * 2) + (li[:shares] * 3)
+      def compute_linkedin_engagement(user, start_date, end_date)
+        linkedin_posts = current_workspace.calendar_events
+          .where(user: user, platform: "linkedin", status: :published, created_at: start_date..end_date)
 
-        prev_li_data = prev_li[uid] || { likes: 0, comments: 0, shares: 0 }
-        previous_score = ((prev_drafts[uid] || 0) * 1) + ((prev_published[uid] || 0) * 3) +
-                         ((prev_amps[uid] || 0) * 2) + (prev_li_data[:likes] * 1) +
-                         (prev_li_data[:comments] * 2) + (prev_li_data[:shares] * 3)
+        likes = 0
+        comments = 0
+        shares = 0
+
+        linkedin_posts.each do |post|
+          metrics = post.linkedin_metrics || {}
+          likes += metrics["likes"].to_i
+          comments += metrics["comments"].to_i
+          shares += metrics["shares"].to_i
+        end
+
+        { likes: likes, comments: comments, shares: shares }
+      end
+
+      def compute_trend(user, current_start, current_end)
+        duration = current_end - current_start
+        prev_start = current_start - duration
+        prev_end = current_start
+
+        current_score = period_score_for(user, current_start, current_end)
+        previous_score = period_score_for(user, prev_start, prev_end)
 
         if current_score > previous_score
           "up"
@@ -270,7 +266,38 @@ module Api
         end
       end
 
-      # Resolves a human-readable period name to a start/end date range.
+      def period_score_for(user, start_date, end_date)
+        drafts = current_workspace.drafts
+                                  .where(user: user, created_at: start_date..end_date)
+                                  .count
+
+        published = current_workspace.calendar_events
+                                     .where(user: user, status: :published, created_at: start_date..end_date)
+                                     .count
+
+        amplifications = AmplificationParticipant
+                           .joins(:amplification_post)
+                           .where(user: user, amplification_posts: { workspace_id: current_workspace.id })
+                           .where(created_at: start_date..end_date)
+                           .count
+
+        linkedin_posts = current_workspace.calendar_events
+          .where(user: user, platform: "linkedin", status: :published, created_at: start_date..end_date)
+
+        li_likes = 0
+        li_comments = 0
+        li_shares = 0
+        linkedin_posts.each do |post|
+          metrics = post.linkedin_metrics || {}
+          li_likes += metrics["likes"].to_i
+          li_comments += metrics["comments"].to_i
+          li_shares += metrics["shares"].to_i
+        end
+
+        (drafts * 1) + (published * 3) + (amplifications * 2) +
+          (li_likes * 1) + (li_comments * 2) + (li_shares * 3)
+      end
+
       def resolve_period(period)
         case period
         when "current_month" then [Time.current.beginning_of_month, Time.current.end_of_month]
