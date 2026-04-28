@@ -18,7 +18,7 @@
 #
 # Usage:
 #   registry = AvatarToolRegistry.registry_for(user: user, workspace: workspace)
-#   # => RubyPi::Tools::Registry pre-loaded with all 34 tools scoped to user/workspace
+#   # => ::RubyPi::Tools::Registry pre-loaded with all 34 tools scoped to user/workspace
 #
 #   # Filter by category:
 #   registry.by_category(:campaigns)  # => [Definition, ...]
@@ -44,14 +44,14 @@ module Ai
       new(user: nil, workspace: nil).all_tools.map(&:to_openai_format)
     end
 
-    # Builds and returns a RubyPi::Tools::Registry containing all 34 avatar tools,
+    # Builds and returns a ::RubyPi::Tools::Registry containing all 34 avatar tools,
     # each bound to the given user and workspace context.
     #
     # @param user [User] The current authenticated user.
     # @param workspace [Workspace] The user's active workspace.
-    # @return [RubyPi::Tools::Registry] A fully-loaded registry instance.
+    # @return [::RubyPi::Tools::Registry] A fully-loaded registry instance.
     def self.registry_for(user:, workspace:)
-      registry = RubyPi::Tools::Registry.new
+      registry = ::RubyPi::Tools::Registry.new
       new(user: user, workspace: workspace).all_tools.each { |tool| registry.register(tool) }
       registry
     end
@@ -65,7 +65,7 @@ module Ai
 
     # Returns all 34 tool definitions as a flat array.
     #
-    # @return [Array<RubyPi::Tools::Definition>] All tool definitions.
+    # @return [Array<::RubyPi::Tools::Definition>] All tool definitions.
     def all_tools
       campaign_tools +
         draft_tools +
@@ -88,17 +88,17 @@ module Ai
       [
         # ── get_campaigns ──
         # Lists campaigns with optional filtering by status, team, and result limit.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_campaigns",
           description: "List campaigns in the workspace. Can filter by status, team, or limit results.",
           category: :campaigns,
-          parameters: RubyPi::Schema.object(
-            status: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            status: ::RubyPi::Schema.string(
               "Filter by campaign status",
               enum: %w[draft active completed archived]
             ),
-            team_id: RubyPi::Schema.integer("Filter by team ID"),
-            limit: RubyPi::Schema.integer("Max number of campaigns to return (default: 20)")
+            team_id: ::RubyPi::Schema.integer("Filter by team ID"),
+            limit: ::RubyPi::Schema.integer("Max number of campaigns to return (default: 20)")
           )
         ) { |args|
           campaigns = @workspace.campaigns.includes(:creator, :teams, :icps, :industries)
@@ -132,24 +132,24 @@ module Ai
         # ── create_campaign ──
         # Creates a new campaign with title (required) and optional metadata.
         # Optionally assigns the campaign to a team.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "create_campaign",
           description: "Create a new campaign in the workspace.",
           category: :campaigns,
-          parameters: RubyPi::Schema.object(
-            title: RubyPi::Schema.string("Campaign title", required: true),
-            description: RubyPi::Schema.string("Campaign description"),
-            purpose: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            title: ::RubyPi::Schema.string("Campaign title", required: true),
+            description: ::RubyPi::Schema.string("Campaign description"),
+            purpose: ::RubyPi::Schema.string(
               "Campaign purpose",
               enum: %w[awareness conversion engagement other]
             ),
-            status: RubyPi::Schema.string(
+            status: ::RubyPi::Schema.string(
               "Initial status (default: draft)",
               enum: %w[draft active]
             ),
-            start_date: RubyPi::Schema.string("Campaign start date (YYYY-MM-DD)", format: "date"),
-            end_date: RubyPi::Schema.string("Campaign end date (YYYY-MM-DD)", format: "date"),
-            team_id: RubyPi::Schema.integer("Assign to team by ID")
+            start_date: ::RubyPi::Schema.string("Campaign start date (YYYY-MM-DD)", format: "date"),
+            end_date: ::RubyPi::Schema.string("Campaign end date (YYYY-MM-DD)", format: "date"),
+            team_id: ::RubyPi::Schema.integer("Assign to team by ID")
           )
         ) { |args|
           campaign = @workspace.campaigns.new(
@@ -174,24 +174,24 @@ module Ai
 
         # ── update_campaign ──
         # Updates an existing campaign. Can change title, description, purpose, status, or dates.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "update_campaign",
           description: "Update an existing campaign. Can change title, description, purpose, status, or dates.",
           category: :campaigns,
-          parameters: RubyPi::Schema.object(
-            id: RubyPi::Schema.string("Campaign ID", required: true),
-            title: RubyPi::Schema.string("New campaign title"),
-            description: RubyPi::Schema.string("New campaign description"),
-            purpose: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            id: ::RubyPi::Schema.string("Campaign ID", required: true),
+            title: ::RubyPi::Schema.string("New campaign title"),
+            description: ::RubyPi::Schema.string("New campaign description"),
+            purpose: ::RubyPi::Schema.string(
               "Campaign purpose",
               enum: %w[awareness conversion engagement nurture]
             ),
-            status: RubyPi::Schema.string(
+            status: ::RubyPi::Schema.string(
               "Campaign status",
               enum: %w[draft active completed archived]
             ),
-            start_date: RubyPi::Schema.string("Campaign start date (YYYY-MM-DD)", format: "date"),
-            end_date: RubyPi::Schema.string("Campaign end date (YYYY-MM-DD)", format: "date")
+            start_date: ::RubyPi::Schema.string("Campaign start date (YYYY-MM-DD)", format: "date"),
+            end_date: ::RubyPi::Schema.string("Campaign end date (YYYY-MM-DD)", format: "date")
           )
         ) { |args|
           campaign = @workspace.campaigns.find(args[:id])
@@ -213,12 +213,12 @@ module Ai
 
         # ── delete_campaign ──
         # Archives (soft-deletes) a campaign by setting its status to :archived.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "delete_campaign",
           description: "Archive (soft-delete) a campaign by ID.",
           category: :campaigns,
-          parameters: RubyPi::Schema.object(
-            id: RubyPi::Schema.string("Campaign ID to archive", required: true)
+          parameters: ::RubyPi::Schema.object(
+            id: ::RubyPi::Schema.string("Campaign ID to archive", required: true)
           )
         ) { |args|
           campaign = @workspace.campaigns.find(args[:id])
@@ -237,14 +237,14 @@ module Ai
       [
         # ── get_drafts ──
         # Lists content drafts with optional filtering by campaign, author, and limit.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_drafts",
           description: "List content drafts in the workspace.",
           category: :drafts,
-          parameters: RubyPi::Schema.object(
-            campaign_id: RubyPi::Schema.integer("Filter by campaign ID"),
-            user_id: RubyPi::Schema.integer("Filter by author user ID"),
-            limit: RubyPi::Schema.integer("Max results (default: 20)")
+          parameters: ::RubyPi::Schema.object(
+            campaign_id: ::RubyPi::Schema.integer("Filter by campaign ID"),
+            user_id: ::RubyPi::Schema.integer("Filter by author user ID"),
+            limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
         ) { |args|
           drafts = @workspace.drafts
@@ -271,14 +271,14 @@ module Ai
         # ── get_draft ──
         # Retrieves full details of a single draft including complete content.
         # Use get_drafts (list) first to find the draft ID.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_draft",
           description: "Get full details of a single draft including complete content. " \
                        "Use this when you need to read, review, or reference a specific draft's full text. " \
                        "Use get_drafts (list) first to find the draft ID.",
           category: :drafts,
-          parameters: RubyPi::Schema.object(
-            draft_id: RubyPi::Schema.string("The UUID of the draft to retrieve", required: true)
+          parameters: ::RubyPi::Schema.object(
+            draft_id: ::RubyPi::Schema.string("The UUID of the draft to retrieve", required: true)
           )
         ) { |args|
           draft = @workspace.drafts.find(args[:draft_id])
@@ -300,18 +300,18 @@ module Ai
 
         # ── create_draft ──
         # Creates a new content draft with content (required) and optional metadata.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "create_draft",
           description: "Create a new content draft.",
           category: :drafts,
-          parameters: RubyPi::Schema.object(
-            content: RubyPi::Schema.string("Draft body content", required: true),
-            platform: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            content: ::RubyPi::Schema.string("Draft body content", required: true),
+            platform: ::RubyPi::Schema.string(
               "Target platform (default: linkedin)",
               enum: %w[linkedin twitter facebook instagram]
             ),
-            campaign_id: RubyPi::Schema.string("Associate with a campaign"),
-            scheduled_for: RubyPi::Schema.string("When to publish (ISO 8601)", format: "date-time")
+            campaign_id: ::RubyPi::Schema.string("Associate with a campaign"),
+            scheduled_for: ::RubyPi::Schema.string("When to publish (ISO 8601)", format: "date-time")
           )
         ) { |args|
           draft = @workspace.drafts.new(
@@ -331,19 +331,19 @@ module Ai
 
         # ── update_draft ──
         # Updates an existing draft's content, platform, campaign, or schedule.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "update_draft",
           description: "Update an existing content draft. Can change content, platform, campaign association, or scheduled time.",
           category: :drafts,
-          parameters: RubyPi::Schema.object(
-            draft_id: RubyPi::Schema.string("The UUID of the draft to update", required: true),
-            content: RubyPi::Schema.string("New content for the draft"),
-            platform: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            draft_id: ::RubyPi::Schema.string("The UUID of the draft to update", required: true),
+            content: ::RubyPi::Schema.string("New content for the draft"),
+            platform: ::RubyPi::Schema.string(
               "Change target platform",
               enum: %w[linkedin twitter facebook instagram]
             ),
-            campaign_id: RubyPi::Schema.string("Associate with a campaign UUID"),
-            scheduled_for: RubyPi::Schema.string("Schedule for publishing (ISO 8601)", format: "date-time")
+            campaign_id: ::RubyPi::Schema.string("Associate with a campaign UUID"),
+            scheduled_for: ::RubyPi::Schema.string("Schedule for publishing (ISO 8601)", format: "date-time")
           )
         ) { |args|
           draft = @workspace.drafts.find(args[:draft_id])
@@ -373,12 +373,12 @@ module Ai
 
         # ── delete_draft ──
         # Permanently deletes a content draft. Use get_drafts first to find the draft ID.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "delete_draft",
           description: "Delete a content draft permanently. Use get_drafts first to find the draft ID.",
           category: :drafts,
-          parameters: RubyPi::Schema.object(
-            draft_id: RubyPi::Schema.string("The UUID of the draft to delete", required: true)
+          parameters: ::RubyPi::Schema.object(
+            draft_id: ::RubyPi::Schema.string("The UUID of the draft to delete", required: true)
           )
         ) { |args|
           draft = @workspace.drafts.find(args[:draft_id])
@@ -391,20 +391,20 @@ module Ai
         # Publishes a draft immediately to the connected social platform (e.g., LinkedIn).
         # The draft must exist and the workspace must have the target platform connected.
         # Use get_drafts first to find the draft ID, and get_integrations to verify connection.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "publish_draft",
           description: "Publish a draft immediately to the connected social platform (e.g., LinkedIn). " \
                        "The draft must exist and the workspace must have the target platform connected. " \
                        "Use get_drafts first to find the draft ID, and get_integrations to verify a " \
                        "connected account exists.",
           category: :drafts,
-          parameters: RubyPi::Schema.object(
-            draft_id: RubyPi::Schema.string("The UUID of the draft to publish", required: true),
-            integration_id: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            draft_id: ::RubyPi::Schema.string("The UUID of the draft to publish", required: true),
+            integration_id: ::RubyPi::Schema.string(
               "Specific integration UUID to publish through. If omitted, uses the workspace's " \
               "default active integration for the draft's platform."
             ),
-            author_type: RubyPi::Schema.string(
+            author_type: ::RubyPi::Schema.string(
               "Publish as personal profile (member) or company page (organization). Default: member.",
               enum: %w[member organization]
             )
@@ -448,24 +448,24 @@ module Ai
       [
         # ── get_calendar_events ──
         # Lists scheduled content events with flexible filtering options.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_calendar_events",
           description: "List scheduled content and calendar events. Can filter by platform, status, date range.",
           category: :calendar,
-          parameters: RubyPi::Schema.object(
-            platform: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            platform: ::RubyPi::Schema.string(
               "Filter by platform",
               enum: %w[linkedin twitter facebook instagram]
             ),
-            status: RubyPi::Schema.string(
+            status: ::RubyPi::Schema.string(
               "Filter by status",
               enum: %w[scheduled published failed]
             ),
-            user_id: RubyPi::Schema.integer("Filter by user ID"),
-            start_date: RubyPi::Schema.string("Start of date range", format: "date"),
-            end_date: RubyPi::Schema.string("End of date range", format: "date"),
-            upcoming: RubyPi::Schema.boolean("Only show upcoming events"),
-            limit: RubyPi::Schema.integer("Max results (default: 20)")
+            user_id: ::RubyPi::Schema.integer("Filter by user ID"),
+            start_date: ::RubyPi::Schema.string("Start of date range", format: "date"),
+            end_date: ::RubyPi::Schema.string("End of date range", format: "date"),
+            upcoming: ::RubyPi::Schema.boolean("Only show upcoming events"),
+            limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
         ) { |args|
           events = @workspace.calendar_events
@@ -499,19 +499,19 @@ module Ai
 
         # ── create_calendar_event ──
         # Schedules a new content post on the calendar. Requires title and scheduled_for.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "create_calendar_event",
           description: "Schedule a new content post on the calendar.",
           category: :calendar,
-          parameters: RubyPi::Schema.object(
-            title: RubyPi::Schema.string("Post title", required: true),
-            content: RubyPi::Schema.string("Post body content"),
-            platform: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            title: ::RubyPi::Schema.string("Post title", required: true),
+            content: ::RubyPi::Schema.string("Post body content"),
+            platform: ::RubyPi::Schema.string(
               "Target platform (default: linkedin)",
               enum: %w[linkedin twitter facebook instagram]
             ),
-            scheduled_for: RubyPi::Schema.string("When to publish (ISO 8601)", format: "date-time", required: true),
-            campaign_id: RubyPi::Schema.integer("Associate with a campaign")
+            scheduled_for: ::RubyPi::Schema.string("When to publish (ISO 8601)", format: "date-time", required: true),
+            campaign_id: ::RubyPi::Schema.integer("Associate with a campaign")
           )
         ) { |args|
           event = @workspace.calendar_events.new(
@@ -533,20 +533,20 @@ module Ai
 
         # ── update_calendar_event ──
         # Updates a scheduled calendar event. Can reschedule, change content, platform, or campaign.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "update_calendar_event",
           description: "Update a scheduled calendar event. Can reschedule, change content, platform, or campaign association.",
           category: :calendar,
-          parameters: RubyPi::Schema.object(
-            event_id: RubyPi::Schema.string("The calendar event UUID", required: true),
-            title: RubyPi::Schema.string("New title"),
-            content: RubyPi::Schema.string("New post content"),
-            platform: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            event_id: ::RubyPi::Schema.string("The calendar event UUID", required: true),
+            title: ::RubyPi::Schema.string("New title"),
+            content: ::RubyPi::Schema.string("New post content"),
+            platform: ::RubyPi::Schema.string(
               "Change target platform",
               enum: %w[linkedin twitter facebook instagram]
             ),
-            scheduled_for: RubyPi::Schema.string("New publish datetime (ISO 8601)", format: "date-time"),
-            campaign_id: RubyPi::Schema.string("Associate with a campaign UUID")
+            scheduled_for: ::RubyPi::Schema.string("New publish datetime (ISO 8601)", format: "date-time"),
+            campaign_id: ::RubyPi::Schema.string("Associate with a campaign UUID")
           )
         ) { |args|
           event = @workspace.calendar_events.find(args[:event_id])
@@ -577,12 +577,12 @@ module Ai
 
         # ── delete_calendar_event ──
         # Cancels and permanently deletes a scheduled calendar event/post.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "delete_calendar_event",
           description: "Cancel and delete a scheduled calendar event/post.",
           category: :calendar,
-          parameters: RubyPi::Schema.object(
-            event_id: RubyPi::Schema.string("The calendar event UUID to delete", required: true)
+          parameters: ::RubyPi::Schema.object(
+            event_id: ::RubyPi::Schema.string("The calendar event UUID to delete", required: true)
           )
         ) { |args|
           event = @workspace.calendar_events.find(args[:event_id])
@@ -603,13 +603,13 @@ module Ai
       [
         # ── get_analytics ──
         # Returns workspace analytics summary including post performance and engagement metrics.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_analytics",
           description: "Get workspace analytics summary including post performance, engagement metrics, and activity counts.",
           category: :analytics,
-          parameters: RubyPi::Schema.object(
-            start_date: RubyPi::Schema.string("Start of analytics period (default: 30 days ago)", format: "date"),
-            end_date: RubyPi::Schema.string("End of analytics period (default: today)", format: "date")
+          parameters: ::RubyPi::Schema.object(
+            start_date: ::RubyPi::Schema.string("Start of analytics period (default: 30 days ago)", format: "date"),
+            end_date: ::RubyPi::Schema.string("End of analytics period (default: today)", format: "date")
           )
         ) { |args|
           period_start = (args[:start_date] || 30.days.ago).to_datetime
@@ -639,13 +639,13 @@ module Ai
 
         # ── get_visitor_sessions ──
         # Returns recent website visitor sessions from the pixel tracking system (prospecting data).
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_visitor_sessions",
           description: "Get recent website visitor sessions from the pixel tracking system (prospecting data).",
           category: :analytics,
-          parameters: RubyPi::Schema.object(
-            since: RubyPi::Schema.string("Show sessions since this date (default: 7 days ago)", format: "date"),
-            limit: RubyPi::Schema.integer("Max results (default: 20)")
+          parameters: ::RubyPi::Schema.object(
+            since: ::RubyPi::Schema.string("Show sessions since this date (default: 7 days ago)", format: "date"),
+            limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
         ) { |args|
           sessions = @workspace.visitor_sessions
@@ -672,18 +672,18 @@ module Ai
 
         # ── get_leaderboard ──
         # Returns the gamification leaderboard showing team member rankings by content performance.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_leaderboard",
           description: "Get the gamification leaderboard showing team member rankings by content " \
                        "performance (posts published, engagement earned, amplification participation).",
           category: :analytics,
-          parameters: RubyPi::Schema.object(
-            period: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            period: ::RubyPi::Schema.string(
               "Time period for rankings (default: month)",
               enum: %w[week month quarter all_time]
             ),
-            team_id: RubyPi::Schema.string("Filter to a specific team UUID"),
-            limit: RubyPi::Schema.integer("Max results (default: 10)")
+            team_id: ::RubyPi::Schema.string("Filter to a specific team UUID"),
+            limit: ::RubyPi::Schema.integer("Max results (default: 10)")
           )
         ) { |args|
           period = args[:period] || "month"
@@ -719,21 +719,21 @@ module Ai
         # ── generate_content ──
         # Generates AI-powered social media content for a given topic and platform.
         # Delegates to Ai::ContentGenerationService for the actual LLM call.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "generate_content",
           description: "Generate AI-powered social media content for a given topic and platform.",
           category: :content,
-          parameters: RubyPi::Schema.object(
-            topic: RubyPi::Schema.string("Topic or subject for the post", required: true),
-            platform: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            topic: ::RubyPi::Schema.string("Topic or subject for the post", required: true),
+            platform: ::RubyPi::Schema.string(
               "Target platform (default: linkedin)",
               enum: %w[linkedin twitter facebook instagram]
             ),
-            tone: RubyPi::Schema.string(
+            tone: ::RubyPi::Schema.string(
               "Writing tone (default: professional)",
               enum: %w[professional casual friendly authoritative humorous]
             ),
-            length: RubyPi::Schema.string(
+            length: ::RubyPi::Schema.string(
               "Post length (default: medium)",
               enum: %w[short medium long]
             )
@@ -755,13 +755,13 @@ module Ai
         # ── get_writing_samples ──
         # Lists writing samples that define the workspace's brand voice and style.
         # Use these to understand the desired tone before generating content.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_writing_samples",
           description: "List writing samples that define the workspace's brand voice and writing style. " \
                        "Use these samples to understand the desired tone before generating content.",
           category: :content,
-          parameters: RubyPi::Schema.object(
-            limit: RubyPi::Schema.integer("Max results (default: 20)")
+          parameters: ::RubyPi::Schema.object(
+            limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
         ) { |args|
           samples = @workspace.writing_samples.limit(args[:limit] || 20).order(created_at: :desc)
@@ -783,13 +783,13 @@ module Ai
         # ── get_compose_prompts ──
         # Lists saved compose prompt templates for content generation.
         # These are reusable prompts with pre-configured tone, structure, and platform settings.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_compose_prompts",
           description: "List saved compose prompt templates for content generation. These are reusable " \
                        "prompts with pre-configured tone, structure, and platform settings.",
           category: :content,
-          parameters: RubyPi::Schema.object(
-            limit: RubyPi::Schema.integer("Max results (default: 20)")
+          parameters: ::RubyPi::Schema.object(
+            limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
         ) { |args|
           prompts = @workspace.compose_prompts.limit(args[:limit] || 20).order(created_at: :desc)
@@ -821,13 +821,13 @@ module Ai
       [
         # ── get_icps ──
         # Lists Ideal Customer Profiles with optional name search.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_icps",
           description: "List Ideal Customer Profiles (ICPs) configured for the workspace.",
           category: :icps,
-          parameters: RubyPi::Schema.object(
-            search: RubyPi::Schema.string("Search ICPs by name"),
-            limit: RubyPi::Schema.integer("Max results (default: 50)")
+          parameters: ::RubyPi::Schema.object(
+            search: ::RubyPi::Schema.string("Search ICPs by name"),
+            limit: ::RubyPi::Schema.integer("Max results (default: 50)")
           )
         ) { |args|
           icps = @workspace.icps
@@ -852,19 +852,19 @@ module Ai
 
         # ── create_icp ──
         # Creates a new Ideal Customer Profile with name (required) and optional targeting details.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "create_icp",
           description: "Create a new Ideal Customer Profile (ICP).",
           category: :icps,
-          parameters: RubyPi::Schema.object(
-            name: RubyPi::Schema.string("ICP name", required: true),
-            description: RubyPi::Schema.string("Detailed description of this ICP"),
-            job_titles: RubyPi::Schema.string("Target job titles"),
-            company_size: RubyPi::Schema.string("Target company size range"),
-            seniority_level: RubyPi::Schema.string("Target seniority level"),
-            department: RubyPi::Schema.string("Target department"),
-            pain_points: RubyPi::Schema.string("Key pain points of this ICP"),
-            goals: RubyPi::Schema.string("Goals of this ICP")
+          parameters: ::RubyPi::Schema.object(
+            name: ::RubyPi::Schema.string("ICP name", required: true),
+            description: ::RubyPi::Schema.string("Detailed description of this ICP"),
+            job_titles: ::RubyPi::Schema.string("Target job titles"),
+            company_size: ::RubyPi::Schema.string("Target company size range"),
+            seniority_level: ::RubyPi::Schema.string("Target seniority level"),
+            department: ::RubyPi::Schema.string("Target department"),
+            pain_points: ::RubyPi::Schema.string("Key pain points of this ICP"),
+            goals: ::RubyPi::Schema.string("Goals of this ICP")
           )
         ) { |args|
           icp = @workspace.icps.new(
@@ -899,20 +899,20 @@ module Ai
         # Creates and immediately publishes a post to LinkedIn in one step.
         # This is a convenience tool that creates a draft and publishes it.
         # Requires an active LinkedIn integration. Use get_integrations to verify first.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "linkedin_direct_post",
           description: "Create and immediately publish a post to LinkedIn in one step. " \
                        "This is a convenience tool that creates a draft and publishes it. " \
                        "Requires an active LinkedIn integration. Use get_integrations to verify first.",
           category: :linkedin,
-          parameters: RubyPi::Schema.object(
-            content: RubyPi::Schema.string("Post content to publish", required: true),
-            author_type: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            content: ::RubyPi::Schema.string("Post content to publish", required: true),
+            author_type: ::RubyPi::Schema.string(
               "Publish as personal profile (member) or company page (organization). Default: member.",
               enum: %w[member organization]
             ),
-            campaign_id: RubyPi::Schema.string("Associate with a campaign UUID"),
-            integration_id: RubyPi::Schema.string("Specific LinkedIn integration UUID (optional)")
+            campaign_id: ::RubyPi::Schema.string("Associate with a campaign UUID"),
+            integration_id: ::RubyPi::Schema.string("Specific LinkedIn integration UUID (optional)")
           )
         ) { |args|
           integration = if args[:integration_id].present?
@@ -947,13 +947,13 @@ module Ai
         # ── reply_to_linkedin_conversation ──
         # Sends a reply in a LinkedIn messaging conversation.
         # Requires an active LinkedIn integration.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "reply_to_linkedin_conversation",
           description: "Send a reply in a LinkedIn messaging conversation. Requires an active LinkedIn integration.",
           category: :linkedin,
-          parameters: RubyPi::Schema.object(
-            conversation_id: RubyPi::Schema.string("LinkedIn conversation ID", required: true),
-            message: RubyPi::Schema.string("Reply message text", required: true)
+          parameters: ::RubyPi::Schema.object(
+            conversation_id: ::RubyPi::Schema.string("LinkedIn conversation ID", required: true),
+            message: ::RubyPi::Schema.string("Reply message text", required: true)
           )
         ) { |args|
           integration = @workspace.integrations.where(platform: "linkedin", status: :active).first
@@ -974,17 +974,17 @@ module Ai
         # ── get_amplification_posts ──
         # Lists posts in the amplification queue. Amplification posts are content shared
         # with team members for coordinated engagement (likes, comments, reshares).
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_amplification_posts",
           description: "List posts in the amplification queue. Amplification posts are content shared " \
                        "with team members for coordinated engagement (likes, comments, reshares).",
           category: :linkedin,
-          parameters: RubyPi::Schema.object(
-            status: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            status: ::RubyPi::Schema.string(
               "Filter by amplification status",
               enum: %w[active completed expired]
             ),
-            limit: RubyPi::Schema.integer("Max results (default: 20)")
+            limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
         ) { |args|
           posts = @workspace.amplification_posts
@@ -1010,23 +1010,23 @@ module Ai
         # ── create_amplification_post ──
         # Adds a post to the amplification queue for team members to engage with.
         # Requires the original post/calendar event ID.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "create_amplification_post",
           description: "Add a post to the amplification queue for team members to engage with " \
                        "(like, comment, reshare). Requires the original post/calendar event ID.",
           category: :linkedin,
-          parameters: RubyPi::Schema.object(
-            calendar_event_id: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            calendar_event_id: ::RubyPi::Schema.string(
               "UUID of the published post/calendar event to amplify",
               required: true
             ),
-            platform: RubyPi::Schema.string(
+            platform: ::RubyPi::Schema.string(
               "Platform the post is on (default: linkedin)",
               enum: %w[linkedin twitter]
             ),
-            content_preview: RubyPi::Schema.string("Preview text for team members"),
-            message: RubyPi::Schema.string("Optional message to team about how to engage"),
-            post_url: RubyPi::Schema.string("Public URL of the live post")
+            content_preview: ::RubyPi::Schema.string("Preview text for team members"),
+            message: ::RubyPi::Schema.string("Optional message to team about how to engage"),
+            post_url: ::RubyPi::Schema.string("Public URL of the live post")
           )
         ) { |args|
           event = @workspace.calendar_events.find(args[:calendar_event_id])
@@ -1051,13 +1051,13 @@ module Ai
         # ── join_amplification_post ──
         # Joins an amplification post as a participant, signaling that you will engage
         # with the post (like, comment, or reshare it).
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "join_amplification_post",
           description: "Join an amplification post as a participant, signaling that you will engage " \
                        "with the post (like, comment, or reshare it).",
           category: :linkedin,
-          parameters: RubyPi::Schema.object(
-            amplification_post_id: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            amplification_post_id: ::RubyPi::Schema.string(
               "UUID of the amplification post to join",
               required: true
             )
@@ -1084,13 +1084,13 @@ module Ai
       [
         # ── get_industries ──
         # Lists industries configured for the workspace with optional name search.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_industries",
           description: "List industries configured for the workspace.",
           category: :workspace,
-          parameters: RubyPi::Schema.object(
-            search: RubyPi::Schema.string("Search industries by name"),
-            limit: RubyPi::Schema.integer("Max results (default: 50)")
+          parameters: ::RubyPi::Schema.object(
+            search: ::RubyPi::Schema.string("Search industries by name"),
+            limit: ::RubyPi::Schema.integer("Max results (default: 50)")
           )
         ) { |args|
           industries = @workspace.industries
@@ -1112,13 +1112,13 @@ module Ai
 
         # ── get_products ──
         # Lists products configured for the workspace with optional name search.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_products",
           description: "List products configured for the workspace.",
           category: :workspace,
-          parameters: RubyPi::Schema.object(
-            search: RubyPi::Schema.string("Search products by name"),
-            limit: RubyPi::Schema.integer("Max results (default: 50)")
+          parameters: ::RubyPi::Schema.object(
+            search: ::RubyPi::Schema.string("Search products by name"),
+            limit: ::RubyPi::Schema.integer("Max results (default: 50)")
           )
         ) { |args|
           products = @workspace.products
@@ -1141,12 +1141,12 @@ module Ai
 
         # ── get_team_members ──
         # Lists active workspace team members with optional role filtering.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_team_members",
           description: "List workspace team members and their roles.",
           category: :workspace,
-          parameters: RubyPi::Schema.object(
-            role: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            role: ::RubyPi::Schema.string(
               "Filter by workspace role",
               enum: %w[admin member]
             )
@@ -1171,13 +1171,13 @@ module Ai
 
         # ── get_assets ──
         # Lists uploaded assets (images, documents, etc.) with optional type filtering.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_assets",
           description: "List uploaded assets (images, documents, etc.) in the workspace.",
           category: :workspace,
-          parameters: RubyPi::Schema.object(
-            type: RubyPi::Schema.string("Filter by asset type (e.g. image, document, video)"),
-            limit: RubyPi::Schema.integer("Max results (default: 20)")
+          parameters: ::RubyPi::Schema.object(
+            type: ::RubyPi::Schema.string("Filter by asset type (e.g. image, document, video)"),
+            limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
         ) { |args|
           assets = @workspace.assets
@@ -1201,13 +1201,13 @@ module Ai
 
         # ── get_notifications ──
         # Returns recent notifications for the current user with optional unread filter.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_notifications",
           description: "Get recent notifications for the current user.",
           category: :workspace,
-          parameters: RubyPi::Schema.object(
-            unread_only: RubyPi::Schema.boolean("Only show unread notifications"),
-            limit: RubyPi::Schema.integer("Max results (default: 10)")
+          parameters: ::RubyPi::Schema.object(
+            unread_only: ::RubyPi::Schema.boolean("Only show unread notifications"),
+            limit: ::RubyPi::Schema.integer("Max results (default: 10)")
           )
         ) { |args|
           notifications = @workspace.notifications.where(user: @user)
@@ -1232,14 +1232,14 @@ module Ai
         # Lists connected social platform integrations and their status.
         # Shows which platforms are connected, active, and available for publishing.
         # Check this before attempting to publish a draft.
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_integrations",
           description: "List connected social platform integrations and their status. " \
                        "Shows which platforms (LinkedIn, Twitter, Slack) are connected, active, " \
                        "and available for publishing. Check this before attempting to publish a draft.",
           category: :workspace,
-          parameters: RubyPi::Schema.object(
-            platform: RubyPi::Schema.string(
+          parameters: ::RubyPi::Schema.object(
+            platform: ::RubyPi::Schema.string(
               "Filter by specific platform",
               enum: %w[linkedin twitter slack]
             )
@@ -1266,12 +1266,12 @@ module Ai
         # ── get_onboarding_status ──
         # Checks onboarding progress for the workspace. Shows which setup steps are
         # completed and what remains (connect LinkedIn, add team members, etc.).
-        RubyPi::Tool.define(
+        ::RubyPi::Tool.define(
           name: "get_onboarding_status",
           description: "Check onboarding progress for the workspace. Shows which setup steps are " \
                        "completed and what remains (connect LinkedIn, add team members, etc.).",
           category: :workspace,
-          parameters: RubyPi::Schema.object
+          parameters: ::RubyPi::Schema.object
         ) { |_args|
           onboarding = @workspace.onboarding
           checklist = @workspace.checklist_items
