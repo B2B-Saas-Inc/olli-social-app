@@ -72,7 +72,7 @@ class PlanFeatureService
   end
 
   def current_plan_slug
-    @workspace.workspace_subscription&.subscription_plan&.slug || "free"
+    @workspace.workspace_subscription&.subscription_plan&.slug&.downcase || "free"
   end
 
   # Public aliases used by PlanFeaturesController#show
@@ -95,7 +95,7 @@ class PlanFeatureService
         limits: (db_limits || {}).with_indifferent_access
       }.then { |data| merge_db_features(data) }
     else
-      PLAN_FEATURES[plan&.slug] || PLAN_FEATURES["free"]
+      PLAN_FEATURES[plan&.slug&.downcase] || PLAN_FEATURES["free"]
     end
   rescue NoMethodError
     # plan is nil or doesn't respond to expected methods
