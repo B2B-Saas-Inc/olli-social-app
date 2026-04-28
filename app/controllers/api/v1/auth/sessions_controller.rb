@@ -1,13 +1,21 @@
 # frozen_string_literal: true
 
+# Controller: SessionsController
+# Handles user login/logout via Devise JWT.
+# Skips Pundit verification since authentication is managed by Devise.
 module Api
   module V1
     module Auth
       class SessionsController < Devise::SessionsController
         respond_to :json
 
+        # Skip Pundit - Devise handles auth for sessions
+        skip_after_action :verify_authorized, raise: false
+        skip_after_action :verify_policy_scoped, raise: false
+
         private
 
+        # Responds to successful sign-in with user data and JWT token.
         def respond_with(current_user, _opts = {})
           if current_user.persisted?
             PosthogService.identify(user: current_user)
@@ -28,34 +36,22 @@ module Api
                   email: current_user.email,
                   display_name: current_user.display_name,
                   photo_url: current_user.photo_url,
-                  superadmin: current_user.superadmin,
                   confirmed: current_user.confirmed_at.present?,
-                  created_at: current_user.created_at
+                  superadmin: current_user.superadmin
                 }
               },
               message: "Signed in successfully."
             }, status: :ok
           else
             render json: {
-              error: {
-                code: "unauthorized",
-                message: "Invalid email or password."
-              }
+              error: { code: "unauthorized", message: "Invalid email or password." }
             }, status: :unauthorized
           end
         end
 
+        # Responds to successful sign-out.
         def respond_to_on_destroy
-          if request.headers["Authorization"].present?
-            render json: { message: "Signed out successfully." }, status: :ok
-          else
-            render json: {
-              error: {
-                code: "unauthorized",
-                message: "No active session found."
-              }
-            }, status: :unauthorized
-          end
+          render json: { message: "Signed out successfully." }, status: :ok
         end
       end
     end
