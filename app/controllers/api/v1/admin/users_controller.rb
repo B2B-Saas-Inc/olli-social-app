@@ -81,6 +81,10 @@ module Api
         # All subsections are individually wrapped in error handling to prevent
         # partial failures from blocking the entire response.
         def show
+        # Returns detailed user profile with memberships, AI usage, activity, and tickets.
+        # All subsections are individually wrapped in error handling to prevent
+        # partial failures from blocking the entire response.
+        def show
           memberships = load_user_memberships
           ai_usage_summary = load_ai_usage_summary
           recent_activity = load_recent_activity
