@@ -3,8 +3,13 @@ module V1
 class WorkspaceMembershipsController < BaseController
 before_action :set_membership, only: [:show, :update, :destroy]
 
+  # Skip policy_scope — memberships are scoped by workspace, not policy_scope
+  skip_after_action :verify_policy_scoped, only: :index
+
   # GET /api/v1/workspaces/:workspace_id/memberships  
   def index  
+    authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
     memberships = current_workspace.workspace_memberships.includes(:user)
 
     memberships = memberships.where(status: params[:status]) if params[:status].present?  
@@ -45,6 +50,8 @@ before_action :set_membership, only: [:show, :update, :destroy]
 
   # GET /api/v1/workspaces/:workspace_id/memberships/my_teams
   def my_teams
+    authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
     teams = current_user.teams.where(workspace_id: current_workspace.id)
     serialized = TeamSerializer.new(teams).serializable_hash[:data] || []
     render json: { data: serialized }
@@ -62,4 +69,3 @@ before_action :set_membership, only: [:show, :update, :destroy]
 end  
 end
 end
-

@@ -7,8 +7,13 @@ class SupportTicketsController < BaseController
 
   before_action :set_ticket, only: [:show, :update]
 
+  # Skip policy_scope — tickets are scoped by workspace, not policy_scope
+  skip_after_action :verify_policy_scoped, only: :index
+
   # GET /api/v1/workspaces/:workspace_id/support_tickets  
   def index  
+    authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
     tickets = current_workspace.support_tickets.includes(:user)
 
     # Non-admins only see their own tickets  
@@ -32,6 +37,7 @@ class SupportTicketsController < BaseController
   def create  
     ticket = current_workspace.support_tickets.build(ticket_params)  
     ticket.user = current_user
+    authorize ticket
 
     if ticket.save
       # Create initial message if body provided

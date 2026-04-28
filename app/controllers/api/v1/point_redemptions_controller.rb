@@ -5,7 +5,12 @@ module Api
     class PointRedemptionsController < BaseController
       before_action :set_redemption, only: [:show, :approve, :reject, :fulfill]
 
+      # Skip policy_scope — redemptions are scoped by workspace, not policy_scope
+      skip_after_action :verify_policy_scoped, only: :index
+
       def index
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
         scope = if admin?
           current_workspace.point_redemptions.includes(:user, :incentive_reward)
         else
@@ -17,6 +22,8 @@ module Api
       end
 
       def create
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
         reward = current_workspace.incentive_rewards.available.find(params[:incentive_reward_id])
         balance = UserPointBalance.find_or_initialize_by(user: current_user, workspace: current_workspace)
 
@@ -37,19 +44,25 @@ module Api
       end
 
       def approve
+        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         authorize_admin!
+
         @redemption.approve!(current_user, notes: params[:notes])
         render json: { data: serialize_redemption(@redemption) }
       end
 
       def reject
+        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         authorize_admin!
+
         @redemption.reject!(current_user, notes: params[:notes])
         render json: { data: serialize_redemption(@redemption) }
       end
 
       def fulfill
+        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         authorize_admin!
+
         @redemption.fulfill!(notes: params[:notes])
         render json: { data: serialize_redemption(@redemption) }
       end

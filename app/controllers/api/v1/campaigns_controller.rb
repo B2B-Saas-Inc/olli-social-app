@@ -5,8 +5,13 @@ module Api
     class CampaignsController < BaseController
       before_action :set_campaign, only: [:show, :update, :destroy]
 
+      # Skip policy_scope — campaigns are scoped by workspace, not policy_scope
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /api/v1/workspaces/:workspace_id/campaigns
       def index
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
         campaigns = current_workspace.campaigns
                                      .includes(:creator, :teams, :products, :assigned_users,
                                                :icps, :industries)

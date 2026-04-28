@@ -5,8 +5,13 @@ module Api
     class ProductsController < BaseController
       before_action :set_product, only: [:show, :update, :destroy]
 
+      # Skip policy_scope — products are scoped by workspace, not policy_scope
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /api/v1/workspaces/:workspace_id/products
       def index
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
         products = current_workspace.products.includes(:members)
         products = products.search_by_name(params[:q]) if params[:q].present?
         products = products.order(:name)

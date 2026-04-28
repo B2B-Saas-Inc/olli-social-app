@@ -5,8 +5,13 @@ module Api
     class ProductMembershipsController < BaseController
       before_action :set_product
 
+      # Skip policy_scope — memberships are scoped by product, not policy_scope
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /api/v1/workspaces/:workspace_id/products/:product_id/memberships
       def index
+        authorize @product, :show?
+
         memberships = @product.product_memberships.includes(:user)
         render_paginated(memberships, ProductMembershipSerializer, include: [:user])
       end

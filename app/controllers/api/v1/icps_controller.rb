@@ -5,8 +5,13 @@ module Api
     class IcpsController < BaseController
       before_action :set_icp, only: [:show, :update, :destroy]
 
+      # Skip policy_scope — ICPs are scoped by workspace, not policy_scope
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /api/v1/workspaces/:workspace_id/icps
       def index
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
         icps = current_workspace.icps
         icps = icps.search_by_name(params[:q]) if params[:q].present?
         icps = icps.order(created_at: :desc)

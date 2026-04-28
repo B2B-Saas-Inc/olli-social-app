@@ -5,8 +5,13 @@ module Api
     class IndustriesController < BaseController
       before_action :set_industry, only: [:show, :update, :destroy]
 
+      # Skip policy_scope — industries are scoped by workspace, not policy_scope
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /api/v1/workspaces/:workspace_id/industries
       def index
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
         industries = current_workspace.industries
         industries = industries.search_by_name(params[:q]) if params[:q].present?
         industries = industries.order(name: :asc)

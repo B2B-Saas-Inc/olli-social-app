@@ -5,8 +5,13 @@ module Api
     class CalendarEventsController < BaseController
       before_action :set_calendar_event, only: [:show, :update, :destroy]
 
+      # Skip policy_scope — events are scoped by workspace, not policy_scope
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /api/v1/workspaces/:workspace_id/calendar_events
       def index
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
         events = current_workspace.calendar_events.includes(:user, :assigned_to, :campaign, :recurrence_series)
 
         events = events.by_platform(params[:platform]) if params[:platform].present?
@@ -31,6 +36,8 @@ module Api
 
       # POST /api/v1/workspaces/:workspace_id/calendar_events
       def create
+        authorize CalendarEvent.new(workspace: current_workspace), :create?, policy_class: CalendarEventPolicy
+
         if calendar_event_params[:recurrence].present?
           create_recurring
         else

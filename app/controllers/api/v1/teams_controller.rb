@@ -3,8 +3,13 @@ module V1
 class TeamsController < BaseController
 before_action :set_team, only: [:show, :update, :destroy]
 
+  # Skip policy_scope — teams are scoped by workspace, not policy_scope
+  skip_after_action :verify_policy_scoped, only: :index
+
   # GET /api/v1/workspaces/:workspace_id/teams  
   def index  
+    authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
     teams = current_workspace.teams.includes(:members)
 
     teams = teams.search_by_name(params[:q]) if params[:q].present?
@@ -20,6 +25,8 @@ before_action :set_team, only: [:show, :update, :destroy]
 
   # POST /api/v1/workspaces/:workspace_id/teams  
   def create  
+    authorize Team.new(workspace: current_workspace), :create?
+
     result = TeamService.new(current_user, current_workspace).create_team(team_params)
 
     if result[:success]  
@@ -65,4 +72,3 @@ before_action :set_team, only: [:show, :update, :destroy]
 end  
 end
 end
-

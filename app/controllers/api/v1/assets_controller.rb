@@ -15,8 +15,13 @@ before_action :set_asset, only: [:show, :update, :destroy]
     application/vnd.openxmlformats-officedocument.presentationml.presentation
   ].freeze
 
+  # Skip policy_scope — assets are scoped by workspace, not policy_scope
+  skip_after_action :verify_policy_scoped, only: :index
+
   # GET /api/v1/workspaces/:workspace_id/assets  
   def index  
+    authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
     assets = current_workspace.assets.includes(:uploader)
 
     assets = assets.by_type(params[:type]) if params[:type].present?  
@@ -104,4 +109,3 @@ before_action :set_asset, only: [:show, :update, :destroy]
 end  
 end
 end
-

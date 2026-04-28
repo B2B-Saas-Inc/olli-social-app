@@ -3,8 +3,13 @@ module V1
 class NotificationsController < BaseController
 before_action :set_notification, only: [:update, :destroy]
 
+  # Skip policy_scope — notifications are scoped by workspace + user, not policy_scope
+  skip_after_action :verify_policy_scoped, only: :index
+
   # GET /api/v1/workspaces/:workspace_id/notifications  
   def index  
+    authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
     notifications = current_workspace.notifications  
                                      .where(user: current_user)
 
@@ -32,6 +37,8 @@ before_action :set_notification, only: [:update, :destroy]
 
   # POST /api/v1/workspaces/:workspace_id/notifications/mark_all_read  
   def mark_all_read  
+    authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
     count = Notification.mark_all_read!(  
       user_id: current_user.id,  
       workspace_id: current_workspace.id  
@@ -49,4 +56,3 @@ before_action :set_notification, only: [:update, :destroy]
 end  
 end
 end
-

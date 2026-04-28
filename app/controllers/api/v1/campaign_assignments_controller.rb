@@ -3,8 +3,13 @@ module V1
 class CampaignAssignmentsController < BaseController
 before_action :set_campaign
 
+  # Skip policy_scope — assignments are scoped by campaign, not policy_scope
+  skip_after_action :verify_policy_scoped, only: :index
+
   # GET /api/v1/workspaces/:workspace_id/campaigns/:campaign_id/assignments  
   def index  
+    authorize @campaign, :show?
+
     assignments = @campaign.campaign_assignments.includes(:user)  
     render_paginated(assignments, CampaignAssignmentSerializer, include: [:user])  
   end
@@ -52,4 +57,3 @@ before_action :set_campaign
 end  
 end
 end
-

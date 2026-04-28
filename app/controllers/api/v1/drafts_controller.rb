@@ -5,8 +5,13 @@ module Api
     class DraftsController < BaseController
       before_action :set_draft, only: [:show, :update, :destroy]
 
+      # Skip policy_scope — drafts are scoped by workspace, not policy_scope
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /api/v1/workspaces/:workspace_id/drafts
       def index
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
         drafts = current_workspace.drafts.includes(:user, :campaign)
 
         drafts = drafts.by_user(params[:user_id]) if params[:user_id].present?
@@ -29,6 +34,7 @@ module Api
       def create
         draft = current_workspace.drafts.build(draft_params)
         draft.user = current_user
+        authorize draft
 
         if draft.save
           # PostHog tracking

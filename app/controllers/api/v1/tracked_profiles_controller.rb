@@ -6,7 +6,12 @@ module Api
       before_action :set_tracked_profile, only: [:show, :update, :destroy]
       before_action :authorize_admin!, only: [:create, :update, :destroy]
 
+      # Skip policy_scope — profiles are scoped by workspace, not policy_scope
+      skip_after_action :verify_policy_scoped, only: :index
+
       def index
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
         profiles = current_workspace.tracked_profiles
           .active_profiles
           .includes(:campaign, :user)
@@ -22,10 +27,14 @@ module Api
       end
 
       def show
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
         render json: { data: serialize_profile(@tracked_profile) }
       end
 
       def create
+        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
+
         profile = current_workspace.tracked_profiles.build(tracked_profile_params)
         profile.added_by = current_user
 
@@ -39,6 +48,8 @@ module Api
       end
 
       def update
+        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
+
         if @tracked_profile.update(tracked_profile_params)
           render json: { data: serialize_profile(@tracked_profile) }
         else
@@ -47,6 +58,8 @@ module Api
       end
 
       def destroy
+        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
+
         @tracked_profile.update!(active: false)
         render json: { data: nil }
       end

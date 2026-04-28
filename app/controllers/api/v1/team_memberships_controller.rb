@@ -3,8 +3,13 @@ module V1
 class TeamMembershipsController < BaseController
 before_action :set_team
 
+  # Skip policy_scope — memberships are scoped by team, not policy_scope
+  skip_after_action :verify_policy_scoped, only: :index
+
   # GET /api/v1/workspaces/:workspace_id/teams/:team_id/memberships  
   def index  
+    authorize @team, :show?
+
     memberships = @team.team_memberships.includes(:user)  
     render_paginated(memberships, TeamMembershipSerializer, include: [:user])  
   end
@@ -42,4 +47,3 @@ before_action :set_team
 end  
 end
 end
-
