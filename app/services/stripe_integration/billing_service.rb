@@ -193,7 +193,72 @@ def cancel_subscription(stripe_subscription_data)
   subscription  
 end
 
-private
+# Update a workspace subscription from the admin panel.
+  #
+  # Handles plan changes, manual overrides, user count updates, and
+  # optionally syncs the change to Stripe. This centralises all Stripe
+  # subscription mutation logic so that controllers never call Stripe
+  # directly (see MEDIUM-3 in the audit report).
+  #
+  # @param plan [SubscriptionPlan] the new plan to apply
+  # @param user_count [Integer, nil] optional seat count override
+  # @param sync_to_stripe [Boolean] whether to push the change to Stripe
+  # @param manual_override [Boolean] whether this is a manual billing override
+  # @return [WorkspaceSubscription] the updated subscription record
+  # @raise [BillingError] if the Stripe sync fails
+  def admin_update_subscription(plan:, user_count: nil, sync_to_stripe: true, manual_override: false)
+    subscription = @workspace.workspace_subscription || @workspace.build_workspace_subscription(
+      status: :active,
+      user_count: user_count || @workspace.workspace_memberships.where(status: :active).count,
+      price_per_user_cents: plan.price_per_user_cents
+    )
+
+    update_attrs = {
+      subscription_plan: plan,
+      manual_override: manual_override,
+      price_per_user_cents: plan.price_per_user_cents
+    }
+    update_attrs[:user_count] = user_count if user_count
+
+    subscription.update!(update_attrs)
+
+    # Sync to Stripe if the subscription has an existing Stripe record
+    if sync_to_stripe && subscription.stripe_subscription_id.present?
+      sync_admin_subscription_to_stripe(subscription, plan)
+    end
+
+    subscription
+  rescue ::Stripe::StripeError => e
+    raise BillingError, "Stripe sync failed: #{e.message}"
+  end
+
+  private
+
+  # Push an admin subscription change to Stripe.
+  #
+  # For manual overrides, the Stripe subscription is cancelled at period end.
+  # For standard plan changes, the subscription items are updated with prorations.
+  #
+  # @param subscription [WorkspaceSubscription]
+  # @param plan [SubscriptionPlan]
+  def sync_admin_subscription_to_stripe(subscription, plan)
+    if subscription.manual_override?
+      # Cancel Stripe subscription for manual-billed enterprise accounts
+      ::Stripe::Subscription.update(
+        subscription.stripe_subscription_id,
+        { cancel_at_period_end: true }
+      )
+      subscription.update!(billing_type: :manual)
+    elsif plan.stripe_price_id.present?
+      # Update Stripe subscription to the new price with prorations
+      stripe_sub = ::Stripe::Subscription.retrieve(subscription.stripe_subscription_id)
+      ::Stripe::Subscription.update(subscription.stripe_subscription_id, {
+        items: [{ id: stripe_sub.items.data.first.id, price: plan.stripe_price_id }],
+        proration_behavior: "create_prorations"
+      })
+    end
+  end
+
 
 # Issue #14 — Cache the portal configuration ID to avoid re-creating on every request
 def portal_configuration_id
