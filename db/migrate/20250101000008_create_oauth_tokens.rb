@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateOAuthTokens < ActiveRecord::Migration[8.0]
 def change
 create_table :oauth_tokens, id: :uuid do |t|
