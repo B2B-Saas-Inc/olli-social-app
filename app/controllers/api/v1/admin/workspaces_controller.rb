@@ -322,8 +322,8 @@ module Api
               }
             }
           }
-        rescue Stripe::StripeError => e
-          render_error("Stripe sync failed: #{e.message}", status: :unprocessable_entity, code: "STRIPE_SYNC_ERROR", details: { local_update: "succeeded" })
+        rescue StripeIntegration::BillingService::BillingError => e
+          render_error(e.message, status: :unprocessable_entity, code: "BILLING_ERROR")
         end
 
         private
