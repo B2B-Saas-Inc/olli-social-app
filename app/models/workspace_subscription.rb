@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class WorkspaceSubscription < ApplicationRecord
 include Auditable
 
