@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateUserStreaks < ActiveRecord::Migration[8.0]
   def change
     create_table :user_streaks do |t|
