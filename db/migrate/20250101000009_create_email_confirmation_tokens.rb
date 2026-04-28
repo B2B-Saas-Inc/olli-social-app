@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateEmailConfirmationTokens < ActiveRecord::Migration[8.0]
 def change
 create_table :email_confirmation_tokens, id: :uuid do |t|
