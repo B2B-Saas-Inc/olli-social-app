@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_22_220002) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_14_000010) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1118,6 +1118,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_22_220002) do
     t.text "variables", default: [], array: true
     t.uuid "workspace_id"
     t.index ["campaign_id"], name: "index_compose_prompts_on_campaign_id"
+    t.index ["created_by_id"], name: "index_compose_prompts_on_created_by_id"
     t.index ["is_system", "position"], name: "index_compose_prompts_on_is_system_and_position"
     t.index ["workspace_id"], name: "index_compose_prompts_on_workspace_id"
   end
@@ -1194,6 +1195,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_22_220002) do
   add_foreign_key "campaigns", "workspaces"
   add_foreign_key "checklist_items", "users"
   add_foreign_key "checklist_items", "workspaces"
+  add_foreign_key "compose_prompts", "campaigns"
+  add_foreign_key "compose_prompts", "users", column: "created_by_id"
+  add_foreign_key "compose_prompts", "workspaces"
   add_foreign_key "domain_verifications", "workspaces"
   add_foreign_key "drafts", "campaigns"
   add_foreign_key "drafts", "users"
@@ -1250,4 +1254,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_22_220002) do
   add_foreign_key "workspace_subscriptions", "subscription_plans"
   add_foreign_key "workspace_subscriptions", "workspaces"
   add_foreign_key "workspaces", "users", column: "owner_id"
+  add_foreign_key "writing_samples", "users"
+  add_foreign_key "writing_samples", "workspaces"
 end
