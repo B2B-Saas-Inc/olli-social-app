@@ -5,6 +5,10 @@ module Api
     class CampaignRssFeedsController < BaseController
       before_action :set_campaign
 
+      # Skip policy_scope verification -- this controller uses authorize()
+      # with a new record rather than policy_scope() for index authorization.
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /api/v1/workspaces/:workspace_id/campaigns/:campaign_id/rss_feeds
       def index
         authorize CampaignRssFeed.new(campaign: @campaign), :index?
