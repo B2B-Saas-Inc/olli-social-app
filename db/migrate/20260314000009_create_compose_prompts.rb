@@ -2,12 +2,6 @@
 
 class CreateComposePrompts < ActiveRecord::Migration[8.1]
   def change
-    # Drop and recreate if table exists with wrong PK type (bigint instead of uuid)
-    if table_exists?(:compose_prompts)
-      pk_type = connection.select_value("SELECT data_type FROM information_schema.columns WHERE table_name = 'compose_prompts' AND column_name = 'id'")
-      drop_table :compose_prompts if pk_type != 'uuid'
-    end
-
     unless table_exists?(:compose_prompts)
       create_table :compose_prompts, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
         t.references :workspace, type: :uuid, foreign_key: true
