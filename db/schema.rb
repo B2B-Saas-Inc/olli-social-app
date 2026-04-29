@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_13_172244) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_22_220002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -948,6 +948,214 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_13_172244) do
     t.index ["suspended_at"], name: "index_workspaces_on_suspended_at", where: "(suspended_at IS NOT NULL)"
   end
 
+
+  create_table "extension_analytics_snapshots", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "collected_at", null: false
+    t.datetime "created_at", null: false
+    t.jsonb "data", default: {}, null: false
+    t.string "extension_version"
+    t.uuid "extension_token_id", null: false
+    t.string "linkedin_page_url"
+    t.string "snapshot_type", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["extension_token_id"], name: "index_extension_analytics_snapshots_on_extension_token_id"
+    t.index ["user_id", "snapshot_type", "collected_at"], name: "idx_ext_analytics_user_type_collected"
+    t.index ["user_id"], name: "index_extension_analytics_snapshots_on_user_id"
+    t.index ["workspace_id", "snapshot_type"], name: "idx_ext_analytics_workspace_type"
+    t.index ["workspace_id"], name: "index_extension_analytics_snapshots_on_workspace_id"
+  end
+
+  create_table "extension_tokens", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "expires_at", null: false
+    t.string "extension_version"
+    t.datetime "last_used_at"
+    t.jsonb "metadata", default: {}, null: false
+    t.string "token", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["token"], name: "index_extension_tokens_on_token", unique: true
+    t.index ["user_id", "expires_at"], name: "index_extension_tokens_on_user_id_and_expires_at"
+    t.index ["user_id"], name: "index_extension_tokens_on_user_id"
+    t.index ["workspace_id"], name: "index_extension_tokens_on_workspace_id"
+  end
+
+  create_table "follower_snapshots", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "connection_count"
+    t.datetime "created_at", null: false
+    t.integer "follower_count", default: 0, null: false
+    t.uuid "integration_id", null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.string "platform", default: "linkedin", null: false
+    t.date "snapshot_date", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["integration_id", "snapshot_date"], name: "index_follower_snapshots_on_integration_id_and_snapshot_date", unique: true
+    t.index ["integration_id"], name: "index_follower_snapshots_on_integration_id"
+    t.index ["workspace_id", "platform", "snapshot_date"], name: "index_follower_snapshots_on_workspace_id_and_platform_and_snapshot_date"
+    t.index ["workspace_id"], name: "index_follower_snapshots_on_workspace_id"
+  end
+
+  create_table "incentive_rewards", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.jsonb "metadata", default: {}, null: false
+    t.string "name", null: false
+    t.integer "point_cost", null: false
+    t.integer "quantity_available"
+    t.integer "quantity_redeemed", default: 0, null: false
+    t.string "reward_type", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["workspace_id"], name: "index_incentive_rewards_on_workspace_id"
+  end
+
+  create_table "point_redemptions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.text "admin_notes"
+    t.datetime "approved_at"
+    t.uuid "approved_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "fulfilled_at"
+    t.uuid "incentive_reward_id", null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.integer "points_spent", null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["approved_by_id"], name: "index_point_redemptions_on_approved_by_id"
+    t.index ["incentive_reward_id"], name: "index_point_redemptions_on_incentive_reward_id"
+    t.index ["user_id"], name: "index_point_redemptions_on_user_id"
+    t.index ["workspace_id"], name: "index_point_redemptions_on_workspace_id"
+  end
+
+  create_table "tracked_profiles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.boolean "active", default: true, null: false
+    t.uuid "added_by_id", null: false
+    t.jsonb "cached_metrics", default: {}, null: false
+    t.uuid "campaign_id"
+    t.string "compensation_model", default: "none", null: false
+    t.decimal "compensation_rate", precision: 10, scale: 4, default: "0.0"
+    t.datetime "connected_at"
+    t.datetime "created_at", null: false
+    t.string "display_name", null: false
+    t.string "headline"
+    t.string "invite_status", default: "pending"
+    t.string "invite_token"
+    t.datetime "invited_at"
+    t.datetime "last_synced_at"
+    t.string "linkedin_urn"
+    t.string "linkedin_username"
+    t.jsonb "metadata", default: {}, null: false
+    t.string "photo_url"
+    t.string "profile_type", null: false
+    t.string "profile_url"
+    t.datetime "updated_at", null: false
+    t.uuid "user_id"
+    t.uuid "workspace_id", null: false
+    t.index ["added_by_id"], name: "index_tracked_profiles_on_added_by_id"
+    t.index ["campaign_id"], name: "index_tracked_profiles_on_campaign_id"
+    t.index ["invite_token"], name: "index_tracked_profiles_on_invite_token", unique: true, where: "invite_token IS NOT NULL"
+    t.index ["user_id"], name: "index_tracked_profiles_on_user_id"
+    t.index ["workspace_id", "linkedin_urn"], name: "index_tracked_profiles_on_workspace_id_and_linkedin_urn", unique: true, where: "linkedin_urn IS NOT NULL"
+    t.index ["workspace_id"], name: "index_tracked_profiles_on_workspace_id"
+  end
+
+  create_table "user_achievements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "achievement_type", null: false
+    t.datetime "created_at", null: false
+    t.datetime "earned_at", null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["user_id", "workspace_id", "achievement_type"], name: "idx_user_achievements_unique", unique: true
+    t.index ["user_id"], name: "index_user_achievements_on_user_id"
+    t.index ["workspace_id"], name: "index_user_achievements_on_workspace_id"
+  end
+
+  create_table "user_point_balances", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "total_earned", default: 0, null: false
+    t.integer "total_redeemed", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["user_id", "workspace_id"], name: "index_user_point_balances_on_user_id_and_workspace_id", unique: true
+    t.index ["user_id"], name: "index_user_point_balances_on_user_id"
+    t.index ["workspace_id"], name: "index_user_point_balances_on_workspace_id"
+  end
+
+  create_table "user_streaks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "current_streak", default: 0, null: false
+    t.date "last_active_date"
+    t.integer "longest_streak", default: 0, null: false
+    t.date "streak_start_date"
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["user_id", "workspace_id"], name: "index_user_streaks_on_user_id_and_workspace_id", unique: true
+    t.index ["user_id"], name: "index_user_streaks_on_user_id"
+    t.index ["workspace_id"], name: "index_user_streaks_on_workspace_id"
+  end
+
+  create_table "compose_prompts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.text "body", null: false
+    t.uuid "campaign_id"
+    t.string "category", default: "custom", null: false
+    t.uuid "created_by_id"
+    t.datetime "created_at", null: false
+    t.text "instructions"
+    t.boolean "is_system", default: false, null: false
+    t.integer "position", default: 0, null: false
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.text "variables", default: [], array: true
+    t.uuid "workspace_id"
+    t.index ["campaign_id"], name: "index_compose_prompts_on_campaign_id"
+    t.index ["is_system", "position"], name: "index_compose_prompts_on_is_system_and_position"
+    t.index ["workspace_id"], name: "index_compose_prompts_on_workspace_id"
+  end
+
+  create_table "writing_samples", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.text "content", null: false
+    t.datetime "created_at", null: false
+    t.string "platform"
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["user_id", "workspace_id"], name: "index_writing_samples_on_user_id_and_workspace_id"
+  end
+
+
+  add_foreign_key "extension_analytics_snapshots", "extension_tokens"
+  add_foreign_key "extension_analytics_snapshots", "users"
+  add_foreign_key "extension_analytics_snapshots", "workspaces"
+  add_foreign_key "extension_tokens", "users"
+  add_foreign_key "extension_tokens", "workspaces"
+  add_foreign_key "follower_snapshots", "integrations"
+  add_foreign_key "follower_snapshots", "workspaces"
+  add_foreign_key "incentive_rewards", "workspaces"
+  add_foreign_key "point_redemptions", "incentive_rewards"
+  add_foreign_key "point_redemptions", "users"
+  add_foreign_key "point_redemptions", "users", column: "approved_by_id"
+  add_foreign_key "point_redemptions", "workspaces"
+  add_foreign_key "tracked_profiles", "campaigns"
+  add_foreign_key "tracked_profiles", "users"
+  add_foreign_key "tracked_profiles", "users", column: "added_by_id"
+  add_foreign_key "tracked_profiles", "workspaces"
+  add_foreign_key "user_achievements", "users"
+  add_foreign_key "user_achievements", "workspaces"
+  add_foreign_key "user_point_balances", "users"
+  add_foreign_key "user_point_balances", "workspaces"
+  add_foreign_key "user_streaks", "users"
+  add_foreign_key "user_streaks", "workspaces"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "admin_audit_logs", "users", column: "admin_id"

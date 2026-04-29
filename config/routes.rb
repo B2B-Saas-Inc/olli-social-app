@@ -175,6 +175,9 @@ Rails.application.routes.draw do
           end
         end
 
+        # Points balance (read-only for current user)
+        get "points/balance", to: "points#balance"
+
         # Chrome Extension token management (JWT auth)
         resource :extension_token, only: [:show, :create, :destroy], controller: "extension_tokens"
 

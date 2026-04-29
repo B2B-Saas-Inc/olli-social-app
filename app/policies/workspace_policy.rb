@@ -21,6 +21,12 @@ class WorkspacePolicy < ApplicationPolicy
     owner? || user.superadmin?
   end
 
+  # Alias for admin-level access checks used by incentive_rewards,
+  # point_redemptions, and other controllers that gate write actions.
+  def manage?
+    admin?
+  end
+
   class Scope < Scope
     def resolve
       scope.joins(:workspace_memberships)
@@ -34,4 +40,3 @@ class WorkspacePolicy < ApplicationPolicy
     record
   end
 end
-

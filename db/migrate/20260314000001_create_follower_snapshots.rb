@@ -1,8 +1,10 @@
+# frozen_string_literal: true
+
 class CreateFollowerSnapshots < ActiveRecord::Migration[8.0]
   def change
-    create_table :follower_snapshots do |t|
-      t.references :workspace, null: false, foreign_key: true, index: true
-      t.references :integration, null: false, foreign_key: true, index: true
+    create_table :follower_snapshots, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
+      t.references :workspace, null: false, foreign_key: true, type: :uuid, index: true
+      t.references :integration, null: false, foreign_key: true, type: :uuid, index: true
       t.string :platform, null: false, default: "linkedin"
       t.date :snapshot_date, null: false
       t.integer :follower_count, null: false, default: 0

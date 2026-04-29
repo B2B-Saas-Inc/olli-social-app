@@ -1,10 +1,12 @@
+# frozen_string_literal: true
+
 class CreateTrackedProfiles < ActiveRecord::Migration[8.0]
   def change
-    create_table :tracked_profiles do |t|
-      t.references :workspace, null: false, foreign_key: true, index: true
-      t.references :added_by, foreign_key: { to_table: :users }, null: false, index: true
-      t.references :campaign, foreign_key: true, index: true # nullable, for influencer campaigns
-      t.references :user, foreign_key: true, index: true # nullable, if they\'ve connected OAuth
+    create_table :tracked_profiles, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
+      t.references :workspace, null: false, foreign_key: true, type: :uuid, index: true
+      t.references :added_by, foreign_key: { to_table: :users }, null: false, type: :uuid, index: true
+      t.references :campaign, foreign_key: true, type: :uuid, index: true # nullable, for influencer campaigns
+      t.references :user, foreign_key: true, type: :uuid, index: true # nullable, if they've connected OAuth
 
       t.string :profile_type, null: false # vip, influencer
       t.string :linkedin_urn

@@ -194,7 +194,7 @@ export default function ComposePage() {
     ? Math.min(
         100,
         Math.round(
-          (aiUsage.current_month_tokens / aiUsage.monthly_token_limit) * 100
+          ((aiUsage.current_month_tokens ?? 0) / (aiUsage.monthly_token_limit || 1)) * 100
         )
       )
     : 0
@@ -377,8 +377,8 @@ export default function ComposePage() {
                 </div>
                 <Progress value={usagePercent} className="h-2" />
                 <p className="text-xs text-muted-foreground mt-1">
-                  {aiUsage.current_month_tokens.toLocaleString()} /{' '}
-                  {aiUsage.monthly_token_limit.toLocaleString()} tokens
+                  {(aiUsage.current_month_tokens ?? 0).toLocaleString()} /{' '}
+                  {(aiUsage.monthly_token_limit ?? 0).toLocaleString()} tokens
                 </p>
               </CardContent>
             </Card>
