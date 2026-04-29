@@ -5,6 +5,10 @@ module Api
     class RssFeedsController < BaseController
       before_action :set_rss_feed, only: [:show, :update, :destroy, :sync]
 
+      # Skip policy_scope verification -- this controller uses authorize()
+      # with a new record rather than policy_scope() for index authorization.
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /api/v1/workspaces/:workspace_id/rss_feeds
       def index
         authorize RssFeed.new(workspace: current_workspace)
