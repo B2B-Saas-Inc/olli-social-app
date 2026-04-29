@@ -1,3 +1,14 @@
+GIT
+  remote: https://github.com/ejwhite7/ruby-pi.git
+  revision: 8782c72621ecebd88954afcee7969e5a865510a9
+  branch: main
+  specs:
+    ruby-pi (0.1.2)
+      concurrent-ruby (~> 1.2)
+      faraday (~> 2.0)
+      faraday-net_http (>= 3.0, < 3.4)
+      faraday-retry (~> 2.0)
+
 GEM
   remote: https://rubygems.org/
   specs:
@@ -393,12 +404,6 @@ GEM
       rspec-mocks (~> 3.13)
       rspec-support (~> 3.13)
     rspec-support (3.13.7)
-    ruby-pi (0.1.0)
-      concurrent-ruby (~> 1.2)
-      faraday (~> 2.0)
-      faraday-net_http (>= 3.0, < 3.4)
-      faraday-retry (~> 2.0)
-      ostruct (~> 0.6)
     rubocop (1.85.0)
       json (~> 2.3)
       language_server-protocol (~> 3.17.0.2)
@@ -525,7 +530,7 @@ DEPENDENCIES
   rails (>= 8.0)
   resend (~> 0.17)
   rspec-rails (>= 7.1)
-  ruby-pi (~> 0.1.0)
+  ruby-pi (~> 0.1.2)!
   rubocop (>= 1.69)
   rubocop-rails (>= 2.27)
   rubocop-rspec (>= 3.3)
