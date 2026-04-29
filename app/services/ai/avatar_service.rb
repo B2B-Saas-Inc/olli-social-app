@@ -86,14 +86,16 @@ module Ai
 
       conversation = find_or_create_conversation(conversation_id)
 
+      # Build prior conversation context before persisting the current message.
+      # RubyPi::Agent#run appends the current prompt to state, so including the
+      # just-created user row here would duplicate the current turn.
+      messages = build_messages(conversation)
+
       # Persist the incoming user message
       conversation.ai_messages.create!(role: "user", content: message)
 
       # Auto-generate a title from the first user message in the conversation
       generate_title_if_needed(conversation)
-
-      # Build the full message context for the agent
-      messages = build_messages(conversation)
 
       # Construct the ruby-pi agent with streaming event subscriptions
       agent = build_agent(messages: messages, conversation: conversation, &block)
@@ -126,14 +128,16 @@ module Ai
     def chat(conversation_id:, message:)
       conversation = find_or_create_conversation(conversation_id)
 
+      # Build prior conversation context before persisting the current message.
+      # RubyPi::Agent#run appends the current prompt to state, so including the
+      # just-created user row here would duplicate the current turn.
+      messages = build_messages(conversation)
+
       # Persist the incoming user message
       conversation.ai_messages.create!(role: "user", content: message)
 
       # Auto-generate a title from the first user message
       generate_title_if_needed(conversation)
-
-      # Build message context
-      messages = build_messages(conversation)
 
       # Build the agent (no streaming subscriptions)
       agent = build_agent(messages: messages, conversation: conversation)
@@ -176,10 +180,10 @@ module Ai
       end
     end
 
-    # Assembles the message history array for the agent, including the system
-    # prompt (enriched with workspace context) and the most recent messages
-    # from the conversation (capped at MAX_CONTEXT_MESSAGES to stay within
-    # token limits).
+    # Assembles prior conversation messages for the agent. The system prompt is
+    # passed separately via RubyPi::Agent.new(system_prompt: ...), and the
+    # current user prompt is appended by RubyPi::Agent#run, so this method must
+    # include only previously persisted conversation messages.
     #
     # Tool messages from the database lack the tool_call_id and preceding
     # assistant tool_use metadata required by Anthropic's Messages API.
@@ -198,10 +202,7 @@ module Ai
         .chronological
         .last(MAX_CONTEXT_MESSAGES)
 
-      # Build enriched system prompt with workspace context
-      enriched_prompt = build_enriched_system_prompt
-
-      messages = [{ role: "system", content: enriched_prompt }]
+      messages = []
 
       history.each do |msg|
         case msg.role
@@ -252,6 +253,12 @@ module Ai
         after_tool_call: ->(tc, result) { handle_tool_call_end(tc, result, conversation) },
         user_data: { workspace: @workspace, user: @user }
       )
+
+      # Seed prior conversation history into RubyPi state. RubyPi v0.1.2's
+      # State supports messages= even before Agent.new accepts messages:, so
+      # this keeps the app compatible with the currently locked dependency while
+      # still enabling cross-request conversation replay.
+      agent.state.messages = messages if messages.any?
 
       # Phase 5: Register voice extension if enabled.
       # The extension auto-subscribes to :agent_end events and handles
@@ -449,7 +456,7 @@ module Ai
       conversation.ai_messages.create!(
         role: "tool",
         tool_name: tool_call.name,
-        tool_input: tool_call.respond_to?(:input) ? tool_call.input : {},
+        tool_input: tool_call.respond_to?(:arguments) ? tool_call.arguments : {},
         tool_result: result.respond_to?(:to_h) ? result.to_h : result
       )
     rescue StandardError => e
