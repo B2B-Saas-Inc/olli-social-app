@@ -102,11 +102,11 @@ module Ai
       result = agent.run(message)
 
       # Persist the final assistant response
-      save_assistant_response(conversation, result)
+      assistant_message = save_assistant_response(conversation, result)
 
       # Yield the final "done" event with complete content
       yield sse_event("done", {
-        content: result.content,
+        content: assistant_message.content,
         conversation_id: conversation.id
       })
     rescue StandardError => e
@@ -448,8 +448,17 @@ module Ai
     # @param result [Object] the agent's final result
     # @return [AiMessage] the persisted assistant message record
     def save_assistant_response(conversation, result)
+      # Log agent errors so they surface in Fly.io logs for debugging.
+      # Without this, errors (e.g. AuthenticationError from missing API keys)
+      # are silently swallowed and the user only sees the generic fallback.
+      if result.respond_to?(:success?) && !result.success? && result.respond_to?(:error)
+        Rails.logger.error(
+          "[AvatarService] Agent run failed: #{result.error.class}: #{result.error.message}"
+        )
+      end
+
       content = result.respond_to?(:content) ? result.content : result.to_s
-      content = content.presence || "I'm sorry, I wasn't able to generate a response. Please try again."
+      content = content.presence || generate_fallback_message(result)
       input_tokens = result.respond_to?(:input_tokens) ? result.input_tokens : nil
       output_tokens = result.respond_to?(:output_tokens) ? result.output_tokens : nil
 
@@ -476,6 +485,28 @@ module Ai
       conversation.generate_title_from_first_message!
     rescue StandardError => e
       Rails.logger.error("[Avatar] Failed to generate title: #{e.message}")
+    end
+
+    # Generates a contextual fallback message when the agent result has no content.
+    # If the result carries an error, includes actionable information rather than
+    # a generic "try again" message. This is critical for surfacing configuration
+    # issues (e.g. missing LLM API keys) that would otherwise be invisible.
+    #
+    # @param result [Object] the agent result (may carry an error)
+    # @return [String] the fallback message
+    def generate_fallback_message(result)
+      if result.respond_to?(:error) && result.error
+        error = result.error
+        case error
+        when RubyPi::AuthenticationError
+          "I'm unable to respond right now due to an AI service configuration issue. " \
+          "Please contact your workspace administrator to verify the API keys are set correctly."
+        else
+          "I'm sorry, I wasn't able to generate a response. Please try again."
+        end
+      else
+        "I'm sorry, I wasn't able to generate a response. Please try again."
+      end
     end
 
     # Formats a Server-Sent Event string from a type and data payload.
