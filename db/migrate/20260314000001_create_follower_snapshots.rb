@@ -2,6 +2,12 @@
 
 class CreateFollowerSnapshots < ActiveRecord::Migration[8.0]
   def change
+    # Drop and recreate if table exists with wrong PK type (bigint instead of uuid)
+    if table_exists?(:follower_snapshots)
+      pk_type = connection.select_value("SELECT data_type FROM information_schema.columns WHERE table_name = 'follower_snapshots' AND column_name = 'id'")
+      drop_table :follower_snapshots if pk_type != 'uuid'
+    end
+
     unless table_exists?(:follower_snapshots)
       create_table :follower_snapshots, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
         t.references :workspace, null: false, foreign_key: true, type: :uuid, index: true
