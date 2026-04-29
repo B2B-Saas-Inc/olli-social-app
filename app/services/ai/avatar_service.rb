@@ -202,6 +202,17 @@ module Ai
         .chronological
         .last(MAX_CONTEXT_MESSAGES)
 
+      # Exclude the most recent user message — agent.run(message) adds it
+      # to state automatically, so including it here would duplicate it in
+      # the LLM context window and create consecutive user-role messages.
+      if history.last&.role == "user"
+        history = history[0...-1]
+      end
+
+      # NOTE: The system prompt is NOT included here. It is passed separately
+      # via Agent.new(system_prompt:) and prepended by the agent's Loop before
+      # each LLM call (Loop#build_llm_messages). Including it here would
+      # cause it to appear twice in the messages array.
       messages = []
 
       history.each do |msg|
@@ -209,22 +220,45 @@ module Ai
         when "user"
           messages << { role: "user", content: msg.content }
         when "assistant"
-          messages << { role: "assistant", content: msg.content }
+          # Merge into the preceding assistant message if it exists, to avoid
+          # consecutive same-role messages (which Anthropic rejects with 400).
+          if messages.last && messages.last[:role] == "assistant"
+            messages.last[:content] = "#{messages.last[:content]}\n\n#{msg.content}"
+          else
+            messages << { role: "assistant", content: msg.content }
+          end
         when "tool"
-          # Collapse tool results into plain-text assistant summaries.
+          # Collapse tool results into the preceding assistant message.
           # The DB does not persist tool_call_id or the preceding assistant
           # message's tool_calls metadata, so we cannot reconstruct the
           # structured tool_use / tool_result pairs that Anthropic requires.
-          # A text summary preserves the conversational context without
-          # triggering provider-specific formatting errors.
-          messages << {
-            role: "assistant",
-            content: "[Used tool: #{msg.tool_name}] Result: #{msg.tool_result.to_json.truncate(500)}"
-          }
+          # Appending to the preceding assistant message preserves the
+          # conversational context while maintaining the strict alternating
+          # user/assistant role sequence that LLM APIs require.
+          tool_summary = "[Used tool: #{msg.tool_name}] Result: #{msg.tool_result.to_json.truncate(500)}"
+          if messages.last && messages.last[:role] == "assistant"
+            messages.last[:content] = "#{messages.last[:content]}\n\n#{tool_summary}"
+          else
+            # Orphaned tool result (no preceding assistant message) — wrap it
+            # in an assistant message to keep the role sequence valid.
+            messages << { role: "assistant", content: tool_summary }
+          end
         end
       end
 
-      messages
+      # Final safety pass: merge any remaining consecutive same-role messages.
+      # This handles edge cases like DB rows that were manually edited or
+      # conversations imported from other systems.
+      merged = []
+      messages.each do |msg|
+        if merged.last && merged.last[:role] == msg[:role]
+          merged.last[:content] = "#{merged.last[:content]}\n\n#{msg[:content]}"
+        else
+          merged << msg
+        end
+      end
+
+      merged
     end
 
     # Constructs the ::RubyPi::Agent instance with model configuration, tools,
