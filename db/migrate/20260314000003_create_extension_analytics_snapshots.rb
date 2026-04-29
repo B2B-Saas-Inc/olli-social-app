@@ -2,6 +2,12 @@
 
 class CreateExtensionAnalyticsSnapshots < ActiveRecord::Migration[8.0]
   def change
+    # Drop and recreate if table exists with wrong PK type (bigint instead of uuid)
+    if table_exists?(:extension_analytics_snapshots)
+      pk_type = connection.select_value("SELECT data_type FROM information_schema.columns WHERE table_name = 'extension_analytics_snapshots' AND column_name = 'id'")
+      drop_table :extension_analytics_snapshots if pk_type != 'uuid'
+    end
+
     unless table_exists?(:extension_analytics_snapshots)
       create_table :extension_analytics_snapshots, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
         t.references :user, null: false, foreign_key: true, type: :uuid, index: true
