@@ -5,6 +5,10 @@ module Api
     class ComposePromptsController < BaseController
       before_action :set_compose_prompt, only: [:update, :destroy]
 
+      # Skip policy_scope verification -- this controller uses authorize()
+      # with a new record rather than policy_scope() for index authorization.
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /v1/workspaces/:workspace_id/compose_prompts
       # Returns system prompts + workspace prompts merged, ordered by position.
       # Optional: ?campaign_id=<uuid> to include campaign-specific prompts.
