@@ -6,8 +6,6 @@
 module Api
   module V1
     class ExtensionTokensController < BaseController
-      before_action :require_workspace_admin!, only: [:create, :destroy]
-
       # Skip policy_scope - singleton resource
       skip_after_action :verify_policy_scoped
 
