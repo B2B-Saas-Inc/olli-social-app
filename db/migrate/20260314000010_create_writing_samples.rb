@@ -3,8 +3,8 @@
 class CreateWritingSamples < ActiveRecord::Migration[8.1]
   def change
     create_table :writing_samples, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
-      t.uuid :user_id, null: false
-      t.uuid :workspace_id, null: false
+      t.references :user, null: false, type: :uuid, foreign_key: true
+      t.references :workspace, null: false, type: :uuid, foreign_key: true
       t.string :title, null: false
       t.text :content, null: false
       t.string :platform
