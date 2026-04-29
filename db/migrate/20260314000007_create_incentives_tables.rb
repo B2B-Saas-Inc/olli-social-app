@@ -37,7 +37,7 @@ class CreateIncentivesTables < ActiveRecord::Migration[8.0]
       create_table :point_redemptions, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
         t.references :user, null: false, foreign_key: true, type: :uuid, index: true
         t.references :workspace, null: false, foreign_key: true, type: :uuid, index: true
-        t.references :incentive_reward, null: false, foreign_key: true, type: :uuid, index: true
+        t.references :incentive_reward, null: true, type: :uuid, index: true
         t.integer :points_spent, null: false
         t.string :status, null: false, default: "pending" # pending, approved, fulfilled, rejected
         t.text :admin_notes
