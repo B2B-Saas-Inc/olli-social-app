@@ -2,6 +2,12 @@
 
 class CreateTrackedProfiles < ActiveRecord::Migration[8.0]
   def change
+    # Drop and recreate if table exists with wrong PK type (bigint instead of uuid)
+    if table_exists?(:tracked_profiles)
+      pk_type = connection.select_value("SELECT data_type FROM information_schema.columns WHERE table_name = 'tracked_profiles' AND column_name = 'id'")
+      drop_table :tracked_profiles if pk_type != 'uuid'
+    end
+
     unless table_exists?(:tracked_profiles)
       create_table :tracked_profiles, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
         t.references :workspace, null: false, foreign_key: true, type: :uuid, index: true
