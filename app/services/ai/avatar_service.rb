@@ -110,8 +110,8 @@ module Ai
         conversation_id: conversation.id
       })
     rescue StandardError => e
-      Rails.logger.error("[AvatarService] Streaming error: #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}")
-      yield sse_event("error", { message: e.message }) if block_given?
+      Rails.logger.error("[AvatarService] Streaming error: #{e.class}: #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}")
+      yield sse_event("error", { message: user_facing_error_message(e) }) if block_given?
     end
 
     # Non-streaming chat (synchronous fallback).
@@ -181,8 +181,18 @@ module Ai
     # from the conversation (capped at MAX_CONTEXT_MESSAGES to stay within
     # token limits).
     #
+    # Tool messages from the database lack the tool_call_id and preceding
+    # assistant tool_use metadata required by Anthropic's Messages API.
+    # Sending them as role: "tool" would cause ruby-pi to emit orphaned
+    # tool_result blocks with tool_use_id: "unknown", triggering HTTP 400
+    # errors when Gemini falls back to Anthropic.
+    #
+    # To avoid this, persisted tool interactions are collapsed into plain-text
+    # assistant summaries that both Gemini and Anthropic accept without
+    # requiring structured tool_use / tool_result pairing.
+    #
     # @param conversation [AiConversation]
-    # @return [Array<Hash>] messages in OpenAI-compatible format
+    # @return [Array<Hash>] messages in ruby-pi internal format
     def build_messages(conversation)
       history = conversation.ai_messages
         .chronological
@@ -200,10 +210,15 @@ module Ai
         when "assistant"
           messages << { role: "assistant", content: msg.content }
         when "tool"
+          # Collapse tool results into plain-text assistant summaries.
+          # The DB does not persist tool_call_id or the preceding assistant
+          # message's tool_calls metadata, so we cannot reconstruct the
+          # structured tool_use / tool_result pairs that Anthropic requires.
+          # A text summary preserves the conversational context without
+          # triggering provider-specific formatting errors.
           messages << {
-            role: "tool",
-            tool_name: msg.tool_name,
-            content: msg.tool_result.to_json
+            role: "assistant",
+            content: "[Used tool: #{msg.tool_name}] Result: #{msg.tool_result.to_json.truncate(500)}"
           }
         end
       end
@@ -311,7 +326,7 @@ module Ai
 
       # Fired when an unrecoverable error occurs during generation
       agent.on(:error) do |data|
-        block.call(sse_event("error", { message: data[:error].message }))
+        block.call(sse_event("error", { message: user_facing_error_message(data[:error]) }))
       end
     end
 
@@ -496,14 +511,44 @@ module Ai
     # @return [String] the fallback message
     def generate_fallback_message(result)
       if result.respond_to?(:error) && result.error
-        error = result.error
-        case error
-        when RubyPi::AuthenticationError
-          "I'm unable to respond right now due to an AI service configuration issue. " \
-          "Please contact your workspace administrator to verify the API keys are set correctly."
+        user_facing_error_message(result.error)
+      else
+        "I'm sorry, I wasn't able to generate a response. Please try again."
+      end
+    end
+
+    # Returns a user-facing error message appropriate for the error type.
+    # Distinguishes between configuration errors (auth), transient failures
+    # (rate limits, timeouts), and request errors (HTTP 400) so users see
+    # actionable guidance instead of generic "try again" messages.
+    #
+    # @param error [Exception] the error to classify
+    # @return [String] user-facing error message
+    def user_facing_error_message(error)
+      case error
+      when RubyPi::AuthenticationError
+        "I'm unable to respond right now due to an AI service configuration issue. " \
+        "Please contact your workspace administrator to verify the API keys are set correctly."
+      when RubyPi::RateLimitError
+        "The AI service is temporarily overloaded. Please wait a moment and try again."
+      when RubyPi::ApiError
+        if error.status_code == 400
+          Rails.logger.error(
+            "[AvatarService] LLM API 400 error — possible message format issue. " \
+            "Status: #{error.status_code}, Body: #{error.response_body&.truncate(500)}"
+          )
+          "I encountered an issue processing this conversation. " \
+          "Please try starting a new conversation, or try again in a moment."
+        elsif error.status_code && error.status_code >= 500
+          "The AI service is experiencing issues. Please try again in a moment."
         else
-          "I'm sorry, I wasn't able to generate a response. Please try again."
+          "I encountered an unexpected error communicating with the AI service. " \
+          "Please try again."
         end
+      when RubyPi::TimeoutError
+        "The AI service took too long to respond. Please try again."
+      when RubyPi::ProviderError
+        "The AI service encountered a provider error. Please try again in a moment."
       else
         "I'm sorry, I wasn't able to generate a response. Please try again."
       end
@@ -542,5 +587,3 @@ module Ai
     end
   end
 end
-
-
