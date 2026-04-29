@@ -2,19 +2,25 @@
 
 class CreateFollowerSnapshots < ActiveRecord::Migration[8.0]
   def change
-    create_table :follower_snapshots, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
-      t.references :workspace, null: false, foreign_key: true, type: :uuid, index: true
-      t.references :integration, null: false, foreign_key: true, type: :uuid, index: true
-      t.string :platform, null: false, default: "linkedin"
-      t.date :snapshot_date, null: false
-      t.integer :follower_count, null: false, default: 0
-      t.integer :connection_count
-      t.jsonb :metadata, null: false, default: {}
+    unless table_exists?(:follower_snapshots)
+      create_table :follower_snapshots, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
+        t.references :workspace, null: false, foreign_key: true, type: :uuid, index: true
+        t.references :integration, null: false, foreign_key: true, type: :uuid, index: true
+        t.string :platform, null: false, default: "linkedin"
+        t.date :snapshot_date, null: false
+        t.integer :follower_count, null: false, default: 0
+        t.integer :connection_count
+        t.jsonb :metadata, null: false, default: {}
 
-      t.timestamps
+        t.timestamps
+      end
     end
 
-    add_index :follower_snapshots, [:integration_id, :snapshot_date], unique: true
-    add_index :follower_snapshots, [:workspace_id, :platform, :snapshot_date]
+    unless index_exists?(:follower_snapshots, [:integration_id, :snapshot_date])
+      add_index :follower_snapshots, [:integration_id, :snapshot_date], unique: true
+    end
+    unless index_exists?(:follower_snapshots, [:workspace_id, :platform, :snapshot_date])
+      add_index :follower_snapshots, [:workspace_id, :platform, :snapshot_date]
+    end
   end
 end
