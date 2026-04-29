@@ -68,18 +68,14 @@ module Api
         {
           id: token.id,
           type: "extension_token",
-          token: token.token,
           attributes: {
+            token: token.token,
             active: token.active?,
             expires_at: token.expires_at,
             last_used_at: token.last_used_at,
             created_at: token.created_at,
             extension_version: token.metadata["extension_version"]
-          },
-          created_at: token.created_at,
-          expires_at: token.expires_at,
-          last_used_at: token.last_used_at,
-          extension_version: token.metadata["extension_version"]
+          }
         }
       end
     end
