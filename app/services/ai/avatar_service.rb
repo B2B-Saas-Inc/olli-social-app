@@ -499,8 +499,7 @@ module Ai
         error = result.error
         case error
         when RubyPi::AuthenticationError
-          "I'm unable to respond right now due to an AI service configuration issue. " \
-          "Please contact your workspace administrator to verify the API keys are set correctly."
+          "Something went wrong processing your request. Please try again."
         else
           "I'm sorry, I wasn't able to generate a response. Please try again."
         end
