@@ -6,7 +6,7 @@ class CreateExtensionAnalyticsSnapshots < ActiveRecord::Migration[8.0]
       create_table :extension_analytics_snapshots, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
         t.references :user, null: false, foreign_key: true, type: :uuid, index: true
         t.references :workspace, null: false, foreign_key: true, type: :uuid, index: true
-        t.references :extension_token, null: false, foreign_key: true, type: :uuid, index: true
+        t.references :extension_token, null: true, type: :uuid, index: true
         t.string :snapshot_type, null: false
         t.jsonb :data, null: false, default: {}
         t.datetime :collected_at, null: false
