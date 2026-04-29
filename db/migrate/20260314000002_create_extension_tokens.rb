@@ -2,12 +2,6 @@
 
 class CreateExtensionTokens < ActiveRecord::Migration[8.0]
   def change
-    # Drop and recreate if table exists with wrong PK type (bigint instead of uuid)
-    if table_exists?(:extension_tokens)
-      pk_type = connection.select_value("SELECT data_type FROM information_schema.columns WHERE table_name = 'extension_tokens' AND column_name = 'id'")
-      drop_table :extension_tokens if pk_type != 'uuid'
-    end
-
     unless table_exists?(:extension_tokens)
       create_table :extension_tokens, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
         t.references :user, null: false, foreign_key: true, type: :uuid, index: true
