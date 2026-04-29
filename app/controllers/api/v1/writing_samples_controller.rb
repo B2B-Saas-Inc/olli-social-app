@@ -5,6 +5,10 @@ module Api
     class WritingSamplesController < BaseController
       before_action :set_writing_sample, only: [:destroy]
 
+      # Skip policy_scope verification -- this controller uses authorize()
+      # with a new record rather than policy_scope() for index authorization.
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /v1/workspaces/:workspace_id/writing_samples
       # Returns current user's writing samples only.
       def index
