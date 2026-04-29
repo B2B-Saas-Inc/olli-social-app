@@ -291,3 +291,36 @@ After `db:seed`:
 - **AI services return hashes, not strings** — `generate_text` returns `{ content:, input_tokens:, output_tokens:, input_messages:, output_content: }`
 - **Extension token != JWT** — ExtensionController skips Devise auth and validates `X-Olli-Extension-Token` directly
 - **`$ai_latency` must be in seconds** — divide ms by 1000.0 before sending to PostHog
+
+## Recent Fixes (Production Error Resolution)
+
+### New Route: `GET /v1/workspaces/:id/points/balance`
+- Controller: `Api::V1::PointsController#balance`
+- Returns `{ data: { available_points, total_earned, total_redeemed } }` for current user
+- Authorized via `WorkspaceMemberPolicy` (any workspace member can view own balance)
+
+### Migration Fixes (UUID Type Consistency)
+All Phase 6 migrations (20260314000001–20260314000008) were updated to use:
+- `id: :uuid, default: -> { "gen_random_uuid()" }` for primary keys
+- `type: :uuid` on all `t.references` that point to UUID tables (users, workspaces, campaigns, etc.)
+
+Affected tables: `follower_snapshots`, `extension_tokens`, `extension_analytics_snapshots`,
+`user_streaks`, `user_achievements`, `incentive_rewards`, `user_point_balances`,
+`point_redemptions`, `tracked_profiles`, `calendar_events.campaign_id`
+
+### Workspace Model Associations Added
+- `has_many :incentive_rewards`, `has_many :point_redemptions`, `has_many :user_point_balances`
+- `has_many :tracked_profiles`, `has_many :compose_prompts`, `has_many :writing_samples`
+- `has_many :follower_snapshots`, `has_many :user_streaks`, `has_many :user_achievements`
+
+### Pundit PolicyScope Fixes
+- `AmplificationPostsController` and `RssFeedItemsController` now skip `verify_policy_scoped`
+  on `index` since they use `authorize` with a new record rather than `policy_scope`
+
+### ExtensionToken Model Fix
+- Added `attr_reader :raw_token` and updated `generate_token` to set `@raw_token`
+  so the create action can return the plaintext token once
+
+### Frontend: ComposePage Null Guard
+- `aiUsage.current_month_tokens.toLocaleString()` and `aiUsage.monthly_token_limit.toLocaleString()`
+  now use `?? 0` fallback to prevent `TypeError` when fields are undefined/null

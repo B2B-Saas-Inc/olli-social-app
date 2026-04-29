@@ -41,3 +41,19 @@ VITE_API_URL	API base URL	http://localhost:3000/api/v1
 VITE_APP_URL	Frontend URL	http://localhost:3001
 VITE_POSTHOG_KEY	PostHog project key	(optional)
 VITE_POSTHOG_HOST	PostHog host	https://app.posthog.com
+
+## API Routes (Points & Incentives)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/v1/workspaces/:id/points/balance` | Current user's point balance |
+| GET | `/v1/workspaces/:id/incentive_rewards` | Available rewards catalog |
+| GET | `/v1/workspaces/:id/point_redemptions` | Redemption history (admin: all, member: own) |
+| GET | `/v1/workspaces/:id/amplification_posts` | Amplification post feed |
+| GET | `/v1/workspaces/:id/extension_token` | Current extension token |
+| GET | `/v1/workspaces/:id/rss_feed_items` | RSS article feed (paginated) |
+
+## Schema Notes
+
+All tables use UUID primary keys (`id: :uuid`). Foreign key references to UUID tables
+must specify `type: :uuid` in migrations. See `CLAUDE.md` for migration best practices.

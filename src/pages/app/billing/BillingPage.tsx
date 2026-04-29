@@ -703,7 +703,7 @@ export default function BillingPage() {
                         </TableCell>
                         <TableCell className="capitalize">{member.role}</TableCell>
                         <TableCell className="text-right">{member.request_count}</TableCell>
-                        <TableCell className="text-right">{member.total_tokens.toLocaleString()}</TableCell>
+                        <TableCell className="text-right">{(member.total_tokens ?? 0).toLocaleString()}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

@@ -1,8 +1,10 @@
+# frozen_string_literal: true
+
 class CreateUserStreaks < ActiveRecord::Migration[8.0]
   def change
-    create_table :user_streaks do |t|
-      t.references :user, null: false, foreign_key: true, index: true
-      t.references :workspace, null: false, foreign_key: true, index: true
+    create_table :user_streaks, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
+      t.references :user, null: false, foreign_key: true, type: :uuid, index: true
+      t.references :workspace, null: false, foreign_key: true, type: :uuid, index: true
       t.integer :current_streak, null: false, default: 0
       t.integer :longest_streak, null: false, default: 0
       t.date :last_active_date

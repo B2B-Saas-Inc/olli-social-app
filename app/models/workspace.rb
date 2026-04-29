@@ -41,6 +41,16 @@ has_many :ai_conversations, dependent: :destroy
 has_many :rss_feeds, dependent: :destroy
 has_many :rss_feed_items, dependent: :destroy
 
+has_many :incentive_rewards, dependent: :destroy
+has_many :point_redemptions, dependent: :destroy
+has_many :user_point_balances, dependent: :destroy
+has_many :tracked_profiles, dependent: :destroy
+has_many :compose_prompts, dependent: :destroy
+has_many :writing_samples, dependent: :destroy
+has_many :follower_snapshots, dependent: :destroy
+has_many :user_streaks, dependent: :destroy
+has_many :user_achievements, dependent: :destroy
+
 has_many :onboarding_states, dependent: :destroy
 has_many :checklist_items, dependent: :destroy
 has_many :support_tickets, dependent: :destroy

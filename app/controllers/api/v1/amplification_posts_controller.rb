@@ -10,6 +10,10 @@ module Api
     class AmplificationPostsController < BaseController
       before_action :set_post, only: [:show, :destroy]
 
+      # Index uses `authorize` with a new record instead of `policy_scope`;
+      # skip Pundit's scope verification to prevent PolicyScopingNotPerformedError.
+      skip_after_action :verify_policy_scoped, only: :index
+
       # GET /api/v1/workspaces/:workspace_id/amplification_posts
       def index
         authorize AmplificationPost.new(workspace: current_workspace)
