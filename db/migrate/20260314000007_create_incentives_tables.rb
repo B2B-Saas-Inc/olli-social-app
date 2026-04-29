@@ -2,15 +2,6 @@
 
 class CreateIncentivesTables < ActiveRecord::Migration[8.0]
   def change
-    # Drop tables with wrong PK type (bigint instead of uuid)
-    # Must drop in reverse dependency order: point_redemptions -> user_point_balances -> incentive_rewards
-    [:point_redemptions, :user_point_balances, :incentive_rewards].each do |tbl|
-      if table_exists?(tbl)
-        pk_type = connection.select_value("SELECT data_type FROM information_schema.columns WHERE table_name = '#{tbl}' AND column_name = 'id'")
-        drop_table tbl if pk_type != 'uuid'
-      end
-    end
-
     unless table_exists?(:incentive_rewards)
       create_table :incentive_rewards, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
         t.references :workspace, null: false, foreign_key: true, type: :uuid, index: true
