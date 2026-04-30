@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_14_000010) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_22_220002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -428,8 +428,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_14_000010) do
     t.datetime "period_start"
     t.integer "status", default: 0, null: false
     t.string "stripe_invoice_id"
+    t.string "currency", default: "usd", null: false
+    t.string "billing_type", default: "stripe", null: false
+    t.text "description"
+    t.date "due_date"
+    t.string "po_number"
+    t.string "payment_method"
     t.datetime "updated_at", null: false
     t.uuid "workspace_id", null: false
+    t.index ["billing_type"], name: "index_invoices_on_billing_type"
     t.index ["stripe_invoice_id"], name: "index_invoices_on_stripe_invoice_id", unique: true, where: "(stripe_invoice_id IS NOT NULL)"
     t.index ["workspace_id", "created_at"], name: "index_invoices_on_workspace_id_and_created_at"
     t.index ["workspace_id"], name: "index_invoices_on_workspace_id"
@@ -556,6 +563,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_14_000010) do
     t.integer "occurrences"
     t.datetime "updated_at", null: false
     t.uuid "workspace_id", null: false
+    t.integer "days_of_week", default: [], array: true
     t.index ["workspace_id"], name: "index_recurrence_series_on_workspace_id"
   end
 
@@ -753,6 +761,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_14_000010) do
     t.citext "slug", null: false
     t.string "stripe_price_id"
     t.string "stripe_product_id"
+    t.datetime "archived_at"
     t.datetime "updated_at", null: false
     t.index ["active"], name: "index_subscription_plans_on_active"
     t.index ["slug"], name: "index_subscription_plans_on_slug", unique: true
@@ -915,8 +924,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_14_000010) do
     t.uuid "subscription_plan_id", null: false
     t.datetime "trial_ends_at"
     t.datetime "updated_at", null: false
+    t.string "billing_type", default: "stripe", null: false
     t.integer "user_count", default: 0, null: false
     t.uuid "workspace_id", null: false
+    t.index ["billing_type"], name: "index_workspace_subscriptions_on_billing_type"
     t.index ["status"], name: "index_workspace_subscriptions_on_status"
     t.index ["stripe_customer_id"], name: "index_workspace_subscriptions_on_stripe_customer_id", unique: true, where: "(stripe_customer_id IS NOT NULL)"
     t.index ["stripe_subscription_id"], name: "index_workspace_subscriptions_on_stripe_subscription_id", unique: true, where: "(stripe_subscription_id IS NOT NULL)"
@@ -1257,3 +1268,4 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_14_000010) do
   add_foreign_key "writing_samples", "users"
   add_foreign_key "writing_samples", "workspaces"
 end
+

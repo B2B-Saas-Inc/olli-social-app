@@ -2,6 +2,8 @@
 olli Social - React SPA Frontend
 The frontend application for olli.social, a social media management platform for B2B teams.
 
+![CI](https://github.com/ejwhite7/olli-social-app/actions/workflows/ci.yml/badge.svg)
+
 Tech Stack
 Vite 6 + React 19 + TypeScript 5
 TailwindCSS + shadcn/ui (Radix UI primitives)
@@ -53,7 +55,74 @@ VITE_POSTHOG_HOST	PostHog host	https://app.posthog.com
 | GET | `/v1/workspaces/:id/extension_token` | Current extension token |
 | GET | `/v1/workspaces/:id/rss_feed_items` | RSS article feed (paginated) |
 
+## Backend Configuration
+
+### AI Providers
+
+The Rails backend uses two AI providers with automatic failover:
+
+| Provider | Env Var | Role |
+|----------|---------|------|
+| Google Gemini | `GOOGLE_GEMINI_API_KEY` | Primary (default) |
+| Anthropic Claude | `ANTHROPIC_API_KEY` | Fallback |
+
+`GEMINI_API_KEY` is accepted as a deprecated fallback for `GOOGLE_GEMINI_API_KEY`.
+New deployments should use `GOOGLE_GEMINI_API_KEY` exclusively.
+
+Both services use circuit breakers configured in `config/initializers/circuit_breakers.rb`
+to prevent cascading failures during provider outages.
+
 ## Schema Notes
 
 All tables use UUID primary keys (`id: :uuid`). Foreign key references to UUID tables
 must specify `type: :uuid` in migrations. See `CLAUDE.md` for migration best practices.
+
+## API Documentation (OpenAPI / Swagger)
+
+The Olli Social API is documented with an [OpenAPI 3.0.3](https://swagger.io/specification/) specification at `docs/openapi.yaml`.
+
+### Viewing the Docs (Swagger UI)
+
+Swagger UI is **disabled by default** in all environments for security. To enable it:
+
+```bash
+# Development
+SWAGGER_UI_ENABLED=true rails server
+
+# Production (Fly.io) — use with caution
+fly secrets set SWAGGER_UI_ENABLED=true
+```
+
+Then visit **[http://localhost:3000/api-docs](http://localhost:3000/api-docs)**.
+
+### Validating the Spec
+
+```bash
+# Via Rake task
+bundle exec rake openapi:validate
+
+# Via RSpec (includes contract matching for AI endpoints)
+bundle exec rspec spec/swagger/
+```
+
+### Updating the Spec
+
+The OpenAPI spec is a static YAML file at `docs/openapi.yaml`. To update:
+
+1. Edit `docs/openapi.yaml` directly
+2. Run `bundle exec rake openapi:validate` to check syntax and $ref resolution
+3. Run `bundle exec rspec spec/swagger/openapi_spec.rb` to verify contracts match
+4. Commit the changes
+
+### Coverage
+
+The spec covers these priority endpoint groups:
+- **Auth** — sign in, sign up, sign out
+- **Workspaces** — CRUD
+- **Compose AI** — generate, improve, variations, hashtags, analyze, usage, campaign_generate
+- **Drafts** — CRUD, publish_now, schedule
+- **Campaigns** — CRUD with filtering
+- **Integrations** — list, LinkedIn, Slack, Twitter (authorize, disconnect, etc.)
+- **Health** — comprehensive health check
+
+Admin, superadmin, and webhook endpoints are intentionally excluded from the public spec.

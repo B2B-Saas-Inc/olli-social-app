@@ -86,14 +86,16 @@ module Ai
 
       conversation = find_or_create_conversation(conversation_id)
 
+      # Build prior conversation context before persisting the current message.
+      # RubyPi::Agent#run appends the current prompt to state, so including the
+      # just-created user row here would duplicate the current turn.
+      messages = build_messages(conversation)
+
       # Persist the incoming user message
       conversation.ai_messages.create!(role: "user", content: message)
 
       # Auto-generate a title from the first user message in the conversation
       generate_title_if_needed(conversation)
-
-      # Build the full message context for the agent
-      messages = build_messages(conversation)
 
       # Construct the ruby-pi agent with streaming event subscriptions
       agent = build_agent(messages: messages, conversation: conversation, &block)
@@ -110,8 +112,8 @@ module Ai
         conversation_id: conversation.id
       })
     rescue StandardError => e
-      Rails.logger.error("[AvatarService] Streaming error: #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}")
-      yield sse_event("error", { message: e.message }) if block_given?
+      Rails.logger.error("[AvatarService] Streaming error: #{e.class}: #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}")
+      yield sse_event("error", { message: user_facing_error_message(e) }) if block_given?
     end
 
     # Non-streaming chat (synchronous fallback).
@@ -126,14 +128,16 @@ module Ai
     def chat(conversation_id:, message:)
       conversation = find_or_create_conversation(conversation_id)
 
+      # Build prior conversation context before persisting the current message.
+      # RubyPi::Agent#run appends the current prompt to state, so including the
+      # just-created user row here would duplicate the current turn.
+      messages = build_messages(conversation)
+
       # Persist the incoming user message
       conversation.ai_messages.create!(role: "user", content: message)
 
       # Auto-generate a title from the first user message
       generate_title_if_needed(conversation)
-
-      # Build message context
-      messages = build_messages(conversation)
 
       # Build the agent (no streaming subscriptions)
       agent = build_agent(messages: messages, conversation: conversation)
@@ -176,39 +180,85 @@ module Ai
       end
     end
 
-    # Assembles the message history array for the agent, including the system
-    # prompt (enriched with workspace context) and the most recent messages
-    # from the conversation (capped at MAX_CONTEXT_MESSAGES to stay within
-    # token limits).
+    # Assembles prior conversation messages for the agent. The system prompt is
+    # passed separately via RubyPi::Agent.new(system_prompt: ...), and the
+    # current user prompt is appended by RubyPi::Agent#run, so this method must
+    # include only previously persisted conversation messages.
+    #
+    # Tool messages from the database lack the tool_call_id and preceding
+    # assistant tool_use metadata required by Anthropic's Messages API.
+    # Sending them as role: "tool" would cause ruby-pi to emit orphaned
+    # tool_result blocks with tool_use_id: "unknown", triggering HTTP 400
+    # errors when Gemini falls back to Anthropic.
+    #
+    # To avoid this, persisted tool interactions are collapsed into plain-text
+    # assistant summaries that both Gemini and Anthropic accept without
+    # requiring structured tool_use / tool_result pairing.
     #
     # @param conversation [AiConversation]
-    # @return [Array<Hash>] messages in OpenAI-compatible format
+    # @return [Array<Hash>] messages in ruby-pi internal format
     def build_messages(conversation)
       history = conversation.ai_messages
         .chronological
         .last(MAX_CONTEXT_MESSAGES)
 
-      # Build enriched system prompt with workspace context
-      enriched_prompt = build_enriched_system_prompt
+      # Exclude the most recent user message — agent.run(message) adds it
+      # to state automatically, so including it here would duplicate it in
+      # the LLM context window and create consecutive user-role messages.
+      if history.last&.role == "user"
+        history = history[0...-1]
+      end
 
-      messages = [{ role: "system", content: enriched_prompt }]
+      # NOTE: The system prompt is NOT included here. It is passed separately
+      # via Agent.new(system_prompt:) and prepended by the agent's Loop before
+      # each LLM call (Loop#build_llm_messages). Including it here would
+      # cause it to appear twice in the messages array.
+      messages = []
 
       history.each do |msg|
         case msg.role
         when "user"
           messages << { role: "user", content: msg.content }
         when "assistant"
-          messages << { role: "assistant", content: msg.content }
+          # Merge into the preceding assistant message if it exists, to avoid
+          # consecutive same-role messages (which Anthropic rejects with 400).
+          if messages.last && messages.last[:role] == "assistant"
+            messages.last[:content] = "#{messages.last[:content]}\n\n#{msg.content}"
+          else
+            messages << { role: "assistant", content: msg.content }
+          end
         when "tool"
-          messages << {
-            role: "tool",
-            tool_name: msg.tool_name,
-            content: msg.tool_result.to_json
-          }
+          # Collapse tool results into the preceding assistant message.
+          # The DB does not persist tool_call_id or the preceding assistant
+          # message's tool_calls metadata, so we cannot reconstruct the
+          # structured tool_use / tool_result pairs that Anthropic requires.
+          # Appending to the preceding assistant message preserves the
+          # conversational context while maintaining the strict alternating
+          # user/assistant role sequence that LLM APIs require.
+          tool_summary = "[Used tool: #{msg.tool_name}] Result: #{msg.tool_result.to_json.truncate(500)}"
+          if messages.last && messages.last[:role] == "assistant"
+            messages.last[:content] = "#{messages.last[:content]}\n\n#{tool_summary}"
+          else
+            # Orphaned tool result (no preceding assistant message) — wrap it
+            # in an assistant message to keep the role sequence valid.
+            messages << { role: "assistant", content: tool_summary }
+          end
         end
       end
 
-      messages
+      # Final safety pass: merge any remaining consecutive same-role messages.
+      # This handles edge cases like DB rows that were manually edited or
+      # conversations imported from other systems.
+      merged = []
+      messages.each do |msg|
+        if merged.last && merged.last[:role] == msg[:role]
+          merged.last[:content] = "#{merged.last[:content]}\n\n#{msg[:content]}"
+        else
+          merged << msg
+        end
+      end
+
+      merged
     end
 
     # Constructs the ::RubyPi::Agent instance with model configuration, tools,
@@ -237,6 +287,12 @@ module Ai
         after_tool_call: ->(tc, result) { handle_tool_call_end(tc, result, conversation) },
         user_data: { workspace: @workspace, user: @user }
       )
+
+      # Seed prior conversation history into RubyPi state. RubyPi v0.1.2's
+      # State supports messages= even before Agent.new accepts messages:, so
+      # this keeps the app compatible with the currently locked dependency while
+      # still enabling cross-request conversation replay.
+      agent.state.messages = messages if messages.any?
 
       # Phase 5: Register voice extension if enabled.
       # The extension auto-subscribes to :agent_end events and handles
@@ -311,7 +367,7 @@ module Ai
 
       # Fired when an unrecoverable error occurs during generation
       agent.on(:error) do |data|
-        block.call(sse_event("error", { message: data[:error].message }))
+        block.call(sse_event("error", { message: user_facing_error_message(data[:error]) }))
       end
     end
 
@@ -434,7 +490,7 @@ module Ai
       conversation.ai_messages.create!(
         role: "tool",
         tool_name: tool_call.name,
-        tool_input: tool_call.respond_to?(:input) ? tool_call.input : {},
+        tool_input: tool_call.respond_to?(:arguments) ? tool_call.arguments : {},
         tool_result: result.respond_to?(:to_h) ? result.to_h : result
       )
     rescue StandardError => e
@@ -500,9 +556,44 @@ module Ai
         case error
         when RubyPi::AuthenticationError
           "Something went wrong processing your request. Please try again."
+        user_facing_error_message(result.error)
+      else
+        "I'm sorry, I wasn't able to generate a response. Please try again."
+      end
+    end
+
+    # Returns a user-facing error message appropriate for the error type.
+    # Distinguishes between configuration errors (auth), transient failures
+    # (rate limits, timeouts), and request errors (HTTP 400) so users see
+    # actionable guidance instead of generic "try again" messages.
+    #
+    # @param error [Exception] the error to classify
+    # @return [String] user-facing error message
+    def user_facing_error_message(error)
+      case error
+      when RubyPi::AuthenticationError
+        "I'm unable to respond right now due to an AI service configuration issue. " \
+        "Please contact your workspace administrator to verify the API keys are set correctly."
+      when RubyPi::RateLimitError
+        "The AI service is temporarily overloaded. Please wait a moment and try again."
+      when RubyPi::ApiError
+        if error.status_code == 400
+          Rails.logger.error(
+            "[AvatarService] LLM API 400 error — possible message format issue. " \
+            "Status: #{error.status_code}, Body: #{error.response_body&.truncate(500)}"
+          )
+          "I encountered an issue processing this conversation. " \
+          "Please try starting a new conversation, or try again in a moment."
+        elsif error.status_code && error.status_code >= 500
+          "The AI service is experiencing issues. Please try again in a moment."
         else
-          "I'm sorry, I wasn't able to generate a response. Please try again."
+          "I encountered an unexpected error communicating with the AI service. " \
+          "Please try again."
         end
+      when RubyPi::TimeoutError
+        "The AI service took too long to respond. Please try again."
+      when RubyPi::ProviderError
+        "The AI service encountered a provider error. Please try again in a moment."
       else
         "I'm sorry, I wasn't able to generate a response. Please try again."
       end
@@ -541,5 +632,3 @@ module Ai
     end
   end
 end
-
-
