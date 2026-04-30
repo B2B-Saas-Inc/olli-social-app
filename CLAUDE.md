@@ -126,6 +126,12 @@ Business logic in `app/services/`. Controllers delegate, never contain business 
 **PostHog services:**
 - `PosthogService` — fire-and-forget event capture via `PosthogEventJob`
 - `PosthogPromptsService` — fetches AI prompts from PostHog prompt management
+
+**Circuit breaker wiring:** `GeminiService` and `AnthropicService` each expose a private
+`circuit_breaker` method that returns the corresponding entry from
+`Rails.application.config.circuit_breakers` (`:gemini` / `:anthropic`). This follows the
+same pattern used by `Linkedin::ApiClient`. Circuit breaker instances are created in
+`config/initializers/circuit_breakers.rb`.
 - `PosthogProxyController` — reverse proxy at `/ingest/*` for ad-blocker bypass (routes ingest traffic to `POSTHOG_INGEST_HOST`, API traffic to `POSTHOG_HOST`)
 
 ### Background Jobs (Solid Queue)
@@ -209,7 +215,7 @@ SECRET_KEY_BASE
 DEVISE_JWT_SECRET_KEY
 ENCRYPTION_KEY
 STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
-ANTHROPIC_API_KEY, GOOGLE_GEMINI_API_KEY
+ANTHROPIC_API_KEY, GOOGLE_GEMINI_API_KEY (canonical; GEMINI_API_KEY accepted as deprecated fallback)
 POSTHOG_API_KEY=phc_...
 POSTHOG_HOST=https://us.posthog.com
 POSTHOG_INGEST_HOST=https://us.i.posthog.com
@@ -278,6 +284,7 @@ After `db:seed`:
 2. **Chrome extension for LinkedIn impressions** — LinkedIn's `r_member_postAnalytics` requires partner approval. The extension intercepts Voyager API calls as a workaround.
 3. **PostHog reverse proxy** — `/ingest/*` routes through Rails to bypass ad blockers. Ingest traffic goes to `us.i.posthog.com`, API traffic to `us.posthog.com`.
 4. **AI provider fallback** — Primary provider (configurable, default Gemini) fails over to the other automatically. Both return structured hashes with token counts.
+5. **Gemini API key resolution** — `GeminiService` reads `GOOGLE_GEMINI_API_KEY` (canonical). If absent, it falls back to `GEMINI_API_KEY` with a deprecation warning. Missing or blank keys raise `ProviderError` at initialization.
 5. **Extension auth is separate from JWT** — Chrome extension uses a custom `extension_token` (not Devise JWT). Validated in `ExtensionController` via `X-Olli-Extension-Token` header.
 6. **`$ai_latency` in SECONDS** — PostHog expects seconds, not milliseconds. The `log_usage` method converts from ms.
 7. **Workspace resolved by slug or UUID** — `current_workspace` in `BaseController` accepts both. Frontend always passes workspace slug in API calls.

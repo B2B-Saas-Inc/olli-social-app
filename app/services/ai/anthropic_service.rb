@@ -7,7 +7,7 @@ module Ai
 
     def initialize
       super(provider: :anthropic)
-      @api_key = ENV.fetch("ANTHROPIC_API_KEY") { raise ProviderError, "ANTHROPIC_API_KEY not configured" }
+      @api_key = resolve_api_key
     end
 
     def generate_text(prompt:, system_prompt: nil, max_tokens: 1024, temperature: 0.7)
@@ -87,6 +87,18 @@ module Ai
     end
 
     private
+
+    # Resolve the Anthropic API key from environment variables.
+    #
+    # Raises ProviderError if ANTHROPIC_API_KEY is not set or is blank.
+    def resolve_api_key
+      key = ENV["ANTHROPIC_API_KEY"].presence
+      if key.nil?
+        raise ProviderError,
+          "Anthropic API key not configured. Set ANTHROPIC_API_KEY."
+      end
+      key
+    end
 
     def parse_json_response(text)
       cleaned = text.gsub(/```(?:json)?\s*/m, "").gsub(/```\s*/m, "").strip
@@ -189,7 +201,7 @@ module Ai
       retries = 0
 
       begin
-        anthropic_circuit_breaker.call do
+        circuit_breaker.call do
         response = connection.post("/v1/messages", body.to_json)
 
         case response.status
@@ -246,6 +258,11 @@ module Ai
         f.options.open_timeout = 10
         f.adapter Faraday.default_adapter
       end
+    end
+
+    # Look up the Anthropic circuit breaker instance from the app-wide registry.
+    def circuit_breaker
+      Rails.application.config.circuit_breakers[:anthropic]
     end
   end
 end
