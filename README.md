@@ -77,36 +77,52 @@ to prevent cascading failures during provider outages.
 All tables use UUID primary keys (`id: :uuid`). Foreign key references to UUID tables
 must specify `type: :uuid` in migrations. See `CLAUDE.md` for migration best practices.
 
-## CI Pipeline
+## API Documentation (OpenAPI / Swagger)
 
-The CI pipeline runs on every push to `main` and on every pull request. It includes:
+The Olli Social API is documented with an [OpenAPI 3.0.3](https://swagger.io/specification/) specification at `docs/openapi.yaml`.
 
-| Job | What it does | Blocks deploy? |
-|-----|-------------|----------------|
-| **RSpec** | Full test suite against PostgreSQL 16 | Yes |
-| **RuboCop** | Ruby style and lint checks (rubocop-rails, rubocop-rspec) | Yes |
-| **Brakeman** | Static security analysis for Rails | Yes |
-| **Zeitwerk** | Eager-load check to catch autoloading issues | Yes |
-| **Schema Drift** | Verifies no migrations are newer than `db/schema.rb` | Yes |
-| **Bundle Audit** | Checks for known gem vulnerabilities | Yes |
+### Viewing the Docs (Swagger UI)
 
-All jobs must pass before merging to `main`. See `.github/workflows/ci.yml` for details.
+Swagger UI is **disabled by default** in all environments for security. To enable it:
 
-### Schema Drift Prevention
-
-The CI pipeline includes an automated schema drift check that compares migration timestamps
-against the `db/schema.rb` version. If any migrations are newer than `schema.rb`, the check
-fails. This prevents deploying with an out-of-date schema file.
-
-To fix a schema drift failure locally:
 ```bash
-bin/rails db:migrate
-git add db/schema.rb
-git commit -m "Regenerate schema.rb after migrations"
+# Development
+SWAGGER_UI_ENABLED=true rails server
+
+# Production (Fly.io) — use with caution
+fly secrets set SWAGGER_UI_ENABLED=true
 ```
 
-A rake task is also available for local validation:
+Then visit **[http://localhost:3000/api-docs](http://localhost:3000/api-docs)**.
+
+### Validating the Spec
+
 ```bash
-bin/rails schema:drift              # Check for migrations newer than schema.rb
-bin/rails schema:validate_columns   # Validate model column references against schema.rb
+# Via Rake task
+bundle exec rake openapi:validate
+
+# Via RSpec (includes contract matching for AI endpoints)
+bundle exec rspec spec/swagger/
 ```
+
+### Updating the Spec
+
+The OpenAPI spec is a static YAML file at `docs/openapi.yaml`. To update:
+
+1. Edit `docs/openapi.yaml` directly
+2. Run `bundle exec rake openapi:validate` to check syntax and $ref resolution
+3. Run `bundle exec rspec spec/swagger/openapi_spec.rb` to verify contracts match
+4. Commit the changes
+
+### Coverage
+
+The spec covers these priority endpoint groups:
+- **Auth** — sign in, sign up, sign out
+- **Workspaces** — CRUD
+- **Compose AI** — generate, improve, variations, hashtags, analyze, usage, campaign_generate
+- **Drafts** — CRUD, publish_now, schedule
+- **Campaigns** — CRUD with filtering
+- **Integrations** — list, LinkedIn, Slack, Twitter (authorize, disconnect, etc.)
+- **Health** — comprehensive health check
+
+Admin, superadmin, and webhook endpoints are intentionally excluded from the public spec.

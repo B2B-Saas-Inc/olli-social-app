@@ -12,6 +12,12 @@ Rails.application.routes.draw do
   # are operational, 503 with diagnostic details if degraded.
   get "health", to: "health#show"
 
+  # -- Swagger UI (gated by SWAGGER_UI_ENABLED env var) --
+  if ENV["SWAGGER_UI_ENABLED"] == "true"
+    get  "api-docs",              to: "swagger_ui#index"
+    get  "api-docs/openapi.yaml", to: "swagger_ui#spec"
+  end
+
   # [Phase 6] PostHog reverse proxy for ad-blocker bypass
   match "ingest/*path", to: "posthog_proxy#proxy", via: :all, format: false
 

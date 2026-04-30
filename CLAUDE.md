@@ -332,74 +332,38 @@ Affected tables: `follower_snapshots`, `extension_tokens`, `extension_analytics_
 - `aiUsage.current_month_tokens.toLocaleString()` and `aiUsage.monthly_token_limit.toLocaleString()`
   now use `?? 0` fallback to prevent `TypeError` when fields are undefined/null
 
+## 15. API Documentation (OpenAPI / Swagger)
 
----
+The API is documented with a static OpenAPI 3.0.3 spec at `docs/openapi.yaml`. Swagger UI is served at `/api-docs` when `SWAGGER_UI_ENABLED=true`.
 
-## CI Pipeline
+### Key Files
 
-### GitHub Actions Workflow (`.github/workflows/ci.yml`)
+| File | Purpose |
+|------|---------|
+| `docs/openapi.yaml` | OpenAPI 3.0.3 specification (static, hand-maintained) |
+| `app/controllers/swagger_ui_controller.rb` | Serves Swagger UI HTML + spec file |
+| `config/initializers/swagger.rb` | Swagger UI configuration and logging |
+| `lib/tasks/openapi.rake` | `rake openapi:validate` — validates spec syntax and $ref resolution |
+| `spec/swagger/openapi_spec.rb` | RSpec tests for spec validity, contract matching, security |
 
-The CI pipeline runs on every push to `main` and on every pull request targeting `main`. All jobs must pass before deploy.
-
-| Job | Purpose | Requires DB? |
-|-----|---------|-------------|
-| `rspec` | Full RSpec test suite | Yes (PostgreSQL 16) |
-| `rubocop` | Ruby linting (rubocop + rubocop-rails + rubocop-rspec) | No |
-| `brakeman` | Static security analysis | No |
-| `zeitwerk` | Autoloader eager-load check | Yes (PostgreSQL 16) |
-| `schema_drift` | Verifies `db/schema.rb` matches latest migration timestamp | No |
-| `bundler_audit` | Gem vulnerability scan | No |
-
-### Running CI Checks Locally
+### Commands
 
 ```bash
-bundle exec rspec                    # Run test suite
-bundle exec rubocop --parallel       # Lint check
-bundle exec brakeman                 # Security scan
-bin/rails zeitwerk:check             # Autoloader check
-bin/rails schema:drift               # Schema drift check
-bin/rails schema:validate_columns    # Model-to-schema column validation
-bundle exec bundler-audit check      # Gem vulnerabilities
+# Validate OpenAPI spec
+bundle exec rake openapi:validate
+
+# Run OpenAPI tests (spec validity + AI contract matching)
+bundle exec rspec spec/swagger/
+
+# Enable Swagger UI locally
+SWAGGER_UI_ENABLED=true rails server
+# Then visit http://localhost:3000/api-docs
 ```
 
-### Schema Drift Prevention
+### Rules
 
-`db/schema.rb` must always reflect the latest migration. The CI `schema_drift` job
-compares migration file timestamps against the schema version and fails if any are newer.
-
-Two rake tasks support local validation:
-- `rake schema:drift` — checks if any migrations are newer than `schema.rb`
-- `rake schema:validate_columns` — parses `schema.rb` and checks that model enum/scope
-  column references exist in the corresponding table definition
-
-### Authorization Pattern for Non-CRUD Actions
-
-Pundit policies must define explicit methods for every controller action that calls
-`authorize`. The `BaseController` enforces `verify_authorized` on all actions.
-
-For non-CRUD actions (e.g., `publish_now`, `schedule` on drafts):
-
-1. Add a policy method matching the action name with a `?` suffix:
-   ```ruby
-   # app/policies/draft_policy.rb
-   def publish_now?
-     member_or_above?
-   end
-   ```
-
-2. The controller calls `authorize @record` as usual — Pundit resolves the method
-   by action name automatically.
-
-3. Always add corresponding policy specs in `spec/policies/`.
-
-**Convention:** Non-CRUD actions on workspace-scoped resources should default to
-`member_or_above?` unless the action is destructive or admin-only.
-
-### RuboCop Configuration
-
-The `.rubocop.yml` config includes `rubocop-rails` and `rubocop-rspec` plugins.
-Key settings:
-- `NewCops: enable` — automatically enables new cops on upgrade
-- `db/schema.rb` and `db/migrate/` are excluded (auto-generated files)
-- `Layout/LineLength` max is 150 characters
-- `Metrics/BlockLength` is relaxed for specs and config files
+- **Never add admin/superadmin endpoints to docs/openapi.yaml.** The public spec excludes all `/admin/` paths.
+- **Never expose secrets or internal error details** in OpenAPI examples.
+- **Swagger UI is gated** behind `SWAGGER_UI_ENABLED=true` env var. It is disabled by default in all environments.
+- **When adding new API endpoints,** update `docs/openapi.yaml` and run `bundle exec rspec spec/swagger/` to verify.
+- **AI endpoint contracts** are validated in spec: if you change request/response shapes in Compose AI controllers, update the OpenAPI spec and the contract tests will catch mismatches.
