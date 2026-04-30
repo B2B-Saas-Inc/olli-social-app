@@ -6,7 +6,7 @@ module Ai
 
     def initialize
       super(provider: :gemini)
-      @api_key = ENV.fetch("GEMINI_API_KEY") { raise ProviderError, "GEMINI_API_KEY not configured" }
+      @api_key = resolve_api_key
     end
 
     def generate_text(prompt:, system_prompt: nil, max_tokens: 1024, temperature: 0.7)
@@ -88,6 +88,26 @@ module Ai
     end
 
     private
+
+    # Resolve the Gemini API key from environment variables.
+    #
+    # Canonical env var: GOOGLE_GEMINI_API_KEY
+    # Deprecated fallback: GEMINI_API_KEY
+    #
+    # Raises ProviderError if neither is set or the resolved value is blank.
+    def resolve_api_key
+      key = ENV["GOOGLE_GEMINI_API_KEY"].presence || ENV["GEMINI_API_KEY"].presence
+      if key.nil?
+        raise ProviderError,
+          "Gemini API key not configured. Set GOOGLE_GEMINI_API_KEY (preferred) or GEMINI_API_KEY."
+      end
+      if ENV["GEMINI_API_KEY"].present? && ENV["GOOGLE_GEMINI_API_KEY"].blank?
+        Rails.logger.warn(
+          "[GeminiService] GEMINI_API_KEY is deprecated. Please migrate to GOOGLE_GEMINI_API_KEY."
+        )
+      end
+      key
+    end
 
     def parse_json_response(text)
       # Strip markdown fences
@@ -195,7 +215,7 @@ module Ai
       retries = 0
 
       begin
-        gemini_circuit_breaker.call do
+        circuit_breaker.call do
         response = connection.post(
           "/v1beta/models/#{config[:model]}:generateContent",
           body.to_json,
@@ -255,6 +275,11 @@ module Ai
         f.options.open_timeout = 10
         f.adapter Faraday.default_adapter
       end
+    end
+
+    # Look up the Gemini circuit breaker instance from the app-wide registry.
+    def circuit_breaker
+      Rails.application.config.circuit_breakers[:gemini]
     end
   end
 end

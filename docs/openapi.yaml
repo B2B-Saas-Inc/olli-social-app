@@ -1,0 +1,2139 @@
+openapi: "3.0.3"
+
+info:
+  title: Olli Social API
+  description: |
+    REST API for the Olli Social platform — a multi-tenant B2B social selling
+    platform for coordinating LinkedIn posting, AI content generation,
+    campaign management, and team analytics.
+
+    ## Authentication
+    Most endpoints require a **JWT Bearer token** obtained via `POST /v1/auth/sign_in`.
+    Include the token in the `Authorization` header:
+    ```
+    Authorization: Bearer <jwt_token>
+    ```
+
+    Alternatively, workspace-scoped endpoints accept an **API Key** via
+    `X-API-Key` header (requires Team plan or higher).
+
+    ## Pagination
+    List endpoints return paginated results using [Pagy](https://github.com/ddnexus/pagy).
+    Use `page` and `per_page` query parameters (default 25, max 100).
+    Response includes a `meta` object with pagination details.
+
+    ## Response Format
+    All resource responses follow the [JSON:API](https://jsonapi.org/) structure
+    via `jsonapi-serializer`:
+    ```json
+    {
+      "data": { "id": "uuid", "type": "resource", "attributes": { ... } },
+      "included": [ ... ]
+    }
+    ```
+  version: "1.0.0"
+  contact:
+    name: Olli Social Engineering
+    url: https://olli.social
+  license:
+    name: Proprietary
+    url: https://olli.social/terms
+
+servers:
+  - url: "{protocol}://{host}"
+    description: Olli Social API
+    variables:
+      protocol:
+        enum: [http, https]
+        default: https
+      host:
+        default: api.olli.social
+        description: API hostname
+
+tags:
+  - name: Health
+    description: System health checks
+  - name: Auth
+    description: Authentication — sign in, sign up, sign out, password reset
+  - name: Workspaces
+    description: Workspace (tenant) management
+  - name: Compose AI
+    description: AI-powered content generation, improvement, and analysis
+  - name: Drafts
+    description: Draft content management and publishing
+  - name: Campaigns
+    description: Campaign creation and management
+  - name: Integrations
+    description: Third-party integration management (LinkedIn, Slack, Twitter)
+  - name: LinkedIn
+    description: LinkedIn integration actions
+  - name: Slack
+    description: Slack integration actions
+  - name: Twitter
+    description: Twitter/X integration actions
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token from POST /v1/auth/sign_in
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Workspace API key (olli_sk_ prefix, Team plan required)
+
+  schemas:
+    # --- Reusable Error ---
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: unauthorized
+            message:
+              type: string
+              example: Invalid email or password.
+            details:
+              type: array
+              items:
+                type: string
+          required: [code, message]
+      required: [error]
+
+    ValidationError:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: unprocessable_entity
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                type: string
+          required: [code, message]
+      required: [error]
+
+    # --- Pagination Meta ---
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        per_page:
+          type: integer
+          example: 25
+        total_count:
+          type: integer
+          example: 42
+        total_pages:
+          type: integer
+          example: 2
+
+    # --- User ---
+    UserAttributes:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        display_name:
+          type: string
+          nullable: true
+        photo_url:
+          type: string
+          nullable: true
+        confirmed:
+          type: boolean
+        superadmin:
+          type: boolean
+        job_title:
+          type: string
+          nullable: true
+        full_name:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    UserResource:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [user]
+        attributes:
+          $ref: "#/components/schemas/UserAttributes"
+      required: [id, type, attributes]
+
+    # --- Workspace ---
+    WorkspaceAttributes:
+      type: object
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+          nullable: true
+        domain:
+          type: string
+          nullable: true
+        domain_verified:
+          type: boolean
+        health_score:
+          type: number
+          nullable: true
+        settings:
+          type: object
+          nullable: true
+        industry:
+          type: string
+          nullable: true
+        company_size:
+          type: string
+          nullable: true
+        logo_url:
+          type: string
+          nullable: true
+        suspended:
+          type: boolean
+        active_member_count:
+          type: integer
+        current_plan_name:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    WorkspaceResource:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [workspace]
+        attributes:
+          $ref: "#/components/schemas/WorkspaceAttributes"
+        relationships:
+          type: object
+          properties:
+            owner:
+              type: object
+              properties:
+                data:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    type:
+                      type: string
+                      enum: [user]
+      required: [id, type, attributes]
+
+    # --- Draft ---
+    DraftAttributes:
+      type: object
+      properties:
+        content:
+          type: string
+        platform:
+          type: string
+          enum: [linkedin, twitter]
+          nullable: true
+        scheduled_for:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    DraftResource:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [draft]
+        attributes:
+          $ref: "#/components/schemas/DraftAttributes"
+        relationships:
+          type: object
+          properties:
+            user:
+              type: object
+              properties:
+                data:
+                  $ref: "#/components/schemas/ResourceIdentifier"
+            campaign:
+              type: object
+              properties:
+                data:
+                  $ref: "#/components/schemas/ResourceIdentifier"
+      required: [id, type, attributes]
+
+    # --- Campaign ---
+    CampaignAttributes:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        purpose:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [draft, active, paused, completed, archived]
+        campaign_length_type:
+          type: string
+          nullable: true
+        campaign_duration_days:
+          type: integer
+          nullable: true
+        platforms:
+          type: array
+          items:
+            type: string
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+          nullable: true
+        start_date:
+          type: string
+          format: date
+          nullable: true
+        end_date:
+          type: string
+          format: date
+          nullable: true
+        messaging_snippets:
+          type: array
+          items:
+            type: object
+            properties:
+              text:
+                type: string
+              variables:
+                type: array
+                items:
+                  type: string
+          nullable: true
+        assigned_user_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CampaignResource:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [campaign]
+        attributes:
+          $ref: "#/components/schemas/CampaignAttributes"
+      required: [id, type, attributes]
+
+    # --- Integration ---
+    IntegrationAttributes:
+      type: object
+      properties:
+        platform:
+          type: string
+          enum: [linkedin, slack, twitter]
+        integration_type:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [active, inactive, expired]
+        scopes:
+          type: string
+          nullable: true
+        connected_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_sync_at:
+          type: string
+          format: date-time
+          nullable: true
+        token_expired:
+          type: boolean
+        token_expires_soon:
+          type: boolean
+        platform_display_name:
+          type: string
+        platform_user:
+          type: object
+          additionalProperties: true
+        capabilities:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    IntegrationResource:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [integration]
+        attributes:
+          $ref: "#/components/schemas/IntegrationAttributes"
+      required: [id, type, attributes]
+
+    # --- Generic ---
+    ResourceIdentifier:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+      nullable: true
+
+    # --- Health ---
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        timestamp:
+          type: string
+          format: date-time
+        version:
+          type: string
+        checks:
+          type: object
+          properties:
+            database:
+              $ref: "#/components/schemas/HealthCheck"
+            cache:
+              $ref: "#/components/schemas/HealthCheck"
+            queue:
+              $ref: "#/components/schemas/QueueHealthCheck"
+      required: [status, timestamp, checks]
+
+    HealthCheck:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        message:
+          type: string
+          nullable: true
+
+    QueueHealthCheck:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        message:
+          type: string
+          nullable: true
+        last_heartbeat_at:
+          type: string
+          format: date-time
+          nullable: true
+        heartbeat_age_seconds:
+          type: integer
+          nullable: true
+        stuck_jobs:
+          type: integer
+          nullable: true
+        total_pending:
+          type: integer
+          nullable: true
+        total_scheduled:
+          type: integer
+          nullable: true
+        processes:
+          type: integer
+          nullable: true
+
+    # --- AI Response ---
+    AiContentResponse:
+      type: object
+      properties:
+        content:
+          type: string
+          description: Generated or improved content
+        tokens_used:
+          type: integer
+          description: Total tokens consumed
+      required: [content, tokens_used]
+
+    AiVariationsResponse:
+      type: object
+      properties:
+        variations:
+          type: array
+          items:
+            type: string
+          description: List of content variations
+        tokens_used:
+          type: integer
+      required: [variations, tokens_used]
+
+    AiHashtagsResponse:
+      type: object
+      properties:
+        hashtags:
+          type: array
+          items:
+            type: string
+        tokens_used:
+          type: integer
+      required: [hashtags, tokens_used]
+
+    AiAnalysisResponse:
+      type: object
+      properties:
+        analysis:
+          type: object
+          additionalProperties: true
+          description: Post analysis results
+        tokens_used:
+          type: integer
+      required: [analysis, tokens_used]
+
+    AiUsageResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            total_requests:
+              type: integer
+            total_tokens:
+              type: integer
+            total_cost_cents:
+              type: integer
+
+    AiCampaignGenerateResponse:
+      type: object
+      properties:
+        content:
+          type: string
+        tokens_used:
+          type: integer
+      required: [content, tokens_used]
+
+    # --- Message Response ---
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+
+    # --- Publish / Schedule ---
+    PublishResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            calendar_event_id:
+              type: string
+              format: uuid
+            status:
+              type: string
+              example: publishing
+
+    ScheduleResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            calendar_event_id:
+              type: string
+              format: uuid
+            scheduled_for:
+              type: string
+              format: date-time
+
+  parameters:
+    WorkspaceId:
+      name: workspace_id
+      in: path
+      required: true
+      description: Workspace slug or UUID
+      schema:
+        type: string
+    PageParam:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 1
+    PerPageParam:
+      name: per_page
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 25
+        maximum: 100
+
+  responses:
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    UnprocessableEntity:
+      description: Validation failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ===================== HEALTH =====================
+  /health:
+    get:
+      operationId: getHealth
+      tags: [Health]
+      summary: Comprehensive health check
+      description: |
+        Returns health status of database, cache, and Solid Queue.
+        Returns 200 when all systems operational, 503 when degraded.
+        No authentication required.
+      security: []
+      responses:
+        "200":
+          description: All systems operational
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: One or more systems degraded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  # ===================== AUTH =====================
+  /v1/auth/sign_in:
+    post:
+      operationId: signIn
+      tags: [Auth]
+      summary: Sign in with email and password
+      description: Returns JWT token in Authorization response header and user data in body.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user:
+                  type: object
+                  properties:
+                    email:
+                      type: string
+                      format: email
+                      example: user@example.com
+                    password:
+                      type: string
+                      format: password
+                      example: password123!
+                  required: [email, password]
+              required: [user]
+      responses:
+        "200":
+          description: Signed in successfully. JWT returned in Authorization header.
+          headers:
+            Authorization:
+              description: "Bearer JWT token"
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      type:
+                        type: string
+                        enum: [user]
+                      attributes:
+                        type: object
+                        properties:
+                          email:
+                            type: string
+                          display_name:
+                            type: string
+                            nullable: true
+                          photo_url:
+                            type: string
+                            nullable: true
+                          confirmed:
+                            type: boolean
+                          superadmin:
+                            type: boolean
+                  message:
+                    type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/auth/sign_out:
+    delete:
+      operationId: signOut
+      tags: [Auth]
+      summary: Sign out (revoke JWT)
+      description: Adds the current JWT to the denylist.
+      responses:
+        "200":
+          description: Signed out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/auth/sign_up:
+    post:
+      operationId: signUp
+      tags: [Auth]
+      summary: Register a new user account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user:
+                  type: object
+                  properties:
+                    email:
+                      type: string
+                      format: email
+                    password:
+                      type: string
+                      format: password
+                      minLength: 8
+                    password_confirmation:
+                      type: string
+                      format: password
+                    display_name:
+                      type: string
+                  required: [email, password, password_confirmation]
+              required: [user]
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      type:
+                        type: string
+                        enum: [user]
+                      attributes:
+                        type: object
+                        properties:
+                          email:
+                            type: string
+                          display_name:
+                            type: string
+                            nullable: true
+                          confirmed:
+                            type: boolean
+                          created_at:
+                            type: string
+                            format: date-time
+                  message:
+                    type: string
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
+  # ===================== WORKSPACES =====================
+  /v1/workspaces:
+    get:
+      operationId: listWorkspaces
+      tags: [Workspaces]
+      summary: List workspaces for current user
+      parameters:
+        - name: q
+          in: query
+          description: Search workspaces by name
+          schema:
+            type: string
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PerPageParam"
+      responses:
+        "200":
+          description: Paginated list of workspaces
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WorkspaceResource"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createWorkspace
+      tags: [Workspaces]
+      summary: Create a new workspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                workspace:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    slug:
+                      type: string
+                    description:
+                      type: string
+                    industry:
+                      type: string
+                    company_size:
+                      type: string
+                  required: [name]
+              required: [workspace]
+      responses:
+        "201":
+          description: Workspace created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/WorkspaceResource"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
+  /v1/workspaces/{workspace_id}:
+    get:
+      operationId: getWorkspace
+      tags: [Workspaces]
+      summary: Get workspace details
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Workspace details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/WorkspaceResource"
+                  included:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/UserResource"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateWorkspace
+      tags: [Workspaces]
+      summary: Update workspace settings
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                workspace:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    description:
+                      type: string
+                    domain:
+                      type: string
+                    industry:
+                      type: string
+                    company_size:
+                      type: string
+                    settings:
+                      type: object
+                      properties:
+                        ai_instructions:
+                          type: string
+                        brand_block_list:
+                          type: array
+                          items:
+                            type: string
+                        common_misspellings:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              wrong:
+                                type: string
+                              correct:
+                                type: string
+              required: [workspace]
+      responses:
+        "200":
+          description: Workspace updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/WorkspaceResource"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+    delete:
+      operationId: deleteWorkspace
+      tags: [Workspaces]
+      summary: Delete a workspace
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Workspace deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ===================== COMPOSE AI =====================
+  /v1/workspaces/{workspace_id}/ai/generate:
+    post:
+      operationId: aiGenerate
+      tags: [Compose AI]
+      summary: Generate a new post with AI
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                platform:
+                  type: string
+                  description: Target platform
+                  example: linkedin
+                topic:
+                  type: string
+                  description: Topic or prompt for content generation
+                tone:
+                  type: string
+                  description: Writing tone
+                  default: professional
+                  enum: [professional, casual, humorous, inspirational, educational]
+                length:
+                  type: string
+                  description: Content length
+                  default: medium
+                  enum: [short, medium, long]
+              required: [topic]
+      responses:
+        "200":
+          description: Generated content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiContentResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/workspaces/{workspace_id}/ai/improve:
+    post:
+      operationId: aiImprove
+      tags: [Compose AI]
+      summary: Improve existing content with AI
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+                  description: Existing content to improve
+                instructions:
+                  type: string
+                  description: Specific improvement instructions
+              required: [content]
+      responses:
+        "200":
+          description: Improved content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiContentResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/ai/variations:
+    post:
+      operationId: aiVariations
+      tags: [Compose AI]
+      summary: Generate content variations with AI
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+                  description: Original content to create variations of
+                count:
+                  type: integer
+                  description: Number of variations to generate
+                  default: 3
+                  minimum: 1
+                  maximum: 10
+              required: [content]
+      responses:
+        "200":
+          description: Content variations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiVariationsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/ai/hashtags:
+    post:
+      operationId: aiHashtags
+      tags: [Compose AI]
+      summary: Suggest hashtags for content
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+                  description: Content to suggest hashtags for
+              required: [content]
+      responses:
+        "200":
+          description: Suggested hashtags
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiHashtagsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/ai/analyze:
+    post:
+      operationId: aiAnalyze
+      tags: [Compose AI]
+      summary: Analyze content for quality and engagement potential
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+                  description: Content to analyze
+              required: [content]
+      responses:
+        "200":
+          description: Analysis results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiAnalysisResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/ai/usage:
+    get:
+      operationId: aiUsage
+      tags: [Compose AI]
+      summary: Get AI usage statistics for current month
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: AI usage data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiUsageResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/ai/campaign_generate:
+    post:
+      operationId: aiCampaignGenerate
+      tags: [Compose AI]
+      summary: Generate content for a specific campaign
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                campaign_id:
+                  type: string
+                  format: uuid
+                  description: Campaign to generate content for
+              required: [campaign_id]
+      responses:
+        "200":
+          description: Campaign content generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiCampaignGenerateResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ===================== DRAFTS =====================
+  /v1/workspaces/{workspace_id}/drafts:
+    get:
+      operationId: listDrafts
+      tags: [Drafts]
+      summary: List drafts for a workspace
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: user_id
+          in: query
+          description: Filter by author user ID
+          schema:
+            type: string
+            format: uuid
+        - name: platform
+          in: query
+          description: Filter by platform
+          schema:
+            type: string
+            enum: [linkedin, twitter]
+        - name: campaign_id
+          in: query
+          description: Filter by campaign
+          schema:
+            type: string
+            format: uuid
+        - name: q
+          in: query
+          description: Full-text search in content
+          schema:
+            type: string
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PerPageParam"
+      responses:
+        "200":
+          description: Paginated list of drafts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DraftResource"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createDraft
+      tags: [Drafts]
+      summary: Create a new draft
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                draft:
+                  type: object
+                  properties:
+                    title:
+                      type: string
+                    content:
+                      type: string
+                    platform:
+                      type: string
+                      enum: [linkedin, twitter]
+                    campaign_id:
+                      type: string
+                      format: uuid
+                    status:
+                      type: string
+                    notes:
+                      type: string
+                    media_url:
+                      type: string
+                  required: [content]
+              required: [draft]
+      responses:
+        "201":
+          description: Draft created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/DraftResource"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
+  /v1/workspaces/{workspace_id}/drafts/{id}:
+    get:
+      operationId: getDraft
+      tags: [Drafts]
+      summary: Get a draft
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Draft details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/DraftResource"
+                  included:
+                    type: array
+                    items:
+                      oneOf:
+                        - $ref: "#/components/schemas/UserResource"
+                        - $ref: "#/components/schemas/CampaignResource"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateDraft
+      tags: [Drafts]
+      summary: Update a draft
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                draft:
+                  type: object
+                  properties:
+                    title:
+                      type: string
+                    content:
+                      type: string
+                    platform:
+                      type: string
+                    campaign_id:
+                      type: string
+                      format: uuid
+                    status:
+                      type: string
+                    notes:
+                      type: string
+                    media_url:
+                      type: string
+              required: [draft]
+      responses:
+        "200":
+          description: Draft updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/DraftResource"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+    delete:
+      operationId: deleteDraft
+      tags: [Drafts]
+      summary: Delete a draft
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Draft deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # ===================== DRAFT PUBLISH / SCHEDULE =====================
+  /v1/workspaces/{workspace_id}/drafts/{id}/publish_now:
+    post:
+      operationId: publishDraftNow
+      tags: [Drafts]
+      summary: Publish a draft to LinkedIn immediately
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                integration_id:
+                  type: string
+                  format: uuid
+                  description: LinkedIn integration to publish through
+                author_type:
+                  type: string
+                  description: Author type for the post
+              required: [integration_id]
+      responses:
+        "201":
+          description: Publishing initiated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublishResponse"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
+  /v1/workspaces/{workspace_id}/drafts/{id}/schedule:
+    post:
+      operationId: scheduleDraft
+      tags: [Drafts]
+      summary: Schedule a draft for future LinkedIn publishing
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                integration_id:
+                  type: string
+                  format: uuid
+                  description: LinkedIn integration to publish through
+                scheduled_for:
+                  type: string
+                  format: date-time
+                  description: Future datetime to publish (must be in the future)
+                author_type:
+                  type: string
+              required: [integration_id, scheduled_for]
+      responses:
+        "201":
+          description: Post scheduled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleResponse"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
+  # ===================== CAMPAIGNS =====================
+  /v1/workspaces/{workspace_id}/campaigns:
+    get:
+      operationId: listCampaigns
+      tags: [Campaigns]
+      summary: List campaigns for a workspace
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: status
+          in: query
+          description: Filter by campaign status
+          schema:
+            type: string
+            enum: [draft, active, paused, completed, archived]
+        - name: team_id
+          in: query
+          description: Filter by team
+          schema:
+            type: string
+            format: uuid
+        - name: assigned_to_me
+          in: query
+          description: Show only campaigns assigned to current user
+          schema:
+            type: boolean
+        - name: my_campaigns
+          in: query
+          description: Show campaigns relevant to current user
+          schema:
+            type: boolean
+        - name: q
+          in: query
+          description: Search by campaign title
+          schema:
+            type: string
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PerPageParam"
+      responses:
+        "200":
+          description: Paginated list of campaigns
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CampaignResource"
+                  included:
+                    type: array
+                    items:
+                      type: object
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createCampaign
+      tags: [Campaigns]
+      summary: Create a new campaign
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                campaign:
+                  type: object
+                  properties:
+                    title:
+                      type: string
+                    description:
+                      type: string
+                    purpose:
+                      type: string
+                    status:
+                      type: string
+                      enum: [draft, active, paused]
+                    campaign_length_type:
+                      type: string
+                    campaign_duration_days:
+                      type: integer
+                    start_date:
+                      type: string
+                      format: date
+                    end_date:
+                      type: string
+                      format: date
+                    platforms:
+                      type: array
+                      items:
+                        type: string
+                    tags:
+                      type: array
+                      items:
+                        type: string
+                    team_ids:
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                    product_ids:
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                    assigned_user_ids:
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                    icp_ids:
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                    industry_ids:
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                    messaging_snippets:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          text:
+                            type: string
+                  required: [title]
+              required: [campaign]
+      responses:
+        "201":
+          description: Campaign created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/CampaignResource"
+                  included:
+                    type: array
+                    items:
+                      type: object
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
+  /v1/workspaces/{workspace_id}/campaigns/{id}:
+    get:
+      operationId: getCampaign
+      tags: [Campaigns]
+      summary: Get campaign details
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Campaign details with included relationships
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/CampaignResource"
+                  included:
+                    type: array
+                    items:
+                      type: object
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateCampaign
+      tags: [Campaigns]
+      summary: Update a campaign
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                campaign:
+                  type: object
+                  properties:
+                    title:
+                      type: string
+                    description:
+                      type: string
+                    purpose:
+                      type: string
+                    status:
+                      type: string
+                    platforms:
+                      type: array
+                      items:
+                        type: string
+                    tags:
+                      type: array
+                      items:
+                        type: string
+                    assigned_user_ids:
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                    team_ids:
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+              required: [campaign]
+      responses:
+        "200":
+          description: Campaign updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/CampaignResource"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+    delete:
+      operationId: deleteCampaign
+      tags: [Campaigns]
+      summary: Delete a campaign
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Campaign deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # ===================== INTEGRATIONS =====================
+  /v1/workspaces/{workspace_id}/integrations:
+    get:
+      operationId: listIntegrations
+      tags: [Integrations]
+      summary: List active integrations for a workspace
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: List of integrations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/IntegrationResource"
+                  meta:
+                    type: object
+                    properties:
+                      count:
+                        type: integer
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # --- LinkedIn ---
+  /v1/workspaces/{workspace_id}/integrations/linkedin/authorize:
+    get:
+      operationId: linkedinAuthorize
+      tags: [LinkedIn]
+      summary: Get LinkedIn OAuth authorization URL
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Authorization URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      authorize_url:
+                        type: string
+                        format: uri
+                  meta:
+                    type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/integrations/linkedin/disconnect:
+    delete:
+      operationId: linkedinDisconnect
+      tags: [LinkedIn]
+      summary: Disconnect LinkedIn integration
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Disconnected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      disconnected:
+                        type: boolean
+                  meta:
+                    type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/integrations/linkedin/sync:
+    post:
+      operationId: linkedinSync
+      tags: [LinkedIn]
+      summary: Trigger LinkedIn data sync (async)
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Sync queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      synced:
+                        type: boolean
+                  meta:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/integrations/linkedin/organizations:
+    get:
+      operationId: linkedinOrganizations
+      tags: [LinkedIn]
+      summary: List LinkedIn organizations
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Organizations list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                  meta:
+                    type: object
+                    properties:
+                      count:
+                        type: integer
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/integrations/linkedin/select_organization:
+    patch:
+      operationId: linkedinSelectOrganization
+      tags: [LinkedIn]
+      summary: Select a LinkedIn organization for posting
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                organization_id:
+                  type: string
+                organization_name:
+                  type: string
+                organization_logo_url:
+                  type: string
+      responses:
+        "200":
+          description: Organization selected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      updated:
+                        type: boolean
+                      organization_id:
+                        type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/integrations/linkedin/analytics:
+    get:
+      operationId: linkedinAnalytics
+      tags: [LinkedIn]
+      summary: Get LinkedIn analytics data
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: organization_id
+          in: query
+          schema:
+            type: string
+        - name: start_date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Analytics data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                  meta:
+                    type: object
+
+  /v1/workspaces/{workspace_id}/integrations/linkedin/mentions:
+    get:
+      operationId: linkedinMentions
+      tags: [LinkedIn]
+      summary: Get LinkedIn mentions
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: organization_id
+          in: query
+          schema:
+            type: string
+        - name: count
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Mentions data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                  meta:
+                    type: object
+
+  # --- Slack ---
+  /v1/workspaces/{workspace_id}/integrations/slack/authorize:
+    get:
+      operationId: slackAuthorize
+      tags: [Slack]
+      summary: Get Slack OAuth authorization URL
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Authorization URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      authorize_url:
+                        type: string
+                        format: uri
+                  meta:
+                    type: object
+
+  /v1/workspaces/{workspace_id}/integrations/slack/disconnect:
+    delete:
+      operationId: slackDisconnect
+      tags: [Slack]
+      summary: Disconnect Slack integration
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Disconnected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      disconnected:
+                        type: boolean
+
+  /v1/workspaces/{workspace_id}/integrations/slack/channels:
+    get:
+      operationId: slackChannels
+      tags: [Slack]
+      summary: List Slack channels
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: types
+          in: query
+          description: Channel types to include
+          schema:
+            type: string
+            default: public_channel
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+      responses:
+        "200":
+          description: Channels list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                  meta:
+                    type: object
+                    properties:
+                      count:
+                        type: integer
+
+  # --- Twitter ---
+  /v1/workspaces/{workspace_id}/integrations/twitter/authorize:
+    get:
+      operationId: twitterAuthorize
+      tags: [Twitter]
+      summary: Get Twitter OAuth authorization URL (PKCE)
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Authorization URL and state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      authorize_url:
+                        type: string
+                        format: uri
+                      state:
+                        type: string
+                  meta:
+                    type: object
+
+  /v1/workspaces/{workspace_id}/integrations/twitter/disconnect:
+    delete:
+      operationId: twitterDisconnect
+      tags: [Twitter]
+      summary: Disconnect Twitter integration
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Disconnected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      disconnected:
+                        type: boolean
