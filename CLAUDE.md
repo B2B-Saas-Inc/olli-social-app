@@ -331,3 +331,75 @@ Affected tables: `follower_snapshots`, `extension_tokens`, `extension_analytics_
 ### Frontend: ComposePage Null Guard
 - `aiUsage.current_month_tokens.toLocaleString()` and `aiUsage.monthly_token_limit.toLocaleString()`
   now use `?? 0` fallback to prevent `TypeError` when fields are undefined/null
+
+
+---
+
+## CI Pipeline
+
+### GitHub Actions Workflow (`.github/workflows/ci.yml`)
+
+The CI pipeline runs on every push to `main` and on every pull request targeting `main`. All jobs must pass before deploy.
+
+| Job | Purpose | Requires DB? |
+|-----|---------|-------------|
+| `rspec` | Full RSpec test suite | Yes (PostgreSQL 16) |
+| `rubocop` | Ruby linting (rubocop + rubocop-rails + rubocop-rspec) | No |
+| `brakeman` | Static security analysis | No |
+| `zeitwerk` | Autoloader eager-load check | Yes (PostgreSQL 16) |
+| `schema_drift` | Verifies `db/schema.rb` matches latest migration timestamp | No |
+| `bundler_audit` | Gem vulnerability scan | No |
+
+### Running CI Checks Locally
+
+```bash
+bundle exec rspec                    # Run test suite
+bundle exec rubocop --parallel       # Lint check
+bundle exec brakeman                 # Security scan
+bin/rails zeitwerk:check             # Autoloader check
+bin/rails schema:drift               # Schema drift check
+bin/rails schema:validate_columns    # Model-to-schema column validation
+bundle exec bundler-audit check      # Gem vulnerabilities
+```
+
+### Schema Drift Prevention
+
+`db/schema.rb` must always reflect the latest migration. The CI `schema_drift` job
+compares migration file timestamps against the schema version and fails if any are newer.
+
+Two rake tasks support local validation:
+- `rake schema:drift` — checks if any migrations are newer than `schema.rb`
+- `rake schema:validate_columns` — parses `schema.rb` and checks that model enum/scope
+  column references exist in the corresponding table definition
+
+### Authorization Pattern for Non-CRUD Actions
+
+Pundit policies must define explicit methods for every controller action that calls
+`authorize`. The `BaseController` enforces `verify_authorized` on all actions.
+
+For non-CRUD actions (e.g., `publish_now`, `schedule` on drafts):
+
+1. Add a policy method matching the action name with a `?` suffix:
+   ```ruby
+   # app/policies/draft_policy.rb
+   def publish_now?
+     member_or_above?
+   end
+   ```
+
+2. The controller calls `authorize @record` as usual — Pundit resolves the method
+   by action name automatically.
+
+3. Always add corresponding policy specs in `spec/policies/`.
+
+**Convention:** Non-CRUD actions on workspace-scoped resources should default to
+`member_or_above?` unless the action is destructive or admin-only.
+
+### RuboCop Configuration
+
+The `.rubocop.yml` config includes `rubocop-rails` and `rubocop-rspec` plugins.
+Key settings:
+- `NewCops: enable` — automatically enables new cops on upgrade
+- `db/schema.rb` and `db/migrate/` are excluded (auto-generated files)
+- `Layout/LineLength` max is 150 characters
+- `Metrics/BlockLength` is relaxed for specs and config files

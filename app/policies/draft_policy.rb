@@ -21,10 +21,19 @@ class DraftPolicy < ApplicationPolicy
     admin? || record.user_id == user.id
   end
 
+  # Non-CRUD actions used by DraftPublishingController
+
+  def publish_now?
+    member_or_above?
+  end
+
+  def schedule?
+    member_or_above?
+  end
+
   class Scope < Scope
     def resolve
       scope.all
     end
   end
 end
-

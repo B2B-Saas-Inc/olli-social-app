@@ -2,6 +2,8 @@
 olli Social - React SPA Frontend
 The frontend application for olli.social, a social media management platform for B2B teams.
 
+![CI](https://github.com/ejwhite7/olli-social-app/actions/workflows/ci.yml/badge.svg)
+
 Tech Stack
 Vite 6 + React 19 + TypeScript 5
 TailwindCSS + shadcn/ui (Radix UI primitives)
@@ -74,3 +76,37 @@ to prevent cascading failures during provider outages.
 
 All tables use UUID primary keys (`id: :uuid`). Foreign key references to UUID tables
 must specify `type: :uuid` in migrations. See `CLAUDE.md` for migration best practices.
+
+## CI Pipeline
+
+The CI pipeline runs on every push to `main` and on every pull request. It includes:
+
+| Job | What it does | Blocks deploy? |
+|-----|-------------|----------------|
+| **RSpec** | Full test suite against PostgreSQL 16 | Yes |
+| **RuboCop** | Ruby style and lint checks (rubocop-rails, rubocop-rspec) | Yes |
+| **Brakeman** | Static security analysis for Rails | Yes |
+| **Zeitwerk** | Eager-load check to catch autoloading issues | Yes |
+| **Schema Drift** | Verifies no migrations are newer than `db/schema.rb` | Yes |
+| **Bundle Audit** | Checks for known gem vulnerabilities | Yes |
+
+All jobs must pass before merging to `main`. See `.github/workflows/ci.yml` for details.
+
+### Schema Drift Prevention
+
+The CI pipeline includes an automated schema drift check that compares migration timestamps
+against the `db/schema.rb` version. If any migrations are newer than `schema.rb`, the check
+fails. This prevents deploying with an out-of-date schema file.
+
+To fix a schema drift failure locally:
+```bash
+bin/rails db:migrate
+git add db/schema.rb
+git commit -m "Regenerate schema.rb after migrations"
+```
+
+A rake task is also available for local validation:
+```bash
+bin/rails schema:drift              # Check for migrations newer than schema.rb
+bin/rails schema:validate_columns   # Validate model column references against schema.rb
+```
