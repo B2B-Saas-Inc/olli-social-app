@@ -27,7 +27,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Encryption: attr_encrypted (AES-256-GCM) for OAuth tokens
 - File Storage: Active Storage (S3 in prod)
 - Email: Resend
-- AI: Anthropic (Claude) + Google Gemini with automatic fallback
+- AI: ruby-pi `~> 0.1.5` for avatar agents; Anthropic (Claude) + Google Gemini for content services
 - Deployment: Fly.io (`fly deploy --app olli-social-api`)
 
 ### Frontend
@@ -53,6 +53,7 @@ bundle install
 rails db:create db:migrate db:seed
 rails server -p 3000
 bundle exec rspec                    # all tests
+bundle exec rspec spec/services/ai/avatar_service_spec.rb  # targeted ruby-pi avatar tests
 bundle exec rubocop                  # lint
 bundle exec brakeman                 # security
 
@@ -111,7 +112,7 @@ Business logic in `app/services/`. Controllers delegate, never contain business 
 - `AnthropicService` / `GeminiService` — LLM providers (return `{ content:, input_tokens:, output_tokens:, input_messages:, output_content: }`)
 - `ContentGenerationService` — post generation, improvement, variations, hashtags, analysis
 - `CampaignGenerationService` — campaign-specific content with ICP/industry context
-- `AvatarService` — conversational AI with tool use (iterative tool calling loop)
+- `AvatarService` — conversational AI backed by ruby-pi `~> 0.1.5` (Agent/Core loop, Gemini primary, Claude fallback, tool calls, compaction, streaming events)
 - `ArticlePostService` — generates posts from article URLs
 - `VoiceService` — TTS/STT
 
@@ -127,11 +128,23 @@ Business logic in `app/services/`. Controllers delegate, never contain business 
 - `PosthogService` — fire-and-forget event capture via `PosthogEventJob`
 - `PosthogPromptsService` — fetches AI prompts from PostHog prompt management
 
+**Avatar ruby-pi integration:** `Ai::AvatarService` uses ruby-pi `~> 0.1.5`. Construct agents
+with `messages:` and `user_data:` directly; do not manually mutate `agent.state.messages`.
+Thread `RubyPi.configuration` into `RubyPi::LLM.model` and `RubyPi::LLM::Fallback` at construction
+time. Keep the base avatar prompt separate from workspace context: Olli-specific context belongs
+in `Transform.inject_workspace_context` / `inject_user_preferences`, while ruby-pi owns Gemini
+`systemInstruction` formatting, tool-result `functionResponse` formatting, deep symbolization of
+tool arguments, streaming fallback, and compaction summary roles. Persisted database tool messages
+are collapsed into assistant text when replaying history because the DB does not store full
+provider tool-use IDs. Optional ElevenLabs `audio_chunk` SSE is emitted by Olli after the final
+assistant response, not through ruby-pi's closed agent event list.
+
 **Circuit breaker wiring:** `GeminiService` and `AnthropicService` each expose a private
 `circuit_breaker` method that returns the corresponding entry from
 `Rails.application.config.circuit_breakers` (`:gemini` / `:anthropic`). This follows the
 same pattern used by `Linkedin::ApiClient`. Circuit breaker instances are created in
-`config/initializers/circuit_breakers.rb`.
+`config/initializers/circuit_breakers.rb`. Avatar chat uses ruby-pi provider retry/fallback
+behavior instead of these service-level circuit-breaker wrappers.
 - `PosthogProxyController` — reverse proxy at `/ingest/*` for ad-blocker bypass (routes ingest traffic to `POSTHOG_INGEST_HOST`, API traffic to `POSTHOG_HOST`)
 
 ### Background Jobs (Solid Queue)
@@ -283,11 +296,11 @@ After `db:seed`:
 1. **Flipper for feature flags, NOT PostHog** — PostHog is for analytics/events only. Feature flags use Flipper with `FeatureFlagService` wrapper.
 2. **Chrome extension for LinkedIn impressions** — LinkedIn's `r_member_postAnalytics` requires partner approval. The extension intercepts Voyager API calls as a workaround.
 3. **PostHog reverse proxy** — `/ingest/*` routes through Rails to bypass ad blockers. Ingest traffic goes to `us.i.posthog.com`, API traffic to `us.posthog.com`.
-4. **AI provider fallback** — Primary provider (configurable, default Gemini) fails over to the other automatically. Both return structured hashes with token counts.
+4. **AI provider fallback** — Avatar chat uses ruby-pi fallback (Gemini primary, Claude fallback) and emits `provider_fallback` during streaming so clients clear partial primary output. Legacy content services use app-level service fallback/circuit breakers.
 5. **Gemini API key resolution** — `GeminiService` reads `GOOGLE_GEMINI_API_KEY` (canonical). If absent, it falls back to `GEMINI_API_KEY` with a deprecation warning. Missing or blank keys raise `ProviderError` at initialization.
-5. **Extension auth is separate from JWT** — Chrome extension uses a custom `extension_token` (not Devise JWT). Validated in `ExtensionController` via `X-Olli-Extension-Token` header.
-6. **`$ai_latency` in SECONDS** — PostHog expects seconds, not milliseconds. The `log_usage` method converts from ms.
-7. **Workspace resolved by slug or UUID** — `current_workspace` in `BaseController` accepts both. Frontend always passes workspace slug in API calls.
+6. **Extension auth is separate from JWT** — Chrome extension uses a custom `extension_token` (not Devise JWT). Validated in `ExtensionController` via `X-Olli-Extension-Token` header.
+7. **`$ai_latency` in SECONDS** — PostHog expects seconds, not milliseconds. The `log_usage` method converts from ms.
+8. **Workspace resolved by slug or UUID** — `current_workspace` in `BaseController` accepts both. Frontend always passes workspace slug in API calls.
 
 ## Common Pitfalls
 
@@ -296,6 +309,7 @@ After `db:seed`:
 - **Don't forget workspace scoping** — every query must go through `current_workspace`
 - **Don't mix up PostHog hosts** — ingest (`us.i.posthog.com`) is for event capture; app host (`us.posthog.com`) is for API/feature management
 - **AI services return hashes, not strings** — `generate_text` returns `{ content:, input_tokens:, output_tokens:, input_messages:, output_content: }`
+- **Do not reintroduce old ruby-pi Gemini workarounds** — ruby-pi `~> 0.1.5` owns `systemInstruction`, Gemini `functionResponse`, deep-symbol tool args, compaction summary roles, provider config threading, and streaming fallback. Keep only Olli business context injection and DB history normalization in app code.
 - **AI workspace controller uses `instruction` (singular), not `instructions`** — the `improve` endpoint param is `instruction` to match `ContentGenerationService#improve_post(instruction:)` and the frontend `ImprovePostInput`
 - **AI workspace controller response shapes must match `src/api/ai.ts` types** — `generate` returns `{ content, tokens_used }`, `improve` returns `{ content }` (no tokens_used), `variations` returns `{ variations: [{content}] }`, `hashtags` returns `{ hashtags: string[] }`, `analyze` returns `{ score, suggestions, strengths }` (no `analysis` wrapper), `campaign_generate` returns `{ recommendations, tokens_used }`
 - **Campaign generation uses `CampaignGenerationService`, not `ContentGenerationService`** — the `campaign_generate` action calls `CampaignGenerationService#generate_for_campaign`, not a method on the content service

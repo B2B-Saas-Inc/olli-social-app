@@ -69,8 +69,16 @@ The Rails backend uses two AI providers with automatic failover:
 `GEMINI_API_KEY` is accepted as a deprecated fallback for `GOOGLE_GEMINI_API_KEY`.
 New deployments should use `GOOGLE_GEMINI_API_KEY` exclusively.
 
-Both services use circuit breakers configured in `config/initializers/circuit_breakers.rb`
-to prevent cascading failures during provider outages.
+Avatar chat uses `ruby-pi` `~> 0.1.5` for the agent loop, Gemini/Claude provider adapters,
+tool calling, streaming, compaction, and provider fallback. Olli injects business context via
+`Transform.inject_workspace_context` / `inject_user_preferences`; ruby-pi owns provider-specific
+system prompt formatting, Gemini function response formatting, deep-symbolized tool arguments,
+compaction summary role selection, and streaming fallback events.
+
+Both legacy content-generation services use circuit breakers configured in
+`config/initializers/circuit_breakers.rb` to prevent cascading failures during provider outages.
+Avatar chat relies on ruby-pi provider retry/fallback behavior instead of app-level circuit-breaker
+wrappers.
 
 ## Schema Notes
 
@@ -103,6 +111,16 @@ bundle exec rake openapi:validate
 
 # Via RSpec (includes contract matching for AI endpoints)
 bundle exec rspec spec/swagger/
+```
+
+### Avatar ruby-pi checks
+
+```bash
+# Targeted avatar/ruby-pi integration tests
+bundle exec rspec spec/services/ai/avatar_service_spec.rb
+
+# Frontend streaming hook compile check
+npm run build
 ```
 
 ### Updating the Spec

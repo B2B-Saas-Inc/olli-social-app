@@ -12,10 +12,11 @@ require "ruby_pi"
 # gem's Configuration defaults every key to nil, which causes:
 #   - Gemini:   HTTP 400 (key= in query string is blank)
 #   - Anthropic: HTTP 401 (x-api-key header is empty)
+# Gemini uses GOOGLE_GEMINI_API_KEY first; GEMINI_API_KEY remains as a deprecated fallback.
 # Both failures surface as the generic "I wasn't able to generate a
 # response" fallback in AvatarService#save_assistant_response.
 RubyPi.configure do |config|
-  config.gemini_api_key    = ENV["GEMINI_API_KEY"]
+  config.gemini_api_key    = ENV["GOOGLE_GEMINI_API_KEY"].presence || ENV["GEMINI_API_KEY"]
   config.anthropic_api_key = ENV["ANTHROPIC_API_KEY"]
   config.openai_api_key    = ENV["OPENAI_API_KEY"]
   config.logger            = Rails.logger

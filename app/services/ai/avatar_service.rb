@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "ruby_pi"
+require "base64"
 
 module Ai
   # AvatarService — AI avatar agent powered by the ruby-pi harness.
@@ -22,8 +23,7 @@ module Ai
   # - ::RubyPi::Context::Transform composes datetime, workspace, and user preference injections
   #
   # Phase 5 additions:
-  # - ElevenLabsVoiceExtension registered on the agent for TTS via ElevenLabs
-  # - audio_chunk SSE events delivered to frontend for voice playback
+  # - Voice SSE is emitted directly by Olli after agent completion when enabled
   #
   # Usage (streaming — preferred for frontend SSE):
   #   service = Ai::AvatarService.new(user: current_user, workspace: current_workspace)
@@ -74,7 +74,9 @@ module Ai
     #   - text_delta  — incremental content token from the model
     #   - tool_start  — a tool invocation has begun
     #   - tool_end    — a tool invocation has completed (success/failure)
-    #   - audio_chunk — base64-encoded MP3 audio from ElevenLabs voice synthesis
+    #   - audio_chunk — base64-encoded MP3 audio from ElevenLabs voice synthesis (when enabled)
+    #   - provider_fallback — primary LLM failed and fallback provider restarted generation
+    #   - compaction — long conversation context was summarized
     #   - done        — final assembled response content
     #   - error       — an error occurred during generation
     #
@@ -105,6 +107,10 @@ module Ai
 
       # Persist the final assistant response
       assistant_message = save_assistant_response(conversation, result)
+
+      if (audio_event = emit_voice_chunk(assistant_message.content))
+        yield audio_event
+      end
 
       # Yield the final "done" event with complete content
       yield sse_event("done", {
@@ -265,39 +271,29 @@ module Ai
     # iteration limits, context transforms, compaction, and lifecycle callbacks.
     #
     # When a block is given, streaming event subscriptions are registered so
-    # that text deltas, tool start/end, audio chunks, and errors are yielded
-    # as SSE events.
-    #
-    # Phase 5: Registers the ElevenLabsVoiceExtension when voice is enabled,
-    # allowing automatic TTS synthesis on agent_end events.
+    # that text deltas, tool start/end, fallback, compaction, and error events
+    # are yielded as SSE events. Voice is emitted by Olli after the final
+    # assistant response is persisted, outside ruby-pi's closed event set.
     #
     # @param messages [Array<Hash>] pre-built conversation messages
     # @param conversation [AiConversation] the active conversation record
     # @yield [String] optional SSE event string (only in streaming mode)
     # @return [::RubyPi::Agent]
     def build_agent(messages:, conversation:, &block)
+      context_data = agent_user_data
+
       agent = ::RubyPi::Agent.new(
-        system_prompt: build_enriched_system_prompt,
+        system_prompt: build_system_prompt,
         model: primary_model,
         tools: build_tool_registry,
         max_iterations: MAX_TOOL_ITERATIONS,
-        transform_context: build_transform,
+        transform_context: build_transform(context_data),
+        messages: messages,
         compaction: build_compaction,
         before_tool_call: method(:log_tool_call_start),
         after_tool_call: ->(tc, result) { handle_tool_call_end(tc, result, conversation) },
-        user_data: { workspace: @workspace, user: @user }
+        user_data: context_data
       )
-
-      # Seed prior conversation history into RubyPi state. RubyPi v0.1.2's
-      # State supports messages= even before Agent.new accepts messages:, so
-      # this keeps the app compatible with the currently locked dependency while
-      # still enabling cross-request conversation replay.
-      agent.state.messages = messages if messages.any?
-
-      # Phase 5: Register voice extension if enabled.
-      # The extension auto-subscribes to :agent_end events and handles
-      # synthesis in a background thread to avoid blocking the SSE stream.
-      agent.use(ElevenLabsVoiceExtension) if ElevenLabsVoiceExtension.enabled?
 
       # Register streaming event subscriptions when a block is provided
       if block_given?
@@ -316,15 +312,42 @@ module Ai
     #
     # @return [::RubyPi::LLM::Fallback]
     def primary_model
+      config = ruby_pi_config
+
       ::RubyPi::LLM::Fallback.new(
-        primary: ::RubyPi::LLM.model(
+        primary: avatar_model(
           :gemini,
-          ENV.fetch("AVATAR_GEMINI_MODEL", "gemini-2.0-flash")
+          ENV.fetch("AVATAR_GEMINI_MODEL", "gemini-2.0-flash"),
+          config: config
         ),
-        fallback: ::RubyPi::LLM.model(
+        fallback: avatar_model(
           :anthropic,
-          ENV.fetch("AVATAR_ANTHROPIC_MODEL", "claude-3-5-sonnet-20241022")
-        )
+          ENV.fetch("AVATAR_ANTHROPIC_MODEL", "claude-sonnet-4-20250514"),
+          config: config
+        ),
+        config: config
+      )
+    end
+
+    # Builds a RubyPi provider with the avatar-specific configuration threaded
+    # directly into the provider. Ruby-pi v0.1.5 resolves provider settings at
+    # model construction time, so passing config here is the important bit.
+    def avatar_model(provider, name, config: ruby_pi_config)
+      ::RubyPi::LLM.model(provider, name, config: config)
+    end
+
+    # Returns the configuration used by all avatar RubyPi providers.
+    def ruby_pi_config
+      RubyPi.configuration
+    end
+
+    # User data consumed by transform_context. Keeping this explicit avoids
+    # duplicating workspace context in both the base system prompt and the
+    # ruby-pi transform pipeline.
+    def agent_user_data
+      Ai::AvatarContextService.new(user: @user, workspace: @workspace).build.merge(
+        workspace: @workspace,
+        user: @user
       )
     end
 
@@ -332,8 +355,6 @@ module Ai
     #
     # Each event type maps to an SSE event that the controller streams to the
     # client via ActionController::Live.
-    #
-    # Phase 5: Includes audio_chunk handler for ElevenLabs voice synthesis events.
     #
     # @param agent [::RubyPi::Agent]
     # @yield [String] SSE event string
@@ -345,23 +366,36 @@ module Ai
 
       # Fired when the agent begins executing a tool
       agent.on(:tool_execution_start) do |data|
-        block.call(sse_event("tool_start", { tool: data[:tool_name] }))
+        block.call(sse_event("tool_start", {
+          tool: data[:tool_name],
+          arguments: data[:arguments] || {}
+        }))
       end
 
       # Fired when a tool execution completes
       agent.on(:tool_execution_end) do |data|
         block.call(sse_event("tool_end", {
           tool: data[:tool_name],
-          success: data[:success]
+          success: data[:success],
+          result: normalize_tool_result(data[:result]),
+          duration_ms: data[:duration_ms]
+        }.compact))
+      end
+
+      # Fired when RubyPi::LLM::Fallback switches providers mid-stream.
+      # The frontend should discard any text_delta content received before
+      # this event because ruby-pi restarts generation with the fallback model.
+      agent.on(:provider_fallback) do |data|
+        block.call(sse_event("provider_fallback", {
+          failed_provider: data[:failed_provider],
+          fallback_provider: data[:fallback_provider]
         }))
       end
 
-      # Phase 5: Fired when ElevenLabsVoiceExtension emits audio after TTS synthesis.
-      # Delivers base64-encoded MP3 audio to the frontend via SSE for playback.
-      agent.on(:audio_chunk) do |data|
-        block.call(sse_event("audio_chunk", {
-          audio_base64: data[:audio_base64],
-          mime_type: data[:mime_type]
+      # Fired when ruby-pi compacts a long conversation into a summary message.
+      agent.on(:compaction) do |data|
+        block.call(sse_event("compaction", {
+          dropped_count: data[:dropped_count]
         }))
       end
 
@@ -371,26 +405,16 @@ module Ai
       end
     end
 
-    # Builds the system prompt enriched with workspace context.
-    # Appends the workspace context block after the base system prompt
-    # so the LLM has full awareness of the workspace environment.
+    # Builds the base system prompt. Olli business context is injected by the
+    # ruby-pi transform pipeline so Gemini receives it via systemInstruction
+    # without duplicating context in the persisted message history.
     #
     # @return [String]
-    def build_enriched_system_prompt
-      base_prompt = resolved_system_prompt
-      context_block = Ai::AvatarContextService.new(
-        user: @user,
-        workspace: @workspace
-      ).build[:workspace_context]
-
-      if context_block.present?
-        "#{base_prompt}\n\n---\n\n#{context_block}"
-      else
-        base_prompt
-      end
-    rescue StandardError => e
-      Rails.logger.error("[AvatarService] Failed to enrich system prompt: #{e.message}")
+    def build_system_prompt
       resolved_system_prompt
+    rescue StandardError => e
+      Rails.logger.error("[AvatarService] Failed to build system prompt: #{e.message}")
+      DEFAULT_SYSTEM_PROMPT
     end
 
     # Resolves the system prompt using the PostHog remote prompt service,
@@ -425,19 +449,24 @@ module Ai
     # in the closure, so it is not re-fetched on every LLM call.
     #
     # @return [::RubyPi::Context::Transform]
-    def build_transform
+    def build_transform(context_data = nil)
       # Pre-build context once so it is not re-fetched on every LLM call
-      context_data = Ai::AvatarContextService.new(user: @user, workspace: @workspace).build
+      context_data ||= Ai::AvatarContextService.new(user: @user, workspace: @workspace).build
 
       ::RubyPi::Context::Transform.compose(
         # Injects the current date/time so the model knows "today"
         ::RubyPi::Context::Transform.inject_datetime,
 
-        # Injects workspace-specific context (name, plan, member count, etc.)
-        ::RubyPi::Context::Transform.inject_workspace_context { |_state| context_data[:workspace_context] },
+        # Injects Olli-specific business context. Ruby-pi owns provider-specific
+        # systemInstruction formatting and idempotent prompt markers.
+        ::RubyPi::Context::Transform.inject_workspace_context do |state|
+          state.user_data[:workspace_context] || context_data[:workspace_context]
+        end,
 
         # Injects user-specific AI instructions and preferences
-        ::RubyPi::Context::Transform.inject_user_preferences { |_state| context_data[:user_preferences] }
+        ::RubyPi::Context::Transform.inject_user_preferences do |state|
+          state.user_data[:user_preferences] || context_data[:user_preferences]
+        end
       )
     end
 
@@ -455,7 +484,7 @@ module Ai
     def build_compaction
       ::RubyPi::Context::Compaction.new(
         max_tokens: 12_000,
-        summary_model: ::RubyPi::LLM.model(:gemini, ENV.fetch("AVATAR_GEMINI_MODEL", "gemini-2.0-flash")),
+        summary_model: avatar_model(:gemini, ENV.fetch("AVATAR_GEMINI_MODEL", "gemini-2.0-flash")),
         preserve_last_n: 6
       )
     end
@@ -467,6 +496,19 @@ module Ai
     # @return [::RubyPi::Tools::Registry]
     def build_tool_registry
       Ai::AvatarToolRegistry.registry_for(user: @user, workspace: @workspace)
+    end
+
+    # Normalizes ruby-pi tool execution result payloads for JSON serialization.
+    # ruby-pi emits RubyPi::Tools::Result instances on :tool_execution_end; the
+    # public SSE payload should be a plain hash for browser clients.
+    #
+    # @param result [Object]
+    # @return [Hash, nil]
+    def normalize_tool_result(result)
+      return result.to_h if result.respond_to?(:to_h)
+      return result if result.is_a?(Hash)
+
+      nil
     end
 
     # Callback fired before each tool call — logs the tool name for observability.
@@ -515,8 +557,8 @@ module Ai
 
       content = result.respond_to?(:content) ? result.content : result.to_s
       content = content.presence || generate_fallback_message(result)
-      input_tokens = result.respond_to?(:input_tokens) ? result.input_tokens : nil
-      output_tokens = result.respond_to?(:output_tokens) ? result.output_tokens : nil
+      input_tokens = result_usage_value(result, :input_tokens)
+      output_tokens = result_usage_value(result, :output_tokens)
 
       assistant_message = conversation.ai_messages.create!(
         role: "assistant",
@@ -552,10 +594,6 @@ module Ai
     # @return [String] the fallback message
     def generate_fallback_message(result)
       if result.respond_to?(:error) && result.error
-        error = result.error
-        case error
-        when RubyPi::AuthenticationError
-          "Something went wrong processing your request. Please try again."
         user_facing_error_message(result.error)
       else
         "I'm sorry, I wasn't able to generate a response. Please try again."
@@ -599,6 +637,43 @@ module Ai
       end
     end
 
+    # Emits an optional voice event after the final assistant response has been
+    # persisted. Ruby-pi v0.1.5 validates its built-in event list, so Olli-owned
+    # voice delivery stays at the service/SSE layer instead of registering a
+    # non-core :audio_chunk agent event.
+    def emit_voice_chunk(content)
+      return nil unless voice_enabled?
+      return nil if content.blank?
+
+      audio_data = ElevenLabsClient.new.synthesize(
+        text: content,
+        voice_id: ENV.fetch("ELEVENLABS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM")
+      )
+
+      sse_event("audio_chunk", {
+        audio_base64: Base64.strict_encode64(audio_data),
+        mime_type: "audio/mpeg"
+      })
+    rescue StandardError => e
+      Rails.logger.error("[AvatarService] Voice synthesis failed: #{e.message}")
+      nil
+    end
+
+    def voice_enabled?
+      ENV.fetch("AVATAR_VOICE_ENABLED", "false") == "true" &&
+        ENV["ELEVENLABS_API_KEY"].present?
+    end
+
+    def result_usage_value(result, key)
+      return result.public_send(key) if result.respond_to?(key)
+
+      if result.respond_to?(:usage) && result.usage.is_a?(Hash)
+        return result.usage[key] || result.usage[key.to_s]
+      end
+
+      nil
+    end
+
     # Formats a Server-Sent Event string from a type and data payload.
     #
     # @param type [String] the event type (text_delta, tool_start, etc.)
@@ -614,8 +689,8 @@ module Ai
     # @param result [Object] the agent result containing token counts
     # @param conversation [AiConversation] the active conversation
     def log_usage(result, conversation)
-      input_tokens = result.respond_to?(:input_tokens) ? result.input_tokens : 0
-      output_tokens = result.respond_to?(:output_tokens) ? result.output_tokens : 0
+      input_tokens = result_usage_value(result, :input_tokens)
+      output_tokens = result_usage_value(result, :output_tokens)
 
       return unless input_tokens.present? || output_tokens.present?
 
