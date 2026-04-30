@@ -289,6 +289,10 @@ After `db:seed`:
 - **Don't forget workspace scoping** — every query must go through `current_workspace`
 - **Don't mix up PostHog hosts** — ingest (`us.i.posthog.com`) is for event capture; app host (`us.posthog.com`) is for API/feature management
 - **AI services return hashes, not strings** — `generate_text` returns `{ content:, input_tokens:, output_tokens:, input_messages:, output_content: }`
+- **AI workspace controller uses `instruction` (singular), not `instructions`** — the `improve` endpoint param is `instruction` to match `ContentGenerationService#improve_post(instruction:)` and the frontend `ImprovePostInput`
+- **AI workspace controller response shapes must match `src/api/ai.ts` types** — `generate` returns `{ content, tokens_used }`, `improve` returns `{ content }` (no tokens_used), `variations` returns `{ variations: [{content}] }`, `hashtags` returns `{ hashtags: string[] }`, `analyze` returns `{ score, suggestions, strengths }` (no `analysis` wrapper), `campaign_generate` returns `{ recommendations, tokens_used }`
+- **Campaign generation uses `CampaignGenerationService`, not `ContentGenerationService`** — the `campaign_generate` action calls `CampaignGenerationService#generate_for_campaign`, not a method on the content service
+- **AI controller error handling rescues only operational errors** — `rescue_from` handles `QuotaExceededError` (429), `RateLimitError` (429), `ProviderError` (503), `Faraday::Error` (503), and `JSON::ParserError` (422). Programmer errors (`NoMethodError`, `NameError`, etc.) are never rescued
 - **Extension token != JWT** — ExtensionController skips Devise auth and validates `X-Olli-Extension-Token` directly
 - **`$ai_latency` must be in seconds** — divide ms by 1000.0 before sending to PostHog
 
@@ -324,3 +328,4 @@ Affected tables: `follower_snapshots`, `extension_tokens`, `extension_analytics_
 ### Frontend: ComposePage Null Guard
 - `aiUsage.current_month_tokens.toLocaleString()` and `aiUsage.monthly_token_limit.toLocaleString()`
   now use `?? 0` fallback to prevent `TypeError` when fields are undefined/null
+
