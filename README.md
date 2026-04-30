@@ -53,6 +53,23 @@ VITE_POSTHOG_HOST	PostHog host	https://app.posthog.com
 | GET | `/v1/workspaces/:id/extension_token` | Current extension token |
 | GET | `/v1/workspaces/:id/rss_feed_items` | RSS article feed (paginated) |
 
+## Backend Configuration
+
+### AI Providers
+
+The Rails backend uses two AI providers with automatic failover:
+
+| Provider | Env Var | Role |
+|----------|---------|------|
+| Google Gemini | `GOOGLE_GEMINI_API_KEY` | Primary (default) |
+| Anthropic Claude | `ANTHROPIC_API_KEY` | Fallback |
+
+`GEMINI_API_KEY` is accepted as a deprecated fallback for `GOOGLE_GEMINI_API_KEY`.
+New deployments should use `GOOGLE_GEMINI_API_KEY` exclusively.
+
+Both services use circuit breakers configured in `config/initializers/circuit_breakers.rb`
+to prevent cascading failures during provider outages.
+
 ## Schema Notes
 
 All tables use UUID primary keys (`id: :uuid`). Foreign key references to UUID tables
