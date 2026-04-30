@@ -324,3 +324,39 @@ Affected tables: `follower_snapshots`, `extension_tokens`, `extension_analytics_
 ### Frontend: ComposePage Null Guard
 - `aiUsage.current_month_tokens.toLocaleString()` and `aiUsage.monthly_token_limit.toLocaleString()`
   now use `?? 0` fallback to prevent `TypeError` when fields are undefined/null
+
+## 15. API Documentation (OpenAPI / Swagger)
+
+The API is documented with a static OpenAPI 3.0.3 spec at `docs/openapi.yaml`. Swagger UI is served at `/api-docs` when `SWAGGER_UI_ENABLED=true`.
+
+### Key Files
+
+| File | Purpose |
+|------|---------|
+| `docs/openapi.yaml` | OpenAPI 3.0.3 specification (static, hand-maintained) |
+| `app/controllers/swagger_ui_controller.rb` | Serves Swagger UI HTML + spec file |
+| `config/initializers/swagger.rb` | Swagger UI configuration and logging |
+| `lib/tasks/openapi.rake` | `rake openapi:validate` — validates spec syntax and $ref resolution |
+| `spec/swagger/openapi_spec.rb` | RSpec tests for spec validity, contract matching, security |
+
+### Commands
+
+```bash
+# Validate OpenAPI spec
+bundle exec rake openapi:validate
+
+# Run OpenAPI tests (spec validity + AI contract matching)
+bundle exec rspec spec/swagger/
+
+# Enable Swagger UI locally
+SWAGGER_UI_ENABLED=true rails server
+# Then visit http://localhost:3000/api-docs
+```
+
+### Rules
+
+- **Never add admin/superadmin endpoints to docs/openapi.yaml.** The public spec excludes all `/admin/` paths.
+- **Never expose secrets or internal error details** in OpenAPI examples.
+- **Swagger UI is gated** behind `SWAGGER_UI_ENABLED=true` env var. It is disabled by default in all environments.
+- **When adding new API endpoints,** update `docs/openapi.yaml` and run `bundle exec rspec spec/swagger/` to verify.
+- **AI endpoint contracts** are validated in spec: if you change request/response shapes in Compose AI controllers, update the OpenAPI spec and the contract tests will catch mismatches.
