@@ -1,0 +1,64 @@
+# .rubocop.yml — Olli Social App
+# Baseline config for RuboCop + rubocop-rails + rubocop-rspec
+require:
+  - rubocop-rails
+  - rubocop-rspec
+
+AllCops:
+  TargetRubyVersion: 3.4
+  NewCops: enable
+  Exclude:
+    - "bin/**/*"
+    - "db/schema.rb"
+    - "db/migrate/**/*"
+    - "node_modules/**/*"
+    - "vendor/**/*"
+    - "tmp/**/*"
+    - "extension/**/*"
+    - "src/**/*"
+
+# ---- Style ----
+Style/Documentation:
+  Enabled: false
+
+Style/FrozenStringLiteralComment:
+  EnforcedStyle: always
+
+# ---- Layout ----
+Layout/LineLength:
+  Max: 150
+  AllowedPatterns:
+    - "^\\s*#"
+
+# ---- Metrics ----
+Metrics/ClassLength:
+  Max: 200
+
+Metrics/MethodLength:
+  Max: 25
+
+Metrics/BlockLength:
+  Exclude:
+    - "spec/**/*"
+    - "config/**/*"
+    - "lib/tasks/**/*"
+
+Metrics/AbcSize:
+  Max: 30
+
+# ---- Rails ----
+Rails/SkipsModelValidations:
+  Enabled: false
+
+Rails/HasAndBelongsToMany:
+  Enabled: false
+
+# ---- RSpec ----
+RSpec/ExampleLength:
+  Max: 20
+
+RSpec/MultipleExpectations:
+  Max: 5
+
+RSpec/NestedGroups:
+  Max: 4

@@ -1,0 +1,167 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RAILS_ENV: test
+  DATABASE_URL: postgres://postgres:postgres@localhost:5432/olli_social_test
+  RUBY_YJIT_ENABLE: "1"
+
+jobs:
+  rspec:
+    name: RSpec Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: olli_social_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4.1"
+          bundler-cache: true
+
+      - name: Create database and load schema
+        run: |
+          bin/rails db:create db:schema:load
+
+      - name: Run RSpec
+        run: bundle exec rspec --format progress --format documentation --out tmp/rspec_results.txt
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rspec-results
+          path: tmp/rspec_results.txt
+
+  rubocop:
+    name: RuboCop Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4.1"
+          bundler-cache: true
+
+      - name: Run RuboCop
+        run: bundle exec rubocop --parallel --format github
+
+  brakeman:
+    name: Brakeman Security Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4.1"
+          bundler-cache: true
+
+      - name: Run Brakeman
+        run: bundle exec brakeman --no-pager --format github
+
+  zeitwerk:
+    name: Zeitwerk Eager Load Check
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: olli_social_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4.1"
+          bundler-cache: true
+
+      - name: Create database and load schema
+        run: |
+          bin/rails db:create db:schema:load
+
+      - name: Zeitwerk check
+        run: bin/rails zeitwerk:check
+
+  schema_drift:
+    name: Schema Drift Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4.1"
+          bundler-cache: true
+
+      - name: Check for schema drift
+        run: |
+          ruby -e '
+            schema = File.read("db/schema.rb")
+            version = schema.match(/\.define\(version:\s*(\d[\d_]*)\)/)[1].delete("_")
+            drifted = Dir.glob("db/migrate/*.rb").select { |f|
+              ts = File.basename(f).match(/^(\d+)_/)&.captures&.first
+              ts && ts > version
+            }.sort
+            if drifted.any?
+              puts "ERROR: #{drifted.size} migration(s) newer than schema.rb (version #{version}):"
+              drifted.each { |f| puts "  - #{File.basename(f)}" }
+              exit 1
+            else
+              puts "OK: schema.rb is current (version #{version})"
+            end
+          '
+
+  bundler_audit:
+    name: Bundle Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4.1"
+          bundler-cache: true
+
+      - name: Run bundler-audit
+        run: bundle exec bundler-audit check --update
