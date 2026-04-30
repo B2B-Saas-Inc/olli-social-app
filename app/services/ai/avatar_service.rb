@@ -552,6 +552,10 @@ module Ai
     # @return [String] the fallback message
     def generate_fallback_message(result)
       if result.respond_to?(:error) && result.error
+        error = result.error
+        case error
+        when RubyPi::AuthenticationError
+          "Something went wrong processing your request. Please try again."
         user_facing_error_message(result.error)
       else
         "I'm sorry, I wasn't able to generate a response. Please try again."
