@@ -3,6 +3,9 @@
 # Controller: Ai::WorkspacesController
 # Handles AI content generation, improvement, and analysis.
 # Authorized via workspace membership.
+#
+# Response shapes are aligned with the frontend TypeScript API client
+# (src/api/ai.ts). Changes here must be mirrored in the frontend types.
 module Api
   module V1
     module Ai
@@ -10,10 +13,20 @@ module Api
         before_action :set_current_workspace
         before_action :rate_limit_ai!
 
+        # Rescue known AI / provider / quota / config errors.
+        # Programmer errors (NoMethodError, NameError, etc.) propagate normally
+        # so they surface in error trackers and are never masked from developers.
+        rescue_from ::Ai::BaseService::QuotaExceededError, with: :handle_quota_exceeded
+        rescue_from ::Ai::BaseService::RateLimitError,     with: :handle_rate_limit
+        rescue_from ::Ai::BaseService::ProviderError,      with: :handle_provider_error
+        rescue_from Faraday::Error,                        with: :handle_network_error
+        rescue_from JSON::ParserError,                     with: :handle_parse_error
+
         # Skip policy_scope - AI actions are not standard resource listings
         skip_after_action :verify_policy_scoped
 
         # POST /api/v1/workspaces/:workspace_id/ai/generate
+        # Frontend: GeneratePostResult { content: string, tokens_used: number }
         def generate
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
           result = content_service.generate_post(
@@ -25,41 +38,53 @@ module Api
         end
 
         # POST /api/v1/workspaces/:workspace_id/ai/improve
+        # Frontend: ImprovePostResult { content: string }
         def improve
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
           result = content_service.improve_post(
-            content: ai_params[:content], instructions: ai_params[:instructions],
+            content: ai_params[:content], instruction: ai_params[:instruction],
+            platform: ai_params[:platform],
             workspace: current_workspace, user: current_user
           )
-          render json: { content: result[:content], tokens_used: result[:tokens_used] }
+          render json: { content: result[:content] }
         end
 
         # POST /api/v1/workspaces/:workspace_id/ai/variations
+        # Frontend: VariationsResult { variations: { content: string }[] }
         def variations
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
           result = content_service.generate_variations(
             content: ai_params[:content], count: ai_params[:count] || 3,
+            platform: ai_params[:platform],
             workspace: current_workspace, user: current_user
           )
-          render json: { variations: result[:variations], tokens_used: result[:tokens_used] }
+          render json: { variations: result }
         end
 
         # POST /api/v1/workspaces/:workspace_id/ai/hashtags
+        # Frontend: HashtagsResult { hashtags: string[] }
         def hashtags
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
-          result = content_service.suggest_hashtags(
-            content: ai_params[:content], workspace: current_workspace, user: current_user
+          result = content_service.generate_hashtags(
+            content: ai_params[:content], platform: ai_params[:platform],
+            workspace: current_workspace, user: current_user
           )
-          render json: { hashtags: result[:hashtags], tokens_used: result[:tokens_used] }
+          render json: { hashtags: result }
         end
 
         # POST /api/v1/workspaces/:workspace_id/ai/analyze
+        # Frontend: AnalyzeResult { score: number, suggestions: string[], strengths: string[] }
         def analyze
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
           result = content_service.analyze_post(
-            content: ai_params[:content], workspace: current_workspace, user: current_user
+            content: ai_params[:content], platform: ai_params[:platform],
+            workspace: current_workspace, user: current_user
           )
-          render json: { analysis: result[:analysis], tokens_used: result[:tokens_used] }
+          render json: {
+            score: result[:score],
+            suggestions: result[:suggestions],
+            strengths: result[:strengths]
+          }
         end
 
         # GET /api/v1/workspaces/:workspace_id/ai/usage
@@ -73,27 +98,78 @@ module Api
         end
 
         # POST /api/v1/workspaces/:workspace_id/ai/campaign_generate
+        # Frontend: CampaignGenerateResult { recommendations: CampaignRecommendation[], tokens_used: number }
         def campaign_generate
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
-          result = content_service.generate_campaign_content(
-            campaign: current_workspace.campaigns.find(params[:campaign_id]),
-            workspace: current_workspace, user: current_user
+          campaign = current_workspace.campaigns.find(params[:campaign_id])
+          result = campaign_service.generate_for_campaign(
+            campaign: campaign,
+            snippet_body: ai_params[:snippet_body],
+            is_dm: ActiveModel::Type::Boolean.new.cast(ai_params[:is_dm]),
+            platform: ai_params[:platform],
+            optional_prompt: ai_params[:prompt],
+            user: current_user,
+            workspace: current_workspace
           )
-          render json: { content: result[:content], tokens_used: result[:tokens_used] }
+          render json: {
+            recommendations: result[:recommendations],
+            tokens_used: result[:tokens_used]
+          }
         end
 
         private
 
         def content_service
-          @content_service ||= ::Ai::ContentService.new
+          @content_service ||= ::Ai::ContentGenerationService.new
+        end
+
+        def campaign_service
+          @campaign_service ||= ::Ai::CampaignGenerationService.new
         end
 
         def ai_params
-          params.permit(:platform, :topic, :tone, :length, :content, :instructions, :count, :article_url, :campaign_id)
+          params.permit(
+            :platform, :topic, :tone, :length,
+            :content, :instruction, :count,
+            :article_url, :campaign_id,
+            :snippet_body, :is_dm, :prompt
+          )
         end
 
         def rate_limit_ai!
           # AI rate limiting handled by Rack::Attack
+        end
+
+        # --- Error handlers for known operational failures ---
+        # These rescue only expected AI-infrastructure errors.
+        # Programmer errors (NoMethodError, ArgumentError, etc.) are NOT caught.
+
+        def handle_quota_exceeded(exception)
+          render json: { error: "ai_quota_exceeded", message: "AI usage quota exceeded. Please upgrade your plan." },
+                 status: :too_many_requests
+        end
+
+        def handle_rate_limit(exception)
+          render json: { error: "ai_rate_limited", message: "AI provider rate limit reached. Please try again shortly." },
+                 status: :too_many_requests
+        end
+
+        def handle_provider_error(exception)
+          Rails.logger.error("[AI] Provider error: #{exception.message}")
+          render json: { error: "ai_provider_error", message: "AI service is temporarily unavailable. Please try again." },
+                 status: :service_unavailable
+        end
+
+        def handle_network_error(exception)
+          Rails.logger.error("[AI] Network error: #{exception.class} - #{exception.message}")
+          render json: { error: "ai_network_error", message: "Could not reach AI service. Please try again." },
+                 status: :service_unavailable
+        end
+
+        def handle_parse_error(exception)
+          Rails.logger.error("[AI] JSON parse error: #{exception.message}")
+          render json: { error: "ai_parse_error", message: "AI returned an invalid response. Please try again." },
+                 status: :unprocessable_entity
         end
       end
     end

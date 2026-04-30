@@ -296,6 +296,10 @@ After `db:seed`:
 - **Don't forget workspace scoping** — every query must go through `current_workspace`
 - **Don't mix up PostHog hosts** — ingest (`us.i.posthog.com`) is for event capture; app host (`us.posthog.com`) is for API/feature management
 - **AI services return hashes, not strings** — `generate_text` returns `{ content:, input_tokens:, output_tokens:, input_messages:, output_content: }`
+- **AI workspace controller uses `instruction` (singular), not `instructions`** — the `improve` endpoint param is `instruction` to match `ContentGenerationService#improve_post(instruction:)` and the frontend `ImprovePostInput`
+- **AI workspace controller response shapes must match `src/api/ai.ts` types** — `generate` returns `{ content, tokens_used }`, `improve` returns `{ content }` (no tokens_used), `variations` returns `{ variations: [{content}] }`, `hashtags` returns `{ hashtags: string[] }`, `analyze` returns `{ score, suggestions, strengths }` (no `analysis` wrapper), `campaign_generate` returns `{ recommendations, tokens_used }`
+- **Campaign generation uses `CampaignGenerationService`, not `ContentGenerationService`** — the `campaign_generate` action calls `CampaignGenerationService#generate_for_campaign`, not a method on the content service
+- **AI controller error handling rescues only operational errors** — `rescue_from` handles `QuotaExceededError` (429), `RateLimitError` (429), `ProviderError` (503), `Faraday::Error` (503), and `JSON::ParserError` (422). Programmer errors (`NoMethodError`, `NameError`, etc.) are never rescued
 - **Extension token != JWT** — ExtensionController skips Devise auth and validates `X-Olli-Extension-Token` directly
 - **`$ai_latency` must be in seconds** — divide ms by 1000.0 before sending to PostHog
 
@@ -332,38 +336,3 @@ Affected tables: `follower_snapshots`, `extension_tokens`, `extension_analytics_
 - `aiUsage.current_month_tokens.toLocaleString()` and `aiUsage.monthly_token_limit.toLocaleString()`
   now use `?? 0` fallback to prevent `TypeError` when fields are undefined/null
 
-## 15. API Documentation (OpenAPI / Swagger)
-
-The API is documented with a static OpenAPI 3.0.3 spec at `docs/openapi.yaml`. Swagger UI is served at `/api-docs` when `SWAGGER_UI_ENABLED=true`.
-
-### Key Files
-
-| File | Purpose |
-|------|---------|
-| `docs/openapi.yaml` | OpenAPI 3.0.3 specification (static, hand-maintained) |
-| `app/controllers/swagger_ui_controller.rb` | Serves Swagger UI HTML + spec file |
-| `config/initializers/swagger.rb` | Swagger UI configuration and logging |
-| `lib/tasks/openapi.rake` | `rake openapi:validate` — validates spec syntax and $ref resolution |
-| `spec/swagger/openapi_spec.rb` | RSpec tests for spec validity, contract matching, security |
-
-### Commands
-
-```bash
-# Validate OpenAPI spec
-bundle exec rake openapi:validate
-
-# Run OpenAPI tests (spec validity + AI contract matching)
-bundle exec rspec spec/swagger/
-
-# Enable Swagger UI locally
-SWAGGER_UI_ENABLED=true rails server
-# Then visit http://localhost:3000/api-docs
-```
-
-### Rules
-
-- **Never add admin/superadmin endpoints to docs/openapi.yaml.** The public spec excludes all `/admin/` paths.
-- **Never expose secrets or internal error details** in OpenAPI examples.
-- **Swagger UI is gated** behind `SWAGGER_UI_ENABLED=true` env var. It is disabled by default in all environments.
-- **When adding new API endpoints,** update `docs/openapi.yaml` and run `bundle exec rspec spec/swagger/` to verify.
-- **AI endpoint contracts** are validated in spec: if you change request/response shapes in Compose AI controllers, update the OpenAPI spec and the contract tests will catch mismatches.
