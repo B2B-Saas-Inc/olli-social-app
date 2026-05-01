@@ -185,6 +185,16 @@ export const adminApi = {
     return response.data.data || []
   },
 
+  async getAIModelCatalog(): Promise<{ models: Record<string, string[]>; providers: string[] }> {
+    const response = await apiClient.get('/admin/ai_config/catalog')
+    return response.data.data || { models: {}, providers: [] }
+  },
+
+  async resetAIConfig(): Promise<{ cleared_keys: string[] }> {
+    const response = await apiClient.post('/admin/ai_config/reset')
+    return response.data.data || { cleared_keys: [] }
+  },
+
   async getAIPrompts(): Promise<{ prompts: Record<string, { value: string; source: string }>; posthog_configured: boolean }> {
     const response = await apiClient.get('/admin/ai_config/prompts')
     return { prompts: response.data.data || {}, posthog_configured: response.data.posthog_configured || false }
