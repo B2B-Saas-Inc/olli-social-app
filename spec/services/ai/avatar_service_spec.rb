@@ -230,11 +230,18 @@ RSpec.describe Ai::AvatarService do
 
       messages = service.send(:build_messages, conversation)
 
-      expect(messages).to eq([
+      expect(messages).to match([
         { role: "user", content: "Show campaigns" },
-        { role: "assistant", content: a_string_including("[Used tool: list_campaigns] Result:", "No campaigns yet.") }
+        a_hash_including(
+          role: "assistant",
+          content: a_string_including(
+            "I'll look that up.",
+            "[Used tool: list_campaigns] Result:",
+            "No campaigns yet."
+          )
+        )
       ])
-      expect(messages).not_to include(hash_including(role: "tool"))
+      expect(messages).not_to include(a_hash_including(role: "tool"))
     end
   end
 end
