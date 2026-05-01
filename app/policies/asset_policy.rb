@@ -27,4 +27,3 @@ class AssetPolicy < ApplicationPolicy
     end
   end
 end
-

@@ -47,7 +47,7 @@ class HealthController < ApplicationController
   def check_database
     ActiveRecord::Base.connection.execute("SELECT 1")
     { status: "ok" }
-  rescue => e
+  rescue StandardError => e
     { status: "error", message: e.message }
   end
 
@@ -58,7 +58,7 @@ class HealthController < ApplicationController
     result = Rails.cache.read(test_key) == "ok"
     Rails.cache.delete(test_key)
     result ? { status: "ok" } : { status: "error", message: "Cache read/write mismatch" }
-  rescue => e
+  rescue StandardError => e
     { status: "error", message: e.message }
   end
 
@@ -79,8 +79,8 @@ class HealthController < ApplicationController
 
     # -- Heartbeat freshness --
     latest_process = SolidQueue::Process
-      .order(last_heartbeat_at: :desc)
-      .first
+                     .order(last_heartbeat_at: :desc)
+                     .first
 
     if latest_process.nil?
       # No processes registered at all. This is expected during initial
@@ -96,21 +96,22 @@ class HealthController < ApplicationController
 
     if heartbeat_age > QUEUE_HEARTBEAT_STALENESS_THRESHOLD
       result[:status] = "error"
-      result[:message] = "Queue processor heartbeat is stale "                          "(#{heartbeat_age.round}s old, threshold: "                          "#{QUEUE_HEARTBEAT_STALENESS_THRESHOLD.to_i}s)"
+      result[:message] =
+        "Queue processor heartbeat is stale " + "(#{heartbeat_age.round}s old, threshold: " + "#{QUEUE_HEARTBEAT_STALENESS_THRESHOLD.to_i}s)"
       return result
     end
 
     # -- Stuck jobs --
     stuck_cutoff = STUCK_JOB_THRESHOLD.ago
     stuck_count = SolidQueue::ClaimedExecution
-      .where("created_at < ?", stuck_cutoff)
-      .count
+                  .where("created_at < ?", stuck_cutoff)
+                  .count
 
     result[:stuck_jobs] = stuck_count
 
     if stuck_count > 0
       result[:status] = "error"
-      result[:message] = "#{stuck_count} job(s) stuck in claimed state "                          "for over #{STUCK_JOB_THRESHOLD.to_i / 60} minutes"
+      result[:message] = "#{stuck_count} job(s) stuck in claimed state " + "for over #{STUCK_JOB_THRESHOLD.to_i / 60} minutes"
       return result
     end
 
@@ -120,7 +121,7 @@ class HealthController < ApplicationController
     result[:processes] = SolidQueue::Process.count
 
     result
-  rescue => e
+  rescue StandardError => e
     { status: "error", message: e.message }
   end
 end

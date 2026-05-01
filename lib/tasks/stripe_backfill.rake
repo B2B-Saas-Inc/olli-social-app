@@ -9,10 +9,10 @@ namespace :stripe do
   desc "Backfill Stripe customer records for all workspaces missing a stripe_customer_id"
   task backfill_customers: :environment do
     dry_run = ENV.fetch("DRY_RUN", "true") != "false"
-    workspace_id = ENV["WORKSPACE_ID"]
+    workspace_id = ENV.fetch("WORKSPACE_ID", nil)
 
-    puts "[Stripe Backfill] Starting#{dry_run ? ' (DRY RUN)' : ''}..."
-    puts "[Stripe Backfill] Target: #{workspace_id ? "workspace #{workspace_id}" : 'all workspaces'}"
+    puts "[Stripe Backfill] Starting#{" (DRY RUN)" if dry_run}..."
+    puts "[Stripe Backfill] Target: #{workspace_id ? "workspace #{workspace_id}" : "all workspaces"}"
 
     scope = WorkspaceSubscription.includes(:workspace, :subscription_plan)
     scope = scope.where(workspace_id: workspace_id) if workspace_id
@@ -48,7 +48,9 @@ namespace :stripe do
 
       puts "  [#{cohort}] Workspace #{workspace.id} (#{workspace.name}) — #{email}"
 
-      unless dry_run
+      if dry_run
+        created += 1 # count as "would create" in dry run
+      else
         begin
           customer = Stripe::Customer.create(
             email: email,
@@ -69,13 +71,11 @@ namespace :stripe do
           puts "    !! ERROR: #{e.message}"
           errors += 1
         end
-      else
-        created += 1 # count as "would create" in dry run
       end
     end
 
     puts
-    puts "[Stripe Backfill] Complete#{dry_run ? ' (DRY RUN)' : ''}:"
+    puts "[Stripe Backfill] Complete#{" (DRY RUN)" if dry_run}:"
     if dry_run
       puts "  Would create: #{created}"
     else
@@ -83,7 +83,7 @@ namespace :stripe do
       puts "  Errors:  #{errors}"
     end
     puts "  Skipped: #{skipped}"
-    puts "  Already have customer: #{WorkspaceSubscription.where.not(stripe_customer_id: [nil, '']).count}"
+    puts "  Already have customer: #{WorkspaceSubscription.where.not(stripe_customer_id: [nil, ""]).count}"
   end
 
   desc "Print a summary of Stripe customer backfill status"
@@ -93,9 +93,9 @@ namespace :stripe do
     without_customer = total - with_customer
     manual          = WorkspaceSubscription.where(manual_override: true).count
     free_plan       = WorkspaceSubscription.joins(:subscription_plan)
-                        .where(subscription_plans: { price_per_user_cents: 0 }).count
+                                           .where(subscription_plans: { price_per_user_cents: 0 }).count
     paid_plan       = WorkspaceSubscription.joins(:subscription_plan)
-                        .where("subscription_plans.price_per_user_cents > 0").count
+                                           .where("subscription_plans.price_per_user_cents > 0").count
 
     puts "Workspace Subscription Summary:"
     puts "  Total subscriptions:    #{total}"

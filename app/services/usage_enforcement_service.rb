@@ -18,10 +18,10 @@ class UsageEnforcementService
 
     current_usage = @plan_service.usage_summary[:ai_tokens_this_month]
 
-    if current_usage >= limit
-      raise QuotaExceededError,
-        "AI token quota exceeded. You have used #{current_usage.to_fs(:delimited)} of #{limit.to_fs(:delimited)} tokens this month. Please upgrade your plan for more capacity."
-    end
+    return unless current_usage >= limit
+
+    raise QuotaExceededError,
+          "AI token quota exceeded. You have used #{current_usage.to_fs(:delimited)} of #{limit.to_fs(:delimited)} tokens this month. Please upgrade your plan for more capacity."
   end
 
   # Raises MemberLimitError if workspace is at member capacity
@@ -31,10 +31,10 @@ class UsageEnforcementService
 
     current_count = @plan_service.usage_summary[:members]
 
-    if current_count >= limit
-      raise MemberLimitError,
-        "Member limit reached. Your #{@plan_service.current_plan_slug} plan allows #{limit} members. Please upgrade to add more team members."
-    end
+    return unless current_count >= limit
+
+    raise MemberLimitError,
+          "Member limit reached. Your #{@plan_service.current_plan_slug} plan allows #{limit} members. Please upgrade to add more team members."
   end
 
   # Raises CampaignLimitError if workspace is at campaign capacity
@@ -44,18 +44,17 @@ class UsageEnforcementService
 
     current_count = @plan_service.usage_summary[:campaigns]
 
-    if current_count >= limit
-      raise CampaignLimitError,
-        "Campaign limit reached. Your #{@plan_service.current_plan_slug} plan allows #{limit} active campaigns. Please upgrade or archive existing campaigns."
-    end
+    return unless current_count >= limit
+
+    raise CampaignLimitError,
+          "Campaign limit reached. Your #{@plan_service.current_plan_slug} plan allows #{limit} active campaigns. Please upgrade or archive existing campaigns."
   end
 
   # Raises FeatureNotAvailableError if the feature is not included in the plan
   def check_feature_access!(feature)
-    unless @plan_service.feature_enabled?(feature)
-      raise FeatureNotAvailableError,
-        "#{feature.to_s.humanize} is not available on your #{@plan_service.current_plan_slug} plan. Please upgrade to access this feature."
-    end
+    return if @plan_service.feature_enabled?(feature)
+
+    raise FeatureNotAvailableError,
+          "#{feature.to_s.humanize} is not available on your #{@plan_service.current_plan_slug} plan. Please upgrade to access this feature."
   end
 end
-

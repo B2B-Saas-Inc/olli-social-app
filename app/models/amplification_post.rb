@@ -4,7 +4,7 @@ class AmplificationPost < ApplicationRecord
   include WorkspaceScoped
   include Auditable
 
-  belongs_to :submitted_by, class_name: "User", foreign_key: "submitted_by_id"
+  belongs_to :submitted_by, class_name: "User"
   has_many :amplification_participants, dependent: :destroy
   has_many :participants, through: :amplification_participants, source: :user
 
@@ -19,7 +19,7 @@ class AmplificationPost < ApplicationRecord
   scope :by_platform, ->(platform) { where(platform: platform) }
   scope :recent, -> { order(created_at: :desc) }
   scope :submitted_by_user, ->(user_id) { where(submitted_by_id: user_id) }
-  scope :participated_by, ->(user_id) {
+  scope :participated_by, lambda { |user_id|
     joins(:amplification_participants).where(amplification_participants: { user_id: user_id })
   }
 

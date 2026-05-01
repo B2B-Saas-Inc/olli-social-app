@@ -3,7 +3,7 @@
 module Api
   module V1
     class IcpsController < BaseController
-      before_action :set_icp, only: [:show, :update, :destroy]
+      before_action :set_icp, only: %i[show update destroy]
 
       # Skip policy_scope — ICPs are scoped by workspace, not policy_scope
       skip_after_action :verify_policy_scoped, only: :index

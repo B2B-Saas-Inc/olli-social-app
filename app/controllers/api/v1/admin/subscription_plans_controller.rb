@@ -2,7 +2,7 @@ module Api
   module V1
     module Admin
       class SubscriptionPlansController < BaseController
-        before_action :set_plan, only: [:show, :update, :archive]
+        before_action :set_plan, only: %i[show update archive]
 
         # GET /api/v1/admin/subscription_plans
         def index
@@ -31,7 +31,7 @@ module Api
                 message: "Plan creation failed.",
                 details: plan.errors.full_messages
               }
-            }, status: :unprocessable_entity
+            }, status: :unprocessable_content
           end
         end
 
@@ -46,7 +46,7 @@ module Api
                 message: "Update failed.",
                 details: @plan.errors.full_messages
               }
-            }, status: :unprocessable_entity
+            }, status: :unprocessable_content
           end
         end
 

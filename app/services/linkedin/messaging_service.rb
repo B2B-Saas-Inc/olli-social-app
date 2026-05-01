@@ -107,7 +107,7 @@ module Linkedin
     # Create a new conversation with a LinkedIn member
     # Returns: { conversation: { id, recipient, first_message } }
     def create_conversation(recipient_linkedin_id:, message:)
-      sender_urn = @integration.platform_settings&.dig("member_urn") || @integration.platform_settings&.dig("urn")
+      @integration.platform_settings&.dig("member_urn") || @integration.platform_settings&.dig("urn")
       recipient_urn = "urn:li:person:#{recipient_linkedin_id}"
 
       body = {
@@ -167,29 +167,31 @@ module Linkedin
           { "message" => response.body }
         end
         Rails.logger.error("[LinkedInMessaging] API error (#{response.status}): #{error_detail}")
-        raise MessagingError, "LinkedIn API error (#{response.status}): #{error_detail['message'] || error_detail}"
+        raise MessagingError, "LinkedIn API error (#{response.status}): #{error_detail["message"] || error_detail}"
       end
     end
 
     def format_conversation(conv)
-      participants = conv["participants"]&.map { |p|
+      participants = conv["participants"]&.map do |p|
         {
           linkedin_id: extract_member_id(p.dig("participantType", "member", "urn") || p["urn"]),
           display_name: p.dig("participantType", "member", "firstName", "localized", "en_US"),
           headline: p.dig("participantType", "member", "headline", "localized", "en_US")
         }
-      } || []
+      end || []
 
       last_event = conv.dig("lastEvent", "eventContent", "messageEvent")
 
       {
         id: conv["id"] || conv["entityUrn"],
         participants: participants,
-        last_message: last_event ? {
-          content: last_event.dig("body") || last_event.dig("attributedBody", "text"),
-          sender: extract_member_id(conv.dig("lastEvent", "from")),
-          sent_at: conv.dig("lastEvent", "createdAt") ? Time.at(conv.dig("lastEvent", "createdAt") / 1000).iso8601 : nil
-        } : nil,
+        last_message: if last_event
+                        {
+                          content: last_event.dig("body") || last_event.dig("attributedBody", "text"),
+                          sender: extract_member_id(conv.dig("lastEvent", "from")),
+                          sent_at: conv.dig("lastEvent", "createdAt") ? Time.at(conv.dig("lastEvent", "createdAt") / 1000).iso8601 : nil
+                        }
+                      end,
         unread_count: conv["unreadCount"] || 0,
         last_activity_at: conv["lastActivityAt"] ? Time.at(conv["lastActivityAt"] / 1000).iso8601 : nil,
         muted: conv["muted"] || false
@@ -211,8 +213,8 @@ module Linkedin
 
     def extract_member_id(urn)
       return nil unless urn.is_a?(String)
+
       urn.split(":").last
     end
   end
 end
-

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class BroadcastService
   class << self
     def broadcast_notification(user:, workspace:, notification:)
@@ -9,7 +10,7 @@ class BroadcastService
           notification: serialize_notification(notification)
         }
       )
-    rescue => e
+    rescue StandardError => e
       Rails.logger.warn("[BroadcastService] Failed to broadcast notification: #{e.message}")
     end
 
@@ -22,7 +23,7 @@ class BroadcastService
           timestamp: Time.current.iso8601
         }
       )
-    rescue => e
+    rescue StandardError => e
       Rails.logger.warn("[BroadcastService] Failed to broadcast activity: #{e.message}")
     end
 

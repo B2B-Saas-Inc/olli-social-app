@@ -1,5 +1,18 @@
 # .rubocop.yml — Olli Social App
 # Baseline config for RuboCop + rubocop-rails + rubocop-rspec
+#
+# .rubocop_todo.yml is generated via `bundle exec rubocop --auto-gen-config`
+# and tracks pre-existing offenses we have not yet refactored. This keeps CI
+# enforcing the rules going forward without requiring a giant refactor PR.
+# When you fix offenses in a file, regenerate the TODO so the count drops.
+inherit_from: .rubocop_todo.yml
+
+# Merge our Exclude lists with the TODO file's, rather than the default
+# 'override' which would clobber the TODO's per-cop file exclusions.
+inherit_mode:
+  merge:
+    - Exclude
+
 plugins:
   - rubocop-rails
   - rubocop-rspec
@@ -37,6 +50,15 @@ Style/FrozenStringLiteralComment:
 # alphabetically; alphabetical ordering would obscure those groupings.
 Bundler/OrderedGems:
   Enabled: false
+
+# ---- RSpec compatibility ----
+# `expect(x).to be > 0` is RSpec's canonical comparable-matcher chain.
+# RuboCop's autocorrect to `be.positive?` would call .positive? on the matcher
+# object itself rather than the value, breaking the assertion. Disable for
+# spec files where this idiom is correct.
+Style/NumericPredicate:
+  Exclude:
+    - "spec/**/*"
 
 # ---- Layout ----
 Layout/LineLength:

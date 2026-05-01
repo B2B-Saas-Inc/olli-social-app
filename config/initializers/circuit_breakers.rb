@@ -18,11 +18,11 @@
 # See MEDIUM-10 in the task list / MEDIUM-7 in the audit report.
 Rails.application.config.after_initialize do
   Rails.application.config.circuit_breakers = {
-    linkedin:    CircuitBreaker.new(service: "LinkedIn API",    threshold: 5, cooldown: 60),
-    gemini:      CircuitBreaker.new(service: "Gemini AI",       threshold: 3, cooldown: 30),
-    anthropic:   CircuitBreaker.new(service: "Anthropic AI",    threshold: 3, cooldown: 30),
-    posthog:     CircuitBreaker.new(service: "PostHog",         threshold: 5, cooldown: 60),
-    slack:       CircuitBreaker.new(service: "Slack API",       threshold: 3, cooldown: 60),
-    elevenlabs:  CircuitBreaker.new(service: "ElevenLabs",      threshold: 3, cooldown: 30)
+    linkedin: CircuitBreaker.new(service: "LinkedIn API", threshold: 5, cooldown: 60),
+    gemini: CircuitBreaker.new(service: "Gemini AI", threshold: 3, cooldown: 30),
+    anthropic: CircuitBreaker.new(service: "Anthropic AI", threshold: 3, cooldown: 30),
+    posthog: CircuitBreaker.new(service: "PostHog", threshold: 5, cooldown: 60),
+    slack: CircuitBreaker.new(service: "Slack API", threshold: 3, cooldown: 60),
+    elevenlabs: CircuitBreaker.new(service: "ElevenLabs", threshold: 3, cooldown: 30)
   }.freeze
 end

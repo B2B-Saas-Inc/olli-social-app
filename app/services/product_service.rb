@@ -10,9 +10,9 @@ class ProductService
 
   def add_member(product:, user_id:)
     member = workspace.members
-      .joins(:workspace_memberships)
-      .where(workspace_memberships: { workspace_id: workspace.id, status: :active })
-      .find(user_id)
+                      .joins(:workspace_memberships)
+                      .where(workspace_memberships: { workspace_id: workspace.id, status: :active })
+                      .find(user_id)
 
     membership = product.product_memberships.build(user: member)
 

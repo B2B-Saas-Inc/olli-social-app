@@ -1,221 +1,222 @@
 # frozen_string_literal: true
+
 module Linkedin
-class PostService
-POSTS_ENDPOINT = "/rest/posts"
-SOCIAL_ACTIONS_ENDPOINT = "/rest/socialActions"
-SHARE_STATISTICS_ENDPOINT = "/rest/organizationalEntityShareStatistics"
-ORG_PAGE_STATISTICS_ENDPOINT = "/rest/organizationPageStatistics"
+  class PostService
+    POSTS_ENDPOINT = "/rest/posts"
+    SOCIAL_ACTIONS_ENDPOINT = "/rest/socialActions"
+    SHARE_STATISTICS_ENDPOINT = "/rest/organizationalEntityShareStatistics"
+    ORG_PAGE_STATISTICS_ENDPOINT = "/rest/organizationPageStatistics"
 
-def initialize(integration)
-  @client = ApiClient.new(integration)
-  @integration = integration
-end
-
-# Create a post on behalf of user or organization
-def create_post(text:, author_urn:, visibility: "PUBLIC", media_ids: [])
-  body = {
-    author: author_urn,
-    commentary: text,
-    visibility: visibility,
-    distribution: {
-      feedDistribution: "MAIN_FEED",
-      targetEntities: [],
-      thirdPartyDistributionChannels: []
-    },
-    lifecycleState: "PUBLISHED"
-  }
-
-  if media_ids.any?
-    body[:content] = {
-      multiImage: {
-        images: media_ids.map { |id| { id: id } }
-      }
-    }
-  end
-
-  @client.post(POSTS_ENDPOINT, body: body)
-end
-
-# Create post for an organization
-def create_organization_post(text:, organization_id:, visibility: "PUBLIC", media_ids: [])
-  author_urn = "urn:li:organization:#{organization_id}"
-  create_post(text: text, author_urn: author_urn, visibility: visibility, media_ids: media_ids)
-end
-
-# Create post for the authenticated user
-def create_user_post(text:, visibility: "PUBLIC", media_ids: [])
-  linkedin_user_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
-  raise ArgumentError, "LinkedIn user ID not found in integration settings" if linkedin_user_id.blank?
-
-  author_urn = "urn:li:person:#{linkedin_user_id}"
-  create_post(text: text, author_urn: author_urn, visibility: visibility, media_ids: media_ids)
-end
-
-# Fetch posts for an organization
-def fetch_organization_posts(organization_id:, count: 50, start: 0)
-  author_urn = "urn:li:organization:#{organization_id}"
-  data = @client.get(POSTS_ENDPOINT, params: {
-    author: author_urn,
-    q: "author",
-    count: count,
-    start: start,
-    sortBy: "LAST_MODIFIED"
-  })
-
-  (data["elements"] || []).map { |post| normalize_post(post) }
-end
-
-# Fetch user's own posts
-def fetch_user_posts(count: 50, start: 0)
-  linkedin_user_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
-  return [] if linkedin_user_id.blank?
-
-  author_urn = "urn:li:person:#{linkedin_user_id}"
-  data = @client.get(POSTS_ENDPOINT, params: {
-    author: author_urn,
-    q: "author",
-    count: count,
-    start: start,
-    sortBy: "LAST_MODIFIED"
-  })
-
-  (data["elements"] || []).map { |post| normalize_post(post) }
-end
-
-# Fetch aggregate analytics for an organization.
-# Returns total impressions, likes, comments, shares, clicks across ALL org posts.
-def fetch_analytics(organization_id: nil)
-  return {} unless organization_id
-
-  data = @client.get(SHARE_STATISTICS_ENDPOINT, params: {
-    q: "organizationalEntity",
-    organizationalEntity: "urn:li:organization:#{organization_id}"
-  })
-
-  elements = data["elements"] || []
-  return {} if elements.empty?
-
-  stats = elements.first&.dig("totalShareStatistics") || {}
-
-  {
-    total_impressions: stats["impressionCount"].to_i,
-    total_unique_impressions: stats["uniqueImpressionsCount"].to_i,
-    total_likes: stats["likeCount"].to_i,
-    total_comments: stats["commentCount"].to_i,
-    total_shares: stats["shareCount"].to_i,
-    total_clicks: stats["clickCount"].to_i,
-    total_engagement: stats["engagement"].to_f
-  }
-end
-
-# Fetch metrics for a single post by its URN/ID.
-#
-# author_type: "organization" or "personal" — determines which LinkedIn API
-# to use for impression/click data.  The previous implementation tried to
-# infer this from the URN string (post_urn.include?("organization")), but
-# LinkedIn post URNs are always "urn:li:share:..." or "urn:li:ugcPost:..."
-# regardless of whether the author is a person or an organization, so the
-# check never matched and organization posts always fell through to the
-# personal branch, returning 0 impressions.
-#
-# For organization posts: per-share filtering on
-# organizationalEntityShareStatistics returns 400 in the current REST API
-# version, so per-post org impressions are not available. The sync job uses
-# aggregate org stats instead and distributes them proportionally.
-def fetch_post_metrics(post_urn, author_type: nil)
-  encoded_urn = ERB::Util.url_encode(post_urn)
-
-  data = @client.get("#{SOCIAL_ACTIONS_ENDPOINT}/#{encoded_urn}")
-
-  likes = data.dig("likesSummary", "totalLikes").to_i
-  comments = data.dig("commentsSummary", "totalFirstLevelComments").to_i
-  shares = data.dig("sharesSummary", "totalShares").to_i
-
-  impressions = 0
-  clicks = 0
-
-  if author_type == "organization"
-    # Organization posts: per-share statistics are not available in the
-    # current LinkedIn REST API (returns 400). Impressions and clicks for
-    # org posts are populated separately by the sync job using aggregate
-    # organization statistics. Return 0 here — the sync job will overwrite
-    # with the distributed aggregate values.
-    Rails.logger.debug("[Linkedin::PostService] Skipping per-post org impressions for #{post_urn} (handled by aggregate sync)")
-  else
-    # Personal posts: use memberCreatorPostAnalytics via MemberAnalyticsService
-    member_service = MemberAnalyticsService.new(@integration)
-    member_stats = member_service.fetch_post_impressions([post_urn])
-    if member_stats[post_urn]
-      impressions = member_stats[post_urn][:impressions]
-      clicks = member_stats[post_urn][:clicks]
+    def initialize(integration)
+      @client = ApiClient.new(integration)
+      @integration = integration
     end
-  end
 
-  { success: true, data: { impressions: impressions, likes: likes, comments: comments, shares: shares, clicks: clicks } }
-rescue Faraday::ResourceNotFound
-  { success: false, error: "Post not found" }
-rescue Faraday::TooManyRequestsError
-  raise # Let caller handle rate limiting
-rescue StandardError => e
-  { success: false, error: e.message }
-end
+    # Create a post on behalf of user or organization
+    def create_post(text:, author_urn:, visibility: "PUBLIC", media_ids: [])
+      body = {
+        author: author_urn,
+        commentary: text,
+        visibility: visibility,
+        distribution: {
+          feedDistribution: "MAIN_FEED",
+          targetEntities: [],
+          thirdPartyDistributionChannels: []
+        },
+        lifecycleState: "PUBLISHED"
+      }
 
-# Fetch share statistics for a single post within an organization
-def fetch_single_post_statistics(share_urn, organization_id)
-  data = @client.get(SHARE_STATISTICS_ENDPOINT, params: {
-    q: "organizationalEntity",
-    organizationalEntity: "urn:li:organization:#{organization_id}",
-    shares: "List(#{share_urn})"
-  })
+      if media_ids.any?
+        body[:content] = {
+          multiImage: {
+            images: media_ids.map { |id| { id: id } }
+          }
+        }
+      end
 
-  element = (data["elements"] || []).first
-  stats = element&.dig("totalShareStatistics") || {}
+      @client.post(POSTS_ENDPOINT, body: body)
+    end
 
-  {
-    impressions: stats["impressionCount"].to_i,
-    clicks: stats["clickCount"].to_i
-  }
-rescue StandardError => e
-  Rails.logger.warn("[Linkedin::PostService] Could not fetch share statistics: #{e.message}")
-  { impressions: 0, clicks: 0 }
-end
+    # Create post for an organization
+    def create_organization_post(text:, organization_id:, visibility: "PUBLIC", media_ids: [])
+      author_urn = "urn:li:organization:#{organization_id}"
+      create_post(text: text, author_urn: author_urn, visibility: visibility, media_ids: media_ids)
+    end
 
-private
+    # Create post for the authenticated user
+    def create_user_post(text:, visibility: "PUBLIC", media_ids: [])
+      linkedin_user_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
+      raise ArgumentError, "LinkedIn user ID not found in integration settings" if linkedin_user_id.blank?
 
-def normalize_post(post)
-  # The /rest/posts API returns a different structure than ugcPosts
-  {
-    id: post["id"],          # e.g. "urn:li:share:7000000000" or "urn:li:ugcPost:7000000000"
-    urn: post["id"],
-    author: post["author"],
-    text: post["commentary"],
-    created_at: post["createdAt"] ? Time.at(post["createdAt"] / 1000) : nil,
-    lifecycle_state: post["lifecycleState"],
-    visibility: post["visibility"]
-  }
-end
+      author_urn = "urn:li:person:#{linkedin_user_id}"
+      create_post(text: text, author_urn: author_urn, visibility: visibility, media_ids: media_ids)
+    end
 
-def normalize_analytics(data)
-  elements = data["elements"] || []
+    # Fetch posts for an organization
+    def fetch_organization_posts(organization_id:, count: 50, start: 0)
+      author_urn = "urn:li:organization:#{organization_id}"
+      data = @client.get(POSTS_ENDPOINT, params: {
+                           author: author_urn,
+                           q: "author",
+                           count: count,
+                           start: start,
+                           sortBy: "LAST_MODIFIED"
+                         })
 
-  {
-    total_shares: elements.sum { |e| e.dig("totalShareStatistics", "shareCount") || 0 },
-    total_clicks: elements.sum { |e| e.dig("totalShareStatistics", "clickCount") || 0 },
-    total_impressions: elements.sum { |e| e.dig("totalShareStatistics", "impressionCount") || 0 },
-    total_likes: elements.sum { |e| e.dig("totalShareStatistics", "likeCount") || 0 },
-    total_comments: elements.sum { |e| e.dig("totalShareStatistics", "commentCount") || 0 },
-    total_engagement: elements.sum { |e| e.dig("totalShareStatistics", "engagement") || 0.0 },
-    daily: elements.map do |e|
+      (data["elements"] || []).map { |post| normalize_post(post) }
+    end
+
+    # Fetch user's own posts
+    def fetch_user_posts(count: 50, start: 0)
+      linkedin_user_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
+      return [] if linkedin_user_id.blank?
+
+      author_urn = "urn:li:person:#{linkedin_user_id}"
+      data = @client.get(POSTS_ENDPOINT, params: {
+                           author: author_urn,
+                           q: "author",
+                           count: count,
+                           start: start,
+                           sortBy: "LAST_MODIFIED"
+                         })
+
+      (data["elements"] || []).map { |post| normalize_post(post) }
+    end
+
+    # Fetch aggregate analytics for an organization.
+    # Returns total impressions, likes, comments, shares, clicks across ALL org posts.
+    def fetch_analytics(organization_id: nil)
+      return {} unless organization_id
+
+      data = @client.get(SHARE_STATISTICS_ENDPOINT, params: {
+                           q: "organizationalEntity",
+                           organizationalEntity: "urn:li:organization:#{organization_id}"
+                         })
+
+      elements = data["elements"] || []
+      return {} if elements.empty?
+
+      stats = elements.first&.dig("totalShareStatistics") || {}
+
       {
-        date: e.dig("timeRange", "start") ? Time.at(e.dig("timeRange", "start") / 1000).to_date.to_s : nil,
-        shares: e.dig("totalShareStatistics", "shareCount") || 0,
-        clicks: e.dig("totalShareStatistics", "clickCount") || 0,
-        impressions: e.dig("totalShareStatistics", "impressionCount") || 0,
-        likes: e.dig("totalShareStatistics", "likeCount") || 0,
-        comments: e.dig("totalShareStatistics", "commentCount") || 0
+        total_impressions: stats["impressionCount"].to_i,
+        total_unique_impressions: stats["uniqueImpressionsCount"].to_i,
+        total_likes: stats["likeCount"].to_i,
+        total_comments: stats["commentCount"].to_i,
+        total_shares: stats["shareCount"].to_i,
+        total_clicks: stats["clickCount"].to_i,
+        total_engagement: stats["engagement"].to_f
       }
     end
-  }
-end
-end
+
+    # Fetch metrics for a single post by its URN/ID.
+    #
+    # author_type: "organization" or "personal" — determines which LinkedIn API
+    # to use for impression/click data.  The previous implementation tried to
+    # infer this from the URN string (post_urn.include?("organization")), but
+    # LinkedIn post URNs are always "urn:li:share:..." or "urn:li:ugcPost:..."
+    # regardless of whether the author is a person or an organization, so the
+    # check never matched and organization posts always fell through to the
+    # personal branch, returning 0 impressions.
+    #
+    # For organization posts: per-share filtering on
+    # organizationalEntityShareStatistics returns 400 in the current REST API
+    # version, so per-post org impressions are not available. The sync job uses
+    # aggregate org stats instead and distributes them proportionally.
+    def fetch_post_metrics(post_urn, author_type: nil)
+      encoded_urn = ERB::Util.url_encode(post_urn)
+
+      data = @client.get("#{SOCIAL_ACTIONS_ENDPOINT}/#{encoded_urn}")
+
+      likes = data.dig("likesSummary", "totalLikes").to_i
+      comments = data.dig("commentsSummary", "totalFirstLevelComments").to_i
+      shares = data.dig("sharesSummary", "totalShares").to_i
+
+      impressions = 0
+      clicks = 0
+
+      if author_type == "organization"
+        # Organization posts: per-share statistics are not available in the
+        # current LinkedIn REST API (returns 400). Impressions and clicks for
+        # org posts are populated separately by the sync job using aggregate
+        # organization statistics. Return 0 here — the sync job will overwrite
+        # with the distributed aggregate values.
+        Rails.logger.debug { "[Linkedin::PostService] Skipping per-post org impressions for #{post_urn} (handled by aggregate sync)" }
+      else
+        # Personal posts: use memberCreatorPostAnalytics via MemberAnalyticsService
+        member_service = MemberAnalyticsService.new(@integration)
+        member_stats = member_service.fetch_post_impressions([post_urn])
+        if member_stats[post_urn]
+          impressions = member_stats[post_urn][:impressions]
+          clicks = member_stats[post_urn][:clicks]
+        end
+      end
+
+      { success: true, data: { impressions: impressions, likes: likes, comments: comments, shares: shares, clicks: clicks } }
+    rescue Faraday::ResourceNotFound
+      { success: false, error: "Post not found" }
+    rescue Faraday::TooManyRequestsError
+      raise # Let caller handle rate limiting
+    rescue StandardError => e
+      { success: false, error: e.message }
+    end
+
+    # Fetch share statistics for a single post within an organization
+    def fetch_single_post_statistics(share_urn, organization_id)
+      data = @client.get(SHARE_STATISTICS_ENDPOINT, params: {
+                           q: "organizationalEntity",
+                           organizationalEntity: "urn:li:organization:#{organization_id}",
+                           shares: "List(#{share_urn})"
+                         })
+
+      element = (data["elements"] || []).first
+      stats = element&.dig("totalShareStatistics") || {}
+
+      {
+        impressions: stats["impressionCount"].to_i,
+        clicks: stats["clickCount"].to_i
+      }
+    rescue StandardError => e
+      Rails.logger.warn("[Linkedin::PostService] Could not fetch share statistics: #{e.message}")
+      { impressions: 0, clicks: 0 }
+    end
+
+    private
+
+    def normalize_post(post)
+      # The /rest/posts API returns a different structure than ugcPosts
+      {
+        id: post["id"], # e.g. "urn:li:share:7000000000" or "urn:li:ugcPost:7000000000"
+        urn: post["id"],
+        author: post["author"],
+        text: post["commentary"],
+        created_at: post["createdAt"] ? Time.at(post["createdAt"] / 1000) : nil,
+        lifecycle_state: post["lifecycleState"],
+        visibility: post["visibility"]
+      }
+    end
+
+    def normalize_analytics(data)
+      elements = data["elements"] || []
+
+      {
+        total_shares: elements.sum { |e| e.dig("totalShareStatistics", "shareCount") || 0 },
+        total_clicks: elements.sum { |e| e.dig("totalShareStatistics", "clickCount") || 0 },
+        total_impressions: elements.sum { |e| e.dig("totalShareStatistics", "impressionCount") || 0 },
+        total_likes: elements.sum { |e| e.dig("totalShareStatistics", "likeCount") || 0 },
+        total_comments: elements.sum { |e| e.dig("totalShareStatistics", "commentCount") || 0 },
+        total_engagement: elements.sum { |e| e.dig("totalShareStatistics", "engagement") || 0.0 },
+        daily: elements.map do |e|
+          {
+            date: e.dig("timeRange", "start") ? Time.at(e.dig("timeRange", "start") / 1000).to_date.to_s : nil,
+            shares: e.dig("totalShareStatistics", "shareCount") || 0,
+            clicks: e.dig("totalShareStatistics", "clickCount") || 0,
+            impressions: e.dig("totalShareStatistics", "impressionCount") || 0,
+            likes: e.dig("totalShareStatistics", "likeCount") || 0,
+            comments: e.dig("totalShareStatistics", "commentCount") || 0
+          }
+        end
+      }
+    end
+  end
 end

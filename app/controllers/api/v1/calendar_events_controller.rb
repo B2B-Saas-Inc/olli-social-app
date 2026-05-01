@@ -3,7 +3,7 @@
 module Api
   module V1
     class CalendarEventsController < BaseController
-      before_action :set_calendar_event, only: [:show, :update, :destroy]
+      before_action :set_calendar_event, only: %i[show update destroy]
 
       # Skip policy_scope — events are scoped by workspace, not policy_scope
       skip_after_action :verify_policy_scoped, only: :index
@@ -19,9 +19,7 @@ module Api
         events = events.by_user(params[:user_id]) if params[:user_id].present?
         events = events.where(campaign_id: params[:campaign_id]) if params[:campaign_id].present?
 
-        if params[:start_date].present? && params[:end_date].present?
-          events = events.in_range(params[:start_date], params[:end_date])
-        end
+        events = events.in_range(params[:start_date], params[:end_date]) if params[:start_date].present? && params[:end_date].present?
 
         events = events.order(scheduled_for: :asc)
 
@@ -31,7 +29,7 @@ module Api
       # GET /api/v1/workspaces/:workspace_id/calendar_events/:id
       def show
         authorize @calendar_event
-        render_resource(@calendar_event, CalendarEventSerializer, include: [:user, :assigned_to, :campaign])
+        render_resource(@calendar_event, CalendarEventSerializer, include: %i[user assigned_to campaign])
       end
 
       # POST /api/v1/workspaces/:workspace_id/calendar_events
@@ -53,7 +51,7 @@ module Api
           return render json: {
             error: { code: "missing_recurrence_scope",
                      message: "recurrence_scope is required for recurring events" }
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
 
         update_params = calendar_event_params.except(:recurrence).to_h
@@ -93,7 +91,7 @@ module Api
               message: "Update failed.",
               details: @calendar_event.errors.full_messages
             }
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
 
         render_resource(@calendar_event.reload, CalendarEventSerializer,
@@ -109,7 +107,7 @@ module Api
             return render json: {
               error: { code: "missing_recurrence_scope",
                        message: "recurrence_scope is required for recurring events" }
-            }, status: :unprocessable_entity
+            }, status: :unprocessable_content
           end
 
           destroy_recurring(@calendar_event)
@@ -148,7 +146,7 @@ module Api
           render json: {
             error: { code: "unprocessable_entity", message: "Calendar event creation failed.",
                      details: event.errors.full_messages }
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
       end
 
@@ -159,7 +157,7 @@ module Api
           return render json: {
             error: { code: "invalid_recurrence", message: "Invalid recurrence configuration.",
                      details: series.errors.full_messages }
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
 
         scheduled_for = Time.zone.parse(calendar_event_params[:scheduled_for].to_s).utc
@@ -168,7 +166,7 @@ module Api
           return render json: {
             error: { code: "invalid_recurrence",
                      message: "ends_on must be on or after the first event date." }
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
 
         datetimes = RecurrenceExpansionService.new(series, scheduled_for).call
@@ -211,7 +209,7 @@ module Api
         render json: {
           error: { code: "unprocessable_entity", message: "Calendar event creation failed.",
                    details: [e.message] }
-        }, status: :unprocessable_entity
+        }, status: :unprocessable_content
       end
 
       def destroy_recurring(event)
@@ -265,7 +263,7 @@ module Api
         params.require(:calendar_event).permit(
           :title, :content, :platform, :scheduled_for,
           :campaign_id, :assigned_to_id, :status,
-          recurrence: [:frequency, :interval, :end_type, :occurrences, :ends_on, days_of_week: []]
+          recurrence: [:frequency, :interval, :end_type, :occurrences, :ends_on, { days_of_week: [] }]
         )
       end
 

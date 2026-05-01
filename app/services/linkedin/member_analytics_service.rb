@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Linkedin
   # Fetches personal member analytics using the memberCreatorPostAnalytics API
   # (requires r_member_postAnalytics scope, which is already requested in oauth_service.rb)
@@ -20,12 +21,12 @@ module Linkedin
       member_urn = "urn:li:person:#{linkedin_member_id}"
 
       data = @client.get(MEMBER_POST_ANALYTICS_ENDPOINT, params: {
-        q: "memberCreator",
-        memberCreator: member_urn,
-        "timeIntervals.timeGranularityType": "DAY",
-        "timeIntervals.start": (start_date.to_i * 1000).to_s,
-        "timeIntervals.end": (end_date.to_i * 1000).to_s
-      })
+                           q: "memberCreator",
+                           memberCreator: member_urn,
+                           "timeIntervals.timeGranularityType": "DAY",
+                           "timeIntervals.start": (start_date.to_i * 1000).to_s,
+                           "timeIntervals.end": (end_date.to_i * 1000).to_s
+                         })
 
       elements = data["elements"] || []
 
@@ -38,7 +39,7 @@ module Linkedin
         clickCount: 0,
         engagement: 0.0
       ) do |el, acc|
-        acc[:impressionCount]       += el["impressionCount"].to_i
+        acc[:impressionCount] += el["impressionCount"].to_i
         acc[:uniqueImpressionsCount] += el["uniqueImpressionsCount"].to_i
         acc[:likeCount]             += el["likeCount"].to_i
         acc[:commentCount]          += el["commentCount"].to_i
@@ -47,8 +48,11 @@ module Linkedin
       end
 
       total_engagement = aggregate[:likeCount] + aggregate[:commentCount] + aggregate[:shareCount]
-      aggregate[:engagement] = aggregate[:impressionCount] > 0 ?
-        (total_engagement.to_f / aggregate[:impressionCount] * 100).round(4) : 0.0
+      aggregate[:engagement] = if aggregate[:impressionCount] > 0
+                                 (total_engagement.to_f / aggregate[:impressionCount] * 100).round(4)
+                               else
+                                 0.0
+                               end
 
       {
         total_impressions: aggregate[:impressionCount],
@@ -129,9 +133,9 @@ module Linkedin
       member_urn = "urn:li:person:#{linkedin_member_id}"
 
       data = @client.get(MEMBER_NETWORK_INFO_ENDPOINT, params: {
-        q: "member",
-        member: member_urn
-      })
+                           q: "member",
+                           member: member_urn
+                         })
 
       data["followerCount"]
     rescue StandardError => e
@@ -149,6 +153,7 @@ module Linkedin
     # Returns the numeric suffix as a string, or nil if not found.
     def extract_numeric_id(urn)
       return nil unless urn.is_a?(String)
+
       match = urn.match(/(\d{5,})$/)
       match ? match[1] : nil
     end

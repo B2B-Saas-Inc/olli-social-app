@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Ai
   class ContentGenerationService < BaseService
     PLATFORM_GUIDELINES = {
@@ -30,18 +31,18 @@ module Ai
     }.freeze
 
     TONE_DESCRIPTIONS = {
-      "professional"  => "formal, authoritative, and credible",
-      "casual"        => "relaxed, friendly, and approachable",
-      "witty"         => "clever, humorous, and engaging with wordplay",
+      "professional" => "formal, authoritative, and credible",
+      "casual" => "relaxed, friendly, and approachable",
+      "witty" => "clever, humorous, and engaging with wordplay",
       "inspirational" => "motivational, uplifting, and empowering",
-      "educational"   => "informative, clear, and structured",
-      "storytelling"  => "narrative-driven, personal, and relatable"
+      "educational" => "informative, clear, and structured",
+      "storytelling" => "narrative-driven, personal, and relatable"
     }.freeze
 
     LENGTH_TOKENS = {
-      "short"  => 150,
+      "short" => 150,
       "medium" => 400,
-      "long"   => 800
+      "long" => 800
     }.freeze
 
     def generate_post(platform:, topic:, tone:, length:, workspace:, user:)
@@ -167,7 +168,7 @@ module Ai
       { content: result[:content].strip }
     end
 
-    def generate_variations(content:, count: 3, platform:, workspace:, user:)
+    def generate_variations(content:, platform:, workspace:, user:, count: 3)
       feature = "generate_variations"
       check_quota!(workspace: workspace, feature: feature)
 
@@ -318,7 +319,7 @@ module Ai
 
       parts << "Company instructions (follow these with highest priority): #{company}" if company
       parts << "User instructions: #{personal}" if personal
-      parts << "BLOCKED WORDS/PHRASES (never use these in generated content): #{block_list.join(', ')}" if block_list.present?
+      parts << "BLOCKED WORDS/PHRASES (never use these in generated content): #{block_list.join(", ")}" if block_list.present?
 
       parts.any? ? parts.join("\n") : ""
     end

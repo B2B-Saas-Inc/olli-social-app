@@ -1,12 +1,12 @@
 Rails.application.config.middleware.insert_before 0, Rack::Cors do
   # Cross-origin pixel tracking (sendBeacon POST triggers CORS preflight)
   allow do
-    origins /.*/
+    origins(/.*/)
     resource "/v1/pixel/*",
-      headers: :any,
-      methods: [:get, :post, :options],
-      credentials: false,
-      max_age: 3600
+             headers: :any,
+             methods: %i[get post options],
+             credentials: false,
+             max_age: 3600
   end
 
   # Main app CORS
@@ -18,11 +18,10 @@ Rails.application.config.middleware.insert_before 0, Rack::Cors do
     )
 
     resource "*",
-      headers: :any,
-      methods: [:get, :post, :put, :patch, :delete, :options, :head],
-      expose: ["Authorization", "X-Total-Count", "X-Total-Pages", "X-Page", "X-Per-Page"],
-      credentials: true,
-      max_age: 86400
+             headers: :any,
+             methods: %i[get post put patch delete options head],
+             expose: %w[Authorization X-Total-Count X-Total-Pages X-Page X-Per-Page],
+             credentials: true,
+             max_age: 86_400
   end
 end
-

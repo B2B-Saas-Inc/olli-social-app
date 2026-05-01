@@ -76,4 +76,3 @@ class NotificationService
     )
   end
 end
-

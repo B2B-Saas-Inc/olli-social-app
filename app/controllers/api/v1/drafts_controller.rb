@@ -3,7 +3,7 @@
 module Api
   module V1
     class DraftsController < BaseController
-      before_action :set_draft, only: [:show, :update, :destroy]
+      before_action :set_draft, only: %i[show update destroy]
 
       # Skip policy_scope — drafts are scoped by workspace, not policy_scope
       skip_after_action :verify_policy_scoped, only: :index
@@ -27,7 +27,7 @@ module Api
       # GET /api/v1/workspaces/:workspace_id/drafts/:id
       def show
         authorize @draft
-        render_resource(@draft, DraftSerializer, include: [:user, :campaign])
+        render_resource(@draft, DraftSerializer, include: %i[user campaign])
       end
 
       # POST /api/v1/workspaces/:workspace_id/drafts
@@ -55,7 +55,7 @@ module Api
               message: "Draft creation failed.",
               details: draft.errors.full_messages
             }
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
       end
 
@@ -72,7 +72,7 @@ module Api
               message: "Update failed.",
               details: @draft.errors.full_messages
             }
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
       end
 

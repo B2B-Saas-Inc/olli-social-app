@@ -1,100 +1,95 @@
 class WorkspaceService
-attr_reader :user
+  attr_reader :user
 
-def initialize(user)
-@user = user
-end
-
-def create_workspace(params)
-ActiveRecord::Base.transaction do
-workspace = Workspace.new(params.merge(owner: user))
-
-  unless workspace.save  
-    return { success: false, error: "Workspace creation failed.", details: workspace.errors.full_messages }  
+  def initialize(user)
+    @user = user
   end
 
-  # Create owner membership  
-  WorkspaceMembership.create!(  
-    user: user,  
-    workspace: workspace,  
-    role: :admin,  
-    status: :active,  
-    joined_at: Time.current  
-  )
+  def create_workspace(params)
+    ActiveRecord::Base.transaction do
+      workspace = Workspace.new(params.merge(owner: user))
 
-  # Every workspace must have a subscription — raise if free plan is missing (seeds not run)
-  free_plan = SubscriptionPlan.find_by!(slug: "free")
-  WorkspaceSubscription.create!(
-    workspace: workspace,
-    subscription_plan: free_plan,
-    status: :active,
-    current_period_start: Time.current.beginning_of_month,
-    current_period_end: Time.current.end_of_month,
-    user_count: 1,
-    price_per_user_cents: 0
-  )
+      return { success: false, error: "Workspace creation failed.", details: workspace.errors.full_messages } unless workspace.save
 
-  UsageQuota.create!(
-    workspace: workspace,
-    subscription_plan: free_plan,
-    limits: free_plan.limits
-  )
+      # Create owner membership
+      WorkspaceMembership.create!(
+        user: user,
+        workspace: workspace,
+        role: :admin,
+        status: :active,
+        joined_at: Time.current
+      )
 
-  # Initialize onboarding  
-  OnboardingState.create!(  
-    user: user,  
-    workspace: workspace,  
-    steps: OnboardingState::DEFAULT_STEPS.merge("workspace_created" => true)  
-  )
+      # Every workspace must have a subscription — raise if free plan is missing (seeds not run)
+      free_plan = SubscriptionPlan.find_by!(slug: "free")
+      WorkspaceSubscription.create!(
+        workspace: workspace,
+        subscription_plan: free_plan,
+        status: :active,
+        current_period_start: Time.current.beginning_of_month,
+        current_period_end: Time.current.end_of_month,
+        user_count: 1,
+        price_per_user_cents: 0
+      )
 
-  { success: true, workspace: workspace }  
-end  
-rescue ActiveRecord::RecordInvalid => e
-{ success: false, error: e.message }
+      UsageQuota.create!(
+        workspace: workspace,
+        subscription_plan: free_plan,
+        limits: free_plan.limits
+      )
+
+      # Initialize onboarding
+      OnboardingState.create!(
+        user: user,
+        workspace: workspace,
+        steps: OnboardingState::DEFAULT_STEPS.merge("workspace_created" => true)
+      )
+
+      { success: true, workspace: workspace }
+    end
+  rescue ActiveRecord::RecordInvalid => e
+    { success: false, error: e.message }
+  end
+
+  def invite_member(workspace:, email:, role: "member")
+    # Check if user is already a member
+    existing_user = User.find_by(email: email)
+    if existing_user && WorkspaceMembership.exists?(user: existing_user, workspace: workspace)
+      return { success: false, error: "User is already a member of this workspace." }
+    end
+
+    # Check for existing pending invitation
+    if workspace.workspace_invitations.pending.exists?(email: email)
+      return { success: false, error: "An invitation has already been sent to this email." }
+    end
+
+    invitation = workspace.workspace_invitations.build(
+      email: email,
+      role: role,
+      invited_by_id: user.id
+    )
+
+    if invitation.save
+      WorkspaceMailer.invitation(invitation).deliver_later
+
+      { success: true, invitation: invitation }
+    else
+      { success: false, error: "Invitation failed.", details: invitation.errors.full_messages }
+    end
+  end
+
+  def remove_member(workspace:, membership:)
+    return { success: false, error: "Cannot remove the workspace owner." } if membership.user_id == workspace.owner_id
+
+    membership.destroy!
+    { success: true }
+  end
+
+  def update_settings(workspace:, settings:)
+    if workspace.update(settings: workspace.settings.merge(settings))
+      { success: true, workspace: workspace }
+    else
+      { success: false, error: "Settings update failed." }
+    end
+  end
 end
-
-def invite_member(workspace:, email:, role: "member")
-# Check if user is already a member
-existing_user = User.find_by(email: email)
-if existing_user && WorkspaceMembership.exists?(user: existing_user, workspace: workspace)
-return { success: false, error: "User is already a member of this workspace." }
-end
-
-# Check for existing pending invitation  
-if workspace.workspace_invitations.pending.exists?(email: email)  
-  return { success: false, error: "An invitation has already been sent to this email." }  
-end
-
-invitation = workspace.workspace_invitations.build(  
-  email: email,  
-  role: role,  
-  invited_by_id: user.id  
-)
-
-if invitation.save
-  WorkspaceMailer.invitation(invitation).deliver_later
-
-  { success: true, invitation: invitation }
-else  
-  { success: false, error: "Invitation failed.", details: invitation.errors.full_messages }  
-end  
-end
-
-def remove_member(workspace:, membership:)
-if membership.user_id == workspace.owner_id
-return { success: false, error: "Cannot remove the workspace owner." }
-end
-
-membership.destroy!  
-{ success: true }  
-end
-
-def update_settings(workspace:, settings:)
-if workspace.update(settings: workspace.settings.merge(settings))
-{ success: true, workspace: workspace }
-else
-{ success: false, error: "Settings update failed." }
-end
-end
-end
-

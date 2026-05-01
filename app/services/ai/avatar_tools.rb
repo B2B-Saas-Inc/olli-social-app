@@ -111,7 +111,7 @@ module Ai
       campaigns = campaigns.limit(input["limit"] || 20)
 
       {
-        campaigns: campaigns.map { |c|
+        campaigns: campaigns.map do |c|
           {
             id: c.id,
             title: c.title,
@@ -128,7 +128,7 @@ module Ai
             drafts_count: c.drafts.count,
             events_count: c.calendar_events.count
           }
-        },
+        end,
         total: campaigns.count
       }
     end
@@ -145,9 +145,7 @@ module Ai
       )
 
       if campaign.save
-        if input["team_id"].present?
-          CampaignTeam.create(campaign: campaign, team_id: input["team_id"])
-        end
+        CampaignTeam.create(campaign: campaign, team_id: input["team_id"]) if input["team_id"].present?
         { success: true, campaign: { id: campaign.id, title: campaign.title, status: campaign.status } }
       else
         { success: false, errors: campaign.errors.full_messages }
@@ -193,7 +191,7 @@ module Ai
       events = events.limit(input["limit"] || 20).order(scheduled_for: :asc)
 
       {
-        events: events.map { |e|
+        events: events.map do |e|
           {
             id: e.id,
             title: e.title,
@@ -203,7 +201,7 @@ module Ai
             user: e.user&.display_name || e.user&.email,
             campaign_id: e.campaign_id
           }
-        },
+        end,
         total: events.count
       }
     end
@@ -233,7 +231,7 @@ module Ai
       drafts = drafts.limit(input["limit"] || 20).order(updated_at: :desc)
 
       {
-        drafts: drafts.map { |d|
+        drafts: drafts.map do |d|
           {
             id: d.id,
             content: d.content&.truncate(200),
@@ -243,7 +241,7 @@ module Ai
             scheduled_for: d.scheduled_for,
             updated_at: d.updated_at
           }
-        },
+        end,
         total: drafts.count
       }
     end
@@ -269,8 +267,8 @@ module Ai
       period_end = (input["end_date"] || Time.current).to_datetime
 
       posts = @workspace.calendar_events
-        .where(status: :published)
-        .where(scheduled_for: period_start..period_end)
+                        .where(status: :published)
+                        .where(scheduled_for: period_start..period_end)
 
       total_likes = posts.sum("COALESCE((linkedin_metrics->>'likes')::int, 0)")
       total_comments = posts.sum("COALESCE((linkedin_metrics->>'comments')::int, 0)")
@@ -296,7 +294,7 @@ module Ai
       icps = icps.limit(input["limit"] || 50).order(name: :asc)
 
       {
-        icps: icps.map { |i|
+        icps: icps.map do |i|
           {
             id: i.id,
             name: i.name,
@@ -306,7 +304,7 @@ module Ai
             seniority_level: i.seniority_level,
             campaigns_count: i.campaigns.count
           }
-        },
+        end,
         total: icps.count
       }
     end
@@ -337,14 +335,14 @@ module Ai
       industries = industries.limit(input["limit"] || 50).order(name: :asc)
 
       {
-        industries: industries.map { |i|
+        industries: industries.map do |i|
           {
             id: i.id,
             name: i.name,
             description: i.description,
             campaigns_count: i.campaigns.count
           }
-        },
+        end,
         total: industries.count
       }
     end
@@ -355,7 +353,7 @@ module Ai
       products = products.limit(input["limit"] || 50).order(name: :asc)
 
       {
-        products: products.map { |p|
+        products: products.map do |p|
           {
             id: p.id,
             name: p.name,
@@ -363,7 +361,7 @@ module Ai
             url: p.url,
             category: p.category
           }
-        },
+        end,
         total: products.count
       }
     end
@@ -373,7 +371,7 @@ module Ai
       memberships = memberships.where(role: input["role"]) if input["role"].present?
 
       {
-        members: memberships.map { |m|
+        members: memberships.map do |m|
           {
             id: m.user.id,
             display_name: m.user.display_name || m.user.email,
@@ -381,7 +379,7 @@ module Ai
             role: m.role,
             joined_at: m.created_at
           }
-        },
+        end,
         total: memberships.count
       }
     end
@@ -392,7 +390,7 @@ module Ai
       assets = assets.limit(input["limit"] || 20).order(created_at: :desc)
 
       {
-        assets: assets.map { |a|
+        assets: assets.map do |a|
           {
             id: a.id,
             filename: a.filename,
@@ -401,7 +399,7 @@ module Ai
             uploaded_by: a.uploader&.display_name || a.uploader&.email,
             created_at: a.created_at
           }
-        },
+        end,
         total: assets.count
       }
     end
@@ -428,7 +426,7 @@ module Ai
       sessions = sessions.limit(input["limit"] || 20).order(created_at: :desc)
 
       {
-        sessions: sessions.map { |s|
+        sessions: sessions.map do |s|
           {
             id: s.id,
             visitor_id: s.visitor_id,
@@ -440,7 +438,7 @@ module Ai
             country: s.country,
             created_at: s.created_at
           }
-        },
+        end,
         total: sessions.count
       }
     end
@@ -451,7 +449,7 @@ module Ai
       notifications = notifications.limit(input["limit"] || 10).order(created_at: :desc)
 
       {
-        notifications: notifications.map { |n|
+        notifications: notifications.map do |n|
           {
             id: n.id,
             title: n.title,
@@ -459,7 +457,7 @@ module Ai
             read: n.read?,
             created_at: n.created_at
           }
-        },
+        end,
         unread_count: @workspace.notifications.where(user: @user).unread.count
       }
     end
@@ -470,10 +468,10 @@ module Ai
       draft = @workspace.drafts.find(input["draft_id"])
 
       integration = if input["integration_id"].present?
-        @workspace.integrations.find(input["integration_id"])
-      else
-        @workspace.integrations.where(platform: draft.platform, status: :active).first
-      end
+                      @workspace.integrations.find(input["integration_id"])
+                    else
+                      @workspace.integrations.where(platform: draft.platform, status: :active).first
+                    end
 
       raise "No active #{draft.platform} integration found. Connect #{draft.platform} first." unless integration
 
@@ -493,7 +491,7 @@ module Ai
         message: "Draft is being published to #{draft.platform}. It may take a moment to appear."
       }
     rescue ActiveRecord::RecordNotFound
-      { error: "Draft not found with ID: #{input['draft_id']}" }
+      { error: "Draft not found with ID: #{input["draft_id"]}" }
     end
 
     def update_draft(input)
@@ -569,7 +567,7 @@ module Ai
       scope = scope.where(platform: input["platform"]) if input["platform"].present?
 
       {
-        integrations: scope.map { |i|
+        integrations: scope.map do |i|
           {
             id: i.id,
             platform: i.platform,
@@ -578,11 +576,10 @@ module Ai
             connected_at: i.created_at,
             last_synced_at: i.last_synced_at
           }
-        },
+        end,
         total: scope.count
       }
     end
-
 
     # ── Sprint 2: Feature Parity Tools ──
 
@@ -592,7 +589,7 @@ module Ai
       posts = posts.limit(input["limit"] || 20).order(created_at: :desc)
 
       {
-        amplification_posts: posts.map { |p|
+        amplification_posts: posts.map do |p|
           {
             id: p.id,
             content_preview: p.content_preview&.truncate(200),
@@ -602,7 +599,7 @@ module Ai
             post_url: p.post_url,
             created_at: p.created_at
           }
-        },
+        end,
         total: posts.count
       }
     end
@@ -630,7 +627,7 @@ module Ai
     def join_amplification_post(input)
       amp_post = @workspace.amplification_posts.find(input["amplification_post_id"])
 
-      participant = amp_post.participants.find_or_create_by(user: @user)
+      amp_post.participants.find_or_create_by(user: @user)
 
       {
         success: true,
@@ -648,7 +645,7 @@ module Ai
       scope = scope.order(total_points: :desc).limit(input["limit"] || 10)
 
       {
-        leaderboard: scope.map.with_index(1) { |entry, rank|
+        leaderboard: scope.map.with_index(1) do |entry, rank|
           {
             rank: rank,
             user_name: entry.user&.display_name || entry.user&.email,
@@ -657,7 +654,7 @@ module Ai
             total_engagement: entry.total_engagement,
             amplification_actions: entry.amplification_actions
           }
-        },
+        end,
         period: period,
         total_participants: scope.count
       }
@@ -667,7 +664,7 @@ module Ai
       samples = @workspace.writing_samples.limit(input["limit"] || 20).order(created_at: :desc)
 
       {
-        writing_samples: samples.map { |s|
+        writing_samples: samples.map do |s|
           {
             id: s.id,
             title: s.title,
@@ -675,7 +672,7 @@ module Ai
             platform: s.platform,
             created_at: s.created_at
           }
-        },
+        end,
         total: samples.count
       }
     end
@@ -684,7 +681,7 @@ module Ai
       prompts = @workspace.compose_prompts.limit(input["limit"] || 20).order(created_at: :desc)
 
       {
-        compose_prompts: prompts.map { |p|
+        compose_prompts: prompts.map do |p|
           {
             id: p.id,
             title: p.title,
@@ -694,7 +691,7 @@ module Ai
             length: p.length,
             created_at: p.created_at
           }
-        },
+        end,
         total: prompts.count
       }
     end
@@ -719,10 +716,10 @@ module Ai
 
     def linkedin_direct_post(input)
       integration = if input["integration_id"].present?
-        @workspace.integrations.find(input["integration_id"])
-      else
-        @workspace.integrations.where(platform: "linkedin", status: :active).first
-      end
+                      @workspace.integrations.find(input["integration_id"])
+                    else
+                      @workspace.integrations.where(platform: "linkedin", status: :active).first
+                    end
 
       raise "No active LinkedIn integration found. Connect LinkedIn first." unless integration
 
@@ -750,7 +747,6 @@ module Ai
       { error: "Integration not found" }
     end
 
-
     # ── Sprint 5: Cross-System Tools ──
 
     def reply_to_linkedin_conversation(input)
@@ -758,7 +754,7 @@ module Ai
       raise "No active LinkedIn integration found" unless integration
 
       # Delegate to the LinkedIn messaging service
-      result = Integrations::LinkedinMessagingService.new(
+      Integrations::LinkedinMessagingService.new(
         workspace: @workspace,
         integration: integration
       ).reply(
@@ -766,24 +762,24 @@ module Ai
         message: input["message"]
       )
 
-      { success: true, message: "Reply sent to LinkedIn conversation #{input['conversation_id']}" }
+      { success: true, message: "Reply sent to LinkedIn conversation #{input["conversation_id"]}" }
     end
 
-    def get_onboarding_status(input)
+    def get_onboarding_status(_input)
       onboarding = @workspace.onboarding
       checklist = @workspace.checklist_items
 
       {
         completed: onboarding&.completed?,
         progress_percentage: onboarding&.progress_percentage || 0,
-        checklist: checklist.map { |item|
+        checklist: checklist.map do |item|
           {
             name: item.name,
             description: item.description,
             completed: item.completed?,
             completed_at: item.completed_at
           }
-        }
+        end
       }
     end
 
@@ -890,7 +886,7 @@ module Ai
             scheduled_for: { type: "string", format: "date-time", description: "When to publish (ISO 8601)" },
             campaign_id: { type: "integer", description: "Associate with a campaign" }
           },
-          required: ["title", "scheduled_for"]
+          required: %w[title scheduled_for]
         }
       }
     end
@@ -1040,7 +1036,8 @@ module Ai
           properties: {
             topic: { type: "string", description: "Topic or subject for the post (required)" },
             platform: { type: "string", enum: %w[linkedin twitter facebook instagram], description: "Target platform (default: linkedin)" },
-            tone: { type: "string", enum: %w[professional casual friendly authoritative humorous], description: "Writing tone (default: professional)" },
+            tone: { type: "string", enum: %w[professional casual friendly authoritative humorous],
+                    description: "Writing tone (default: professional)" },
             length: { type: "string", enum: %w[short medium long], description: "Post length (default: medium)" }
           },
           required: ["topic"]
@@ -1354,7 +1351,7 @@ module Ai
             conversation_id: { type: "string", description: "LinkedIn conversation ID" },
             message: { type: "string", description: "Reply message text" }
           },
-          required: ["conversation_id", "message"]
+          required: %w[conversation_id message]
         }
       }
     end

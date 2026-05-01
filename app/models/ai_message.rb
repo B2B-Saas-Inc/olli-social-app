@@ -39,4 +39,3 @@ class AiMessage < ApplicationRecord
     ai_conversation.touch
   end
 end
-

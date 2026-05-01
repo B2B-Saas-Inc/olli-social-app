@@ -30,7 +30,7 @@ class PosthogPromptsService
     def get(name, fallback: nil, version: nil, cache_ttl: DEFAULT_CACHE_TTL)
       return fallback unless configured?
 
-      cache_key = "posthog_prompt:#{name}:#{version || 'latest'}"
+      cache_key = "posthog_prompt:#{name}:#{version || "latest"}"
 
       Rails.cache.fetch(cache_key, expires_in: cache_ttl) do
         fetch_from_api(name, version: version)
@@ -95,9 +95,7 @@ class PosthogPromptsService
         req.headers["Content-Type"] = "application/json"
       end
 
-      unless response.success?
-        raise "PostHog API returned #{response.status}: #{response.body.to_s.truncate(200)}"
-      end
+      raise "PostHog API returned #{response.status}: #{response.body.to_s.truncate(200)}" unless response.success?
 
       parsed = JSON.parse(response.body)
       parsed["template"] || parsed.dig("prompt", "template")

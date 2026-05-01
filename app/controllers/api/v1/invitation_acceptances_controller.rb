@@ -47,7 +47,7 @@ module Api
         else
           render json: {
             error: { code: "unprocessable_entity", message: result[:error] }
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
       end
     end

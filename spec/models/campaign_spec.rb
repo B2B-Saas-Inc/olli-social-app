@@ -6,7 +6,7 @@ RSpec.describe Campaign, type: :model do
   describe ".extract_variables" do
     it "returns unique variable names from a string with {{ }} tokens" do
       expect(Campaign.extract_variables("Hey {{firstName}}, from {{company}}"))
-        .to eq(["firstName", "company"])
+        .to eq(%w[firstName company])
     end
 
     it "handles whitespace inside braces" do

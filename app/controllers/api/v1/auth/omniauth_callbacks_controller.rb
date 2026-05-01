@@ -47,7 +47,7 @@ module Api
                 message: "Could not create account from Google.",
                 details: user.errors.full_messages
               }
-            }, status: :unprocessable_entity
+            }, status: :unprocessable_content
           end
         end
 
@@ -76,9 +76,7 @@ module Api
         def find_or_create_user_from_oauth(auth_data)
           oauth_token = OAuthToken.find_by(provider: auth_data.provider, uid: auth_data.uid)
 
-          if oauth_token
-            return oauth_token.user
-          end
+          return oauth_token.user if oauth_token
 
           user = User.find_by(email: auth_data.info.email)
 

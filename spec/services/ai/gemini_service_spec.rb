@@ -41,7 +41,7 @@ RSpec.describe Ai::GeminiService do
     it "delegates API calls through the circuit breaker" do
       service = described_class.new
 
-      stub_request(:post, %r{generativelanguage\.googleapis\.com})
+      stub_request(:post, /generativelanguage\.googleapis\.com/)
         .to_return(
           status: 200,
           body: {

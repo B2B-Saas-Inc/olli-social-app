@@ -7,7 +7,7 @@ module Api
   module V1
     class ApiKeysController < BaseController
       before_action :check_api_access_available, only: :create
-      before_action :require_workspace_admin!, only: [:create, :destroy]
+      before_action :require_workspace_admin!, only: %i[create destroy]
 
       # Skip policy_scope since index returns the user's own keys (not workspace-scoped)
       skip_after_action :verify_policy_scoped
@@ -35,7 +35,7 @@ module Api
         else
           render json: {
             error: { code: "unprocessable_entity", message: "Failed to create API key.", details: key.errors.full_messages }
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
       end
 

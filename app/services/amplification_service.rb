@@ -12,9 +12,7 @@ class AmplificationService
     post = @workspace.amplification_posts.build(params)
     post.submitted_by = @user
 
-    unless post.save
-      return { success: false, error: "Failed to create amplification post.", details: post.errors.full_messages }
-    end
+    return { success: false, error: "Failed to create amplification post.", details: post.errors.full_messages } unless post.save
 
     # Notify all active workspace members except the submitter
     notify_workspace_members(post)
@@ -30,9 +28,7 @@ class AmplificationService
 
   # Current user joins an amplification post
   def join_amplification(post)
-    if post.amplification_participants.exists?(user_id: @user.id)
-      return { success: false, error: "You have already joined this amplification." }
-    end
+    return { success: false, error: "You have already joined this amplification." } if post.amplification_participants.exists?(user_id: @user.id)
 
     participant = post.amplification_participants.create!(user: @user)
 
@@ -51,9 +47,7 @@ class AmplificationService
   def leave_amplification(post)
     participant = post.amplification_participants.find_by(user_id: @user.id)
 
-    unless participant
-      return { success: false, error: "You are not a participant in this amplification." }
-    end
+    return { success: false, error: "You are not a participant in this amplification." } unless participant
 
     participant.destroy!
     { success: true }

@@ -33,8 +33,9 @@ class ApiKey < ApplicationRecord
 
   def user_key_limit
     return unless user
-    if user.api_keys.count >= MAX_KEYS_PER_USER
-      errors.add(:base, "Maximum of #{MAX_KEYS_PER_USER} API keys allowed per user")
-    end
+
+    return unless user.api_keys.count >= MAX_KEYS_PER_USER
+
+    errors.add(:base, "Maximum of #{MAX_KEYS_PER_USER} API keys allowed per user")
   end
 end

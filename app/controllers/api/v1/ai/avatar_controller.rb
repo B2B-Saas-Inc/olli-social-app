@@ -94,7 +94,7 @@ module Api
           # Set SSE response headers for streaming
           response.headers["Content-Type"] = "text/event-stream"
           response.headers["Cache-Control"] = "no-cache"
-          response.headers["X-Accel-Buffering"] = "no"  # Disable nginx buffering
+          response.headers["X-Accel-Buffering"] = "no" # Disable nginx buffering
           response.headers["Connection"] = "keep-alive"
 
           service = ::Ai::AvatarService.new(
@@ -117,7 +117,7 @@ module Api
           # Unexpected error — log and attempt to send an error event to the client
           Rails.logger.error("[AvatarController] Stream error: #{e.message}")
           begin
-            response.stream.write("data: #{JSON.generate({ type: 'error', message: e.message })}\n\n")
+            response.stream.write("data: #{JSON.generate({ type: "error", message: e.message })}\n\n")
           rescue IOError
             # Stream already closed — nothing more we can do
           end
@@ -137,9 +137,9 @@ module Api
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
 
           convos = current_user.ai_conversations
-            .where(workspace: current_workspace)
-            .order(updated_at: :desc)
-            .limit(50)
+                               .where(workspace: current_workspace)
+                               .order(updated_at: :desc)
+                               .limit(50)
 
           render json: { data: convos.map { |c| serialize_conversation(c) } }
         end

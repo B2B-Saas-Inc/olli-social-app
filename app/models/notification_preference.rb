@@ -31,7 +31,7 @@ class NotificationPreference < ApplicationRecord
     category = resolve_category(notification_type.to_s)
     value = preferences&.dig(category, channel.to_s)
     # Default to true if preference not explicitly set
-    value.nil? ? true : value
+    value.nil? || value
   end
 
   # Bulk update preferences from a hash
@@ -70,6 +70,7 @@ class NotificationPreference < ApplicationRecord
       sanitized[category.to_s] = {}
       channels.each do |channel, enabled|
         next unless VALID_CHANNELS.include?(channel.to_s)
+
         sanitized[category.to_s][channel.to_s] = ActiveModel::Type::Boolean.new.cast(enabled)
       end
     end
@@ -78,6 +79,7 @@ class NotificationPreference < ApplicationRecord
 
   def validate_preferences_structure
     return if preferences.blank?
+
     unless preferences.is_a?(Hash)
       errors.add(:preferences, "must be a hash")
       return
@@ -93,9 +95,7 @@ class NotificationPreference < ApplicationRecord
         next
       end
       channels.each_key do |channel|
-        unless VALID_CHANNELS.include?(channel.to_s)
-          errors.add(:preferences, "contains invalid channel: #{channel} in #{category}")
-        end
+        errors.add(:preferences, "contains invalid channel: #{channel} in #{category}") unless VALID_CHANNELS.include?(channel.to_s)
       end
     end
   end

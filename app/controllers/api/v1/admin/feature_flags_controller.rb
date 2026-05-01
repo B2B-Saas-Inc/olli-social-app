@@ -4,7 +4,6 @@ module Api
   module V1
     module Admin
       class FeatureFlagsController < BaseController
-
         # GET /api/v1/admin/feature_flags
         def index
           result = FeatureFlagService.list_flags
@@ -18,8 +17,8 @@ module Api
           return render_error("Feature flag not found.", status: :not_found) unless flag
 
           audit_entries = AdminAuditLog
-            .where(resource_type: "FeatureFlag", resource_id: params[:id])
-            .recent.limit(20).map do |log|
+                          .where(resource_type: "FeatureFlag", resource_id: params[:id])
+                          .recent.limit(20).map do |log|
             {
               id: log.id,
               action: log.action,
@@ -32,7 +31,8 @@ module Api
           data = serialize_flag(flag)
           data[:attributes][:audit_log] = audit_entries
           # Include PostHog URL for direct management
-          data[:attributes][:posthog_url] = flag["_posthogUrl"] || "https://us.posthog.com/project/#{ENV['POSTHOG_PROJECT_ID']}/feature_flags/#{flag['id']}"
+          data[:attributes][:posthog_url] =
+            flag["_posthogUrl"] || "https://us.posthog.com/project/#{ENV.fetch("POSTHOG_PROJECT_ID", nil)}/feature_flags/#{flag["id"]}"
 
           render json: { data: data }
         end
@@ -120,8 +120,8 @@ module Api
         # GET /api/v1/admin/feature_flags/:id/audit_log
         def audit_log
           entries = AdminAuditLog
-            .where(resource_type: "FeatureFlag", resource_id: params[:id])
-            .recent.limit(50).map do |log|
+                    .where(resource_type: "FeatureFlag", resource_id: params[:id])
+                    .recent.limit(50).map do |log|
             {
               id: log.id,
               action: log.action,

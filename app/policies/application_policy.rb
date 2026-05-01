@@ -43,13 +43,12 @@ class ApplicationPolicy
       record.workspace
     elsif record.is_a?(Class) && @workspace_override
       @workspace_override
-    else
-      nil
     end
   end
 
   def current_membership
     return nil unless workspace
+
     @current_membership ||= user.workspace_memberships.find_by(workspace: workspace, status: :active)
   end
 
@@ -80,4 +79,3 @@ class ApplicationPolicy
     attr_reader :user, :scope
   end
 end
-

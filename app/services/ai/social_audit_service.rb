@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Ai
   class SocialAuditService < BaseService
     def audit_profile(linkedin_profile:, workspace:, user:)

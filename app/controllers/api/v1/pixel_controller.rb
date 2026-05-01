@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Api
   module V1
     class PixelController < ApplicationController
@@ -80,7 +81,7 @@ module Api
         elsif addr.ipv6?
           # Zero out last 80 bits
           parts = addr.to_string.split(":")
-          parts[5..7] = ["0000", "0000", "0000"]
+          parts[5..7] = %w[0000 0000 0000]
           parts.join(":")
         else
           ip

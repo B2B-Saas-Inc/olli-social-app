@@ -3,8 +3,8 @@
 module Api
   module V1
     class TrackedProfilesController < BaseController
-      before_action :set_tracked_profile, only: [:show, :update, :destroy]
-      before_action :authorize_admin!, only: [:create, :update, :destroy]
+      before_action :set_tracked_profile, only: %i[show update destroy]
+      before_action :authorize_admin!, only: %i[create update destroy]
 
       # Skip policy_scope — profiles are scoped by workspace, not policy_scope
       skip_after_action :verify_policy_scoped, only: :index
@@ -13,9 +13,9 @@ module Api
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
 
         profiles = current_workspace.tracked_profiles
-          .active_profiles
-          .includes(:campaign, :user)
-          .order(created_at: :desc)
+                                    .active_profiles
+                                    .includes(:campaign, :user)
+                                    .order(created_at: :desc)
 
         profiles = profiles.where(profile_type: params[:type]) if params[:type].present?
         profiles = profiles.where(campaign_id: params[:campaign_id]) if params[:campaign_id].present?
@@ -43,7 +43,7 @@ module Api
           TrackedProfileMailer.invite(profile).deliver_later if profile.metadata["email"].present?
           render json: { data: serialize_profile(profile) }, status: :created
         else
-          render json: { errors: profile.errors.full_messages }, status: :unprocessable_entity
+          render json: { errors: profile.errors.full_messages }, status: :unprocessable_content
         end
       end
 
@@ -53,7 +53,7 @@ module Api
         if @tracked_profile.update(tracked_profile_params)
           render json: { data: serialize_profile(@tracked_profile) }
         else
-          render json: { errors: @tracked_profile.errors.full_messages }, status: :unprocessable_entity
+          render json: { errors: @tracked_profile.errors.full_messages }, status: :unprocessable_content
         end
       end
 
