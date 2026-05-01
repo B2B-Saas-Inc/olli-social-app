@@ -169,10 +169,19 @@ RSpec.describe Ai::AvatarService do
         usage: { prompt_tokens: 7, completion_tokens: 5 },
         finish_reason: "stop"
       )
-      provider = instance_double(::RubyPi::LLM::BaseProvider)
+      # ruby-pi 0.1.6 Agent::Loop calls model_name and provider_name in addition
+      # to complete (used in log lines and request shaping). instance_double's
+      # default behavior of raising on un-stubbed methods would mask the test's
+      # actual intent, so we stub all three explicitly.
+      provider = instance_double(
+        ::RubyPi::LLM::BaseProvider,
+        model_name: "gemini-2.0-flash",
+        provider_name: :gemini
+      )
+      responses = [first_response, final_response]
       allow(provider).to receive(:complete) do |**_kwargs, &block|
         block&.call(::RubyPi::LLM::StreamEvent.new(type: :text_delta, data: "Captured Launch."))
-        [first_response, final_response].shift
+        responses.shift
       end
       allow(service).to receive(:primary_model).and_return(provider)
 
