@@ -1,3 +1,10 @@
+# This is the canonical production deploy. The check posted by this workflow
+# is named 'Deploy to Fly.io / Deploy app'. There is also a *separate* check
+# named just 'Fly.io' posted by Fly's own GitHub App that fails on every push;
+# that one is noise (Fly App tries to auto-provision a Postgres app under the
+# wrong convention name). It is not gated by branch protection and does not
+# block merges. See docs/deploy/fly-github-check.md for the full story and
+# how to silence the noise.
 name: Deploy to Fly.io
 
 on:
