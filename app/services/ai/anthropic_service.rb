@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Ai
   class AnthropicService < BaseService
     API_BASE = "https://api.anthropic.com"
@@ -95,7 +96,7 @@ module Ai
       key = ENV["ANTHROPIC_API_KEY"].presence
       if key.nil?
         raise ProviderError,
-          "Anthropic API key not configured. Set ANTHROPIC_API_KEY."
+              "Anthropic API key not configured. Set ANTHROPIC_API_KEY."
       end
       key
     end
@@ -202,22 +203,22 @@ module Ai
 
       begin
         circuit_breaker.call do
-        response = connection.post("/v1/messages", body.to_json)
+          response = connection.post("/v1/messages", body.to_json)
 
-        case response.status
-        when 200
-          JSON.parse(response.body)
-        when 429
-          raise RateLimitError, "Anthropic API rate limit exceeded"
-        when 400..499
-          error_msg = parse_error(response)
-          raise ProviderError, "Anthropic API client error (#{response.status}): #{error_msg}"
-        when 500..599
-          raise ProviderError, "Anthropic API server error (#{response.status})"
-        else
-          raise ProviderError, "Anthropic API unexpected status: #{response.status}"
-        end
-      end # circuit_breaker.call
+          case response.status
+          when 200
+            JSON.parse(response.body)
+          when 429
+            raise RateLimitError, "Anthropic API rate limit exceeded"
+          when 400..499
+            error_msg = parse_error(response)
+            raise ProviderError, "Anthropic API client error (#{response.status}): #{error_msg}"
+          when 500..599
+            raise ProviderError, "Anthropic API server error (#{response.status})"
+          else
+            raise ProviderError, "Anthropic API unexpected status: #{response.status}"
+          end
+        end # circuit_breaker.call
       rescue CircuitBreaker::CircuitOpenError => e
         raise ProviderError, e.message
       rescue RateLimitError, Faraday::TimeoutError, Faraday::ConnectionFailed => e

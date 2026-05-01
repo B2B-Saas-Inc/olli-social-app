@@ -63,10 +63,10 @@ module Api
                                            .count
 
         amplifications_count = AmplificationParticipant
-                                 .joins(:amplification_post)
-                                 .where(user: user, amplification_posts: { workspace_id: current_workspace.id })
-                                 .where(created_at: start_date..end_date)
-                                 .count
+                               .joins(:amplification_post)
+                               .where(user: user, amplification_posts: { workspace_id: current_workspace.id })
+                               .where(created_at: start_date..end_date)
+                               .count
 
         # LinkedIn engagement metrics
         linkedin_data = compute_linkedin_engagement(user, start_date, end_date)
@@ -107,7 +107,7 @@ module Api
 
       def compute_linkedin_engagement(user, start_date, end_date)
         linkedin_posts = current_workspace.calendar_events
-          .where(user: user, platform: "linkedin", status: :published, created_at: start_date..end_date)
+                                          .where(user: user, platform: "linkedin", status: :published, created_at: start_date..end_date)
 
         likes = 0
         comments = 0
@@ -150,13 +150,13 @@ module Api
                                      .count
 
         amplifications = AmplificationParticipant
-                           .joins(:amplification_post)
-                           .where(user: user, amplification_posts: { workspace_id: current_workspace.id })
-                           .where(created_at: start_date..end_date)
-                           .count
+                         .joins(:amplification_post)
+                         .where(user: user, amplification_posts: { workspace_id: current_workspace.id })
+                         .where(created_at: start_date..end_date)
+                         .count
 
         linkedin_posts = current_workspace.calendar_events
-          .where(user: user, platform: "linkedin", status: :published, created_at: start_date..end_date)
+                                          .where(user: user, platform: "linkedin", status: :published, created_at: start_date..end_date)
 
         li_likes = 0
         li_comments = 0

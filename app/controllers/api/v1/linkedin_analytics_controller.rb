@@ -13,7 +13,7 @@ module Api
       def show
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         integration = current_workspace.integrations
-          .find_by(platform: "linkedin", status: :active)
+                                       .find_by(platform: "linkedin", status: :active)
 
         unless integration
           return render json: {
@@ -26,10 +26,10 @@ module Api
         start_date, end_date = resolve_period(period)
 
         linkedin_posts = current_workspace.calendar_events
-          .where(platform: "linkedin", status: :published)
-          .where(created_at: start_date..end_date)
-          .includes(:user)
-          .order(created_at: :desc)
+                                          .where(platform: "linkedin", status: :published)
+                                          .where(created_at: start_date..end_date)
+                                          .includes(:user)
+                                          .order(created_at: :desc)
 
         summary = compute_summary(linkedin_posts)
         top_posts = compute_top_posts(linkedin_posts, limit: 10)
@@ -56,8 +56,11 @@ module Api
       private
 
       def compute_summary(posts)
-        total_impressions = 0; total_likes = 0; total_comments = 0
-        total_shares = 0; total_clicks = 0
+        total_impressions = 0
+        total_likes = 0
+        total_comments = 0
+        total_shares = 0
+        total_clicks = 0
         posts.each do |p|
           metrics = p.linkedin_metrics || {}
           total_impressions += metrics["impressions"].to_i
@@ -67,8 +70,11 @@ module Api
           total_clicks += metrics["clicks"].to_i
         end
         total_engagement = total_likes + total_comments + total_shares
-        engagement_rate = total_impressions > 0 ?
-          (total_engagement.to_f / total_impressions * 100).round(2) : 0.0
+        engagement_rate = if total_impressions > 0
+                            (total_engagement.to_f / total_impressions * 100).round(2)
+                          else
+                            0.0
+                          end
         {
           total_posts: posts.size, total_impressions: total_impressions,
           total_likes: total_likes, total_comments: total_comments,
@@ -79,7 +85,7 @@ module Api
 
       def compute_top_posts(posts, limit: 10)
         posts
-          .sort_by { |p| -(p.linkedin_metrics&.dig("impressions").to_i) }
+          .sort_by { |p| -p.linkedin_metrics&.dig("impressions").to_i }
           .first(limit)
           .map do |post|
             metrics = post.linkedin_metrics || {}
@@ -102,7 +108,10 @@ module Api
           .group_by { |p| (p.scheduled_for || p.created_at).to_date.to_s }
           .map do |date, day_posts|
             impressions = day_posts.sum { |p| p.linkedin_metrics&.dig("impressions").to_i }
-            engagement = day_posts.sum { |p| m = p.linkedin_metrics || {}; m["likes"].to_i + m["comments"].to_i + m["shares"].to_i }
+            engagement = day_posts.sum do |p|
+              m = p.linkedin_metrics || {}
+              m["likes"].to_i + m["comments"].to_i + m["shares"].to_i
+            end
             { date: date, impressions: impressions, engagement: engagement, posts_count: day_posts.count }
           end.sort_by { |d| d[:date] }
       end
@@ -116,7 +125,10 @@ module Api
             photo_url: user.photo_url,
             posts_count: user_posts.count,
             total_impressions: user_posts.sum { |p| p.linkedin_metrics&.dig("impressions").to_i },
-            total_engagement: user_posts.sum { |p| m = p.linkedin_metrics || {}; m["likes"].to_i + m["comments"].to_i + m["shares"].to_i }
+            total_engagement: user_posts.sum do |p|
+              m = p.linkedin_metrics || {}
+              m["likes"].to_i + m["comments"].to_i + m["shares"].to_i
+            end
           }
         end.sort_by { |u| -u[:total_engagement] }
       end

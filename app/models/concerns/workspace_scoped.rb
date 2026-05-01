@@ -1,12 +1,11 @@
 module WorkspaceScoped
-extend ActiveSupport::Concern
+  extend ActiveSupport::Concern
 
-included do
-belongs_to :workspace
+  included do
+    belongs_to :workspace
 
-scope :for_workspace, ->(workspace_id) { where(workspace_id: workspace_id) }
+    scope :for_workspace, ->(workspace_id) { where(workspace_id: workspace_id) }
 
-validates :workspace_id, presence: true  
+    validates :workspace_id, presence: true
+  end
 end
-end
-

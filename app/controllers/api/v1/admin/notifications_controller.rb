@@ -2,14 +2,13 @@ module Api
   module V1
     module Admin
       class NotificationsController < BaseController
-
         # GET /api/v1/admin/notifications
         def index
           notifications = Notification
-            .where(notification_type: "system_announcement")
-            .includes(:user, :workspace)
-            .order(created_at: :desc)
-            .limit(50)
+                          .where(notification_type: "system_announcement")
+                          .includes(:user, :workspace)
+                          .order(created_at: :desc)
+                          .limit(50)
 
           notification_data = notifications.map do |n|
             {
@@ -47,20 +46,18 @@ module Api
           target = params[:target]
           channels = params[:channels] || ["in_app"]
 
-          unless title.present? && message.present?
-            return render_error("Title and message are required.", status: :unprocessable_entity)
-          end
+          return render_error("Title and message are required.", status: :unprocessable_entity) unless title.present? && message.present?
 
           target_users = if target == "all"
-            User.confirmed.where(disabled_at: nil)
-          elsif target.is_a?(Array)
-            workspace_ids = target
-            User.joins(:workspace_memberships)
-                .where(workspace_memberships: { workspace_id: workspace_ids, status: :active })
-                .distinct
-          else
-            return render_error("Target must be 'all' or an array of workspace IDs.", status: :unprocessable_entity)
-          end
+                           User.confirmed.where(disabled_at: nil)
+                         elsif target.is_a?(Array)
+                           workspace_ids = target
+                           User.joins(:workspace_memberships)
+                               .where(workspace_memberships: { workspace_id: workspace_ids, status: :active })
+                               .distinct
+                         else
+                           return render_error("Target must be 'all' or an array of workspace IDs.", status: :unprocessable_entity)
+                         end
 
           created_count = 0
           target_users.find_each do |user|
@@ -104,7 +101,7 @@ module Api
         # GET /api/v1/admin/notifications/stats
         def stats
           this_month = Notification.where("created_at >= ?", Time.current.beginning_of_month)
-          last_month = Notification.where(created_at: 1.month.ago.beginning_of_month..1.month.ago.end_of_month)
+          last_month = Notification.where(created_at: 1.month.ago.all_month)
 
           total_this_month = this_month.count
           read_this_month = this_month.where.not(read_at: nil).count
@@ -126,9 +123,9 @@ module Api
                 read_rate: total_last_month > 0 ? (read_last_month.to_f / total_last_month * 100).round(1) : 0
               },
               by_type: Notification.where("created_at >= ?", Time.current.beginning_of_month)
-                .group(:notification_type)
-                .count
-                .map { |type, count| { type: type, count: count } }
+                       .group(:notification_type)
+                       .count
+                       .map { |type, count| { type: type, count: count } }
             }
           }
         end

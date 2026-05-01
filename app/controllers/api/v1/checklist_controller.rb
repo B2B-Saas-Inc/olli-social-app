@@ -14,8 +14,8 @@ module Api
       def index
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         items = current_workspace.checklist_items
-          .where(user: current_user)
-          .order(:created_at)
+                                 .where(user: current_user)
+                                 .order(:created_at)
 
         render json: {
           data: items.map do |item|

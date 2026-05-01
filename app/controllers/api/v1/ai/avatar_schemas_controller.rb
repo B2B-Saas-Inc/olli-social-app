@@ -54,8 +54,8 @@ class Api::V1::Ai::AvatarSchemasController < ApplicationController
     expected = ENV.fetch("MCP_SHARED_SECRET", nil)
 
     # Reject if no shared secret is configured or if the provided secret doesn't match
-    if expected.blank? || secret != expected
-      render json: { error: "Unauthorized" }, status: :unauthorized
-    end
+    return unless expected.blank? || secret != expected
+
+    render json: { error: "Unauthorized" }, status: :unauthorized
   end
 end

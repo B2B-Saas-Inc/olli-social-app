@@ -10,9 +10,9 @@ class NightlyStreakUpdateJob < ApplicationJob
       workspace = membership.workspace
 
       posted_yesterday = workspace.calendar_events
-        .where(user: user, status: :published)
-        .where(created_at: Date.yesterday.beginning_of_day..Date.yesterday.end_of_day)
-        .exists?
+                                  .where(user: user, status: :published)
+                                  .where(created_at: Date.yesterday.all_day)
+                                  .exists?
 
       streak = UserStreak.find_or_initialize_by(user: user, workspace: workspace)
 

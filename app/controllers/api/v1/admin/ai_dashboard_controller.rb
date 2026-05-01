@@ -2,7 +2,6 @@ module Api
   module V1
     module Admin
       class AiDashboardController < BaseController
-
         # GET /api/v1/admin/ai_dashboard
         def show
           this_month = AiUsageLog.this_month

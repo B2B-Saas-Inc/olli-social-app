@@ -8,8 +8,8 @@ module Api
     class PixelConfigsController < BaseController
       before_action :set_current_workspace
       before_action :require_pixel_tracking!
-      before_action :require_workspace_admin!, only: [:create, :destroy]
-      before_action :set_pixel_config, only: [:destroy, :snippet]
+      before_action :require_workspace_admin!, only: %i[create destroy]
+      before_action :set_pixel_config, only: %i[destroy snippet]
 
       # Skip policy_scope - configs are scoped by workspace/plan feature
       skip_after_action :verify_policy_scoped, only: :index
@@ -30,7 +30,7 @@ module Api
         else
           render json: {
             error: { code: "unprocessable_entity", message: "Validation failed", details: config.errors.full_messages }
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
       end
 

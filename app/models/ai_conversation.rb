@@ -45,4 +45,3 @@ class AiConversation < ApplicationRecord
     update!(title: generated)
   end
 end
-

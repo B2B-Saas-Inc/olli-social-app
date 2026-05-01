@@ -1,6 +1,5 @@
 class IndustrySerializer
-include JSONAPI::Serializer
+  include JSONAPI::Serializer
 
-attributes :name, :description, :criteria, :created_at
+  attributes :name, :description, :criteria, :created_at
 end
-

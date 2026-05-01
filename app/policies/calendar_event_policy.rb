@@ -27,4 +27,3 @@ class CalendarEventPolicy < ApplicationPolicy
     end
   end
 end
-

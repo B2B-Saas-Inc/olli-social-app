@@ -9,4 +9,3 @@ class AdminAuditLog < ApplicationRecord
   scope :by_resource, ->(type, id) { where(resource_type: type, resource_id: id) }
   scope :by_action, ->(action) { where(action: action) }
 end
-

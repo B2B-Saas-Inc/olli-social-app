@@ -97,13 +97,9 @@ class RssFeedService
 
   def extract_image(entry)
     # Check feedjira's image fields in priority order
-    if entry.respond_to?(:image) && entry.image.present?
-      return entry.image.to_s
-    end
+    return entry.image.to_s if entry.respond_to?(:image) && entry.image.present?
 
-    if entry.respond_to?(:itunes_image) && entry.itunes_image.present?
-      return entry.itunes_image.to_s
-    end
+    return entry.itunes_image.to_s if entry.respond_to?(:itunes_image) && entry.itunes_image.present?
 
     if entry.respond_to?(:enclosure) && entry.enclosure.present?
       enc = entry.enclosure
@@ -129,7 +125,7 @@ class RssFeedService
     doc.at_css('meta[property="og:image"]')&.[]("content").presence ||
       doc.at_css('meta[name="twitter:image"]')&.[]("content").presence
   rescue SsrfGuard::UnsafeUrlError, Faraday::Error, Nokogiri::XML::SyntaxError => e
-    Rails.logger.debug("[RssFeedService] OG scrape failed for #{url}: #{e.message}")
+    Rails.logger.debug { "[RssFeedService] OG scrape failed for #{url}: #{e.message}" }
     nil
   end
 

@@ -10,7 +10,7 @@ module Api
         def receive
           payload = request.body.read
           signature = request.headers["X-Webhook-Signature"]
-          secret = ENV["ENRICHMENT_WEBHOOK_SECRET"]
+          secret = ENV.fetch("ENRICHMENT_WEBHOOK_SECRET", nil)
 
           unless secret.present? && valid_signature?(payload, signature, secret)
             render json: { error: { code: "unauthorized", message: "Invalid signature" } }, status: :unauthorized

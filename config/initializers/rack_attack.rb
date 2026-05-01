@@ -8,30 +8,22 @@ class Rack::Attack
 
   # Limit login attempts by IP (5 per 20 seconds)
   throttle("logins/ip", limit: 5, period: 20.seconds) do |req|
-    if req.path == "/v1/auth/sign_in" && req.post?
-      req.ip
-    end
+    req.ip if req.path == "/v1/auth/sign_in" && req.post?
   end
 
   # Limit login attempts by email (5 per minute)
   throttle("logins/email", limit: 5, period: 60.seconds) do |req|
-    if req.path == "/v1/auth/sign_in" && req.post?
-      req.params.dig("user", "email")&.downcase&.strip
-    end
+    req.params.dig("user", "email")&.downcase&.strip if req.path == "/v1/auth/sign_in" && req.post?
   end
 
   # Limit signup attempts by IP (3 per hour)
   throttle("signups/ip", limit: 3, period: 1.hour) do |req|
-    if req.path == "/v1/auth/sign_up" && req.post?
-      req.ip
-    end
+    req.ip if req.path == "/v1/auth/sign_up" && req.post?
   end
 
   # Limit password reset requests (5 per hour)
   throttle("passwords/ip", limit: 5, period: 1.hour) do |req|
-    if req.path == "/v1/auth/password" && req.post?
-      req.ip
-    end
+    req.ip if req.path == "/v1/auth/password" && req.post?
   end
 
   # Custom Responses

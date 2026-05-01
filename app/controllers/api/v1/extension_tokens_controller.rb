@@ -14,10 +14,10 @@ module Api
       def show
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         token = current_user.extension_tokens
-          .where(workspace: current_workspace)
-          .active
-          .order(created_at: :desc)
-          .first
+                            .where(workspace: current_workspace)
+                            .active
+                            .order(created_at: :desc)
+                            .first
 
         if token
           render json: { data: serialize_token(token) }
@@ -32,9 +32,9 @@ module Api
       def create
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         current_user.extension_tokens
-          .where(workspace: current_workspace)
-          .active
-          .update_all(expires_at: Time.current)
+                    .where(workspace: current_workspace)
+                    .active
+                    .update_all(expires_at: Time.current)
 
         token = current_user.extension_tokens.create!(
           workspace: current_workspace,
@@ -53,9 +53,9 @@ module Api
       def destroy
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         count = current_user.extension_tokens
-          .where(workspace: current_workspace)
-          .active
-          .update_all(expires_at: Time.current)
+                            .where(workspace: current_workspace)
+                            .active
+                            .update_all(expires_at: Time.current)
 
         render json: { message: "#{count} token(s) revoked." }
       end

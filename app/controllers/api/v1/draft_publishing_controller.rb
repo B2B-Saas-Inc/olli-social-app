@@ -11,9 +11,7 @@ module Api
         authorize @draft
         event = build_calendar_event(scheduled_for: Time.current, status: :published)
 
-        unless event.save
-          return render_error("Failed to create publish record", details: event.errors.full_messages)
-        end
+        return render_error("Failed to create publish record", details: event.errors.full_messages) unless event.save
 
         PublishLinkedinPostJob.perform_later(event.id)
 
@@ -28,9 +26,7 @@ module Api
 
         event = build_calendar_event(scheduled_for: scheduled_for, status: :scheduled)
 
-        unless event.save
-          return render_error("Failed to schedule post", details: event.errors.full_messages)
-        end
+        return render_error("Failed to schedule post", details: event.errors.full_messages) unless event.save
 
         PublishLinkedinPostJob.set(wait_until: scheduled_for).perform_later(event.id)
 
@@ -48,8 +44,8 @@ module Api
         return render_error("integration_id is required", status: :unprocessable_entity) if integration_id.blank?
 
         @integration = current_workspace.integrations.active_integrations
-                         .where(platform: "linkedin")
-                         .find_by(id: integration_id)
+                                        .where(platform: "linkedin")
+                                        .find_by(id: integration_id)
 
         render_error("LinkedIn integration not found or inactive", status: :unprocessable_entity) unless @integration
       end

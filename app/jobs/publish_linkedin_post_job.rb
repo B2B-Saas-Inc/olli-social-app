@@ -10,11 +10,11 @@ class PublishLinkedinPostJob < ApplicationJob
     post_service = Linkedin::PostService.new(integration)
 
     response = if event.author_type == "organization"
-      org_id = integration.platform_settings&.fetch("selected_organization_id", nil)
-      post_service.create_organization_post(text: event.content, organization_id: org_id)
-    else
-      post_service.create_user_post(text: event.content)
-    end
+                 org_id = integration.platform_settings&.fetch("selected_organization_id", nil)
+                 post_service.create_organization_post(text: event.content, organization_id: org_id)
+               else
+                 post_service.create_user_post(text: event.content)
+               end
 
     event.update!(
       status: :published,

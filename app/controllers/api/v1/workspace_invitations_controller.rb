@@ -6,8 +6,8 @@
 module Api
   module V1
     class WorkspaceInvitationsController < BaseController
-      before_action :require_workspace_admin!, only: [:create, :destroy, :resend]
-      before_action :set_invitation, only: [:destroy, :accept, :resend]
+      before_action :require_workspace_admin!, only: %i[create destroy resend]
+      before_action :set_invitation, only: %i[destroy accept resend]
 
       # Skip policy_scope - invitations are listed with authorize check instead
       skip_after_action :verify_policy_scoped, only: :index
@@ -34,7 +34,7 @@ module Api
         else
           render json: {
             error: { code: "unprocessable_entity", message: "Failed to create invitation.", details: invitation.errors.full_messages }
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
       end
 
@@ -53,7 +53,7 @@ module Api
         if result[:success]
           render json: { data: result[:membership], message: "Invitation accepted." }
         else
-          render json: { error: { code: "unprocessable_entity", message: result[:error] } }, status: :unprocessable_entity
+          render json: { error: { code: "unprocessable_entity", message: result[:error] } }, status: :unprocessable_content
         end
       end
 

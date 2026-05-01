@@ -2,7 +2,6 @@ module Api
   module V1
     module Admin
       class AiConfigController < BaseController
-
         # GET /api/v1/admin/ai_config
         def show
           config = current_ai_config
@@ -50,7 +49,7 @@ module Api
           validation_error = validate_ai_config_params(params)
           if validation_error
             return render json: { error: "validation_failed", message: validation_error },
-                          status: :unprocessable_entity
+                          status: :unprocessable_content
           end
 
           changes = {}
@@ -119,12 +118,12 @@ module Api
         ].freeze
 
         DEFAULT_PROMPTS = {
-          "system_prompt"    => "You are a helpful AI assistant for a B2B social media platform. Be concise, professional, and focused on helping users create effective LinkedIn content.",
-          "post_prompt"      => ::Ai::CampaignGenerationService::POST_PROMPT,
-          "dm_prompt"        => ::Ai::CampaignGenerationService::DM_PROMPT,
-          "improve_prompt"   => "Improve the provided content to make it more engaging, clear, and impactful for a LinkedIn audience. Preserve the original intent while enhancing readability.",
-          "hashtag_prompt"   => "Generate relevant, high-value hashtags for LinkedIn based on the provided content. Return a mix of broad and niche hashtags. Avoid generic or overused tags.",
-          "avatar_prompt"    => "You are a personalized AI content coach. Help the user craft their unique voice and develop content strategies tailored to their industry and audience."
+          "system_prompt" => "You are a helpful AI assistant for a B2B social media platform. Be concise, professional, and focused on helping users create effective LinkedIn content.",
+          "post_prompt" => ::Ai::CampaignGenerationService::POST_PROMPT,
+          "dm_prompt" => ::Ai::CampaignGenerationService::DM_PROMPT,
+          "improve_prompt" => "Improve the provided content to make it more engaging, clear, and impactful for a LinkedIn audience. Preserve the original intent while enhancing readability.",
+          "hashtag_prompt" => "Generate relevant, high-value hashtags for LinkedIn based on the provided content. Return a mix of broad and niche hashtags. Avoid generic or overused tags.",
+          "avatar_prompt" => "You are a personalized AI content coach. Help the user craft their unique voice and develop content strategies tailored to their industry and audience."
         }.freeze
 
         # GET /api/v1/admin/ai_config/prompts
@@ -152,6 +151,7 @@ module Api
           updated = {}
           PROMPT_KEYS.each do |key|
             next unless params.key?(key)
+
             Rails.cache.write("ai_prompt:#{key}", params[key])
             updated[key] = params[key]
           end
@@ -173,14 +173,14 @@ module Api
           api_key  = resolve_api_key(provider)
 
           model_list = case provider
-          when "gemini"  then fetch_gemini_models(api_key)
-          when "anthropic" then fetch_anthropic_models(api_key)
-          when "openai"  then fetch_openai_models(api_key)
-          else []
-          end
+                       when "gemini" then fetch_gemini_models(api_key)
+                       when "anthropic" then fetch_anthropic_models(api_key)
+                       when "openai" then fetch_openai_models(api_key)
+                       else []
+                       end
 
           render json: { data: model_list }
-        rescue => e
+        rescue StandardError => e
           render json: { data: [], error: e.message.truncate(200) }
         end
 
@@ -194,15 +194,15 @@ module Api
 
           begin
             response_text = case provider
-            when "gemini"
-              test_gemini(model, config[:primary_api_key])
-            when "anthropic"
-              test_anthropic(model, config[:primary_api_key])
-            when "openai"
-              test_openai(model, config[:primary_api_key])
-            else
-              raise "Unknown provider: #{provider}"
-            end
+                            when "gemini"
+                              test_gemini(model, config[:primary_api_key])
+                            when "anthropic"
+                              test_anthropic(model, config[:primary_api_key])
+                            when "openai"
+                              test_openai(model, config[:primary_api_key])
+                            else
+                              raise "Unknown provider: #{provider}"
+                            end
 
             elapsed = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time) * 1000).round
 
@@ -215,7 +215,7 @@ module Api
                 response_preview: response_text.to_s.truncate(200)
               }
             }
-          rescue => e
+          rescue StandardError => e
             elapsed = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time) * 1000).round
 
             render json: {
@@ -285,9 +285,9 @@ module Api
         # human-readable error string, or nil if everything passes.
         def validate_ai_config_params(params)
           providers_to_check = {
-            "primary_provider"  => "primary_model",
+            "primary_provider" => "primary_model",
             "fallback_provider" => "fallback_model",
-            "avatar_provider"   => "avatar_model"
+            "avatar_provider" => "avatar_model"
           }
 
           providers_to_check.each do |provider_key, model_key|
@@ -295,7 +295,7 @@ module Api
             model_value    = params[model_key].presence
 
             if provider_value && !::Ai::ModelCatalog.provider_supported?(provider_value)
-              return "#{provider_key}=#{provider_value.inspect} is not a supported provider. Allowed: #{::Ai::ModelCatalog::PROVIDERS.join(', ')}."
+              return "#{provider_key}=#{provider_value.inspect} is not a supported provider. Allowed: #{::Ai::ModelCatalog::PROVIDERS.join(", ")}."
             end
 
             # When the model changes (or the provider changes without an explicit
@@ -306,7 +306,7 @@ module Api
             effective_provider = provider_value || cached_or_env(provider_key, nil)
             unless ::Ai::ModelCatalog.allowed?(provider: effective_provider.to_s, model: model_value)
               return "#{model_key}=#{model_value.inspect} is not in the catalog for provider=#{effective_provider.inspect}. " \
-                     "Allowed models: #{::Ai::ModelCatalog::MODELS[effective_provider.to_s.to_sym]&.join(', ') || 'none'}."
+                     "Allowed models: #{::Ai::ModelCatalog::MODELS[effective_provider.to_s.to_sym]&.join(", ") || "none"}."
             end
           end
 
@@ -319,10 +319,9 @@ module Api
 
         def resolve_api_key(provider)
           case provider.to_s
-          when "gemini" then ENV["GEMINI_API_KEY"]
-          when "anthropic" then ENV["ANTHROPIC_API_KEY"]
-          when "openai" then ENV["OPENAI_API_KEY"]
-          else nil
+          when "gemini" then ENV.fetch("GEMINI_API_KEY", nil)
+          when "anthropic" then ENV.fetch("ANTHROPIC_API_KEY", nil)
+          when "openai" then ENV.fetch("OPENAI_API_KEY", nil)
           end
         end
 

@@ -3,7 +3,7 @@
 module Api
   module V1
     class RssFeedsController < BaseController
-      before_action :set_rss_feed, only: [:show, :update, :destroy, :sync]
+      before_action :set_rss_feed, only: %i[show update destroy sync]
 
       # Skip policy_scope verification -- this controller uses authorize()
       # with a new record rather than policy_scope() for index authorization.

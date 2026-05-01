@@ -16,6 +16,7 @@ class IntegrationPolicy < ApplicationPolicy
   # an active or trialing subscription.
   def create?
     return false unless workspace&.workspace_subscription&.active? || workspace&.workspace_subscription&.trialing?
+
     admin?
   end
 
