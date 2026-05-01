@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { draftsApi } from '@/api/drafts'
+import { apiErrorMessage } from '@/utils/apiError'
 import { workspacesApi } from '@/api/workspaces'
 import type { RssFeedItem } from '@/types'
 
@@ -137,8 +138,8 @@ export default function ComposePage() {
       queryClient.invalidateQueries({ queryKey: ['drafts'] })
       track('post_published', { platform, method: 'post_now' })
     },
-    onError: () => {
-      toast.error('Failed to publish post. Please try again.')
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to publish post. Please try again.'))
     },
   })
 
@@ -167,8 +168,8 @@ export default function ComposePage() {
       queryClient.invalidateQueries({ queryKey: ['drafts'] })
       track('post_scheduled', { platform })
     },
-    onError: () => {
-      toast.error('Failed to schedule post. Please try again.')
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to schedule post. Please try again.'))
     },
   })
 

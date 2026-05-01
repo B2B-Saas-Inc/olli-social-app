@@ -155,15 +155,30 @@ module Api
         end
 
         def handle_provider_error(exception)
-          Rails.logger.error("[AI] Provider error: #{exception.message}")
-          render json: { error: "ai_provider_error", message: "AI service is temporarily unavailable. Please try again." },
+          Rails.logger.error(
+            "[AI] Provider error: #{exception.class}: #{exception.message}\n" \
+            "  Backtrace:\n  #{Array(exception.backtrace).first(8).join("\n  ")}"
+          )
+          render json: provider_error_payload("ai_provider_error", "AI service is temporarily unavailable. Please try again.", exception),
                  status: :service_unavailable
         end
 
         def handle_network_error(exception)
-          Rails.logger.error("[AI] Network error: #{exception.class} - #{exception.message}")
-          render json: { error: "ai_network_error", message: "Could not reach AI service. Please try again." },
+          Rails.logger.error("[AI] Network error: #{exception.class}: #{exception.message}")
+          render json: provider_error_payload("ai_network_error", "Could not reach AI service. Please try again.", exception),
                  status: :service_unavailable
+        end
+
+        # Includes the underlying exception class + message in non-production
+        # responses so failures are debuggable from the browser network tab
+        # without requiring server log access. Production responses keep the
+        # generic user-facing message to avoid leaking internals.
+        def provider_error_payload(code, message, exception)
+          payload = { error: code, message: message }
+          unless Rails.env.production?
+            payload[:debug] = { exception: exception.class.name, detail: exception.message }
+          end
+          payload
         end
 
         def handle_parse_error(exception)

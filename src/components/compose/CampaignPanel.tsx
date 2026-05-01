@@ -8,6 +8,7 @@ import { aiApi } from '@/api/ai'
 import type { CampaignGenerateInput, CampaignRecommendation } from '@/api/ai'
 import type { Campaign, MessagingSnippet } from '@/types'
 import { useWorkspace } from '@/hooks/useWorkspace'
+import { apiErrorMessage } from '@/utils/apiError'
 
 const VAR_REGEX = /\{\{\s*([^}]+?)\s*\}\}/g
 
@@ -284,7 +285,7 @@ function GenerationForm({
       {generateMutation.error && (
         <div className="rounded-md bg-red-50 p-3">
           <p className="text-sm text-red-700">
-            {(generateMutation.error as Error).message || 'Failed to generate. Please try again.'}
+            {apiErrorMessage(generateMutation.error, 'Failed to generate. Please try again.')}
           </p>
         </div>
       )}

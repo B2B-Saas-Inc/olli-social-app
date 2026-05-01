@@ -12,6 +12,7 @@ import {
 } from '@/hooks/useComposePrompts'
 import { aiApi } from '@/api/ai'
 import { draftsApi } from '@/api/drafts'
+import { apiErrorMessage } from '@/utils/apiError'
 import type {
   ComposePrompt,
   ComposePromptCategory,
@@ -190,8 +191,7 @@ function PromptFillDialog({
           {generateMutation.error && (
             <div className="rounded-md bg-red-50 p-3">
               <p className="text-sm text-red-700">
-                {(generateMutation.error as Error).message ||
-                  'Failed to generate. Please try again.'}
+                {apiErrorMessage(generateMutation.error, 'Failed to generate. Please try again.')}
               </p>
             </div>
           )}

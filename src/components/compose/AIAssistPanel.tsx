@@ -9,6 +9,7 @@ import {
 } from '@/hooks/useAI'
 import { draftsApi } from '@/api/drafts'
 import { useWorkspace } from '@/hooks/useWorkspace'
+import { apiErrorMessage } from '@/utils/apiError'
 
 // ── Types ──
 
@@ -208,7 +209,7 @@ function GenerateTab({
       {generateMutation.error && (
         <ErrorMessage
           message={
-            (generateMutation.error as Error).message || 'Failed to generate content. Please try again.'
+            apiErrorMessage(generateMutation.error, 'Failed to generate content. Please try again.')
           }
           onRetry={handleGenerate}
         />
@@ -406,7 +407,7 @@ function VariationsTab({
         <ErrorMessage
           message={
             (variationsMutation.error as Error).message ||
-            'Failed to generate variations. Please try again.'
+            apiErrorMessage(variationsMutation.error, 'Failed to generate variations. Please try again.')
           }
           onRetry={handleGenerate}
         />
@@ -490,7 +491,7 @@ function HashtagsTab({
       {hashtagsMutation.error && (
         <ErrorMessage
           message={
-            (hashtagsMutation.error as Error).message || 'Failed to generate hashtags. Please try again.'
+            apiErrorMessage(hashtagsMutation.error, 'Failed to generate hashtags. Please try again.')
           }
           onRetry={handleGenerate}
         />
