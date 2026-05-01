@@ -238,4 +238,44 @@ RSpec.describe Ai::AvatarService do
       expect(messages).not_to include(hash_including(role: "tool"))
     end
   end
+
+  describe "#classify_api_error" do
+    let(:error_class) do
+      Class.new(RubyPi::ApiError) do
+        attr_reader :response_body
+        def initialize(response_body)
+          @response_body = response_body
+          super("upstream error")
+        end
+      end
+    end
+
+    it "identifies billing failures so operators see the actual cause" do
+      # Regression: the production /avatar 503 was misreported as 'message format issue'
+      # because the old classifier didn't inspect the response body. Anthropic's
+      # zero-balance error has been the most common cause to date.
+      err = error_class.new('{"type":"error","error":{"message":"Your credit balance is too low to access the Anthropic API."}}')
+      expect(service.send(:classify_api_error, err)).to eq(:billing)
+    end
+
+    it "identifies authentication failures" do
+      err = error_class.new('{"error":{"message":"Invalid API key"}}')
+      expect(service.send(:classify_api_error, err)).to eq(:auth)
+    end
+
+    it "identifies quota / resource_exhausted (Gemini language) failures" do
+      err = error_class.new('{"error":{"status":"RESOURCE_EXHAUSTED","message":"Quota exceeded"}}')
+      expect(service.send(:classify_api_error, err)).to eq(:quota)
+    end
+
+    it "falls through to :other for unrecognized errors" do
+      err = error_class.new('{"error":{"message":"Internal server error"}}')
+      expect(service.send(:classify_api_error, err)).to eq(:other)
+    end
+
+    it "returns :other when the response body is empty" do
+      err = error_class.new("")
+      expect(service.send(:classify_api_error, err)).to eq(:other)
+    end
+  end
 end

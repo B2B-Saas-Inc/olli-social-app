@@ -164,7 +164,22 @@ module Api
             "[AI] Provider error: #{exception.class}: #{exception.message}\n  " \
             "Backtrace:\n  #{Array(exception.backtrace).first(8).join("\n  ")}"
           )
-          render json: provider_error_payload("ai_provider_error", "AI service is temporarily unavailable. Please try again.", exception),
+
+          # Surface operator-actionable upstream errors (billing, auth, quota)
+          # with a clearer user message than the generic 'temporarily unavailable'.
+          # Pattern matching mirrors Ai::AvatarService#classify_api_error so the
+          # avatar and content paths report consistent reasons.
+          message = case exception.message.to_s.downcase
+                    when /credit balance is too low/, /insufficient[_ ]?(credit|funds|balance)/, /billing/, /payment/
+                      "AI service is unavailable due to a billing issue with the provider. Please contact your workspace administrator."
+                    when /invalid[_ ]api[_ ]key/, /authentication[_ ]?(error|failed)/, /unauthorized/, /api key not valid/
+                      "AI service is unavailable due to an authentication issue. Please contact your workspace administrator."
+                    when /quota/, /usage[_ ]?limit/, /resource[_ ]?exhausted/
+                      "AI service quota exceeded for this period. Please contact your workspace administrator."
+                    else
+                      "AI service is temporarily unavailable. Please try again."
+                    end
+          render json: provider_error_payload("ai_provider_error", message, exception),
                  status: :service_unavailable
         end
 
