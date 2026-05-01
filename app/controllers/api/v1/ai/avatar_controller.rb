@@ -58,7 +58,8 @@ module Api
         #
         # Server-Sent Events (SSE) streaming endpoint for avatar chat.
         # Streams incremental text deltas, tool execution events, audio chunks
-        # from ElevenLabs voice synthesis, and the final response as SSE events.
+        # from optional ElevenLabs voice synthesis, provider fallback notices,
+        # compaction notices, and the final response as SSE events.
         # Guarded by the AVATAR_STREAMING_ENABLED feature flag.
         #
         # Params:
@@ -67,10 +68,13 @@ module Api
         #
         # SSE event types:
         #   text_delta   — { content: "..." } — incremental text token
-        #   tool_start   — { tool: "tool_name" } — tool invocation started
-        #   tool_end     — { tool: "tool_name", success: true/false } — tool completed
-        #   audio_chunk  — { audio_base64: "...", mime_type: "audio/mpeg" } — ElevenLabs TTS audio
-        #   done         — { content: "...", conversation_id: "..." } — final response
+        #   tool_start   — { tool: "tool_name", arguments: {...} } — tool invocation started
+        #   tool_end     — { tool: "tool_name", success: true/false, result: {...}, duration_ms: 123 } — tool completed
+        #   provider_fallback — { failed_provider, fallback_provider } — clear partial text and continue
+        #   compaction — { dropped_count } — long context summarized
+        #   done         — { content: "...", conversation_id: "..." } — final response (UI may finalize)
+        #   audio_chunk  — { audio_base64: "...", mime_type: "audio/mpeg" } — optional ElevenLabs TTS audio,
+        #                  emitted AFTER done so the UI does not stall on TTS latency
         #   error        — { message: "..." } — error during generation
         def chat_stream
           # Authorize before the feature flag guard so Pundit's verify_authorized

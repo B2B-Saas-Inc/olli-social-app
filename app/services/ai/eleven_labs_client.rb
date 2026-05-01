@@ -3,9 +3,10 @@
 # ElevenLabsClient — HTTP client for the ElevenLabs text-to-speech API.
 # Handles authentication, request formatting, retry logic, and response parsing.
 #
-# This client is used by ElevenLabsVoiceExtension for ruby-pi agent voice synthesis.
-# It is intentionally separate from the existing Ai::VoiceService to keep the
-# ruby-pi extension self-contained and independently testable.
+# This client is used by Ai::AvatarService#emit_voice_chunk to synthesize
+# avatar responses after the ruby-pi agent has produced its final answer.
+# It is intentionally separate from Ai::VoiceService so the avatar voice path
+# stays decoupled from broader voice features and remains independently testable.
 #
 # API docs: https://api.elevenlabs.io/docs
 #

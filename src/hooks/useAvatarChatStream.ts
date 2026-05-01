@@ -2,13 +2,17 @@
  * useAvatarChatStream — React hook for SSE-based streaming avatar chat.
  *
  * Connects to the GET /api/v1/workspaces/:id/ai/avatar/chat_stream endpoint
- * using fetch + ReadableStream to receive Server-Sent Events. Handles five
- * event types:
- *   - text_delta  — incremental content tokens appended to the current message
- *   - tool_start  — a tool invocation has begun (updates tool execution state)
- *   - tool_end    — a tool invocation has completed (success or failure)
- *   - done        — the final complete response (generation finished)
- *   - error       — an error occurred during generation
+ * using fetch + ReadableStream to receive Server-Sent Events. Handles ruby-pi
+ * v0.1.5 event payloads:
+ *   - text_delta        — incremental content tokens appended to the current message
+ *   - tool_start        — a tool invocation has begun (updates tool execution state)
+ *   - tool_end          — a tool invocation has completed (success or failure)
+ *   - provider_fallback — fallback provider restarted streaming; clear partial text
+ *   - compaction        — long context was summarized
+ *   - done              — the final complete response (UI finalizes here)
+ *   - audio_chunk       — optional ElevenLabs TTS audio, emitted AFTER done so
+ *                         TTS latency does not stall message finalization
+ *   - error             — an error occurred during generation
  *
  * Falls back to the existing synchronous POST /chat endpoint when:
  *   - The streaming endpoint returns 404 (feature flag disabled)
@@ -35,12 +39,32 @@ interface SSETextDelta {
 interface SSEToolStart {
   type: 'tool_start'
   tool: string
+  arguments?: Record<string, unknown>
 }
 
 interface SSEToolEnd {
   type: 'tool_end'
   tool: string
   success: boolean
+  result?: Record<string, unknown>
+  duration_ms?: number
+}
+
+interface SSEProviderFallback {
+  type: 'provider_fallback'
+  failed_provider?: string
+  fallback_provider?: string
+}
+
+interface SSECompaction {
+  type: 'compaction'
+  dropped_count?: number
+}
+
+interface SSEAudioChunk {
+  type: 'audio_chunk'
+  audio_base64: string
+  mime_type?: string
 }
 
 interface SSEDone {
@@ -54,7 +78,15 @@ interface SSEError {
   message: string
 }
 
-type SSEEvent = SSETextDelta | SSEToolStart | SSEToolEnd | SSEDone | SSEError
+type SSEEvent =
+  | SSETextDelta
+  | SSEToolStart
+  | SSEToolEnd
+  | SSEProviderFallback
+  | SSECompaction
+  | SSEAudioChunk
+  | SSEDone
+  | SSEError
 
 /** State for a tool that is currently executing or has finished. */
 interface ToolExecution {
@@ -87,7 +119,7 @@ interface UseAvatarChatStreamReturn {
  * variable, stripping any trailing slash.
  */
 function getApiBaseUrl(): string {
-  const base = import.meta.env.VITE_API_URL || ''
+  const base = import.meta.env.VITE_API_URL || 'http://localhost:3000/v1'
   return base.endsWith('/') ? base.slice(0, -1) : base
 }
 
@@ -96,8 +128,33 @@ function getApiBaseUrl(): string {
  * the convention used by the existing apiClient (axios instance).
  */
 function getAuthToken(): string | null {
-  return localStorage.getItem('token')
+  return localStorage.getItem('olli_jwt')
 }
+
+function playAudioChunk(event: SSEAudioChunk): void {
+  if (!event.audio_base64) return
+
+  try {
+    const audioBytes = atob(event.audio_base64)
+    const audioBuffer = new Uint8Array(audioBytes.length)
+    for (let i = 0; i < audioBytes.length; i += 1) {
+      audioBuffer[i] = audioBytes.charCodeAt(i)
+    }
+
+    const blob = new Blob([audioBuffer], { type: event.mime_type || 'audio/mpeg' })
+    const url = URL.createObjectURL(blob)
+    const audio = new Audio(url)
+
+    audio.play().catch((error) => {
+      console.warn('[useAvatarChatStream] Audio autoplay blocked:', error)
+    })
+    audio.onended = () => URL.revokeObjectURL(url)
+    audio.onerror = () => URL.revokeObjectURL(url)
+  } catch (error) {
+    console.warn('[useAvatarChatStream] Failed to play audio chunk:', error)
+  }
+}
+
 
 export function useAvatarChatStream(): UseAvatarChatStreamReturn {
   const { workspaceId } = useWorkspace()
@@ -150,6 +207,29 @@ export function useAvatarChatStream(): UseAvatarChatStreamReturn {
                 : t
             )
           )
+          break
+
+        case 'provider_fallback':
+          // ruby-pi restarts generation on the fallback provider. Clear any
+          // partial text emitted by the failed primary before continuing.
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === streamingMessageId
+                ? { ...msg, content: '' }
+                : msg
+            )
+          )
+          break
+
+        case 'compaction':
+          // Informational only; ruby-pi owns compaction and summary role selection.
+          console.debug('[Avatar] Context compacted:', event.dropped_count)
+          break
+
+        case 'audio_chunk':
+          // Audio arrives AFTER the 'done' event so TTS latency does not
+          // stall message finalization. Playback is fire-and-forget.
+          playAudioChunk(event)
           break
 
         case 'done':
