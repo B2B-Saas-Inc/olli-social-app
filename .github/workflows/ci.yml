@@ -14,6 +14,14 @@ env:
   RAILS_ENV: test
   DATABASE_URL: postgres://postgres:postgres@localhost:5432/olli_social_test
   RUBY_YJIT_ENABLE: "1"
+  # Dummy credentials so initializers that ENV.fetch a secret can boot the
+  # Rails environment in CI. Real values live in production secret stores;
+  # CI only needs non-empty placeholders to get past initializer load.
+  STRIPE_SECRET_KEY: sk_test_ci_dummy
+  STRIPE_WEBHOOK_SECRET: whsec_ci_dummy
+  DEVISE_SECRET_KEY: ci_dummy_devise_secret_key_at_least_30_chars_long_xxxxxxxxxxxx
+  DEVISE_JWT_SECRET_KEY: ci_dummy_jwt_secret_at_least_30_chars_long_xxxxxxxxxxxxxxxx
+  SECRET_KEY_BASE: ci_dummy_secret_key_base_at_least_30_chars_long_xxxxxxxxxxxxx
 
 jobs:
   rspec:
