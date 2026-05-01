@@ -1006,7 +1006,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_22_220002) do
     t.uuid "workspace_id", null: false
     t.index ["integration_id", "snapshot_date"], name: "index_follower_snapshots_on_integration_id_and_snapshot_date", unique: true
     t.index ["integration_id"], name: "index_follower_snapshots_on_integration_id"
-    t.index ["workspace_id", "platform", "snapshot_date"], name: "index_follower_snapshots_on_workspace_id_and_platform_and_snapshot_date"
+    t.index ["workspace_id", "platform", "snapshot_date"], name: "idx_follower_snapshots_on_workspace_platform_date"
     t.index ["workspace_id"], name: "index_follower_snapshots_on_workspace_id"
   end
 
