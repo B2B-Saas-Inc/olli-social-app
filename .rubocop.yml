@@ -1,6 +1,6 @@
 # .rubocop.yml — Olli Social App
 # Baseline config for RuboCop + rubocop-rails + rubocop-rspec
-require:
+plugins:
   - rubocop-rails
   - rubocop-rspec
 
@@ -21,8 +21,22 @@ AllCops:
 Style/Documentation:
   Enabled: false
 
+# Codebase convention is double quotes; the default (single_quotes) was
+# generating ~5,000 noise offenses that masked real issues.
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+Style/StringLiteralsInInterpolation:
+  EnforcedStyle: double_quotes
+
 Style/FrozenStringLiteralComment:
   EnforcedStyle: always
+
+# ---- Bundler ----
+# Gemfile groups gems semantically (auth, billing, AI, etc.) rather than
+# alphabetically; alphabetical ordering would obscure those groupings.
+Bundler/OrderedGems:
+  Enabled: false
 
 # ---- Layout ----
 Layout/LineLength:
