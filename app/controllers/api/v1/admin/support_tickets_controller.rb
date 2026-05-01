@@ -2,7 +2,7 @@ module Api
   module V1
     module Admin
       class SupportTicketsController < BaseController
-        before_action :set_ticket, only: [:show, :update, :reply]
+        before_action :set_ticket, only: %i[show update reply]
 
         # GET /api/v1/admin/support_tickets
         def index
@@ -150,7 +150,7 @@ module Api
               }
             }, status: :created
           else
-            render_error("Reply failed: #{message.errors.full_messages.join(', ')}", status: :unprocessable_entity)
+            render_error("Reply failed: #{message.errors.full_messages.join(", ")}", status: :unprocessable_entity)
           end
         end
 

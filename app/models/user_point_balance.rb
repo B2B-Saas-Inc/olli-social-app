@@ -21,6 +21,7 @@ class UserPointBalance < ApplicationRecord
 
   def deduct_points!(amount)
     raise "Insufficient points" unless can_afford?(amount)
+
     increment!(:total_redeemed, amount)
   end
 end

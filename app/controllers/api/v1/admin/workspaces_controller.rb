@@ -2,7 +2,7 @@ module Api
   module V1
     module Admin
       class WorkspacesController < BaseController
-        before_action :set_workspace, only: [:show, :update, :destroy, :suspend, :unsuspend, :impersonate, :update_subscription]
+        before_action :set_workspace, only: %i[show update destroy suspend unsuspend impersonate update_subscription]
 
         # GET /api/v1/admin/workspaces
         def index
@@ -116,26 +116,30 @@ module Api
                 created_at: @workspace.created_at,
                 updated_at: @workspace.updated_at,
                 active_member_count: @workspace.workspace_memberships.where(status: :active).count,
-                owner: @workspace.owner ? {
-                  id: @workspace.owner.id,
-                  email: @workspace.owner.email,
-                  display_name: @workspace.owner.display_name,
-                  photo_url: @workspace.owner.photo_url
-                } : nil,
+                owner: if @workspace.owner
+                         {
+                           id: @workspace.owner.id,
+                           email: @workspace.owner.email,
+                           display_name: @workspace.owner.display_name,
+                           photo_url: @workspace.owner.photo_url
+                         }
+                       end,
                 members: member_list,
-                subscription: subscription ? {
-                  id: subscription.id,
-                  plan_name: plan&.name,
-                  plan_id: plan&.id,
-                  status: subscription.status,
-                  stripe_customer_id: subscription.try(:stripe_customer_id),
-                  stripe_subscription_id: subscription.try(:stripe_subscription_id),
-                  current_period_end: subscription.try(:current_period_end),
-                  manual_override: subscription.try(:manual_override) || false,
-                  billing_type: subscription.try(:billing_type),
-                  user_count: subscription.try(:user_count) || 0,
-                  price_per_user_cents: subscription.try(:price_per_user_cents) || 0
-                } : nil,
+                subscription: if subscription
+                                {
+                                  id: subscription.id,
+                                  plan_name: plan&.name,
+                                  plan_id: plan&.id,
+                                  status: subscription.status,
+                                  stripe_customer_id: subscription.try(:stripe_customer_id),
+                                  stripe_subscription_id: subscription.try(:stripe_subscription_id),
+                                  current_period_end: subscription.try(:current_period_end),
+                                  manual_override: subscription.try(:manual_override) || false,
+                                  billing_type: subscription.try(:billing_type),
+                                  user_count: subscription.try(:user_count) || 0,
+                                  price_per_user_cents: subscription.try(:price_per_user_cents) || 0
+                                }
+                              end,
                 integrations: integrations,
                 ai_usage: {
                   tokens_this_month: ai_tokens,
@@ -166,7 +170,7 @@ module Api
                 message: "Update failed.",
                 details: @workspace.errors.full_messages
               }
-            }, status: :unprocessable_entity
+            }, status: :unprocessable_content
           end
         end
 
@@ -230,22 +234,18 @@ module Api
         # POST /api/v1/admin/workspaces/:id/impersonate
         def impersonate
           target_user = if params[:user_id].present?
-            user = User.find_by(id: params[:user_id])
-            unless user
-              return render_error("User not found.", status: :not_found)
-            end
-            membership = @workspace.workspace_memberships.find_by(user: user, status: :active)
-            unless membership
-              return render_error("User is not an active member of this workspace.", status: :unprocessable_entity)
-            end
-            user
-          else
-            @workspace.owner
-          end
+                          user = User.find_by(id: params[:user_id])
+                          return render_error("User not found.", status: :not_found) unless user
 
-          unless target_user
-            return render_error("Workspace has no owner.", status: :unprocessable_entity)
-          end
+                          membership = @workspace.workspace_memberships.find_by(user: user, status: :active)
+                          return render_error("User is not an active member of this workspace.", status: :unprocessable_entity) unless membership
+
+                          user
+                        else
+                          @workspace.owner
+                        end
+
+          return render_error("Workspace has no owner.", status: :unprocessable_entity) unless target_user
 
           token = Warden::JWTAuth::UserEncoder.new.call(target_user, :user, nil).first
 
@@ -281,7 +281,7 @@ module Api
         # direct Stripe calls are made from the controller layer (MEDIUM-3).
         def update_subscription
           plan = SubscriptionPlan.find(params[:plan_id])
-          user_count = params[:user_count].present? ? params[:user_count].to_i : nil
+          user_count = params[:user_count].presence&.to_i
           sync_to_stripe = params.fetch(:sync_to_stripe, true)
           sync_to_stripe = false if sync_to_stripe.to_s == "false"
 

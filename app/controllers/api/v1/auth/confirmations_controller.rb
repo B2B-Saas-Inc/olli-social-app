@@ -15,23 +15,6 @@ module Api
         skip_after_action :verify_authorized, raise: false
         skip_after_action :verify_policy_scoped, raise: false
 
-        # POST /api/v1/auth/confirmation
-        # Resends the confirmation email.
-        def create
-          self.resource = resource_class.send_confirmation_instructions(resource_params)
-          if successfully_sent?(resource)
-            render json: { message: "Confirmation email sent." }, status: :ok
-          else
-            render json: {
-              error: {
-                code: "unprocessable_entity",
-                message: "Could not send confirmation email.",
-                details: resource.errors.full_messages
-              }
-            }, status: :unprocessable_entity
-          end
-        end
-
         # GET /api/v1/auth/confirmation?confirmation_token=xxx
         # Confirms the user's email address.
         def show
@@ -46,7 +29,24 @@ module Api
                 message: "Confirmation failed.",
                 details: resource.errors.full_messages
               }
-            }, status: :unprocessable_entity
+            }, status: :unprocessable_content
+          end
+        end
+
+        # POST /api/v1/auth/confirmation
+        # Resends the confirmation email.
+        def create
+          self.resource = resource_class.send_confirmation_instructions(resource_params)
+          if successfully_sent?(resource)
+            render json: { message: "Confirmation email sent." }, status: :ok
+          else
+            render json: {
+              error: {
+                code: "unprocessable_entity",
+                message: "Could not send confirmation email.",
+                details: resource.errors.full_messages
+              }
+            }, status: :unprocessable_content
           end
         end
       end

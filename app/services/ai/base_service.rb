@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Ai
   class BaseService
     class QuotaExceededError < StandardError; end
@@ -15,7 +16,7 @@ module Ai
     PROVIDER_CONFIGS = {
       gemini: {
         model: ENV.fetch("AI_GEMINI_MODEL", "gemini-2.0-flash"),
-        input_cost_per_1k: 0.125,   # cents per 1K tokens
+        input_cost_per_1k: 0.125, # cents per 1K tokens
         output_cost_per_1k: 0.375
       },
       anthropic: {
@@ -62,7 +63,8 @@ module Ai
       block.call(fallback)
     end
 
-    def log_usage(user:, workspace:, feature:, input_tokens:, output_tokens:, latency_ms: nil, input_messages: nil, output_content: nil, trace_id: nil)
+    def log_usage(user:, workspace:, feature:, input_tokens:, output_tokens:, latency_ms: nil, input_messages: nil, output_content: nil,
+                  trace_id: nil)
       cost_cents = estimate_cost(input_tokens: input_tokens, output_tokens: output_tokens)
 
       AiUsageLog.create!(
@@ -91,9 +93,7 @@ module Ai
         }
 
         properties["$ai_input"] = input_messages if input_messages.present?
-        if output_content.present?
-          properties["$ai_output_choices"] = [{ "role" => "assistant", "content" => output_content }]
-        end
+        properties["$ai_output_choices"] = [{ "role" => "assistant", "content" => output_content }] if output_content.present?
 
         conn = Faraday.new(url: PosthogService::HOST) do |f|
           f.request :json
@@ -121,9 +121,9 @@ module Ai
       quota = workspace.usage_quota
       return unless quota
 
-      if quota.quota_exceeded?(feature)
-        raise QuotaExceededError, "AI usage quota exceeded for feature: #{feature}. Please upgrade your plan."
-      end
+      return unless quota.quota_exceeded?(feature)
+
+      raise QuotaExceededError, "AI usage quota exceeded for feature: #{feature}. Please upgrade your plan."
     end
 
     protected
@@ -144,8 +144,6 @@ module Ai
                                        Ai::AnthropicService.new
                                      when :anthropic
                                        Ai::GeminiService.new
-                                     else
-                                       nil
                                      end
     end
 

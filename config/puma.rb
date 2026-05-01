@@ -18,14 +18,11 @@ environment ENV.fetch("RAILS_ENV", "development")
 pidfile ENV.fetch("PIDFILE", "tmp/pids/server.pid")
 
 if ENV["RAILS_ENV"] == "production"
-workers ENV.fetch("WEB_CONCURRENCY", 2)
-preload_app!
+  workers ENV.fetch("WEB_CONCURRENCY", 2)
+  preload_app!
 end
 
 # Run Solid Queue in Puma if configured
-if ENV["SOLID_QUEUE_IN_PUMA"]
-plugin :solid_queue
-end
+plugin :solid_queue if ENV["SOLID_QUEUE_IN_PUMA"]
 
 plugin :tmp_restart
-

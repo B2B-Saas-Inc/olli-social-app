@@ -4,7 +4,7 @@ module Api
   module V1
     module Admin
       class ComposePromptsController < BaseController
-        before_action :set_compose_prompt, only: [:update, :destroy]
+        before_action :set_compose_prompt, only: %i[update destroy]
 
         # GET /v1/admin/compose_prompts
         # Returns system prompts only.

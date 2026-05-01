@@ -10,7 +10,7 @@ module Api
 
       before_action :set_current_workspace
       before_action :require_pixel_tracking!
-      before_action :set_visitor_session, only: [:show, :enrich]
+      before_action :set_visitor_session, only: %i[show enrich]
 
       # Skip policy_scope - visitor sessions use custom scoping via require_pixel_tracking!
       skip_after_action :verify_policy_scoped, only: :index
@@ -59,8 +59,8 @@ module Api
       def serialize_session(session)
         { id: session.id, type: "visitor_session",
           attributes: { ip: session.ip_address, user_agent: session.user_agent,
-            source: session.source, enriched: session.enriched?,
-            company: session.company_name, created_at: session.created_at } }
+                        source: session.source, enriched: session.enriched?,
+                        company: session.company_name, created_at: session.created_at } }
       end
     end
   end

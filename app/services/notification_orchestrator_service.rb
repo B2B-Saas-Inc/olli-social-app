@@ -28,14 +28,10 @@ class NotificationOrchestratorService
     broadcast_in_app if pref.channel_enabled?(@notification.notification_type, :in_app)
 
     # 2. Slack DM (if enabled and type is supported)
-    if should_send_slack? && pref.channel_enabled?(@notification.notification_type, :slack)
-      send_slack_notification
-    end
+    send_slack_notification if should_send_slack? && pref.channel_enabled?(@notification.notification_type, :slack)
 
     # 3. Email (if enabled and type is supported)
-    if should_send_email? && pref.channel_enabled?(@notification.notification_type, :email)
-      send_email_notification
-    end
+    send_email_notification if should_send_email? && pref.channel_enabled?(@notification.notification_type, :email)
 
     @notification
   end

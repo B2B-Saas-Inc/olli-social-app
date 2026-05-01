@@ -17,4 +17,3 @@ class WorkspaceMembershipPolicy < ApplicationPolicy
     admin? || record.user_id == user.id # Admins can remove others, users can leave
   end
 end
-

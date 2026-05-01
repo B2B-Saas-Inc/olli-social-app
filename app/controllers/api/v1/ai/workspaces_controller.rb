@@ -53,8 +53,13 @@ module Api
         # Frontend: VariationsResult { variations: { content: string }[] }
         def variations
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+          # Rails normalizes form/JSON params to strings; cast to Integer so the
+          # service's keyword signature receives the type it expects and so
+          # request specs that assert on the call arguments don't trip on
+          # "3" vs 3.
+          requested_count = ai_params[:count].present? ? ai_params[:count].to_i : 3
           result = content_service.generate_variations(
-            content: ai_params[:content], count: ai_params[:count] || 3,
+            content: ai_params[:content], count: requested_count,
             platform: ai_params[:platform],
             workspace: current_workspace, user: current_user
           )
@@ -144,22 +149,37 @@ module Api
         # These rescue only expected AI-infrastructure errors.
         # Programmer errors (NoMethodError, ArgumentError, etc.) are NOT caught.
 
-        def handle_quota_exceeded(exception)
+        def handle_quota_exceeded(_exception)
           render json: { error: "ai_quota_exceeded", message: "AI usage quota exceeded. Please upgrade your plan." },
                  status: :too_many_requests
         end
 
-        def handle_rate_limit(exception)
+        def handle_rate_limit(_exception)
           render json: { error: "ai_rate_limited", message: "AI provider rate limit reached. Please try again shortly." },
                  status: :too_many_requests
         end
 
         def handle_provider_error(exception)
           Rails.logger.error(
-            "[AI] Provider error: #{exception.class}: #{exception.message}\n" \
-            "  Backtrace:\n  #{Array(exception.backtrace).first(8).join("\n  ")}"
+            "[AI] Provider error: #{exception.class}: #{exception.message}\n  " \
+            "Backtrace:\n  #{Array(exception.backtrace).first(8).join("\n  ")}"
           )
-          render json: provider_error_payload("ai_provider_error", "AI service is temporarily unavailable. Please try again.", exception),
+
+          # Surface operator-actionable upstream errors (billing, auth, quota)
+          # with a clearer user message than the generic 'temporarily unavailable'.
+          # Pattern matching mirrors Ai::AvatarService#classify_api_error so the
+          # avatar and content paths report consistent reasons.
+          message = case exception.message.to_s.downcase
+                    when /credit balance is too low/, /insufficient[_ ]?(credit|funds|balance)/, /billing/, /payment/
+                      "AI service is unavailable due to a billing issue with the provider. Please contact your workspace administrator."
+                    when /invalid[_ ]api[_ ]key/, /authentication[_ ]?(error|failed)/, /unauthorized/, /api key not valid/
+                      "AI service is unavailable due to an authentication issue. Please contact your workspace administrator."
+                    when /quota/, /usage[_ ]?limit/, /resource[_ ]?exhausted/
+                      "AI service quota exceeded for this period. Please contact your workspace administrator."
+                    else
+                      "AI service is temporarily unavailable. Please try again."
+                    end
+          render json: provider_error_payload("ai_provider_error", message, exception),
                  status: :service_unavailable
         end
 
@@ -175,16 +195,14 @@ module Api
         # generic user-facing message to avoid leaking internals.
         def provider_error_payload(code, message, exception)
           payload = { error: code, message: message }
-          unless Rails.env.production?
-            payload[:debug] = { exception: exception.class.name, detail: exception.message }
-          end
+          payload[:debug] = { exception: exception.class.name, detail: exception.message } unless Rails.env.production?
           payload
         end
 
         def handle_parse_error(exception)
           Rails.logger.error("[AI] JSON parse error: #{exception.message}")
           render json: { error: "ai_parse_error", message: "AI returned an invalid response. Please try again." },
-                 status: :unprocessable_entity
+                 status: :unprocessable_content
         end
       end
     end

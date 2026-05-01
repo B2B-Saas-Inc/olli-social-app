@@ -4,4 +4,3 @@ ActiveSupport::Inflector.inflections(:en) do |inflect|
   inflect.acronym "SSO"
   inflect.acronym "ICP"
 end
-

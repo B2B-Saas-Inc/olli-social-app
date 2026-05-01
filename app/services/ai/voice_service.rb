@@ -40,7 +40,7 @@ module Ai
         rescue JSON::ParserError
           { "detail" => response.body }
         end
-        raise VoiceServiceError, "ElevenLabs TTS failed (#{response.status}): #{error_body['detail'] || error_body}"
+        raise VoiceServiceError, "ElevenLabs TTS failed (#{response.status}): #{error_body["detail"] || error_body}"
       end
 
       {
@@ -74,7 +74,7 @@ module Ai
         rescue JSON::ParserError
           { "detail" => response.body }
         end
-        raise VoiceServiceError, "ElevenLabs STT failed (#{response.status}): #{error_body['detail'] || error_body}"
+        raise VoiceServiceError, "ElevenLabs STT failed (#{response.status}): #{error_body["detail"] || error_body}"
       end
 
       result = JSON.parse(response.body)
@@ -91,9 +91,7 @@ module Ai
         req.headers["xi-api-key"] = @api_key
       end
 
-      unless response.success?
-        raise VoiceServiceError, "Failed to fetch voices (#{response.status})"
-      end
+      raise VoiceServiceError, "Failed to fetch voices (#{response.status})" unless response.success?
 
       JSON.parse(response.body)["voices"]
     end
@@ -123,4 +121,3 @@ module Ai
     end
   end
 end
-

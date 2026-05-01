@@ -22,6 +22,7 @@ class IncentiveReward < ApplicationRecord
 
   def remaining
     return Float::INFINITY if quantity_available.nil?
+
     quantity_available - quantity_redeemed
   end
 end

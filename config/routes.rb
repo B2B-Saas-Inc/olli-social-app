@@ -24,340 +24,339 @@ Rails.application.routes.draw do
   scope path: "v1", module: "api/v1" do
     # -- Authentication --
     devise_for :users,
-      path: "auth",
-      singular: :user,
-      class_name: "User",
-      path_names: {
-        sign_in: "sign_in",
-        sign_out: "sign_out",
-        registration: "sign_up"
-      },
-      controllers: {
-        sessions: "api/v1/auth/sessions",
-        registrations: "api/v1/auth/registrations",
-        passwords: "api/v1/auth/passwords",
-        confirmations: "api/v1/auth/confirmations"
-      }
+               path: "auth",
+               singular: :user,
+               class_name: "User",
+               path_names: {
+                 sign_in: "sign_in",
+                 sign_out: "sign_out",
+                 registration: "sign_up"
+               },
+               controllers: {
+                 sessions: "api/v1/auth/sessions",
+                 registrations: "api/v1/auth/registrations",
+                 passwords: "api/v1/auth/passwords",
+                 confirmations: "api/v1/auth/confirmations"
+               }
 
-      # Google OAuth callback
-      get  "auth/google_oauth2",          to: "auth/omniauth_callbacks#passthru"
-      get  "auth/google_oauth2/callback", to: "auth/omniauth_callbacks#google_oauth2"
-      post "auth/google_oauth2/callback", to: "auth/omniauth_callbacks#google_oauth2"
+    # Google OAuth callback
+    get  "auth/google_oauth2",          to: "auth/omniauth_callbacks#passthru"
+    get  "auth/google_oauth2/callback", to: "auth/omniauth_callbacks#google_oauth2"
+    post "auth/google_oauth2/callback", to: "auth/omniauth_callbacks#google_oauth2"
 
-      # OAuth code exchange: frontend POSTs the exchange code to receive a JWT.
-      # This keeps the JWT out of URLs entirely (HIGH-3 security fix).
-      post "auth/exchange", to: "auth/omniauth_callbacks#exchange"
+    # OAuth code exchange: frontend POSTs the exchange code to receive a JWT.
+    # This keeps the JWT out of URLs entirely (HIGH-3 security fix).
+    post "auth/exchange", to: "auth/omniauth_callbacks#exchange"
 
-      # -- Current User Profile --
-      resource :profile, controller: "users", only: [:show, :update, :destroy] do
-        resources :api_keys, only: [:index, :create, :destroy]
+    # -- Current User Profile --
+    resource :profile, controller: "users", only: %i[show update destroy] do
+      resources :api_keys, only: %i[index create destroy]
+    end
+
+    # -- Token-based Invitation Acceptance (no workspace_id needed) --
+    get  "invitations/:token",        to: "invitation_acceptances#show"
+    post "invitations/:token/accept", to: "invitation_acceptances#accept"
+
+    # -- Contact Sales (no workspace needed) --
+    post "contact_sales", to: "contact_sales#create"
+
+    # -- Workspaces --
+    resources :workspaces do
+      # Domain verification
+      resource :domain_verification, only: %i[show create], controller: "domain_verifications" do
+        post :verify, on: :member
       end
 
-      # -- Token-based Invitation Acceptance (no workspace_id needed) --
-      get  "invitations/:token",        to: "invitation_acceptances#show"
-      post "invitations/:token/accept", to: "invitation_acceptances#accept"
+      # Memberships
+      resources :memberships, controller: "workspace_memberships", only: %i[index show update destroy]
 
-      # -- Contact Sales (no workspace needed) --
-      post "contact_sales", to: "contact_sales#create"
-
-      # -- Workspaces --
-      resources :workspaces do
-        # Domain verification
-        resource :domain_verification, only: [:show, :create], controller: "domain_verifications" do
-          post :verify, on: :member
-        end
-
-        # Memberships
-        resources :memberships, controller: "workspace_memberships", only: [:index, :show, :update, :destroy]
-
-        # Invitations
-        resources :invitations, controller: "workspace_invitations", only: [:index, :create, :destroy] do
-          member do
-            post :accept
-            post :resend
-          end
-        end
-
-        # Teams
-        resources :teams, only: [:index, :show, :create, :update, :destroy] do
-          resources :memberships, controller: "team_memberships", only: [:index, :create, :destroy]
-        end
-
-        # Campaigns
-        resources :campaigns, only: [:index, :show, :create, :update, :destroy] do
-          resources :assignments, controller: "campaign_assignments", only: [:index, :create, :destroy]
-          resources :rss_feeds, only: [:index, :create, :destroy], controller: "campaign_rss_feeds"
-        end
-
-        # RSS Feeds
-        resources :rss_feeds, only: [:index, :show, :create, :update, :destroy] do
-          member { post :sync }
-        end
-        resources :rss_feed_items, only: [:index, :show]
-
-        # -- Phase 5: ICPs, Industries, Products --
-        resources :icps do
-          collection { post :import }
-        end
-        resources :industries do
-          collection { post :import }
-        end
-        resources :products do
-          resources :memberships, controller: "product_memberships", only: [:index, :create, :destroy]
-        end
-
-        # AI
-        namespace :ai do
-          post :generate,           controller: "workspaces", action: :generate
-          post :improve,            controller: "workspaces", action: :improve
-          post :variations,         controller: "workspaces", action: :variations
-          post :hashtags,           controller: "workspaces", action: :hashtags
-          post :analyze,            controller: "workspaces", action: :analyze
-          get  :usage,              controller: "workspaces", action: :usage
-          post :campaign_generate,  controller: "workspaces", action: :campaign_generate
-
-          post   "avatar/chat",              controller: "avatar", action: :chat
-          get    "avatar/chat_stream",       controller: "avatar", action: :chat_stream
-          get    "avatar/conversations",     controller: "avatar", action: :conversations
-          get    "avatar/conversations/:id", controller: "avatar", action: :show_conversation,    as: :avatar_conversation
-          delete "avatar/conversations/:id", controller: "avatar", action: :destroy_conversation, as: :avatar_destroy_conversation
-
-          post "voice/synthesize", controller: "voice", action: :synthesize
-          post "voice/transcribe", controller: "voice", action: :transcribe
-        end
-
-        # Content
-        resources :drafts, only: [:index, :show, :create, :update, :destroy] do
-          member do
-            post :publish_now, controller: "draft_publishing"
-            post :schedule,    controller: "draft_publishing"
-          end
-        end
-        resources :assets, only: [:index, :show, :create, :update, :destroy]
-        resources :calendar_events, only: [:index, :show, :create, :update, :destroy]
-        resource  :plan_features, only: [:show], controller: "plan_features"
-
-        # Notifications
-        resources :notifications, only: [:index, :update, :destroy] do
-          collection do
-            post :mark_all_read
-          end
-        end
-
-        # [Phase 6] Notification Preferences
-        resource :notification_preferences, only: [:show, :update]
-
-        # Onboarding
-        resource :onboarding, controller: "onboarding", only: [:show, :update]
-        resources :checklist, controller: "checklist", only: [:index, :update]
-
-        # Support
-        resources :support_tickets, only: [:index, :show, :create, :update] do
-          resources :messages, controller: "support_ticket_messages", only: [:index, :create]
-        end
-
-        # Feature Flags
-        get :feature_flags, to: "feature_flags#index"
-
-        # Analytics & Leaderboard
-        get :analytics,   to: "analytics#index"
-        get "analytics/posts", to: "analytics#posts"
-        get :leaderboard, to: "leaderboard#index"
-
-        # Tracked Profiles (VIP + Influencer)
-        resources :tracked_profiles, only: [:index, :show, :create, :update, :destroy]
-
-        # Compose Prompts & Writing Samples
-        resources :compose_prompts, only: [:index, :create, :update, :destroy]
-        resources :writing_samples, only: [:index, :create, :destroy]
-
-        # Incentives & Rewards
-        resources :incentive_rewards, only: [:index, :show, :create, :update, :destroy]
-        resources :point_redemptions, only: [:index, :create] do
-          member do
-            post :approve
-            post :reject
-            post :fulfill
-          end
-        end
-
-        # Points balance (read-only for current user)
-        get "points/balance", to: "points#balance"
-
-        # Chrome Extension token management (JWT auth)
-        resource :extension_token, only: [:show, :create, :destroy], controller: "extension_tokens"
-
-        # Chrome Extension analytics snapshots (profile views, search appearances, SSI)
-        resources :extension_snapshots, only: [:index], controller: "extension_snapshots"
-
-        # [Phase 6] LinkedIn Analytics
-        resource :linkedin_analytics, only: [:show]
-
-        # [Phase 6] Amplification
-        resources :amplification_posts, only: [:index, :show, :create, :destroy] do
-          get :preview, on: :collection
-          resources :participants, controller: "amplification_participants", only: [:create, :destroy]
-        end
-
-        # Billing
-        resource :billing, controller: "billing", only: [:show] do
-          post :checkout
-          post :portal
-          post :trial
-          get  :invoices
-        end
-
-        # Prospecting Pixel
-        resources :pixel_configs, only: [:index, :create, :destroy] do
-          member { get :snippet }
-        end
-        resources :visitor_sessions, only: [:index, :show] do
-          collection { get :stats }
-          member { post :enrich }
-        end
-
-        # Integrations index (list all connected integrations for workspace)
-        get :integrations, to: "integrations#index"
-
-        # Integrations
-        namespace :integrations do
-          # LinkedIn
-          scope path: "linkedin", controller: "linkedin" do
-            get    :authorize
-            get    :callback
-            delete :disconnect
-            post   :sync
-            get    :organizations
-            get    :analytics
-            get    :mentions
-            patch  :select_organization
-
-            scope path: "messaging", controller: "linkedin/messaging" do
-              get  "/",                          action: :conversations
-              get  ":conversation_id/messages",  action: :messages
-              post ":conversation_id/reply",     action: :reply
-            end
-          end
-
-          # Slack
-          scope path: "slack", controller: "slack" do
-            get    :authorize
-            get    :callback
-            delete :disconnect
-            get    :channels
-          end
-
-          # Twitter/X
-          scope path: "twitter", controller: "twitter" do
-            get    :authorize
-            get    :callback
-            delete :disconnect
-          end
+      # Invitations
+      resources :invitations, controller: "workspace_invitations", only: %i[index create destroy] do
+        member do
+          post :accept
+          post :resend
         end
       end
 
-      # -- Chrome Extension API (token-based auth, not JWT) --
-      scope path: "extension", controller: "extension" do
-        post :analytics
-        get  :status
+      # Teams
+      resources :teams, only: %i[index show create update destroy] do
+        resources :memberships, controller: "team_memberships", only: %i[index create destroy]
       end
 
-      # -- Integration Webhooks (no auth, top-level) --
-      namespace :integrations do
-        get "linkedin/callback", to: "linkedin#callback"
-
-        post "slack/events",      to: "slack_events#create"
-        post "slack/commands",    to: "slack_commands#create"
-        post "slack/interactive", to: "slack_interactive#create"
-        get  "slack/callback",    to: "slack#callback"
-
-        get "twitter/callback", to: "twitter#callback"
+      # Campaigns
+      resources :campaigns, only: %i[index show create update destroy] do
+        resources :assignments, controller: "campaign_assignments", only: %i[index create destroy]
+        resources :rss_feeds, only: %i[index create destroy], controller: "campaign_rss_feeds"
       end
 
-      # -- Webhooks (no auth) --
-      namespace :webhooks do
-        post :stripe, to: "stripe#receive"
-        post :enrichment, to: "enrichment#receive"
+      # RSS Feeds
+      resources :rss_feeds, only: %i[index show create update destroy] do
+        member { post :sync }
+      end
+      resources :rss_feed_items, only: %i[index show]
+
+      # -- Phase 5: ICPs, Industries, Products --
+      resources :icps do
+        collection { post :import }
+      end
+      resources :industries do
+        collection { post :import }
+      end
+      resources :products do
+        resources :memberships, controller: "product_memberships", only: %i[index create destroy]
       end
 
-      # Public pixel tracking (no auth)
-      scope path: "pixel/:pixel_id" do
-        get  "track.gif", to: "pixel#track", as: :pixel_track
-        post "identify",  to: "pixel#identify", as: :pixel_identify
-      end
-
-      # -- Avatar Tool Schemas (MCP sync endpoint) --
-      # Exposes AvatarToolRegistry schemas for olli-social-mcp to import.
-      # No workspace context required — authenticated via MCP_SHARED_SECRET.
+      # AI
       namespace :ai do
-        resources :avatar_schemas, only: [:index]
+        post :generate,           controller: "workspaces", action: :generate
+        post :improve,            controller: "workspaces", action: :improve
+        post :variations,         controller: "workspaces", action: :variations
+        post :hashtags,           controller: "workspaces", action: :hashtags
+        post :analyze,            controller: "workspaces", action: :analyze
+        get  :usage,              controller: "workspaces", action: :usage
+        post :campaign_generate,  controller: "workspaces", action: :campaign_generate
+
+        post   "avatar/chat",              controller: "avatar", action: :chat
+        get    "avatar/chat_stream",       controller: "avatar", action: :chat_stream
+        get    "avatar/conversations",     controller: "avatar", action: :conversations
+        get    "avatar/conversations/:id", controller: "avatar", action: :show_conversation,    as: :avatar_conversation
+        delete "avatar/conversations/:id", controller: "avatar", action: :destroy_conversation, as: :avatar_destroy_conversation
+
+        post "voice/synthesize", controller: "voice", action: :synthesize
+        post "voice/transcribe", controller: "voice", action: :transcribe
       end
 
-      # -- Admin --
-      namespace :admin do
-        resources :workspaces, only: [:index, :show, :update, :destroy] do
-          member do
-            post  :suspend
-            post  :unsuspend
-            post  :impersonate
-            patch :update_subscription
+      # Content
+      resources :drafts, only: %i[index show create update destroy] do
+        member do
+          post :publish_now, controller: "draft_publishing"
+          post :schedule,    controller: "draft_publishing"
+        end
+      end
+      resources :assets, only: %i[index show create update destroy]
+      resources :calendar_events, only: %i[index show create update destroy]
+      resource  :plan_features, only: [:show], controller: "plan_features"
+
+      # Notifications
+      resources :notifications, only: %i[index update destroy] do
+        collection do
+          post :mark_all_read
+        end
+      end
+
+      # [Phase 6] Notification Preferences
+      resource :notification_preferences, only: %i[show update]
+
+      # Onboarding
+      resource :onboarding, controller: "onboarding", only: %i[show update]
+      resources :checklist, controller: "checklist", only: %i[index update]
+
+      # Support
+      resources :support_tickets, only: %i[index show create update] do
+        resources :messages, controller: "support_ticket_messages", only: %i[index create]
+      end
+
+      # Feature Flags
+      get :feature_flags, to: "feature_flags#index"
+
+      # Analytics & Leaderboard
+      get :analytics, to: "analytics#index"
+      get "analytics/posts", to: "analytics#posts"
+      get :leaderboard, to: "leaderboard#index"
+
+      # Tracked Profiles (VIP + Influencer)
+      resources :tracked_profiles, only: %i[index show create update destroy]
+
+      # Compose Prompts & Writing Samples
+      resources :compose_prompts, only: %i[index create update destroy]
+      resources :writing_samples, only: %i[index create destroy]
+
+      # Incentives & Rewards
+      resources :incentive_rewards, only: %i[index show create update destroy]
+      resources :point_redemptions, only: %i[index create] do
+        member do
+          post :approve
+          post :reject
+          post :fulfill
+        end
+      end
+
+      # Points balance (read-only for current user)
+      get "points/balance", to: "points#balance"
+
+      # Chrome Extension token management (JWT auth)
+      resource :extension_token, only: %i[show create destroy], controller: "extension_tokens"
+
+      # Chrome Extension analytics snapshots (profile views, search appearances, SSI)
+      resources :extension_snapshots, only: [:index], controller: "extension_snapshots"
+
+      # [Phase 6] LinkedIn Analytics
+      resource :linkedin_analytics, only: [:show]
+
+      # [Phase 6] Amplification
+      resources :amplification_posts, only: %i[index show create destroy] do
+        get :preview, on: :collection
+        resources :participants, controller: "amplification_participants", only: %i[create destroy]
+      end
+
+      # Billing
+      resource :billing, controller: "billing", only: [:show] do
+        post :checkout
+        post :portal
+        post :trial
+        get  :invoices
+      end
+
+      # Prospecting Pixel
+      resources :pixel_configs, only: %i[index create destroy] do
+        member { get :snippet }
+      end
+      resources :visitor_sessions, only: %i[index show] do
+        collection { get :stats }
+        member { post :enrich }
+      end
+
+      # Integrations index (list all connected integrations for workspace)
+      get :integrations, to: "integrations#index"
+
+      # Integrations
+      namespace :integrations do
+        # LinkedIn
+        scope path: "linkedin", controller: "linkedin" do
+          get    :authorize
+          get    :callback
+          delete :disconnect
+          post   :sync
+          get    :organizations
+          get    :analytics
+          get    :mentions
+          patch  :select_organization
+
+          scope path: "messaging", controller: "linkedin/messaging" do
+            get  "/",                          action: :conversations
+            get  ":conversation_id/messages",  action: :messages
+            post ":conversation_id/reply",     action: :reply
           end
-
-          # Manual invoices for enterprise billing
-          resources :manual_invoices, only: [:create] do
-            member do
-              patch :mark_paid
-            end
-          end
         end
 
-        resources :users, only: [:index, :show, :update, :destroy] do
-          member do
-            post :disable
-            post :enable
-            post :reset_password
-            post :toggle_superadmin
-            post :add_to_workspace
-            patch :update_membership
-            delete :remove_from_workspace
-          end
+        # Slack
+        scope path: "slack", controller: "slack" do
+          get    :authorize
+          get    :callback
+          delete :disconnect
+          get    :channels
         end
 
-        resources :subscription_plans, only: [:index, :show, :create, :update] do
-          member do
-            post :archive
-          end
+        # Twitter/X
+        scope path: "twitter", controller: "twitter" do
+          get    :authorize
+          get    :callback
+          delete :disconnect
         end
-
-        resources :feature_flags, only: [:index, :show, :create, :update, :destroy] do
-          member do
-            get :audit_log
-          end
-        end
-
-        resource  :ai_config,   controller: "ai_config",   only: [:show, :update] do
-          post  :test,           on: :collection
-          get   :models,         on: :collection
-          get   :catalog,        on: :collection
-          post  :reset,          on: :collection
-          get   :prompts,        on: :collection
-          patch :update_prompts, on: :collection
-        end
-
-        resource  :ai_dashboard, controller: "ai_dashboard", only: [:show] do
-          get :workspace_usage, on: :collection
-        end
-
-        resources :notifications, only: [:index, :create] do
-          collection do
-            get :stats
-          end
-        end
-
-        resources :audit_logs, only: [:index]
-
-        resources :compose_prompts, only: [:index, :create, :update, :destroy]
       end
     end
-  end
 
+    # -- Chrome Extension API (token-based auth, not JWT) --
+    scope path: "extension", controller: "extension" do
+      post :analytics
+      get  :status
+    end
+
+    # -- Integration Webhooks (no auth, top-level) --
+    namespace :integrations do
+      get "linkedin/callback", to: "linkedin#callback"
+
+      post "slack/events",      to: "slack_events#create"
+      post "slack/commands",    to: "slack_commands#create"
+      post "slack/interactive", to: "slack_interactive#create"
+      get  "slack/callback",    to: "slack#callback"
+
+      get "twitter/callback", to: "twitter#callback"
+    end
+
+    # -- Webhooks (no auth) --
+    namespace :webhooks do
+      post :stripe, to: "stripe#receive"
+      post :enrichment, to: "enrichment#receive"
+    end
+
+    # Public pixel tracking (no auth)
+    scope path: "pixel/:pixel_id" do
+      get  "track.gif", to: "pixel#track", as: :pixel_track
+      post "identify",  to: "pixel#identify", as: :pixel_identify
+    end
+
+    # -- Avatar Tool Schemas (MCP sync endpoint) --
+    # Exposes AvatarToolRegistry schemas for olli-social-mcp to import.
+    # No workspace context required — authenticated via MCP_SHARED_SECRET.
+    namespace :ai do
+      resources :avatar_schemas, only: [:index]
+    end
+
+    # -- Admin --
+    namespace :admin do
+      resources :workspaces, only: %i[index show update destroy] do
+        member do
+          post  :suspend
+          post  :unsuspend
+          post  :impersonate
+          patch :update_subscription
+        end
+
+        # Manual invoices for enterprise billing
+        resources :manual_invoices, only: [:create] do
+          member do
+            patch :mark_paid
+          end
+        end
+      end
+
+      resources :users, only: %i[index show update destroy] do
+        member do
+          post :disable
+          post :enable
+          post :reset_password
+          post :toggle_superadmin
+          post :add_to_workspace
+          patch :update_membership
+          delete :remove_from_workspace
+        end
+      end
+
+      resources :subscription_plans, only: %i[index show create update] do
+        member do
+          post :archive
+        end
+      end
+
+      resources :feature_flags, only: %i[index show create update destroy] do
+        member do
+          get :audit_log
+        end
+      end
+
+      resource :ai_config, controller: "ai_config", only: %i[show update] do
+        post  :test,           on: :collection
+        get   :models,         on: :collection
+        get   :catalog,        on: :collection
+        post  :reset,          on: :collection
+        get   :prompts,        on: :collection
+        patch :update_prompts, on: :collection
+      end
+
+      resource :ai_dashboard, controller: "ai_dashboard", only: [:show] do
+        get :workspace_usage, on: :collection
+      end
+
+      resources :notifications, only: %i[index create] do
+        collection do
+          get :stats
+        end
+      end
+
+      resources :audit_logs, only: [:index]
+
+      resources :compose_prompts, only: %i[index create update destroy]
+    end
+  end
+end

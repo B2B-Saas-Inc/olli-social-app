@@ -27,4 +27,3 @@ class ICPPolicy < ApplicationPolicy
     end
   end
 end
-

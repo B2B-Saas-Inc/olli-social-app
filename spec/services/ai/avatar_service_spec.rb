@@ -27,7 +27,7 @@ RSpec.describe Ai::AvatarService do
   before do
     workspace
     allow(PosthogPromptsService).to receive(:resolve).and_return("You are Olli.")
-    allow(Ai::AvatarToolRegistry).to receive(:registry_for).and_return(::RubyPi::Tools::Registry.new)
+    allow(Ai::AvatarToolRegistry).to receive(:registry_for).and_return(RubyPi::Tools::Registry.new)
     allow(Ai::BaseService).to receive(:new).and_return(instance_double(Ai::BaseService, log_usage: true))
   end
 
@@ -43,7 +43,7 @@ RSpec.describe Ai::AvatarService do
     end
 
     it "threads RubyPi configuration into primary, fallback, and compaction providers" do
-      config = ::RubyPi::Configuration.new
+      config = RubyPi::Configuration.new
       allow(service).to receive(:ruby_pi_config).and_return(config)
 
       model = service.send(:primary_model)
@@ -56,7 +56,7 @@ RSpec.describe Ai::AvatarService do
 
       # Compaction summary model is wrapped in Fallback so a degraded Gemini
       # does not crash mid-conversation summarization.
-      expect(summary_model).to be_a(::RubyPi::LLM::Fallback)
+      expect(summary_model).to be_a(RubyPi::LLM::Fallback)
       expect(summary_model.instance_variable_get(:@config)).to equal(config)
       expect(summary_model.primary.instance_variable_get(:@config)).to equal(config)
       expect(summary_model.fallback.instance_variable_get(:@config)).to equal(config)
@@ -67,9 +67,9 @@ RSpec.describe Ai::AvatarService do
     it "keeps the base system prompt separate and injects Olli context idempotently" do
       context_data = service.send(:agent_user_data)
       transform = service.send(:build_transform, context_data)
-      state = ::RubyPi::Agent::State.new(
+      state = RubyPi::Agent::State.new(
         system_prompt: "Base prompt",
-        model: instance_double(::RubyPi::LLM::BaseProvider),
+        model: instance_double(RubyPi::LLM::BaseProvider),
         user_data: context_data
       )
 
@@ -100,7 +100,7 @@ RSpec.describe Ai::AvatarService do
         :tool_execution_end,
         tool_name: "list_campaigns",
         success: true,
-        result: ::RubyPi::Tools::Result.new(
+        result: RubyPi::Tools::Result.new(
           name: "list_campaigns",
           success: true,
           value: { campaigns: [] },
@@ -135,14 +135,14 @@ RSpec.describe Ai::AvatarService do
 
   describe "chat with Gemini-style tool calls" do
     it "persists symbolized tool arguments and token usage from RubyPi::Agent::Result" do
-      registry = ::RubyPi::Tools::Registry.new
+      registry = RubyPi::Tools::Registry.new
       registry.register(
-        ::RubyPi::Tool.define(
+        RubyPi::Tool.define(
           name: :capture_nested_args,
           description: "Captures nested arguments",
-          parameters: ::RubyPi::Schema.object(
-            campaign: ::RubyPi::Schema.object(
-              title: ::RubyPi::Schema.string("Title", required: true)
+          parameters: RubyPi::Schema.object(
+            campaign: RubyPi::Schema.object(
+              title: RubyPi::Schema.string("Title", required: true)
             )
           )
         ) do |args|
@@ -152,10 +152,10 @@ RSpec.describe Ai::AvatarService do
       )
       allow(Ai::AvatarToolRegistry).to receive(:registry_for).and_return(registry)
 
-      first_response = ::RubyPi::LLM::Response.new(
+      first_response = RubyPi::LLM::Response.new(
         content: nil,
         tool_calls: [
-          ::RubyPi::LLM::ToolCall.new(
+          RubyPi::LLM::ToolCall.new(
             id: "gemini-call-1",
             name: "capture_nested_args",
             arguments: { "campaign" => { "title" => "Launch" } }
@@ -164,7 +164,7 @@ RSpec.describe Ai::AvatarService do
         usage: { prompt_tokens: 11, completion_tokens: 2 },
         finish_reason: "tool_calls"
       )
-      final_response = ::RubyPi::LLM::Response.new(
+      final_response = RubyPi::LLM::Response.new(
         content: "Captured Launch.",
         usage: { prompt_tokens: 7, completion_tokens: 5 },
         finish_reason: "stop"
@@ -204,7 +204,7 @@ RSpec.describe Ai::AvatarService do
       allow(service).to receive(:chat).never # streaming path only
       fake_agent = Object.new
       def fake_agent.run(_)
-        ::RubyPi::Agent::Result.new(
+        RubyPi::Agent::Result.new(
           content: "All done.",
           messages: [],
           usage: { input_tokens: 10, output_tokens: 3 },
@@ -214,7 +214,8 @@ RSpec.describe Ai::AvatarService do
       allow(service).to receive(:build_agent).and_return(fake_agent)
       allow(service).to receive(:emit_voice_chunk) do |content|
         next nil if content.blank?
-        "data: #{JSON.generate(type: 'audio_chunk', audio_base64: 'AAAA', mime_type: 'audio/mpeg')}\n\n"
+
+        "data: #{JSON.generate(type: "audio_chunk", audio_base64: "AAAA", mime_type: "audio/mpeg")}\n\n"
       end
 
       events = []
@@ -240,10 +241,50 @@ RSpec.describe Ai::AvatarService do
       messages = service.send(:build_messages, conversation)
 
       expect(messages).to eq([
-        { role: "user", content: "Show campaigns" },
-        { role: "assistant", content: a_string_including("[Used tool: list_campaigns] Result:", "No campaigns yet.") }
-      ])
+                               { role: "user", content: "Show campaigns" },
+                               { role: "assistant", content: a_string_including("[Used tool: list_campaigns] Result:", "No campaigns yet.") }
+                             ])
       expect(messages).not_to include(hash_including(role: "tool"))
+    end
+  end
+
+  describe "#classify_api_error" do
+    let(:error_class) do
+      Class.new(RubyPi::ApiError) do
+        attr_reader :response_body
+        def initialize(response_body)
+          @response_body = response_body
+          super("upstream error")
+        end
+      end
+    end
+
+    it "identifies billing failures so operators see the actual cause" do
+      # Regression: the production /avatar 503 was misreported as 'message format issue'
+      # because the old classifier didn't inspect the response body. Anthropic's
+      # zero-balance error has been the most common cause to date.
+      err = error_class.new('{"type":"error","error":{"message":"Your credit balance is too low to access the Anthropic API."}}')
+      expect(service.send(:classify_api_error, err)).to eq(:billing)
+    end
+
+    it "identifies authentication failures" do
+      err = error_class.new('{"error":{"message":"Invalid API key"}}')
+      expect(service.send(:classify_api_error, err)).to eq(:auth)
+    end
+
+    it "identifies quota / resource_exhausted (Gemini language) failures" do
+      err = error_class.new('{"error":{"status":"RESOURCE_EXHAUSTED","message":"Quota exceeded"}}')
+      expect(service.send(:classify_api_error, err)).to eq(:quota)
+    end
+
+    it "falls through to :other for unrecognized errors" do
+      err = error_class.new('{"error":{"message":"Internal server error"}}')
+      expect(service.send(:classify_api_error, err)).to eq(:other)
+    end
+
+    it "returns :other when the response body is empty" do
+      err = error_class.new("")
+      expect(service.send(:classify_api_error, err)).to eq(:other)
     end
   end
 end

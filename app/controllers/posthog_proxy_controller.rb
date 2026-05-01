@@ -89,7 +89,7 @@ class PosthogProxyController < ActionController::API
       req.headers["Content-Type"]    = request.content_type             if request.content_type.present?
       req.headers["Accept"]          = request.headers["Accept"]        if request.headers["Accept"].present?
       req.headers["Accept-Encoding"] = "identity"
-      req.headers["User-Agent"]      = request.user_agent               if request.user_agent.present?
+      req.headers["User-Agent"]      = request.user_agent if request.user_agent.present?
       req.headers["X-Forwarded-For"] = request.remote_ip
 
       # SECURITY: Do NOT forward Authorization or Cookie headers from the client
@@ -118,8 +118,8 @@ class PosthogProxyController < ActionController::API
     # decompressed) body. Do NOT forward Content-Encoding or Transfer-Encoding
     # â these are hop-by-hop headers invalid in HTTP/2.
     render(
-      body:         body,
-      status:       upstream.status,
+      body: body,
+      status: upstream.status,
       content_type: upstream.headers["content-type"] || "application/json"
     )
   rescue Faraday::Error => e
@@ -138,12 +138,12 @@ class PosthogProxyController < ActionController::API
   def validate_proxy_path
     first_segment = params[:path].to_s.split("/").first
 
-    unless ALLOWED_PATH_PREFIXES.include?(first_segment)
-      Rails.logger.warn(
-        "[PosthogProxy] Blocked request to disallowed path: /#{params[:path]} from IP #{request.remote_ip}"
-      )
-      head :forbidden
-    end
+    return if ALLOWED_PATH_PREFIXES.include?(first_segment)
+
+    Rails.logger.warn(
+      "[PosthogProxy] Blocked request to disallowed path: /#{params[:path]} from IP #{request.remote_ip}"
+    )
+    head :forbidden
   end
 
   # Sets CORS headers using a validated origin from the CORS_ALLOWED_ORIGINS
@@ -178,7 +178,7 @@ class PosthogProxyController < ActionController::API
 
     content_encoding = upstream.headers["content-encoding"]&.downcase&.strip
 
-    if content_encoding == "gzip" || content_encoding == "x-gzip"
+    if %w[gzip x-gzip].include?(content_encoding)
       begin
         io = StringIO.new(body)
         gz = Zlib::GzipReader.new(io)

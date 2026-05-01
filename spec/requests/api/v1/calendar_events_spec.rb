@@ -41,10 +41,10 @@ RSpec.describe "Api::V1::CalendarEvents", type: :request do
     end
 
     it "creates 4 calendar events linked to a RecurrenceSeries" do
-      expect {
+      expect do
         create_event(valid_params)
-      }.to change(CalendarEvent, :count).by(4)
-         .and change(RecurrenceSeries, :count).by(1)
+      end.to change(CalendarEvent, :count).by(4)
+                                          .and change(RecurrenceSeries, :count).by(1)
 
       expect(response).to have_http_status(:created)
     end
@@ -105,8 +105,8 @@ RSpec.describe "Api::V1::CalendarEvents", type: :request do
     let!(:events) do
       (0..3).map do |i|
         create(:calendar_event, workspace: workspace, user: owner,
-               recurrence_series: series, occurrence_index: i,
-               scheduled_for: (i + 1).weeks.from_now, title: "Original")
+                                recurrence_series: series, occurrence_index: i,
+                                scheduled_for: (i + 1).weeks.from_now, title: "Original")
       end
     end
     let(:target) { events[1] } # index 1
@@ -189,8 +189,8 @@ RSpec.describe "Api::V1::CalendarEvents", type: :request do
     let!(:events) do
       (0..3).map do |i|
         create(:calendar_event, workspace: workspace, user: owner,
-               recurrence_series: series, occurrence_index: i,
-               scheduled_for: (i + 1).weeks.from_now)
+                                recurrence_series: series, occurrence_index: i,
+                                scheduled_for: (i + 1).weeks.from_now)
       end
     end
     let(:target) { events[2] } # index 2

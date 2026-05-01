@@ -16,9 +16,7 @@ module Api
       def create
         authorize current_workspace, :update?
 
-        unless current_workspace.domain.present?
-          return render_error("Set a domain before initiating verification.", status: :unprocessable_entity)
-        end
+        return render_error("Set a domain before initiating verification.", status: :unprocessable_entity) unless current_workspace.domain.present?
 
         record = current_workspace.domain_verification ||
                  current_workspace.build_domain_verification(domain: current_workspace.domain)
@@ -39,13 +37,9 @@ module Api
         authorize current_workspace, :update?
 
         record = current_workspace.domain_verification
-        unless record
-          return render_error("Initiate verification first.", status: :unprocessable_entity)
-        end
+        return render_error("Initiate verification first.", status: :unprocessable_entity) unless record
 
-        if record.verified?
-          return render json: serialize_record(record).merge(message: "Domain already verified."), status: :ok
-        end
+        return render json: serialize_record(record).merge(message: "Domain already verified."), status: :ok if record.verified?
 
         if dns_verified?(record.domain, record.verification_token)
           record.verify!
@@ -71,7 +65,7 @@ module Api
           verified: record.verified?,
           token: record.verification_token,
           domain: record.domain,
-          verified_at: record.verified_at,
+          verified_at: record.verified_at
         }
       end
 

@@ -2,7 +2,6 @@ module Api
   module V1
     module Admin
       class AuditLogsController < BaseController
-
         # GET /api/v1/admin/audit_logs
         def index
           logs = AdminAuditLog.includes(:admin).recent

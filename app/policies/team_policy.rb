@@ -27,4 +27,3 @@ class TeamPolicy < ApplicationPolicy
     end
   end
 end
-

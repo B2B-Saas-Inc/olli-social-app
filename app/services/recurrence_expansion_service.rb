@@ -57,9 +57,7 @@ class RecurrenceExpansionService
 
       # Advance to next day; if we just finished a week (Saturday), skip ahead by (interval - 1) weeks
       next_date = current_date + 1.day
-      if current_date.wday == 6 && @series.interval > 1
-        next_date = current_date + 1.day + ((@series.interval - 1) * 7).days
-      end
+      next_date = current_date + 1.day + ((@series.interval - 1) * 7).days if current_date.wday == 6 && @series.interval > 1
       current_date = next_date
     end
 

@@ -95,7 +95,7 @@ module Ai
         samples = WritingSample.where(workspace_id: @workspace.id).limit(3)
         return nil if samples.empty?
 
-        sample_summaries = samples.map { |s| "- #{s.title} (#{s.platform || 'general'})" }.join("\n")
+        sample_summaries = samples.map { |s| "- #{s.title} (#{s.platform || "general"})" }.join("\n")
         return <<~TEXT.strip
           ## Brand Voice
           No explicit brand voice configured. Writing samples available:

@@ -370,16 +370,16 @@ RSpec.describe "Api::V1::Ai::Workspaces", type: :request do
   describe "error handling" do
     it "does not rescue NoMethodError (programmer error)" do
       allow(content_service).to receive(:generate_post).and_raise(NoMethodError, "undefined method")
-      expect {
+      expect do
         post "#{base_url}/generate", params: { platform: "linkedin", topic: "test" }, headers: headers
-      }.to raise_error(NoMethodError)
+      end.to raise_error(NoMethodError)
     end
 
     it "does not rescue NameError (programmer error)" do
       allow(content_service).to receive(:generate_post).and_raise(NameError, "uninitialized constant")
-      expect {
+      expect do
         post "#{base_url}/generate", params: { platform: "linkedin", topic: "test" }, headers: headers
-      }.to raise_error(NameError)
+      end.to raise_error(NameError)
     end
 
     context "when JSON::ParserError occurs" do
