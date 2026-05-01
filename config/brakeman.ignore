@@ -1,0 +1,90 @@
+{
+  "ignored_warnings": [
+    {
+      "warning_type": "Mass Assignment",
+      "warning_code": 70,
+      "fingerprint": "729c36664459f2c2b40f0cf83a2f07c995a33bce73a5f1512dfa84d98e154a49",
+      "check_name": "PermitAttributes",
+      "message": "Potentially dangerous key allowed for mass assignment",
+      "file": "app/controllers/api/v1/admin/users_controller.rb",
+      "line": 353,
+      "link": "https://brakemanscanner.org/docs/warning_types/mass_assignment/",
+      "code": "params.permit(:role, :status)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Api::V1::Admin::UsersController",
+        "method": "membership_params"
+      },
+      "user_input": null,
+      "confidence": "Medium",
+      "cwe_id": [915],
+      "note": "False positive in this context. Api::V1::Admin::UsersController inherits from Api::V1::Admin::BaseController which enforces require_superadmin! before any action runs. Only superadmins reach the action that calls membership_params; allowing :role and :status mass assignment here is the intended privileged-admin behavior. Re-evaluate if the inheritance chain or auth chain changes."
+    },
+    {
+      "warning_type": "Mass Assignment",
+      "warning_code": 70,
+      "fingerprint": "8e142dd1710c11c9fdd7f3c535148866e953067a3c5e988647cd803b6199e5a2",
+      "check_name": "PermitAttributes",
+      "message": "Potentially dangerous key allowed for mass assignment",
+      "file": "app/controllers/api/v1/workspace_memberships_controller.rb",
+      "line": 67,
+      "link": "https://brakemanscanner.org/docs/warning_types/mass_assignment/",
+      "code": "params.require(:membership).permit(:role, :status)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Api::V1::WorkspaceMembershipsController",
+        "method": "membership_params"
+      },
+      "user_input": null,
+      "confidence": "Medium",
+      "cwe_id": [915],
+      "note": "False positive. The update action on this controller (line 23) calls authorize @membership, policy_class: WorkspaceMembershipPolicy, and WorkspaceMembershipPolicy#update? returns admin? && record.user_id != user.id. Only workspace admins can reach the membership_params call, and they are explicitly forbidden from updating their own role. Allowing :role and :status here is the intended admin behavior. Re-evaluate if WorkspaceMembershipPolicy is loosened."
+    },
+    {
+      "warning_type": "Redirect",
+      "warning_code": 18,
+      "fingerprint": "c37288b7c0f07a98e7b9f0fbd1c4f3edc6f47d43d15799104d8cc0c90ab20c8b",
+      "check_name": "Redirect",
+      "message": "Possible unprotected redirect",
+      "file": "app/controllers/api/v1/integrations/linkedin_controller.rb",
+      "line": 57,
+      "link": "https://brakemanscanner.org/docs/warning_types/redirect/",
+      "code": "redirect_to(\"#{ENV.fetch(\"FRONTEND_URL\")}/app/#{User.find(decode_oauth_state(params[:state])[:user_id]).workspaces.find(decode_oauth_state(params[:state])[:workspace_id]).slug}/settings?tab=integrations&platform=linkedin&status=connected\", :allow_other_host => true)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Api::V1::Integrations::LinkedinController",
+        "method": "callback"
+      },
+      "user_input": "ENV.fetch(\"FRONTEND_URL\")",
+      "confidence": "Weak",
+      "cwe_id": [601],
+      "note": "Safe. Every component of the redirect URL is server-controlled: ENV.fetch('FRONTEND_URL') is fixed configuration, and workspace.slug is looked up from the database via decode_oauth_state — which (see app/controllers/api/v1/integrations/base_controller.rb#decode_oauth_state) verifies a Rails message_verifier signature on the nonce and looks the payload up in a single-use server-side cache entry. No user-controllable string reaches the redirect target. allow_other_host: true is required because the API and the frontend run on different subdomains (api.olli.social vs app.olli.social)."
+    },
+    {
+      "warning_type": "Redirect",
+      "warning_code": 18,
+      "fingerprint": "0f6c24ac9c10d594f211228f2b2c861ea59407c7cd99a58d7e051c99ecea849e",
+      "check_name": "Redirect",
+      "message": "Possible unprotected redirect",
+      "file": "app/controllers/api/v1/integrations/linkedin_controller.rb",
+      "line": 63,
+      "link": "https://brakemanscanner.org/docs/warning_types/redirect/",
+      "code": "redirect_to(\"#{ENV.fetch(\"FRONTEND_URL\")}#{(\"/app/#{User.find(decode_oauth_state(params[:state])[:user_id]).workspaces.find(decode_oauth_state(params[:state])[:workspace_id]).slug}/settings\" or \"/settings\")}?tab=integrations&platform=linkedin&status=error&message=#{CGI.escape($!.message)}\", :allow_other_host => true)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Api::V1::Integrations::LinkedinController",
+        "method": "callback"
+      },
+      "user_input": "ENV.fetch(\"FRONTEND_URL\")",
+      "confidence": "Weak",
+      "cwe_id": [601],
+      "note": "Safe — same reasoning as the success-path redirect on line 57. workspace_slug derives from a verified signed-nonce OAuth state lookup, FRONTEND_URL is server-controlled config, and the error message is CGI.escaped before interpolation so it cannot break out of the query string."
+    }
+  ],
+  "updated": "2026-05-01 16:35:00 +0000",
+  "brakeman_version": "8.0.4"
+}
