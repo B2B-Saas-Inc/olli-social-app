@@ -9,8 +9,9 @@
  *   - tool_end          — a tool invocation has completed (success or failure)
  *   - provider_fallback — fallback provider restarted streaming; clear partial text
  *   - compaction        — long context was summarized
- *   - audio_chunk       — optional ElevenLabs TTS audio emitted by Olli
- *   - done              — the final complete response (generation finished)
+ *   - done              — the final complete response (UI finalizes here)
+ *   - audio_chunk       — optional ElevenLabs TTS audio, emitted AFTER done so
+ *                         TTS latency does not stall message finalization
  *   - error             — an error occurred during generation
  *
  * Falls back to the existing synchronous POST /chat endpoint when:
@@ -226,7 +227,8 @@ export function useAvatarChatStream(): UseAvatarChatStreamReturn {
           break
 
         case 'audio_chunk':
-          // Olli emits optional voice audio after the final assistant response.
+          // Audio arrives AFTER the 'done' event so TTS latency does not
+          // stall message finalization. Playback is fire-and-forget.
           playAudioChunk(event)
           break
 

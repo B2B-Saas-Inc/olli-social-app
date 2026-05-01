@@ -48,11 +48,18 @@ RSpec.describe Ai::AvatarService do
 
       model = service.send(:primary_model)
       compaction = service.send(:build_compaction)
+      summary_model = compaction.instance_variable_get(:@summary_model)
 
       expect(model.instance_variable_get(:@config)).to equal(config)
       expect(model.primary.instance_variable_get(:@config)).to equal(config)
       expect(model.fallback.instance_variable_get(:@config)).to equal(config)
-      expect(compaction.instance_variable_get(:@summary_model).instance_variable_get(:@config)).to equal(config)
+
+      # Compaction summary model is wrapped in Fallback so a degraded Gemini
+      # does not crash mid-conversation summarization.
+      expect(summary_model).to be_a(::RubyPi::LLM::Fallback)
+      expect(summary_model.instance_variable_get(:@config)).to equal(config)
+      expect(summary_model.primary.instance_variable_get(:@config)).to equal(config)
+      expect(summary_model.fallback.instance_variable_get(:@config)).to equal(config)
     end
   end
 
@@ -180,6 +187,37 @@ RSpec.describe Ai::AvatarService do
       expect(assistant_message.content).to eq("Captured Launch.")
       expect(assistant_message.input_tokens).to eq(18)
       expect(assistant_message.output_tokens).to eq(7)
+    end
+  end
+
+  describe "chat_stream voice ordering" do
+    it "emits the done event before audio_chunk so TTS latency does not stall the UI" do
+      allow(service).to receive(:chat).never # streaming path only
+      fake_agent = Object.new
+      def fake_agent.run(_)
+        ::RubyPi::Agent::Result.new(
+          content: "All done.",
+          messages: [],
+          usage: { input_tokens: 10, output_tokens: 3 },
+          stop_reason: :complete
+        )
+      end
+      allow(service).to receive(:build_agent).and_return(fake_agent)
+      allow(service).to receive(:emit_voice_chunk) do |content|
+        next nil if content.blank?
+        "data: #{JSON.generate(type: 'audio_chunk', audio_base64: 'AAAA', mime_type: 'audio/mpeg')}\n\n"
+      end
+
+      events = []
+      service.chat_stream(conversation_id: conversation.id, message: "hi") { |evt| events << evt }
+
+      types = events.map { |e| JSON.parse(e.delete_prefix("data: "))["type"] }
+      done_idx  = types.index("done")
+      audio_idx = types.index("audio_chunk")
+
+      expect(done_idx).not_to be_nil
+      expect(audio_idx).not_to be_nil
+      expect(done_idx).to be < audio_idx
     end
   end
 

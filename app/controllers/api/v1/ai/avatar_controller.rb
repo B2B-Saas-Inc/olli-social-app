@@ -70,10 +70,11 @@ module Api
         #   text_delta   — { content: "..." } — incremental text token
         #   tool_start   — { tool: "tool_name", arguments: {...} } — tool invocation started
         #   tool_end     — { tool: "tool_name", success: true/false, result: {...}, duration_ms: 123 } — tool completed
-        #   audio_chunk  — { audio_base64: "...", mime_type: "audio/mpeg" } — optional ElevenLabs TTS audio
         #   provider_fallback — { failed_provider, fallback_provider } — clear partial text and continue
         #   compaction — { dropped_count } — long context summarized
-        #   done         — { content: "...", conversation_id: "..." } — final response
+        #   done         — { content: "...", conversation_id: "..." } — final response (UI may finalize)
+        #   audio_chunk  — { audio_base64: "...", mime_type: "audio/mpeg" } — optional ElevenLabs TTS audio,
+        #                  emitted AFTER done so the UI does not stall on TTS latency
         #   error        — { message: "..." } — error during generation
         def chat_stream
           # Authorize before the feature flag guard so Pundit's verify_authorized
