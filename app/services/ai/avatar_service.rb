@@ -637,18 +637,36 @@ module Ai
       when RubyPi::RateLimitError
         "The AI service is temporarily overloaded. Please wait a moment and try again."
       when RubyPi::ApiError
-        if error.status_code == 400
-          Rails.logger.error(
-            "[AvatarService] LLM API 400 error — possible message format issue. " \
-            "Status: #{error.status_code}, Body: #{error.response_body&.truncate(500)}"
-          )
-          "I encountered an issue processing this conversation. " \
-          "Please try starting a new conversation, or try again in a moment."
-        elsif error.status_code && error.status_code >= 500
-          "The AI service is experiencing issues. Please try again in a moment."
+        # Inspect the upstream response body for known operator-actionable
+        # error patterns (billing, key revocation) before falling back to the
+        # generic "message format issue" guidance, which was misleading
+        # operators during the May 1 incident when the actual cause was a
+        # zero-balance Anthropic account triggering 400s on every fallback.
+        upstream_kind = classify_api_error(error)
+        Rails.logger.error(
+          "[AvatarService] Upstream LLM error (#{upstream_kind}). " \
+          "Status: #{error.status_code}, Body: #{error.response_body&.truncate(500)}"
+        )
+        case upstream_kind
+        when :billing
+          "The AI service is unavailable due to a billing issue with the provider. " \
+          "Please contact your workspace administrator."
+        when :auth
+          "I'm unable to respond right now due to an AI service authentication issue. " \
+          "Please contact your workspace administrator to verify the API keys are set correctly."
+        when :quota
+          "The AI service has exceeded its usage quota for this period. " \
+          "Please contact your workspace administrator."
         else
-          "I encountered an unexpected error communicating with the AI service. " \
-          "Please try again."
+          if error.status_code == 400
+            "I encountered an issue processing this conversation. " \
+            "Please try starting a new conversation, or try again in a moment."
+          elsif error.status_code && error.status_code >= 500
+            "The AI service is experiencing issues. Please try again in a moment."
+          else
+            "I encountered an unexpected error communicating with the AI service. " \
+            "Please try again."
+          end
         end
       when RubyPi::TimeoutError
         "The AI service took too long to respond. Please try again."
@@ -694,6 +712,31 @@ module Ai
       end
 
       nil
+    end
+
+    # Classifies an upstream RubyPi::ApiError by inspecting its response body
+    # for operator-actionable error patterns. Returns one of:
+    #   :billing  - provider account out of credits / billing problem
+    #   :auth     - API key invalid, revoked, or missing scopes
+    #   :quota    - per-account usage quota / rate limit exhausted (not transient)
+    #   :other    - unrecognized 4xx/5xx; falls through to status-code branches
+    #
+    # Patterns are matched against the lowercased response body. New patterns
+    # should be added here as they are observed in production logs.
+    def classify_api_error(error)
+      body = error.respond_to?(:response_body) ? error.response_body.to_s.downcase : ""
+      return :other if body.empty?
+
+      case body
+      when /credit balance is too low/, /insufficient[_ ]?(credit|funds|balance)/, /billing/, /payment/
+        :billing
+      when /invalid[_ ]api[_ ]key/, /authentication[_ ]?(error|failed)/, /unauthorized/, /api key not valid/
+        :auth
+      when /quota/, /usage[_ ]?limit/, /resource[_ ]?exhausted/
+        :quota
+      else
+        :other
+      end
     end
 
     # Formats a Server-Sent Event string from a type and data payload.
