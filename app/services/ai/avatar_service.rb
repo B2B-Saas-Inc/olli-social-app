@@ -108,15 +108,19 @@ module Ai
       # Persist the final assistant response
       assistant_message = save_assistant_response(conversation, result)
 
-      if (audio_event = emit_voice_chunk(assistant_message.content))
-        yield audio_event
-      end
-
-      # Yield the final "done" event with complete content
+      # Yield the final "done" event before voice synthesis so the UI can
+      # finalize the message immediately. ElevenLabs TTS commonly takes 1–3s
+      # and would otherwise stall the SSE response between text completion
+      # and the done event. The frontend handles audio_chunk events that
+      # arrive after done without ordering dependencies.
       yield sse_event("done", {
         content: assistant_message.content,
         conversation_id: conversation.id
       })
+
+      if (audio_event = emit_voice_chunk(assistant_message.content))
+        yield audio_event
+      end
     rescue StandardError => e
       Rails.logger.error("[AvatarService] Streaming error: #{e.class}: #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}")
       yield sse_event("error", { message: user_facing_error_message(e) }) if block_given?
@@ -478,13 +482,31 @@ module Ai
     # Configuration:
     # - max_tokens: 12,000 — triggers compaction when conversation exceeds this
     # - preserve_last_n: 6 — keeps the 6 most recent messages verbatim
-    # - summary_model: gemini-2.0-flash — fast, cost-effective model for summaries
+    # - summary_model: gemini-2.0-flash with Anthropic fallback so that a
+    #   degraded Gemini does not crash compaction mid-conversation. The avatar's
+    #   primary inference path uses the same fallback strategy (see #primary_model).
     #
     # @return [::RubyPi::Context::Compaction]
     def build_compaction
+      config = ruby_pi_config
+
+      summary_model = ::RubyPi::LLM::Fallback.new(
+        primary: avatar_model(
+          :gemini,
+          ENV.fetch("AVATAR_GEMINI_MODEL", "gemini-2.0-flash"),
+          config: config
+        ),
+        fallback: avatar_model(
+          :anthropic,
+          ENV.fetch("AVATAR_ANTHROPIC_MODEL", "claude-sonnet-4-20250514"),
+          config: config
+        ),
+        config: config
+      )
+
       ::RubyPi::Context::Compaction.new(
         max_tokens: 12_000,
-        summary_model: avatar_model(:gemini, ENV.fetch("AVATAR_GEMINI_MODEL", "gemini-2.0-flash")),
+        summary_model: summary_model,
         preserve_last_n: 6
       )
     end
