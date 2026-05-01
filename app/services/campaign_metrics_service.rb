@@ -10,8 +10,8 @@ class CampaignMetricsService
 
   def compute
     posts = @workspace.calendar_events
-      .where(campaign_id: @campaign.id, status: :published)
-      .includes(:user)
+                      .where(campaign_id: @campaign.id, status: :published)
+                      .includes(:user)
 
     return empty_metrics if posts.empty?
 

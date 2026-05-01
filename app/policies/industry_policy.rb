@@ -27,4 +27,3 @@ class IndustryPolicy < ApplicationPolicy
     end
   end
 end
-

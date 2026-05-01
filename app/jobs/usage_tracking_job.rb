@@ -19,6 +19,6 @@ class UsageTrackingJob < ApplicationJob
       amount: amount
     )
 
-    Rails.logger.debug("[UsageTrackingJob] Tracked #{feature} +#{amount} for workspace #{workspace.slug}")
+    Rails.logger.debug { "[UsageTrackingJob] Tracked #{feature} +#{amount} for workspace #{workspace.slug}" }
   end
 end

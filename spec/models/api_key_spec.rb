@@ -30,9 +30,9 @@ RSpec.describe ApiKey, type: :model do
 
     it "raises when user has 10 keys" do
       create_list(:api_key, 10, user: user)
-      expect {
+      expect do
         ApiKey.generate_for(user, name: "One Too Many")
-      }.to raise_error(ActiveRecord::RecordInvalid, /Maximum of 10/)
+      end.to raise_error(ActiveRecord::RecordInvalid, /Maximum of 10/)
     end
   end
 

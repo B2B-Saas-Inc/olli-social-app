@@ -74,9 +74,9 @@ module Api
 
       def sync_auto_completable_steps(onboarding)
         # Auto-complete integration steps if integrations exist
-        if current_workspace.integrations.active_integrations.exists?
-          onboarding.complete_step!("connect_integration") unless onboarding.step_completed?("connect_integration")
-        end
+        return unless current_workspace.integrations.active_integrations.exists?
+
+        onboarding.complete_step!("connect_integration") unless onboarding.step_completed?("connect_integration")
       end
     end
   end

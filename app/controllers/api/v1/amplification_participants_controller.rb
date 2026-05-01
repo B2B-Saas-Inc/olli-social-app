@@ -26,7 +26,7 @@ module Api
           )
           render json: { data: result[:participant], message: "Joined amplification." }, status: :created
         else
-          render json: { error: { code: "unprocessable_entity", message: result[:error] } }, status: :unprocessable_entity
+          render json: { error: { code: "unprocessable_entity", message: result[:error] } }, status: :unprocessable_content
         end
       end
 

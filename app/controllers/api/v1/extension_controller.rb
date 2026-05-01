@@ -71,9 +71,9 @@ module Api
 
         @extension_token = ExtensionToken.active.find_by(token: token_value)
 
-        unless @extension_token
-          return render json: { error: { code: "UNAUTHORIZED", message: "Invalid or expired extension token" } }, status: :unauthorized
-        end
+        return if @extension_token
+
+        render json: { error: { code: "UNAUTHORIZED", message: "Invalid or expired extension token" } }, status: :unauthorized
       end
     end
   end

@@ -2,18 +2,17 @@ module Api
   module V1
     module Admin
       class ManualInvoicesController < BaseController
-
         # POST /api/v1/admin/workspaces/:workspace_id/manual_invoices
         def create
           workspace = Workspace.find(params[:workspace_id])
           invoice = workspace.invoices.create!(
             amount_cents: params[:amount_cents],
-            currency: params[:currency] || 'usd',
+            currency: params[:currency] || "usd",
             status: params[:status] || :open,
             period_start: params[:period_start],
             period_end: params[:period_end],
             po_number: params[:po_number],
-            billing_type: 'manual',
+            billing_type: "manual",
             description: params[:description],
             due_date: params[:due_date]
           )

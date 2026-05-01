@@ -52,7 +52,7 @@ gem "feedjira", "~> 3.2"
 gem "oauth2", "~> 2.0"
 
 # Environment
-gem "dotenv-rails", "~> 3.1", groups: [:development, :test]
+gem "dotenv-rails", "~> 3.1", groups: %i[development test]
 
 # JSON
 gem "oj", ">= 3.16"
@@ -88,4 +88,3 @@ group :test do
   gem "webmock", ">= 3.24"
   gem "pundit-matchers", ">= 3.1"
 end
-

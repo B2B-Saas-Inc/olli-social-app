@@ -8,7 +8,7 @@
 module Api
   module V1
     class AmplificationPostsController < BaseController
-      before_action :set_post, only: [:show, :destroy]
+      before_action :set_post, only: %i[show destroy]
 
       # Index uses `authorize` with a new record instead of `policy_scope`;
       # skip Pundit's scope verification to prevent PolicyScopingNotPerformedError.
@@ -85,7 +85,7 @@ module Api
               message: result[:error],
               details: result[:details] || []
             }
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
       end
 
@@ -148,7 +148,7 @@ module Api
 
       def render_preview_error(message)
         render json: { error: { code: "unprocessable_entity", message: message } },
-               status: :unprocessable_entity
+               status: :unprocessable_content
       end
     end
   end

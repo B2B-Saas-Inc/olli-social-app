@@ -1,8 +1,7 @@
 class CampaignICP < ApplicationRecord
-belongs_to :campaign
-belongs_to :icp
+  belongs_to :campaign
+  belongs_to :icp
 
-# Validations
-validates :icp_id, uniqueness: { scope: :campaign_id }
+  # Validations
+  validates :icp_id, uniqueness: { scope: :campaign_id }
 end
-

@@ -83,7 +83,7 @@ module Ai
     # @param conversation_id [String, nil] existing conversation UUID, or nil for new
     # @param message [String] the user's input message
     # @yield [String] SSE-formatted event string ("data: {...}\n\n")
-    def chat_stream(conversation_id:, message:, &block)
+    def chat_stream(conversation_id:, message:, &)
       return unless block_given?
 
       conversation = find_or_create_conversation(conversation_id)
@@ -100,7 +100,7 @@ module Ai
       generate_title_if_needed(conversation)
 
       # Construct the ruby-pi agent with streaming event subscriptions
-      agent = build_agent(messages: messages, conversation: conversation, &block)
+      agent = build_agent(messages: messages, conversation: conversation, &)
 
       # Execute the agent loop — events fire via subscriptions above
       result = agent.run(message)
@@ -114,9 +114,9 @@ module Ai
       # and the done event. The frontend handles audio_chunk events that
       # arrive after done without ordering dependencies.
       yield sse_event("done", {
-        content: assistant_message.content,
-        conversation_id: conversation.id
-      })
+                        content: assistant_message.content,
+                        conversation_id: conversation.id
+                      })
 
       if (audio_event = emit_voice_chunk(assistant_message.content))
         yield audio_event
@@ -177,9 +177,9 @@ module Ai
     def find_or_create_conversation(conversation_id)
       if conversation_id.present?
         @workspace.ai_conversations
-          .where(user: @user)
-          .active
-          .find(conversation_id)
+                  .where(user: @user)
+                  .active
+                  .find(conversation_id)
       else
         @workspace.ai_conversations.create!(
           user: @user,
@@ -209,15 +209,13 @@ module Ai
     # @return [Array<Hash>] messages in ruby-pi internal format
     def build_messages(conversation)
       history = conversation.ai_messages
-        .chronological
-        .last(MAX_CONTEXT_MESSAGES)
+                            .chronological
+                            .last(MAX_CONTEXT_MESSAGES)
 
       # Exclude the most recent user message — agent.run(message) adds it
       # to state automatically, so including it here would duplicate it in
       # the LLM context window and create consecutive user-role messages.
-      if history.last&.role == "user"
-        history = history[0...-1]
-      end
+      history = history[0...-1] if history.last&.role == "user"
 
       # NOTE: The system prompt is NOT included here. It is passed separately
       # via Agent.new(system_prompt:) and prepended by the agent's Loop before
@@ -283,7 +281,7 @@ module Ai
     # @param conversation [AiConversation] the active conversation record
     # @yield [String] optional SSE event string (only in streaming mode)
     # @return [::RubyPi::Agent]
-    def build_agent(messages:, conversation:, &block)
+    def build_agent(messages:, conversation:, &)
       context_data = agent_user_data
 
       agent = ::RubyPi::Agent.new(
@@ -300,9 +298,7 @@ module Ai
       )
 
       # Register streaming event subscriptions when a block is provided
-      if block_given?
-        register_streaming_events(agent, &block)
-      end
+      register_streaming_events(agent, &) if block_given?
 
       agent
     end
@@ -371,9 +367,9 @@ module Ai
       # Fired when the agent begins executing a tool
       agent.on(:tool_execution_start) do |data|
         block.call(sse_event("tool_start", {
-          tool: data[:tool_name],
-          arguments: data[:arguments] || {}
-        }))
+                               tool: data[:tool_name],
+                               arguments: data[:arguments] || {}
+                             }))
       end
 
       # Fired when a tool execution completes
@@ -391,16 +387,16 @@ module Ai
       # this event because ruby-pi restarts generation with the fallback model.
       agent.on(:provider_fallback) do |data|
         block.call(sse_event("provider_fallback", {
-          failed_provider: data[:failed_provider],
-          fallback_provider: data[:fallback_provider]
-        }))
+                               failed_provider: data[:failed_provider],
+                               fallback_provider: data[:fallback_provider]
+                             }))
       end
 
       # Fired when ruby-pi compacts a long conversation into a summary message.
       agent.on(:compaction) do |data|
         block.call(sse_event("compaction", {
-          dropped_count: data[:dropped_count]
-        }))
+                               dropped_count: data[:dropped_count]
+                             }))
       end
 
       # Fired when an unrecoverable error occurs during generation
@@ -548,7 +544,7 @@ module Ai
     # @param conversation [AiConversation] the active conversation
     def handle_tool_call_end(tool_call, result, conversation)
       success = result.respond_to?(:success?) ? result.success? : true
-      Rails.logger.info("[Avatar] Tool #{tool_call.name}: #{success ? 'ok' : 'error'}")
+      Rails.logger.info("[Avatar] Tool #{tool_call.name}: #{success ? "ok" : "error"}")
 
       # Persist the tool execution as a message in the conversation
       conversation.ai_messages.create!(
@@ -651,12 +647,12 @@ module Ai
             "Status: #{error.status_code}, Body: #{error.response_body&.truncate(500)}"
           )
           "I encountered an issue processing this conversation. " \
-          "Please try starting a new conversation, or try again in a moment."
+            "Please try starting a new conversation, or try again in a moment."
         elsif error.status_code && error.status_code >= 500
           "The AI service is experiencing issues. Please try again in a moment."
         else
           "I encountered an unexpected error communicating with the AI service. " \
-          "Please try again."
+            "Please try again."
         end
       when RubyPi::TimeoutError
         "The AI service took too long to respond. Please try again."
@@ -681,9 +677,9 @@ module Ai
       )
 
       sse_event("audio_chunk", {
-        audio_base64: Base64.strict_encode64(audio_data),
-        mime_type: "audio/mpeg"
-      })
+                  audio_base64: Base64.strict_encode64(audio_data),
+                  mime_type: "audio/mpeg"
+                })
     rescue StandardError => e
       Rails.logger.error("[AvatarService] Voice synthesis failed: #{e.message}")
       nil
@@ -697,9 +693,7 @@ module Ai
     def result_usage_value(result, key)
       return result.public_send(key) if result.respond_to?(key)
 
-      if result.respond_to?(:usage) && result.usage.is_a?(Hash)
-        return result.usage[key] || result.usage[key.to_s]
-      end
+      return result.usage[key] || result.usage[key.to_s] if result.respond_to?(:usage) && result.usage.is_a?(Hash)
 
       nil
     end

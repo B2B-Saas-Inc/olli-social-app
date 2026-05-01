@@ -16,8 +16,8 @@ require "ruby_pi"
 # Both failures surface as the generic "I wasn't able to generate a
 # response" fallback in AvatarService#save_assistant_response.
 RubyPi.configure do |config|
-  config.gemini_api_key    = ENV["GOOGLE_GEMINI_API_KEY"].presence || ENV["GEMINI_API_KEY"]
-  config.anthropic_api_key = ENV["ANTHROPIC_API_KEY"]
-  config.openai_api_key    = ENV["OPENAI_API_KEY"]
+  config.gemini_api_key    = ENV["GOOGLE_GEMINI_API_KEY"].presence || ENV.fetch("GEMINI_API_KEY", nil)
+  config.anthropic_api_key = ENV.fetch("ANTHROPIC_API_KEY", nil)
+  config.openai_api_key    = ENV.fetch("OPENAI_API_KEY", nil)
   config.logger            = Rails.logger
 end

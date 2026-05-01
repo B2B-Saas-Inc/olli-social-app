@@ -43,13 +43,13 @@ Devise.setup do |config|
 
   # OmniAuth
   config.omniauth :google_oauth2,
-    ENV["GOOGLE_CLIENT_ID"],
-    ENV["GOOGLE_CLIENT_SECRET"],
-    {
-      scope: "email,profile",
-      prompt: "select_account",
-      access_type: "offline",
-      path_prefix: "/v1/auth",
-      provider_ignores_state: true
-    }
+                  ENV.fetch("GOOGLE_CLIENT_ID", nil),
+                  ENV.fetch("GOOGLE_CLIENT_SECRET", nil),
+                  {
+                    scope: "email,profile",
+                    prompt: "select_account",
+                    access_type: "offline",
+                    path_prefix: "/v1/auth",
+                    provider_ignores_state: true
+                  }
 end

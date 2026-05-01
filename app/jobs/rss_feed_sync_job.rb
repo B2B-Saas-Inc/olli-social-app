@@ -6,7 +6,7 @@ class RssFeedSyncJob < ApplicationJob
   queue_as :integrations
 
   # Prevent overlapping sync jobs for the same workspace or feed scope.
-  limits_concurrency to: 1, duration: 10.minutes, key: ->(workspace_id, rss_feed_id: nil) {
+  limits_concurrency to: 1, duration: 10.minutes, key: lambda { |workspace_id, rss_feed_id: nil|
     rss_feed_id ? "rss_feed_sync_feed_#{rss_feed_id}" : "rss_feed_sync_workspace_#{workspace_id}"
   }
 

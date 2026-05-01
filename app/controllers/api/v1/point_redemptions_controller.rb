@@ -3,7 +3,7 @@
 module Api
   module V1
     class PointRedemptionsController < BaseController
-      before_action :set_redemption, only: [:show, :approve, :reject, :fulfill]
+      before_action :set_redemption, only: %i[show approve reject fulfill]
 
       # Skip policy_scope — redemptions are scoped by workspace, not policy_scope
       skip_after_action :verify_policy_scoped, only: :index
@@ -12,10 +12,10 @@ module Api
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
 
         scope = if admin?
-          current_workspace.point_redemptions.includes(:user, :incentive_reward)
-        else
-          current_workspace.point_redemptions.where(user: current_user).includes(:incentive_reward)
-        end
+                  current_workspace.point_redemptions.includes(:user, :incentive_reward)
+                else
+                  current_workspace.point_redemptions.where(user: current_user).includes(:incentive_reward)
+                end
 
         redemptions = scope.recent.limit(50)
         render json: { data: redemptions.map { |r| serialize_redemption(r) } }
@@ -27,9 +27,7 @@ module Api
         reward = current_workspace.incentive_rewards.available.find(params[:incentive_reward_id])
         balance = UserPointBalance.find_or_initialize_by(user: current_user, workspace: current_workspace)
 
-        unless balance.can_afford?(reward.point_cost)
-          return render json: { error: "Insufficient points" }, status: :unprocessable_entity
-        end
+        return render json: { error: "Insufficient points" }, status: :unprocessable_content unless balance.can_afford?(reward.point_cost)
 
         redemption = current_workspace.point_redemptions.create!(
           user: current_user,

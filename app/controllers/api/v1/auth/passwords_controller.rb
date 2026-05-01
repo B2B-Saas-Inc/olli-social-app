@@ -28,7 +28,7 @@ module Api
                 message: "Unable to send password reset.",
                 details: resource.errors.full_messages
               }
-            }, status: :unprocessable_entity
+            }, status: :unprocessable_content
           end
         end
 
@@ -45,7 +45,7 @@ module Api
                 message: "Password reset failed.",
                 details: resource.errors.full_messages
               }
-            }, status: :unprocessable_entity
+            }, status: :unprocessable_content
           end
         end
       end

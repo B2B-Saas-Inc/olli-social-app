@@ -2,8 +2,8 @@ module Api
   module V1
     module Admin
       class UsersController < BaseController
-        before_action :set_user, only: [:show, :update, :destroy, :disable, :enable, :reset_password, :toggle_superadmin,
-                                       :add_to_workspace, :update_membership, :remove_from_workspace]
+        before_action :set_user, only: %i[show update destroy disable enable reset_password toggle_superadmin
+                                          add_to_workspace update_membership remove_from_workspace]
 
         # GET /api/v1/admin/users
         #
@@ -11,9 +11,7 @@ module Api
         def index
           users = User.all
 
-          if params[:q].present?
-            users = users.where("email ILIKE :q OR display_name ILIKE :q", q: "%#{User.sanitize_sql_like(params[:q])}%")
-          end
+          users = users.where("email ILIKE :q OR display_name ILIKE :q", q: "%#{User.sanitize_sql_like(params[:q])}%") if params[:q].present?
           users = users.superadmins if params[:superadmin] == "true"
           users = users.where.not(disabled_at: nil) if params[:disabled] == "true"
           users = users.where(disabled_at: nil) if params[:active] == "true"
@@ -49,9 +47,9 @@ module Api
           ai_usage_summary = build_ai_usage_summary
           # Recent admin audit activity -- no blanket rescue
           recent_activity = AdminAuditLog
-            .where(resource_type: "User", resource_id: @user.id)
-            .or(AdminAuditLog.where(admin_id: @user.id))
-            .recent.limit(20).map do |log|
+                            .where(resource_type: "User", resource_id: @user.id)
+                            .or(AdminAuditLog.where(admin_id: @user.id))
+                            .recent.limit(20).map do |log|
             {
               id: log.id,
               action: log.action,
@@ -117,15 +115,13 @@ module Api
                 message: "Update failed.",
                 details: @user.errors.full_messages
               }
-            }, status: :unprocessable_entity
+            }, status: :unprocessable_content
           end
         end
 
         # DELETE /api/v1/admin/users/:id
         def destroy
-          if @user == current_user
-            return render_error("Cannot delete your own account via admin.", status: :forbidden)
-          end
+          return render_error("Cannot delete your own account via admin.", status: :forbidden) if @user == current_user
 
           AdminAuditLog.create!(
             admin: current_user,
@@ -144,9 +140,7 @@ module Api
         # Disable a user account and revoke all their API keys so that
         # existing tokens cannot be used to bypass the suspension (MEDIUM-9).
         def disable
-          if @user == current_user
-            return render_error("Cannot disable your own account.", status: :forbidden)
-          end
+          return render_error("Cannot disable your own account.", status: :forbidden) if @user == current_user
 
           @user.update!(disabled_at: Time.current)
 
@@ -203,9 +197,7 @@ module Api
 
         # POST /api/v1/admin/users/:id/toggle_superadmin
         def toggle_superadmin
-          if @user == current_user
-            return render_error("Cannot change your own superadmin status.", status: :forbidden)
-          end
+          return render_error("Cannot change your own superadmin status.", status: :forbidden) if @user == current_user
 
           new_status = !@user.superadmin
           @user.update!(superadmin: new_status)
@@ -262,6 +254,7 @@ module Api
         def update_membership
           workspace = resolve_workspace(params[:workspace_id])
           return render_error("Workspace not found.", status: :not_found) unless workspace
+
           membership = @user.workspace_memberships.find_by!(workspace_id: workspace.id)
           old_role = membership.role
           old_status = membership.status
@@ -296,6 +289,7 @@ module Api
         def remove_from_workspace
           workspace = resolve_workspace(params[:workspace_id])
           return render_error("Workspace not found.", status: :not_found) unless workspace
+
           membership = @user.workspace_memberships.find_by!(workspace_id: workspace.id)
           workspace_name = membership.workspace&.name
 
@@ -338,6 +332,7 @@ module Api
           Rails.logger.error("[AdminUsers#show] AI usage query failed (possible schema mismatch): #{e.message}")
           { total_tokens: 0, total_cost_cents: 0, total_requests: 0, by_feature: [] }
         end
+
         # Look up a user by ID (UUID).
         def set_user
           @user = User.find(params[:id])

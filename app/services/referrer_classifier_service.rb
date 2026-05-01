@@ -3,15 +3,15 @@
 class ReferrerClassifierService
   SOCIAL_DOMAINS = {
     "linkedin" => %w[linkedin.com lnkd.in],
-    "twitter"  => %w[twitter.com t.co x.com],
+    "twitter" => %w[twitter.com t.co x.com],
     "facebook" => %w[facebook.com fb.com fb.me m.facebook.com],
     "instagram" => %w[instagram.com instagr.am]
   }.freeze
 
   SEARCH_DOMAINS = {
     "google" => %w[google.com google.co],
-    "bing"   => %w[bing.com],
-    "yahoo"  => %w[search.yahoo.com],
+    "bing" => %w[bing.com],
+    "yahoo" => %w[search.yahoo.com],
     "duckduckgo" => %w[duckduckgo.com]
   }.freeze
 

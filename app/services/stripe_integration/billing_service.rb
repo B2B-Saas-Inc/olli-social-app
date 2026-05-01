@@ -1,346 +1,344 @@
 # frozen_string_literal: true
+
 module StripeIntegration
-class BillingService
-class BillingError < StandardError; end
+  class BillingService
+    class BillingError < StandardError; end
 
-def initialize(workspace)  
-  @workspace = workspace  
-end
-
-# Create or retrieve Stripe customer  
-def ensure_customer  
-  subscription = @workspace.workspace_subscription
-
-  if subscription&.stripe_customer_id.present?  
-    return subscription.stripe_customer_id  
-  end
-
-  customer = ::Stripe::Customer.create(  
-    name: @workspace.name,  
-    email: @workspace.owner.email,  
-    metadata: {  
-      workspace_id: @workspace.id,  
-      workspace_slug: @workspace.slug  
-    }  
-  )
-
-  if subscription  
-    subscription.update!(stripe_customer_id: customer.id)  
-  else  
-    plan = SubscriptionPlan.find_by(slug: "free") || SubscriptionPlan.active.free.first  
-    raise BillingError, "No free plan configured" unless plan
-
-    @workspace.create_workspace_subscription!(  
-      subscription_plan: plan,  
-      stripe_customer_id: customer.id,  
-      status: :active,  
-      user_count: @workspace.active_member_count,  
-      price_per_user_cents: 0  
-    )  
-  end
-
-  customer.id  
-end
-
-# Create a Stripe Checkout Session for upgrading  
-def create_checkout_session(price_id:, success_url:, cancel_url:)  
-  customer_id = ensure_customer
-
-  # Issue #34 — Build success_url with proper URI handling instead of string concatenation
-  uri = URI.parse(success_url)
-  existing_params = URI.decode_www_form(uri.query || '')
-  existing_params << ['session_id', '{CHECKOUT_SESSION_ID}']
-  uri.query = URI.encode_www_form(existing_params)
-  safe_success_url = uri.to_s
-
-  ::Stripe::Checkout::Session.create(  
-    customer: customer_id,  
-    mode: "subscription",  
-    payment_method_types: ["card"],  
-    line_items: [  
-      {  
-        price: price_id,  
-        quantity: [@workspace.active_member_count, 1].max  
-      }  
-    ],  
-    success_url: safe_success_url,  
-    cancel_url: cancel_url,  
-    subscription_data: {  
-      metadata: {  
-        workspace_id: @workspace.id  
-      }  
-    },  
-    metadata: {  
-      workspace_id: @workspace.id  
-    },  
-    allow_promotion_codes: true  
-  )  
-rescue ::Stripe::StripeError => e  
-  raise BillingError, e.message  
-end
-
-# Create a Stripe Customer Portal session with subscription management enabled
-def create_portal_session(return_url:)
-  customer_id = ensure_customer
-
-  config_id = portal_configuration_id
-  params = { customer: customer_id, return_url: return_url }
-  params[:configuration] = config_id if config_id
-
-  ::Stripe::BillingPortal::Session.create(params)
-rescue ::Stripe::StripeError => e
-  raise BillingError, e.message
-end
-
-# Start a trial subscription  
-def start_trial(price_id:, trial_days: 14)  
-  customer_id = ensure_customer  
-  subscription = @workspace.workspace_subscription
-
-  if subscription&.stripe_subscription_id.present?  
-    raise BillingError, "Workspace already has an active subscription"  
-  end
-
-  stripe_sub = ::Stripe::Subscription.create(  
-    customer: customer_id,  
-    items: [  
-      { price: price_id, quantity: [@workspace.active_member_count, 1].max }  
-    ],  
-    trial_period_days: trial_days,  
-    metadata: {  
-      workspace_id: @workspace.id  
-    }  
-  )
-
-  plan = find_plan_for_price(price_id)
-
-  subscription.update!(  
-    subscription_plan: plan,  
-    stripe_subscription_id: stripe_sub.id,  
-    status: :trialing,  
-    trial_ends_at: Time.at(stripe_sub.trial_end),  
-    current_period_start: Time.at(stripe_sub.current_period_start),  
-    current_period_end: Time.at(stripe_sub.current_period_end),  
-    user_count: @workspace.active_member_count,  
-    price_per_user_cents: plan.price_per_user_cents  
-  )
-
-  subscription  
-rescue ::Stripe::StripeError => e  
-  raise BillingError, e.message  
-end
-
-# Sync subscription state from Stripe webhook data  
-def sync_subscription(stripe_subscription_data)  
-  stripe_sub_id = stripe_subscription_data["id"]  
-  customer_id = stripe_subscription_data["customer"]  
-  status = stripe_subscription_data["status"]
-
-  subscription = WorkspaceSubscription.find_by(stripe_subscription_id: stripe_sub_id) ||  
-                 WorkspaceSubscription.find_by(stripe_customer_id: customer_id)
-
-  unless subscription  
-    Rails.logger.warn("[StripeBilling] No workspace subscription found for #{stripe_sub_id} / #{customer_id}")  
-    return nil  
-  end
-
-  # Issue #7 — Skip sync when workspace has a manual billing override
-  return if subscription.manual_override?
-
-  price_id = stripe_subscription_data.dig("items", "data", 0, "price", "id") ||  
-             stripe_subscription_data.dig("items", "data", 0, "plan", "id")
-
-  plan = find_plan_for_price(price_id) if price_id
-
-  attrs = {  
-    stripe_subscription_id: stripe_sub_id,  
-    status: map_stripe_status(status),  
-    current_period_start: safe_time(stripe_subscription_data["current_period_start"]),  
-    current_period_end: safe_time(stripe_subscription_data["current_period_end"]),  
-    cancel_at_period_end: stripe_subscription_data["cancel_at_period_end"] || false  
-  }
-
-  attrs[:subscription_plan] = plan if plan  
-  attrs[:trial_ends_at] = safe_time(stripe_subscription_data["trial_end"]) if stripe_subscription_data["trial_end"]
-
-  quantity = stripe_subscription_data.dig("items", "data", 0, "quantity")  
-  attrs[:user_count] = quantity if quantity
-
-  subscription.update!(attrs)
-
-  log_billing_event(subscription.workspace, "subscription.synced", {  
-    stripe_subscription_id: stripe_sub_id,  
-    status: status  
-  })
-
-  subscription  
-end
-
-# Handle subscription deletion  
-def cancel_subscription(stripe_subscription_data)  
-  subscription = sync_subscription(stripe_subscription_data)  
-  return unless subscription
-
-  subscription.update!(status: :canceled)
-
-  log_billing_event(subscription.workspace, "subscription.canceled", {  
-    stripe_subscription_id: stripe_subscription_data["id"]  
-  })
-
-  # Send cancellation email  
-  BillingMailer.subscription_canceled(subscription.workspace).deliver_later
-
-  subscription  
-end
-
-# Update a workspace subscription from the admin panel.
-  #
-  # Handles plan changes, manual overrides, user count updates, and
-  # optionally syncs the change to Stripe. This centralises all Stripe
-  # subscription mutation logic so that controllers never call Stripe
-  # directly (see MEDIUM-3 in the audit report).
-  #
-  # @param plan [SubscriptionPlan] the new plan to apply
-  # @param user_count [Integer, nil] optional seat count override
-  # @param sync_to_stripe [Boolean] whether to push the change to Stripe
-  # @param manual_override [Boolean] whether this is a manual billing override
-  # @return [WorkspaceSubscription] the updated subscription record
-  # @raise [BillingError] if the Stripe sync fails
-  def admin_update_subscription(plan:, user_count: nil, sync_to_stripe: true, manual_override: false)
-    subscription = @workspace.workspace_subscription || @workspace.build_workspace_subscription(
-      status: :active,
-      user_count: user_count || @workspace.workspace_memberships.where(status: :active).count,
-      price_per_user_cents: plan.price_per_user_cents
-    )
-
-    update_attrs = {
-      subscription_plan: plan,
-      manual_override: manual_override,
-      price_per_user_cents: plan.price_per_user_cents
-    }
-    update_attrs[:user_count] = user_count if user_count
-
-    subscription.update!(update_attrs)
-
-    # Sync to Stripe if the subscription has an existing Stripe record
-    if sync_to_stripe && subscription.stripe_subscription_id.present?
-      sync_admin_subscription_to_stripe(subscription, plan)
+    def initialize(workspace)
+      @workspace = workspace
     end
 
-    subscription
-  rescue ::Stripe::StripeError => e
-    raise BillingError, "Stripe sync failed: #{e.message}"
-  end
+    # Create or retrieve Stripe customer
+    def ensure_customer
+      subscription = @workspace.workspace_subscription
 
-  private
+      return subscription.stripe_customer_id if subscription&.stripe_customer_id.present?
 
-  # Push an admin subscription change to Stripe.
-  #
-  # For manual overrides, the Stripe subscription is cancelled at period end.
-  # For standard plan changes, the subscription items are updated with prorations.
-  #
-  # @param subscription [WorkspaceSubscription]
-  # @param plan [SubscriptionPlan]
-  def sync_admin_subscription_to_stripe(subscription, plan)
-    if subscription.manual_override?
-      # Cancel Stripe subscription for manual-billed enterprise accounts
-      ::Stripe::Subscription.update(
-        subscription.stripe_subscription_id,
-        { cancel_at_period_end: true }
+      customer = ::Stripe::Customer.create(
+        name: @workspace.name,
+        email: @workspace.owner.email,
+        metadata: {
+          workspace_id: @workspace.id,
+          workspace_slug: @workspace.slug
+        }
       )
-      subscription.update!(billing_type: :manual)
-    elsif plan.stripe_price_id.present?
-      # Update Stripe subscription to the new price with prorations
-      stripe_sub = ::Stripe::Subscription.retrieve(subscription.stripe_subscription_id)
-      ::Stripe::Subscription.update(subscription.stripe_subscription_id, {
-        items: [{ id: stripe_sub.items.data.first.id, price: plan.stripe_price_id }],
-        proration_behavior: "create_prorations"
-      })
+
+      if subscription
+        subscription.update!(stripe_customer_id: customer.id)
+      else
+        plan = SubscriptionPlan.find_by(slug: "free") || SubscriptionPlan.active.free.first
+        raise BillingError, "No free plan configured" unless plan
+
+        @workspace.create_workspace_subscription!(
+          subscription_plan: plan,
+          stripe_customer_id: customer.id,
+          status: :active,
+          user_count: @workspace.active_member_count,
+          price_per_user_cents: 0
+        )
+      end
+
+      customer.id
+    end
+
+    # Create a Stripe Checkout Session for upgrading
+    def create_checkout_session(price_id:, success_url:, cancel_url:)
+      customer_id = ensure_customer
+
+      # Issue #34 — Build success_url with proper URI handling instead of string concatenation
+      uri = URI.parse(success_url)
+      existing_params = URI.decode_www_form(uri.query || "")
+      existing_params << ["session_id", "{CHECKOUT_SESSION_ID}"]
+      uri.query = URI.encode_www_form(existing_params)
+      safe_success_url = uri.to_s
+
+      ::Stripe::Checkout::Session.create(
+        customer: customer_id,
+        mode: "subscription",
+        payment_method_types: ["card"],
+        line_items: [
+          {
+            price: price_id,
+            quantity: [@workspace.active_member_count, 1].max
+          }
+        ],
+        success_url: safe_success_url,
+        cancel_url: cancel_url,
+        subscription_data: {
+          metadata: {
+            workspace_id: @workspace.id
+          }
+        },
+        metadata: {
+          workspace_id: @workspace.id
+        },
+        allow_promotion_codes: true
+      )
+    rescue ::Stripe::StripeError => e
+      raise BillingError, e.message
+    end
+
+    # Create a Stripe Customer Portal session with subscription management enabled
+    def create_portal_session(return_url:)
+      customer_id = ensure_customer
+
+      config_id = portal_configuration_id
+      params = { customer: customer_id, return_url: return_url }
+      params[:configuration] = config_id if config_id
+
+      ::Stripe::BillingPortal::Session.create(params)
+    rescue ::Stripe::StripeError => e
+      raise BillingError, e.message
+    end
+
+    # Start a trial subscription
+    def start_trial(price_id:, trial_days: 14)
+      customer_id = ensure_customer
+      subscription = @workspace.workspace_subscription
+
+      raise BillingError, "Workspace already has an active subscription" if subscription&.stripe_subscription_id.present?
+
+      stripe_sub = ::Stripe::Subscription.create(
+        customer: customer_id,
+        items: [
+          { price: price_id, quantity: [@workspace.active_member_count, 1].max }
+        ],
+        trial_period_days: trial_days,
+        metadata: {
+          workspace_id: @workspace.id
+        }
+      )
+
+      plan = find_plan_for_price(price_id)
+
+      subscription.update!(
+        subscription_plan: plan,
+        stripe_subscription_id: stripe_sub.id,
+        status: :trialing,
+        trial_ends_at: Time.at(stripe_sub.trial_end),
+        current_period_start: Time.at(stripe_sub.current_period_start),
+        current_period_end: Time.at(stripe_sub.current_period_end),
+        user_count: @workspace.active_member_count,
+        price_per_user_cents: plan.price_per_user_cents
+      )
+
+      subscription
+    rescue ::Stripe::StripeError => e
+      raise BillingError, e.message
+    end
+
+    # Sync subscription state from Stripe webhook data
+    def sync_subscription(stripe_subscription_data)
+      stripe_sub_id = stripe_subscription_data["id"]
+      customer_id = stripe_subscription_data["customer"]
+      status = stripe_subscription_data["status"]
+
+      subscription = WorkspaceSubscription.find_by(stripe_subscription_id: stripe_sub_id) ||
+                     WorkspaceSubscription.find_by(stripe_customer_id: customer_id)
+
+      unless subscription
+        Rails.logger.warn("[StripeBilling] No workspace subscription found for #{stripe_sub_id} / #{customer_id}")
+        return nil
+      end
+
+      # Issue #7 — Skip sync when workspace has a manual billing override
+      return if subscription.manual_override?
+
+      price_id = stripe_subscription_data.dig("items", "data", 0, "price", "id") ||
+                 stripe_subscription_data.dig("items", "data", 0, "plan", "id")
+
+      plan = find_plan_for_price(price_id) if price_id
+
+      attrs = {
+        stripe_subscription_id: stripe_sub_id,
+        status: map_stripe_status(status),
+        current_period_start: safe_time(stripe_subscription_data["current_period_start"]),
+        current_period_end: safe_time(stripe_subscription_data["current_period_end"]),
+        cancel_at_period_end: stripe_subscription_data["cancel_at_period_end"] || false
+      }
+
+      attrs[:subscription_plan] = plan if plan
+      attrs[:trial_ends_at] = safe_time(stripe_subscription_data["trial_end"]) if stripe_subscription_data["trial_end"]
+
+      quantity = stripe_subscription_data.dig("items", "data", 0, "quantity")
+      attrs[:user_count] = quantity if quantity
+
+      subscription.update!(attrs)
+
+      log_billing_event(subscription.workspace, "subscription.synced", {
+                          stripe_subscription_id: stripe_sub_id,
+                          status: status
+                        })
+
+      subscription
+    end
+
+    # Handle subscription deletion
+    def cancel_subscription(stripe_subscription_data)
+      subscription = sync_subscription(stripe_subscription_data)
+      return unless subscription
+
+      subscription.update!(status: :canceled)
+
+      log_billing_event(subscription.workspace, "subscription.canceled", {
+                          stripe_subscription_id: stripe_subscription_data["id"]
+                        })
+
+      # Send cancellation email
+      BillingMailer.subscription_canceled(subscription.workspace).deliver_later
+
+      subscription
+    end
+
+    # Update a workspace subscription from the admin panel.
+    #
+    # Handles plan changes, manual overrides, user count updates, and
+    # optionally syncs the change to Stripe. This centralises all Stripe
+    # subscription mutation logic so that controllers never call Stripe
+    # directly (see MEDIUM-3 in the audit report).
+    #
+    # @param plan [SubscriptionPlan] the new plan to apply
+    # @param user_count [Integer, nil] optional seat count override
+    # @param sync_to_stripe [Boolean] whether to push the change to Stripe
+    # @param manual_override [Boolean] whether this is a manual billing override
+    # @return [WorkspaceSubscription] the updated subscription record
+    # @raise [BillingError] if the Stripe sync fails
+    def admin_update_subscription(plan:, user_count: nil, sync_to_stripe: true, manual_override: false)
+      subscription = @workspace.workspace_subscription || @workspace.build_workspace_subscription(
+        status: :active,
+        user_count: user_count || @workspace.workspace_memberships.where(status: :active).count,
+        price_per_user_cents: plan.price_per_user_cents
+      )
+
+      update_attrs = {
+        subscription_plan: plan,
+        manual_override: manual_override,
+        price_per_user_cents: plan.price_per_user_cents
+      }
+      update_attrs[:user_count] = user_count if user_count
+
+      subscription.update!(update_attrs)
+
+      # Sync to Stripe if the subscription has an existing Stripe record
+      sync_admin_subscription_to_stripe(subscription, plan) if sync_to_stripe && subscription.stripe_subscription_id.present?
+
+      subscription
+    rescue ::Stripe::StripeError => e
+      raise BillingError, "Stripe sync failed: #{e.message}"
+    end
+
+    private
+
+    # Push an admin subscription change to Stripe.
+    #
+    # For manual overrides, the Stripe subscription is cancelled at period end.
+    # For standard plan changes, the subscription items are updated with prorations.
+    #
+    # @param subscription [WorkspaceSubscription]
+    # @param plan [SubscriptionPlan]
+    def sync_admin_subscription_to_stripe(subscription, plan)
+      if subscription.manual_override?
+        # Cancel Stripe subscription for manual-billed enterprise accounts
+        ::Stripe::Subscription.update(
+          subscription.stripe_subscription_id,
+          { cancel_at_period_end: true }
+        )
+        subscription.update!(billing_type: :manual)
+      elsif plan.stripe_price_id.present?
+        # Update Stripe subscription to the new price with prorations
+        stripe_sub = ::Stripe::Subscription.retrieve(subscription.stripe_subscription_id)
+        ::Stripe::Subscription.update(subscription.stripe_subscription_id, {
+                                        items: [{ id: stripe_sub.items.data.first.id, price: plan.stripe_price_id }],
+                                        proration_behavior: "create_prorations"
+                                      })
+      end
+    end
+
+    # Issue #14 — Cache the portal configuration ID to avoid re-creating on every request
+    def portal_configuration_id
+      Rails.cache.fetch("stripe_portal_config_id", expires_in: 1.hour) do
+        create_portal_configuration&.id
+      end
+    end
+
+    def create_portal_configuration
+      # Collect active price IDs for plans that have Stripe prices
+      products = SubscriptionPlan.active.where.not(stripe_price_id: [nil, ""])
+                                 .reject { |p| p.stripe_price_id&.start_with?("price_custom") }
+                                 .map do |p|
+        {
+          product: price_to_product(p.stripe_price_id), prices: [p.stripe_price_id]
+        }
+      end
+
+      return nil if products.empty?
+
+      ::Stripe::BillingPortal::Configuration.create(
+        business_profile: {
+          headline: "Manage your Olli Social subscription"
+        },
+        features: {
+          subscription_update: {
+            enabled: true,
+            default_allowed_updates: %w[price quantity],
+            proration_behavior: "create_prorations",
+            products: products
+          },
+          subscription_cancel: { enabled: true },
+          payment_method_update: { enabled: true },
+          invoice_history: { enabled: true }
+        }
+      )
+    rescue ::Stripe::StripeError => e
+      Rails.logger.warn("[StripeBilling] Could not create portal config: #{e.message}")
+      nil
+    end
+
+    def price_to_product(price_id)
+      price = ::Stripe::Price.retrieve(price_id)
+      price.product
+    rescue ::Stripe::StripeError
+      nil
+    end
+
+    def find_plan_for_price(price_id)
+      case price_id
+      when ENV.fetch("STRIPE_FREE_PRICE_ID", nil)
+        SubscriptionPlan.find_by(slug: "free")
+      when ENV.fetch("STRIPE_TEAM_PRICE_ID", nil)
+        SubscriptionPlan.find_by(slug: "team")
+      else
+        SubscriptionPlan.find_by(stripe_price_id: price_id) if SubscriptionPlan.column_names.include?("stripe_price_id")
+      end
+    end
+
+    def map_stripe_status(status)
+      case status
+      when "active" then :active
+      when "past_due" then :past_due
+      when "canceled" then :canceled
+      when "trialing" then :trialing
+      when "incomplete", "incomplete_expired" then :incomplete
+      else :active
+      end
+    end
+
+    def safe_time(timestamp)
+      return nil unless timestamp
+
+      Time.at(timestamp.to_i)
+    end
+
+    # Issue #24 — Schema column is `payload`, not `data`
+    # Issue #23 — Log + report errors instead of silently swallowing them
+    def log_billing_event(workspace, event_type, payload_data)
+      workspace.billing_events.create!(
+        event_type: event_type,
+        payload: payload_data
+      )
+    rescue StandardError => e
+      Rails.logger.error("[BillingService] Failed to log billing event: #{e.message}")
+      Sentry.capture_exception(e) if defined?(Sentry)
     end
   end
-
-
-# Issue #14 — Cache the portal configuration ID to avoid re-creating on every request
-def portal_configuration_id
-  Rails.cache.fetch('stripe_portal_config_id', expires_in: 1.hour) do
-    create_portal_configuration&.id
-  end
-end
-
-def create_portal_configuration
-  # Collect active price IDs for plans that have Stripe prices
-  products = SubscriptionPlan.active.where.not(stripe_price_id: [nil, ""])
-    .reject { |p| p.stripe_price_id&.start_with?("price_custom") }
-    .map { |p| { product: price_to_product(p.stripe_price_id), prices: [p.stripe_price_id] } }
-
-  return nil if products.empty?
-
-  ::Stripe::BillingPortal::Configuration.create(
-    business_profile: {
-      headline: "Manage your Olli Social subscription"
-    },
-    features: {
-      subscription_update: {
-        enabled: true,
-        default_allowed_updates: ["price", "quantity"],
-        proration_behavior: "create_prorations",
-        products: products
-      },
-      subscription_cancel: { enabled: true },
-      payment_method_update: { enabled: true },
-      invoice_history: { enabled: true }
-    }
-  )
-rescue ::Stripe::StripeError => e
-  Rails.logger.warn("[StripeBilling] Could not create portal config: #{e.message}")
-  nil
-end
-
-def price_to_product(price_id)
-  price = ::Stripe::Price.retrieve(price_id)
-  price.product
-rescue ::Stripe::StripeError
-  nil
-end
-
-def find_plan_for_price(price_id)  
-  case price_id  
-  when ENV["STRIPE_FREE_PRICE_ID"]  
-    SubscriptionPlan.find_by(slug: "free")  
-  when ENV["STRIPE_TEAM_PRICE_ID"]  
-    SubscriptionPlan.find_by(slug: "team")  
-  else  
-    SubscriptionPlan.find_by(stripe_price_id: price_id) if SubscriptionPlan.column_names.include?("stripe_price_id")  
-  end  
-end
-
-def map_stripe_status(status)  
-  case status  
-  when "active" then :active  
-  when "past_due" then :past_due  
-  when "canceled" then :canceled  
-  when "trialing" then :trialing  
-  when "incomplete", "incomplete_expired" then :incomplete  
-  else :active  
-  end  
-end
-
-def safe_time(timestamp)  
-  return nil unless timestamp
-
-  Time.at(timestamp.to_i)  
-end
-
-# Issue #24 — Schema column is `payload`, not `data`
-# Issue #23 — Log + report errors instead of silently swallowing them
-def log_billing_event(workspace, event_type, payload_data)  
-  workspace.billing_events.create!(  
-    event_type: event_type,  
-    payload: payload_data  
-  )  
-rescue StandardError => e  
-  Rails.logger.error("[BillingService] Failed to log billing event: #{e.message}")  
-  Sentry.capture_exception(e) if defined?(Sentry)
-end  
-end
 end

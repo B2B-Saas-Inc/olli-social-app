@@ -33,7 +33,7 @@ module Api
         else
           render json: {
             error: { code: "unprocessable_entity", message: "Failed to create message.", details: message.errors.full_messages }
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
       end
 

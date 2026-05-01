@@ -5,16 +5,14 @@ namespace :openapi do
   task validate: :environment do
     require "yaml"
 
-    spec_path = Rails.root.join("docs", "openapi.yaml")
+    spec_path = Rails.root.join("docs/openapi.yaml")
 
-    unless File.exist?(spec_path)
-      abort "ERROR: OpenAPI spec not found at #{spec_path}"
-    end
+    abort "ERROR: OpenAPI spec not found at #{spec_path}" unless File.exist?(spec_path)
 
     puts "Validating #{spec_path}..."
 
     begin
-      spec = YAML.safe_load(File.read(spec_path), permitted_classes: [Date, Time])
+      spec = YAML.safe_load_file(spec_path, permitted_classes: [Date, Time])
     rescue Psych::SyntaxError => e
       abort "ERROR: Invalid YAML — #{e.message}"
     end
@@ -27,9 +25,7 @@ namespace :openapi do
     end
 
     # Check OpenAPI version
-    unless spec["openapi"]&.match?(/\A3\.\d+\.\d+\z/)
-      errors << "Invalid or missing openapi version (expected 3.x.x, got #{spec['openapi']})"
-    end
+    errors << "Invalid or missing openapi version (expected 3.x.x, got #{spec["openapi"]})" unless spec["openapi"]&.match?(/\A3\.\d+\.\d+\z/)
 
     # Check info
     %w[title version].each do |key|

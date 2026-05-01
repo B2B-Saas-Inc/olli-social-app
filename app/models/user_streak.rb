@@ -42,6 +42,7 @@ class UserStreak < ApplicationRecord
 
   def multiplier
     return 1.5 if current_streak >= 5
+
     1.0
   end
 end

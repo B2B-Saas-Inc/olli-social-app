@@ -17,8 +17,8 @@ class AchievementService
 
   def check_post_count_achievements!
     post_count = @workspace.calendar_events
-      .where(user: @user, status: :published)
-      .count
+                           .where(user: @user, status: :published)
+                           .count
 
     award(:first_post, metadata: { post_count: post_count }) if post_count >= 1
     award(:ten_post_club, metadata: { post_count: post_count }) if post_count >= 10
@@ -27,8 +27,8 @@ class AchievementService
 
   def check_impression_achievements!
     total_impressions = @workspace.calendar_events
-      .where(user: @user, status: :published)
-      .sum("(linkedin_metrics->>'impressions')::integer")
+                                  .where(user: @user, status: :published)
+                                  .sum("(linkedin_metrics->>'impressions')::integer")
 
     award(:impressions_10k, metadata: { total: total_impressions }) if total_impressions >= 10_000
     award(:impressions_50k, metadata: { total: total_impressions }) if total_impressions >= 50_000

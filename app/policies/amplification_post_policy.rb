@@ -16,6 +16,7 @@ class AmplificationPostPolicy < ApplicationPolicy
   # without an active or trialing subscription even if the middleware is bypassed.
   def create?
     return false unless workspace&.workspace_subscription&.active? || workspace&.workspace_subscription&.trialing?
+
     member_or_above?
   end
 
@@ -23,6 +24,7 @@ class AmplificationPostPolicy < ApplicationPolicy
     return true if user.superadmin?
     return true if record.submitted_by_id == user.id
     return true if admin?
+
     false
   end
 

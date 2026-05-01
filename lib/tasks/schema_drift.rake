@@ -4,15 +4,11 @@ namespace :schema do
   desc "Detect schema drift: migrations newer than db/schema.rb"
   task drift: :environment do
     schema_path = Rails.root.join("db/schema.rb")
-    unless File.exist?(schema_path)
-      abort "ERROR: db/schema.rb not found"
-    end
+    abort "ERROR: db/schema.rb not found" unless File.exist?(schema_path)
 
     schema_content = File.read(schema_path)
     schema_version_match = schema_content.match(/\.define\(version:\s*(\d[\d_]*)\)/)
-    unless schema_version_match
-      abort "ERROR: Could not parse version from db/schema.rb"
-    end
+    abort "ERROR: Could not parse version from db/schema.rb" unless schema_version_match
 
     schema_version = schema_version_match[1].delete("_")
     puts "Schema version: #{schema_version}"
@@ -67,16 +63,12 @@ namespace :schema do
 
       # Check enum declarations: enum :column_name, ...
       content.scan(/enum\s+:(\w+)/).flatten.each do |col|
-        unless columns.include?(col)
-          errors << "#{model_file}: enum :#{col} references missing column '#{col}' in table '#{table_name}'"
-        end
+        errors << "#{model_file}: enum :#{col} references missing column '#{col}' in table '#{table_name}'" unless columns.include?(col)
       end
 
       # Check scope references to columns: where(column_name: ...) or where("column_name ...")
       content.scan(/scope\s+:\w+.*?where\((\w+):/).flatten.each do |col|
-        unless columns.include?(col)
-          errors << "#{model_file}: scope references missing column '#{col}' in table '#{table_name}'"
-        end
+        errors << "#{model_file}: scope references missing column '#{col}' in table '#{table_name}'" unless columns.include?(col)
       end
     end
 

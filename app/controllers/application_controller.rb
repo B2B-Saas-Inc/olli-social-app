@@ -28,19 +28,18 @@ class ApplicationController < ActionController::API
   def authenticate_user!
     if (raw_token = extract_api_key_token)
       api_key = ApiKey.authenticate(raw_token)
-      if api_key
-        # Block disabled users from authenticating via API keys (MEDIUM-9).
-        if api_key.user.disabled_at.present?
-          return render json: {
-            error: { code: "account_suspended", message: "Account suspended" }
-          }, status: :unauthorized
-        end
-        api_key.update_column(:last_used_at, Time.current)
-        warden.set_user(api_key.user, scope: :user, store: false)
-        return
-      else
-        return render_unauthorized
+      return render_unauthorized unless api_key
+
+      # Block disabled users from authenticating via API keys (MEDIUM-9).
+      if api_key.user.disabled_at.present?
+        return render json: {
+          error: { code: "account_suspended", message: "Account suspended" }
+        }, status: :unauthorized
       end
+      api_key.update_column(:last_used_at, Time.current)
+      warden.set_user(api_key.user, scope: :user, store: false)
+      return
+
     end
     super
   end
@@ -54,6 +53,7 @@ class ApplicationController < ActionController::API
   def reject_disabled_user!
     return unless current_user
     return if current_user.disabled_at.blank?
+
     render json: {
       error: { code: "account_suspended", message: "Account suspended" }
     }, status: :unauthorized
@@ -64,9 +64,8 @@ class ApplicationController < ActionController::API
   # @return [String, nil] the raw API key token, or nil if not present
   def extract_api_key_token
     auth_header = request.headers["Authorization"]
-    if auth_header&.start_with?("Bearer olli_sk_")
-      return auth_header.delete_prefix("Bearer ")
-    end
+    return auth_header.delete_prefix("Bearer ") if auth_header&.start_with?("Bearer olli_sk_")
+
     request.headers["X-API-Key"].presence
   end
 
@@ -106,7 +105,11 @@ class ApplicationController < ActionController::API
   # Append user/workspace info to Lograge structured logging.
   def append_info_to_payload(payload)
     super
-    payload[:user_id] = warden.user&.id rescue nil
+    payload[:user_id] = begin
+      warden.user&.id
+    rescue StandardError
+      nil
+    end
     payload[:workspace_id] = @current_workspace&.id
   end
 end

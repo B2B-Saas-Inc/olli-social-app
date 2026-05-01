@@ -3,7 +3,7 @@
 module Api
   module V1
     class IncentiveRewardsController < BaseController
-      before_action :set_reward, only: [:show, :update, :destroy]
+      before_action :set_reward, only: %i[show update destroy]
 
       # Skip policy_scope — rewards are scoped by workspace, not policy_scope
       skip_after_action :verify_policy_scoped, only: :index
@@ -41,7 +41,7 @@ module Api
         if reward.save
           render json: { data: serialize_reward(reward) }, status: :created
         else
-          render json: { errors: reward.errors.full_messages }, status: :unprocessable_entity
+          render json: { errors: reward.errors.full_messages }, status: :unprocessable_content
         end
       end
 
@@ -52,7 +52,7 @@ module Api
         if @reward.update(reward_params)
           render json: { data: serialize_reward(@reward) }
         else
-          render json: { errors: @reward.errors.full_messages }, status: :unprocessable_entity
+          render json: { errors: @reward.errors.full_messages }, status: :unprocessable_content
         end
       end
 

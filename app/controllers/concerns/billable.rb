@@ -41,28 +41,29 @@ module Billable
     return if subscription.active? || subscription.trialing?
 
     render json: {
-      error: 'Active subscription required',
-      code: 'subscription_required',
-      upgrade_url: '/billing'
+      error: "Active subscription required",
+      code: "subscription_required",
+      upgrade_url: "/billing"
     }, status: :payment_required
   end
 
   def enforce_feature_access(feature_name)
     return unless respond_to?(:current_workspace, true)
     return if current_workspace.nil?
+
     service = UsageEnforcementService.new(current_workspace)
     service.check_feature_access!(feature_name)
   rescue UsageEnforcementService::FeatureNotAvailableError => e
     render json: {
       error: e.message,
-      code: 'feature_not_available',
-      upgrade_url: '/billing'
+      code: "feature_not_available",
+      upgrade_url: "/billing"
     }, status: :forbidden
   rescue UsageEnforcementService::QuotaExceededError => e
     render json: {
       error: e.message,
-      code: 'quota_exceeded',
-      upgrade_url: '/billing'
+      code: "quota_exceeded",
+      upgrade_url: "/billing"
     }, status: :forbidden
   end
 end

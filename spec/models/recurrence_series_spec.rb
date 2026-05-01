@@ -72,7 +72,7 @@ RSpec.describe RecurrenceSeries, type: :model do
     it "deletes associated calendar_events when destroyed" do
       series = create(:recurrence_series, workspace: workspace)
       create(:calendar_event, workspace: workspace, user: workspace.owner,
-             recurrence_series: series, occurrence_index: 0)
+                              recurrence_series: series, occurrence_index: 0)
       expect { series.destroy }.to change(CalendarEvent, :count).by(-1)
     end
   end

@@ -44,17 +44,19 @@ class SlackNotificationJob < ApplicationJob
             text: "*#{notification.title}*\n#{notification.body}"
           }
         },
-        notification.link ? {
-          type: "actions",
-          elements: [
-            {
-              type: "button",
-              text: { type: "plain_text", text: "View in Olli" },
-              url: "#{ENV.fetch('FRONTEND_URL', 'https://app.olli.social')}#{notification.link}",
-              action_id: "view_notification"
-            }
-          ]
-        } : nil
+        if notification.link
+          {
+            type: "actions",
+            elements: [
+              {
+                type: "button",
+                text: { type: "plain_text", text: "View in Olli" },
+                url: "#{ENV.fetch("FRONTEND_URL", "https://app.olli.social")}#{notification.link}",
+                action_id: "view_notification"
+              }
+            ]
+          }
+        end
       ].compact
     }
   end
@@ -106,4 +108,3 @@ class SlackNotificationJob < ApplicationJob
     nil
   end
 end
-
