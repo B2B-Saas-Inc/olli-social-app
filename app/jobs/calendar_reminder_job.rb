@@ -10,9 +10,9 @@ class CalendarReminderJob < ApplicationJob
     window_end = 65.minutes.from_now
 
     upcoming_events = CalendarEvent
-      .where(status: :scheduled)
-      .where(scheduled_for: window_start..window_end)
-      .includes(:user, :workspace)
+                      .where(status: :scheduled)
+                      .where(scheduled_for: window_start..window_end)
+                      .includes(:user, :workspace)
 
     Rails.logger.info("[CalendarReminderJob] Found #{upcoming_events.count} upcoming events to remind")
 
@@ -30,7 +30,7 @@ class CalendarReminderJob < ApplicationJob
       user: event.user,
       title: "Upcoming Post Reminder",
       notification_type: "content_published",
-      body: "Your post '#{event.title}' on #{event.platform&.capitalize || 'unknown platform'} is scheduled in about 1 hour.",
+      body: "Your post '#{event.title}' on #{event.platform&.capitalize || "unknown platform"} is scheduled in about 1 hour.",
       link: "/calendar",
       metadata: {
         calendar_event_id: event.id,

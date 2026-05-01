@@ -40,8 +40,8 @@ class RecurrenceSeries < ApplicationRecord
   def validate_days_of_week
     return if days_of_week.blank?
 
-    unless days_of_week.is_a?(Array) && days_of_week.all? { |d| d.is_a?(Integer) && d.between?(0, 6) }
-      errors.add(:days_of_week, "values must each be between 0 (Sunday) and 6 (Saturday)")
-    end
+    return if days_of_week.is_a?(Array) && days_of_week.all? { |d| d.is_a?(Integer) && d.between?(0, 6) }
+
+    errors.add(:days_of_week, "values must each be between 0 (Sunday) and 6 (Saturday)")
   end
 end

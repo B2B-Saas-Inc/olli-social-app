@@ -3,7 +3,7 @@
 module Api
   module V1
     class ComposePromptsController < BaseController
-      before_action :set_compose_prompt, only: [:update, :destroy]
+      before_action :set_compose_prompt, only: %i[update destroy]
 
       # Skip policy_scope verification -- this controller uses authorize()
       # with a new record rather than policy_scope() for index authorization.
@@ -18,11 +18,11 @@ module Api
         prompts = ComposePrompt.system_prompts
                                .or(ComposePrompt.for_workspace(current_workspace.id))
 
-        if params[:campaign_id].present?
-          prompts = prompts.or(ComposePrompt.for_campaign(params[:campaign_id]))
-        else
-          prompts = prompts.general
-        end
+        prompts = if params[:campaign_id].present?
+                    prompts.or(ComposePrompt.for_campaign(params[:campaign_id]))
+                  else
+                    prompts.general
+                  end
 
         prompts = prompts.by_position
 

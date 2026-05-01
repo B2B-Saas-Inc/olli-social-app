@@ -16,14 +16,14 @@ RSpec.describe "API key authentication", type: :request do
     end
 
     it "updates last_used_at on successful auth" do
-      expect {
+      expect do
         get "/v1/profile", headers: { "Authorization" => "Bearer #{raw_token}" }
-      }.to change { api_key.reload.last_used_at }.from(nil)
+      end.to change { api_key.reload.last_used_at }.from(nil)
     end
 
     it "returns 401 for an invalid API key" do
       get "/v1/profile",
-        headers: { "Authorization" => "Bearer olli_sk_totallyfaketoken00000000000000000" }
+          headers: { "Authorization" => "Bearer olli_sk_totallyfaketoken00000000000000000" }
       expect(response).to have_http_status(:unauthorized)
     end
   end
@@ -37,7 +37,7 @@ RSpec.describe "API key authentication", type: :request do
 
     it "returns 401 for an invalid X-API-Key" do
       get "/v1/profile",
-        headers: { "X-API-Key" => "olli_sk_totallyfaketoken00000000000000000" }
+          headers: { "X-API-Key" => "olli_sk_totallyfaketoken00000000000000000" }
       expect(response).to have_http_status(:unauthorized)
     end
   end

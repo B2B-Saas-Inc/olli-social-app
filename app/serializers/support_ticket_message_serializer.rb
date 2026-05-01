@@ -1,8 +1,7 @@
 class SupportTicketMessageSerializer
-include JSONAPI::Serializer
+  include JSONAPI::Serializer
 
-attributes :body, :created_at
+  attributes :body, :created_at
 
-belongs_to :user, serializer: UserSerializer
+  belongs_to :user, serializer: UserSerializer
 end
-

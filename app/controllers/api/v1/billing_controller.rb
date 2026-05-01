@@ -43,7 +43,7 @@ module Api
         # Validate price_id against known active plans before sending to Stripe
         # Issue #5 — Validate price_id against known active plans before sending to Stripe
         plan = SubscriptionPlan.active.find_by(stripe_price_id: params[:price_id])
-        return render_error('Invalid or unavailable plan', status: :unprocessable_entity, code: 'INVALID_PLAN') unless plan
+        return render_error("Invalid or unavailable plan", status: :unprocessable_entity, code: "INVALID_PLAN") unless plan
 
         PosthogService.capture(
           distinct_id: current_user.id,
@@ -60,7 +60,7 @@ module Api
 
         render json: { data: { checkout_url: session.url } }
       rescue ::StripeIntegration::BillingService::BillingError => e
-        render json: { error: { code: "billing_error", message: e.message } }, status: :unprocessable_entity
+        render json: { error: { code: "billing_error", message: e.message } }, status: :unprocessable_content
       end
 
       # POST /api/v1/workspaces/:workspace_id/billing/portal
@@ -75,7 +75,7 @@ module Api
 
         render json: { data: { portal_url: session.url } }
       rescue ::StripeIntegration::BillingService::BillingError => e
-        render json: { error: { code: "billing_error", message: e.message } }, status: :unprocessable_entity
+        render json: { error: { code: "billing_error", message: e.message } }, status: :unprocessable_content
       end
 
       # POST /api/v1/workspaces/:workspace_id/billing/trial
@@ -98,7 +98,7 @@ module Api
           data: { message: "Trial started successfully.", trial_ends_at: subscription.trial_ends_at }
         }, status: :created
       rescue ::StripeIntegration::BillingService::BillingError => e
-        render json: { error: { code: "billing_error", message: e.message } }, status: :unprocessable_entity
+        render json: { error: { code: "billing_error", message: e.message } }, status: :unprocessable_content
       end
 
       # GET /api/v1/workspaces/:workspace_id/billing/invoices
@@ -126,6 +126,7 @@ module Api
       def usage_data
         quota = current_workspace.usage_quota
         return {} unless quota
+
         ai_logs = current_workspace.ai_usage_logs.this_month
         {
           members_used: current_workspace.active_member_count,

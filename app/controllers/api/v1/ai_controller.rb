@@ -5,7 +5,7 @@ module Api
     class AiController < BaseController
       before_action :set_current_workspace
       before_action :rate_limit_ai!
-      before_action :check_ai_quota!, only: [:generate, :improve, :variations, :hashtags, :analyze]
+      before_action :check_ai_quota!, only: %i[generate improve variations hashtags analyze]
 
       # POST /api/v1/workspaces/:workspace_id/ai/generate
       def generate
@@ -85,7 +85,7 @@ module Api
       # GET /api/v1/workspaces/:workspace_id/ai/usage
       def usage
         logs = current_workspace.ai_usage_logs.where(
-          created_at: Time.current.beginning_of_month..Time.current.end_of_month
+          created_at: Time.current.all_month
         )
 
         total_tokens = logs.sum(:input_tokens) + logs.sum(:output_tokens)
@@ -121,17 +121,17 @@ module Api
       end
 
       def rate_limit_ai!
-        cache_key = "ai_rate_limit:#{current_workspace.id}:#{Time.current.strftime('%Y%m%d%H%M')}"
+        cache_key = "ai_rate_limit:#{current_workspace.id}:#{Time.current.strftime("%Y%m%d%H%M")}"
         count = Rails.cache.increment(cache_key, 1, expires_in: 1.minute)
 
-        if count.to_i > 10
-          render json: {
-            error: {
-              code: "rate_limited",
-              message: "AI rate limit exceeded. Maximum 10 requests per minute per workspace."
-            }
-          }, status: :too_many_requests
-        end
+        return unless count.to_i > 10
+
+        render json: {
+          error: {
+            code: "rate_limited",
+            message: "AI rate limit exceeded. Maximum 10 requests per minute per workspace."
+          }
+        }, status: :too_many_requests
       end
 
       def check_ai_quota!
@@ -143,7 +143,7 @@ module Api
       end
 
       rescue_from "Ai::ArticlePostService::UnsafeUrlError" do |e|
-        render json: { error: { code: "unsafe_url", message: e.message } }, status: :unprocessable_entity
+        render json: { error: { code: "unsafe_url", message: e.message } }, status: :unprocessable_content
       end
 
       rescue_from ::Ai::BaseService::QuotaExceededError do |e|
@@ -168,4 +168,3 @@ module Api
     end
   end
 end
-

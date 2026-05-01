@@ -34,9 +34,7 @@ module Api
       end
 
       # Returns the current workspace (set by set_current_workspace).
-      def current_workspace
-        @current_workspace
-      end
+      attr_reader :current_workspace
 
       # Returns the current user's membership in the current workspace.
       def current_membership
@@ -51,12 +49,14 @@ module Api
       # Requires the current user to be a workspace admin or superadmin.
       def require_workspace_admin!
         return if current_membership&.role_admin? || current_user.superadmin?
+
         forbidden
       end
 
       # Requires the current user to be a superadmin.
       def require_superadmin!
         return if current_user.superadmin?
+
         forbidden
       end
 
@@ -81,6 +81,7 @@ module Api
       # Enforces API key plan access for workspace-scoped requests.
       def enforce_api_key_plan!
         return unless api_key_request?
+
         require_api_access!
       end
 

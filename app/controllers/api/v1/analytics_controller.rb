@@ -7,7 +7,7 @@ module Api
     # large record sets into Ruby memory (MEDIUM-9 audit finding).
     class AnalyticsController < BaseController
       # Skip policy_scope - analytics index is not a standard resource listing
-      skip_after_action :verify_policy_scoped, only: [:index, :posts]
+      skip_after_action :verify_policy_scoped, only: %i[index posts]
 
       # GET /api/v1/workspaces/:workspace_id/analytics
       #
@@ -57,8 +57,8 @@ module Api
         trigger_linkedin_sync_if_stale
 
         linkedin_posts = current_workspace.calendar_events
-          .where(platform: "linkedin", status: :published, scheduled_for: start_date..end_date)
-          .includes(:user)
+                                          .where(platform: "linkedin", status: :published, scheduled_for: start_date..end_date)
+                                          .includes(:user)
 
         # Build extension snapshot lookup for fallback impressions
         ext_impressions = extension_impression_snapshots(start_date, end_date)
@@ -76,13 +76,14 @@ module Api
         total_impressions, total_likes, total_comments, total_shares, total_clicks = totals
 
         # Add extension snapshot impressions if API-sourced impressions are zero
-        if total_impressions == 0 && ext_impressions.any?
-          total_impressions = ext_impressions.values.sum
-        end
+        total_impressions = ext_impressions.values.sum if total_impressions == 0 && ext_impressions.any?
 
         total_engagement = total_likes + total_comments + total_shares
-        engagement_rate = total_impressions > 0 ?
-          (total_engagement.to_f / total_impressions * 100).round(2) : 0.0
+        engagement_rate = if total_impressions > 0
+                            (total_engagement.to_f / total_impressions * 100).round(2)
+                          else
+                            0.0
+                          end
 
         # Earned Media Value: industry average ~$5.22 per 1000 impressions for LinkedIn
         emv_usd = (total_impressions / 1000.0 * 5.22).round(2)
@@ -166,13 +167,13 @@ module Api
       def amplification_stats(start_date, end_date)
         {
           posts: current_workspace.amplification_posts
-                                  .where(created_at: start_date..end_date)
+                 .where(created_at: start_date..end_date)
                                   .count,
           total_participants: AmplificationParticipant
-                                .joins(:amplification_post)
-                                .where(amplification_posts: { workspace_id: current_workspace.id })
-                                .where(created_at: start_date..end_date)
-                                .count
+                              .joins(:amplification_post)
+                              .where(amplification_posts: { workspace_id: current_workspace.id })
+                              .where(created_at: start_date..end_date)
+                              .count
         }
       end
 
@@ -192,7 +193,7 @@ module Api
       # Falls back to integration org-aggregate stats, then extension snapshots.
       def linkedin_stats(start_date, end_date)
         linkedin_scope = current_workspace.calendar_events
-          .where(platform: "linkedin", status: :published, scheduled_for: start_date..end_date)
+                                          .where(platform: "linkedin", status: :published, scheduled_for: start_date..end_date)
 
         # Aggregate metrics in SQL instead of iterating in Ruby
         totals = linkedin_scope.pick(
@@ -227,8 +228,11 @@ module Api
         follower_count, _delta = fetch_follower_data
 
         total_engagement = total_likes + total_comments + total_shares
-        engagement_rate = total_impressions > 0 ?
-          (total_engagement.to_f / total_impressions * 100).round(2) : 0.0
+        engagement_rate = if total_impressions > 0
+                            (total_engagement.to_f / total_impressions * 100).round(2)
+                          else
+                            0.0
+                          end
 
         {
           total_posts: total_posts,
@@ -246,11 +250,11 @@ module Api
       # Content volume by day using SQL grouping.
       def content_by_day(start_date, end_date)
         current_workspace.calendar_events
-          .where(scheduled_for: start_date..end_date)
-          .group("DATE(scheduled_for)")
-          .order("DATE(scheduled_for)")
-          .count
-          .map { |date, count| { date: date.to_s, count: count } }
+                         .where(scheduled_for: start_date..end_date)
+                         .group("DATE(scheduled_for)")
+                         .order("DATE(scheduled_for)")
+                         .count
+                         .map { |date, count| { date: date.to_s, count: count } }
       end
 
       # Top 5 published posts by impressions.
@@ -265,10 +269,10 @@ module Api
       def top_published_posts(start_date, end_date)
         # Primary path: sort by API-sourced impressions in SQL
         top_posts = current_workspace.calendar_events
-          .where(platform: "linkedin", status: :published, scheduled_for: start_date..end_date)
-          .includes(:user)
-          .order(Arel.sql("COALESCE((linkedin_metrics->>'impressions')::int, 0) DESC"))
-          .limit(5)
+                                     .where(platform: "linkedin", status: :published, scheduled_for: start_date..end_date)
+                                     .includes(:user)
+                                     .order(Arel.sql("COALESCE((linkedin_metrics->>'impressions')::int, 0) DESC"))
+                                     .limit(5)
 
         # Check if the top result has any impressions; if not, try extension fallback
         ext_impressions = nil
@@ -280,15 +284,15 @@ module Api
             # matching URNs in the snapshot data to avoid loading all posts.
             all_urns = ext_impressions.keys
             posts_with_ext = current_workspace.calendar_events
-              .where(platform: "linkedin", status: :published, scheduled_for: start_date..end_date)
-              .where(linkedin_post_id: all_urns)
-              .includes(:user)
-              .limit(50)
+                                              .where(platform: "linkedin", status: :published, scheduled_for: start_date..end_date)
+                                              .where(linkedin_post_id: all_urns)
+                                              .includes(:user)
+                                              .limit(50)
 
             # Sort the matched subset by extension impressions and take top 5
             top_posts = posts_with_ext
-              .sort_by { |p| -(ext_impressions[p.linkedin_post_id].to_i) }
-              .first(5)
+                        .sort_by { |p| -ext_impressions[p.linkedin_post_id].to_i }
+                        .first(5)
           end
         end
 
@@ -316,13 +320,18 @@ module Api
           comments: comments,
           shares: shares,
           clicks: clicks,
-          engagement_rate: impressions > 0 ?
-            ((likes + comments + shares).to_f / impressions * 100).round(2) : 0.0,
-          author: post.user ? {
-            id: post.user.id,
-            display_name: post.user.display_name || post.user.full_name,
-            photo_url: post.user.try(:photo_url)
-          } : nil
+          engagement_rate: if impressions > 0
+                             ((likes + comments + shares).to_f / impressions * 100).round(2)
+                           else
+                             0.0
+                           end,
+          author: if post.user
+                    {
+                      id: post.user.id,
+                      display_name: post.user.display_name || post.user.full_name,
+                      photo_url: post.user.try(:photo_url)
+                    }
+                  end
         }
       end
 
@@ -350,8 +359,11 @@ module Api
           comments: comments,
           shares: shares,
           engagement: engagement,
-          engagement_rate: impressions > 0 ?
-            (engagement.to_f / impressions * 100).round(2) : 0.0
+          engagement_rate: if impressions > 0
+                             (engagement.to_f / impressions * 100).round(2)
+                           else
+                             0.0
+                           end
         }
       end
 
@@ -365,30 +377,28 @@ module Api
 
         # Follower delta: compare with snapshot from 30 days ago
         older_snapshot = ExtensionAnalyticsSnapshot
-          .where(workspace_id: current_workspace.id)
-          .by_type("follower_growth")
-          .where("collected_at <= ?", 30.days.ago)
-          .recent
-          .first
+                         .where(workspace_id: current_workspace.id)
+                         .by_type("follower_growth")
+                         .where("collected_at <= ?", 30.days.ago)
+                         .recent
+                         .first
         older_count = older_snapshot&.dig("data", "count").to_i
         follower_delta = follower_count > 0 && older_count > 0 ? follower_count - older_count : nil
 
         # Also check FollowerSnapshot model for follower data
         if follower_count == 0
           latest_fs = FollowerSnapshot
-            .where(workspace_id: current_workspace.id, platform: "linkedin")
-            .order(snapshot_date: :desc)
-            .first
+                      .where(workspace_id: current_workspace.id, platform: "linkedin")
+                      .order(snapshot_date: :desc)
+                      .first
           follower_count = latest_fs&.follower_count.to_i if latest_fs
 
           older_fs = FollowerSnapshot
-            .where(workspace_id: current_workspace.id, platform: "linkedin")
-            .where("snapshot_date <= ?", 30.days.ago)
-            .order(snapshot_date: :desc)
-            .first
-          if latest_fs && older_fs
-            follower_delta = latest_fs.follower_count.to_i - older_fs.follower_count.to_i
-          end
+                     .where(workspace_id: current_workspace.id, platform: "linkedin")
+                     .where("snapshot_date <= ?", 30.days.ago)
+                     .order(snapshot_date: :desc)
+                     .first
+          follower_delta = latest_fs.follower_count.to_i - older_fs.follower_count.to_i if latest_fs && older_fs
         end
 
         [follower_count, follower_delta]
@@ -409,9 +419,9 @@ module Api
       def extension_impression_snapshots(start_date, end_date)
         @_ext_impressions ||= begin
           snapshots = ExtensionAnalyticsSnapshot
-            .where(workspace_id: current_workspace.id)
-            .by_type("post_impressions")
-            .in_range(start_date, end_date)
+                      .where(workspace_id: current_workspace.id)
+                      .by_type("post_impressions")
+                      .in_range(start_date, end_date)
 
           impressions_by_urn = {}
           snapshots.each do |snap|
@@ -420,9 +430,7 @@ module Api
             next unless urn.present? && count > 0
 
             # Keep the highest impression count per URN (snapshots may have multiple readings)
-            if impressions_by_urn[urn].nil? || count > impressions_by_urn[urn]
-              impressions_by_urn[urn] = count
-            end
+            impressions_by_urn[urn] = count if impressions_by_urn[urn].nil? || count > impressions_by_urn[urn]
           end
           impressions_by_urn
         end

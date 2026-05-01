@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class NotificationChannel < ApplicationCable::Channel
   def subscribed
     workspace = current_user.workspaces.find_by(id: params[:workspace_id])

@@ -17,10 +17,10 @@ RSpec.describe "Api::V1::Onboarding", type: :request do
       end
 
       it "creates an onboarding state with workspace_created pre-set to true" do
-        expect {
+        expect do
           get "/v1/workspaces/#{workspace.slug}/onboarding",
               headers: auth_headers_for(member)
-        }.to change(OnboardingState, :count).by(1)
+        end.to change(OnboardingState, :count).by(1)
 
         expect(response).to have_http_status(:ok)
         state = OnboardingState.find_by!(user: member, workspace: workspace)
@@ -32,7 +32,7 @@ RSpec.describe "Api::V1::Onboarding", type: :request do
       before do
         all_done = OnboardingState::DEFAULT_STEPS.transform_values { true }
         create(:onboarding_state, user: owner, workspace: workspace,
-               steps: all_done, completed_at: 1.day.ago)
+                                  steps: all_done, completed_at: 1.day.ago)
       end
 
       it "returns completed: true" do
@@ -47,11 +47,11 @@ RSpec.describe "Api::V1::Onboarding", type: :request do
     context "when integration_connected is the only incomplete step" do
       before do
         steps = OnboardingState::DEFAULT_STEPS.merge(
-          "profile_complete"       => true,
-          "workspace_created"      => true,
-          "first_member_invited"   => true,
+          "profile_complete" => true,
+          "workspace_created" => true,
+          "first_member_invited" => true,
           "first_campaign_created" => true,
-          "integration_connected"  => false
+          "integration_connected" => false
         )
         create(:onboarding_state, user: owner, workspace: workspace, steps: steps)
       end
@@ -70,11 +70,11 @@ RSpec.describe "Api::V1::Onboarding", type: :request do
     context "when completing integration_connected finishes all other steps" do
       before do
         steps = OnboardingState::DEFAULT_STEPS.merge(
-          "profile_complete"       => true,
-          "workspace_created"      => true,
-          "first_member_invited"   => true,
+          "profile_complete" => true,
+          "workspace_created" => true,
+          "first_member_invited" => true,
           "first_campaign_created" => true,
-          "integration_connected"  => false
+          "integration_connected" => false
         )
         create(:onboarding_state, user: owner, workspace: workspace, steps: steps)
       end

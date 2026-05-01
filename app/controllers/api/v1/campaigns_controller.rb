@@ -3,7 +3,7 @@
 module Api
   module V1
     class CampaignsController < BaseController
-      before_action :set_campaign, only: [:show, :update, :destroy]
+      before_action :set_campaign, only: %i[show update destroy]
 
       # Skip policy_scope — campaigns are scoped by workspace, not policy_scope
       skip_after_action :verify_policy_scoped, only: :index
@@ -21,11 +21,11 @@ module Api
           direct_ids = Campaign.assigned_to(current_user).select(:id)
           team_campaign_ids = Campaign.for_team(user_team_ids).select(:id) if user_team_ids.any?
           campaigns = campaigns
-            .where(id: direct_ids)
-            .or(team_campaign_ids ? campaigns.where(id: team_campaign_ids) : campaigns.none)
-            .or(campaigns.where(created_by_id: current_user.id))
-            .distinct
-            .where(status: :active)
+                      .where(id: direct_ids)
+                      .or(team_campaign_ids ? campaigns.where(id: team_campaign_ids) : campaigns.none)
+                      .or(campaigns.where(created_by_id: current_user.id))
+                      .distinct
+                      .where(status: :active)
         else
           campaigns = campaigns.assigned_to(current_user) if params[:assigned_to_me].present?
           campaigns = campaigns.by_status(params[:status]) if params[:status].present?
@@ -36,14 +36,14 @@ module Api
         campaigns = campaigns.order(created_at: :desc)
 
         render_paginated(campaigns, CampaignSerializer,
-                         include: [:creator, :assigned_users, :teams, :products, :icps, :industries])
+                         include: %i[creator assigned_users teams products icps industries])
       end
 
       # GET /api/v1/workspaces/:workspace_id/campaigns/:id
       def show
         authorize @campaign
         render_resource(@campaign, CampaignSerializer,
-                        include: [:creator, :assigned_users, :teams, :products, :icps, :industries])
+                        include: %i[creator assigned_users teams products icps industries])
       end
 
       # POST /api/v1/workspaces/:workspace_id/campaigns
@@ -63,7 +63,7 @@ module Api
           )
 
           render_resource(result[:campaign], CampaignSerializer, status: :created,
-                          include: [:creator, :assigned_users, :teams, :products, :icps, :industries])
+                                                                 include: %i[creator assigned_users teams products icps industries])
         else
           render_error(result[:error], details: result[:details])
         end
@@ -88,7 +88,7 @@ module Api
           end
 
           render_resource(result[:campaign], CampaignSerializer,
-                          include: [:creator, :assigned_users, :teams, :products, :icps, :industries])
+                          include: %i[creator assigned_users teams products icps industries])
         else
           render_error(result[:error], details: result[:details])
         end
@@ -123,6 +123,7 @@ module Api
         notification_service = NotificationService.new(workspace: current_workspace)
         users.each do |user|
           next if user.id == current_user.id
+
           notification_service.campaign_assigned(
             campaign: campaign,
             user: user,

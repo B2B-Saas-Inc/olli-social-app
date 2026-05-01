@@ -27,4 +27,3 @@ class ProductPolicy < ApplicationPolicy
     end
   end
 end
-

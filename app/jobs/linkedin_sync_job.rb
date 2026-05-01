@@ -18,15 +18,15 @@ class LinkedinSyncJob < ApplicationJob
     post_service = Linkedin::PostService.new(integration)
 
     posts_to_sync = workspace.calendar_events
-      .where(platform: "linkedin", status: :published)
-      .where.not(linkedin_post_id: [nil, ""])
-      .where(
-        "linkedin_metrics = '{}' OR linkedin_metrics IS NULL " \
-        "OR linkedin_metrics->>'synced_at' IS NULL " \
-        "OR linkedin_metrics->>'synced_at' < ?",
-        1.hour.ago.iso8601
-      )
-      .order(scheduled_for: :desc)
+                             .where(platform: "linkedin", status: :published)
+                             .where.not(linkedin_post_id: [nil, ""])
+                             .where(
+                               "linkedin_metrics = '{}' OR linkedin_metrics IS NULL " \
+                               "OR linkedin_metrics->>'synced_at' IS NULL " \
+                               "OR linkedin_metrics->>'synced_at' < ?",
+                               1.hour.ago.iso8601
+                             )
+                             .order(scheduled_for: :desc)
 
     Rails.logger.info("[LinkedinSyncJob] Syncing metrics for #{posts_to_sync.count} posts in workspace #{workspace_id}")
 
@@ -131,8 +131,8 @@ class LinkedinSyncJob < ApplicationJob
 
     # Get all org posts for this workspace
     org_posts = workspace.calendar_events
-      .where(platform: "linkedin", status: :published, author_type: "organization")
-      .where.not(linkedin_post_id: [nil, ""])
+                         .where(platform: "linkedin", status: :published, author_type: "organization")
+                         .where.not(linkedin_post_id: [nil, ""])
 
     return if org_posts.empty?
 
@@ -151,11 +151,11 @@ class LinkedinSyncJob < ApplicationJob
     # Distribute impressions proportionally.
     # If no post has any engagement, distribute evenly.
     org_posts.each do |post|
-      if total_engagement > 0
-        weight = post_weights[post.id].to_f / total_engagement
-      else
-        weight = 1.0 / org_posts.count
-      end
+      weight = if total_engagement > 0
+                 post_weights[post.id].to_f / total_engagement
+               else
+                 1.0 / org_posts.count
+               end
 
       estimated_impressions = (total_org_impressions * weight).round
       estimated_clicks = (total_org_clicks * weight).round

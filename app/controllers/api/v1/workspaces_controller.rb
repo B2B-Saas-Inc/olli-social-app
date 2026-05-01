@@ -3,7 +3,7 @@
 module Api
   module V1
     class WorkspacesController < BaseController
-      before_action :set_workspace, only: [:show, :update, :destroy]
+      before_action :set_workspace, only: %i[show update destroy]
       skip_before_action :set_current_workspace
 
       # GET /api/v1/workspaces
@@ -49,7 +49,7 @@ module Api
               message: "Update failed.",
               details: @workspace.errors.full_messages
             }
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
       end
 
@@ -73,7 +73,7 @@ module Api
       def workspace_update_params
         params.require(:workspace).permit(
           :name, :description, :domain, :industry, :company_size, :logo_attachment,
-          settings: [:ai_instructions, common_misspellings: [:wrong, :correct], brand_block_list: []]
+          settings: [:ai_instructions, { common_misspellings: %i[wrong correct], brand_block_list: [] }]
         )
       end
     end

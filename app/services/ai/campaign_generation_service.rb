@@ -1,7 +1,8 @@
 # frozen_string_literal: true
+
 module Ai
   class CampaignGenerationService < BaseService
-    POST_PROMPT = <<~PROMPT.freeze
+    POST_PROMPT = <<~PROMPT
       CONTEXT: You are an expert social media content creator and copywriter with strong skills in crafting engaging, educational, and semi-casual %<target_platform>s posts. You specialize in captivating people's attention.
 
       # Task
@@ -72,7 +73,7 @@ module Ai
       Do not include any text before or after the JSON.
     PROMPT
 
-    DM_PROMPT = <<~PROMPT.freeze
+    DM_PROMPT = <<~PROMPT
       You are an expert in crafting personalized, conversational direct messages that get responses. You specialize in creating warm, authentic DM openers that feel natural and build genuine connections.
 
       # Task
@@ -127,8 +128,7 @@ module Ai
       Do not include any text before or after the JSON.
     PROMPT
 
-    def generate_for_campaign(campaign:, snippet_body:, is_dm:, platform:, optional_prompt: nil,
-                               user:, workspace:, prompt_instructions: nil)
+    def generate_for_campaign(campaign:, snippet_body:, is_dm:, platform:, user:, workspace:, optional_prompt: nil, prompt_instructions: nil)
       feature = "campaign_generate"
       check_quota!(workspace: workspace, feature: feature)
 
@@ -138,28 +138,28 @@ module Ai
       product     = campaign.products.first
 
       vars = {
-        target_platform:      platform.to_s.capitalize,
-        is_dm:                is_dm ? "Direct Message" : "Post",
-        snippet:              snippet_body.to_s,
-        user_role:            user_role.to_s.humanize,
-        requester_title:      user.job_title.presence || "Not specified",
-        requester_teams:      user_teams,
-        campaign_name:        campaign.title,
+        target_platform: platform.to_s.capitalize,
+        is_dm: is_dm ? "Direct Message" : "Post",
+        snippet: snippet_body.to_s,
+        user_role: user_role.to_s.humanize,
+        requester_title: user.job_title.presence || "Not specified",
+        requester_teams: user_teams,
+        campaign_name: campaign.title,
         campaign_description: campaign.description.presence || "Not specified",
-        campaign_purpose:     campaign.purpose.to_s.humanize,
-        campaign_asset:       "None",
-        product_name:         product&.name.presence || "Not specified",
-        product_description:  product&.description.presence || "Not specified",
-        target_icps:          campaign.icps.map(&:name).join(", ").presence || "Not specified",
-        target_industries:    campaign.industries.map(&:name).join(", ").presence || "Not specified",
+        campaign_purpose: campaign.purpose.to_s.humanize,
+        campaign_asset: "None",
+        product_name: product&.name.presence || "Not specified",
+        product_description: product&.description.presence || "Not specified",
+        target_icps: campaign.icps.map(&:name).join(", ").presence || "Not specified",
+        target_industries: campaign.industries.map(&:name).join(", ").presence || "Not specified",
         company_instructions: workspace.settings&.dig("ai_instructions").presence || "None",
-        user_instructions:    user.ai_instructions.presence || "None",
-        optional_prompt:      optional_prompt.presence || "None",
-        workspace_industry:   workspace.industry.presence || "Not specified",
+        user_instructions: user.ai_instructions.presence || "None",
+        optional_prompt: optional_prompt.presence || "None",
+        workspace_industry: workspace.industry.presence || "Not specified",
         workspace_company_size: workspace.company_size.presence || "Not specified",
-        prompt_instructions:  prompt_instructions.presence || "None",
-        writing_samples:      fetch_writing_samples(user, workspace),
-        brand_block_list:     workspace.settings&.dig("brand_block_list")&.join(", ").presence || "None",
+        prompt_instructions: prompt_instructions.presence || "None",
+        writing_samples: fetch_writing_samples(user, workspace),
+        brand_block_list: workspace.settings&.dig("brand_block_list")&.join(", ").presence || "None"
       }
 
       cache_key = is_dm ? "ai_prompt:dm_prompt" : "ai_prompt:post_prompt"
@@ -176,9 +176,9 @@ module Ai
             items: {
               type: "object",
               properties: {
-                content:         { type: "string" },
-                platform:        { type: "string" },
-                explanation:     { type: "string" },
+                content: { type: "string" },
+                platform: { type: "string" },
+                explanation: { type: "string" },
                 suggestedAssets: { type: "array", items: { type: "string" } }
               }
             }
@@ -225,36 +225,37 @@ module Ai
     def fetch_writing_samples(user, workspace)
       samples = WritingSample.for_user_in_workspace(user.id, workspace.id).order(created_at: :desc).first(3)
       return "None provided" if samples.empty?
-      samples.map.with_index(1) { |s, i| "Sample #{i} (#{s.platform || 'general'}):\n#{s.content.truncate(500)}" }.join("\n\n")
+
+      samples.map.with_index(1) { |s, i| "Sample #{i} (#{s.platform || "general"}):\n#{s.content.truncate(500)}" }.join("\n\n")
     end
 
     # Supports both {{camelCase}} Handlebars-style and %<snake_case>s Ruby-format templates.
     # Handlebars keys map to snake_case vars; dot-notation (e.g. {{product.name}}) is also resolved.
     TEMPLATE_VAR_MAP = {
-      "targetPlatform"      => :target_platform,
-      "isDm"                => :is_dm,
-      "snippet"             => :snippet,
-      "userRole"            => :user_role,
-      "requesterTitle"      => :requester_title,
-      "requesterTeams"      => :requester_teams,
-      "campaignName"        => :campaign_name,
+      "targetPlatform" => :target_platform,
+      "isDm" => :is_dm,
+      "snippet" => :snippet,
+      "userRole" => :user_role,
+      "requesterTitle" => :requester_title,
+      "requesterTeams" => :requester_teams,
+      "campaignName" => :campaign_name,
       "campaignDescription" => :campaign_description,
-      "campaignPurpose"     => :campaign_purpose,
-      "campaignAsset"       => :campaign_asset,
-      "product.name"        => :product_name,
+      "campaignPurpose" => :campaign_purpose,
+      "campaignAsset" => :campaign_asset,
+      "product.name" => :product_name,
       "product.description" => :product_description,
-      "productName"         => :product_name,
-      "productDescription"  => :product_description,
-      "targetIcps"          => :target_icps,
-      "targetIndustries"    => :target_industries,
+      "productName" => :product_name,
+      "productDescription" => :product_description,
+      "targetIcps" => :target_icps,
+      "targetIndustries" => :target_industries,
       "companyInstructions" => :company_instructions,
-      "userInstructions"    => :user_instructions,
-      "optionalPrompt"      => :optional_prompt,
-      "workspaceIndustry"   => :workspace_industry,
+      "userInstructions" => :user_instructions,
+      "optionalPrompt" => :optional_prompt,
+      "workspaceIndustry" => :workspace_industry,
       "workspaceCompanySize" => :workspace_company_size,
-      "promptInstructions"  => :prompt_instructions,
-      "writingSamples"      => :writing_samples,
-      "brandBlockList"     => :brand_block_list,
+      "promptInstructions" => :prompt_instructions,
+      "writingSamples" => :writing_samples,
+      "brandBlockList" => :brand_block_list
     }.freeze
 
     def render_prompt(template, vars)
@@ -271,7 +272,11 @@ module Ai
       result = format(result, vars) if result.include?("%<")
       result
     rescue KeyError
-      format(template, vars) rescue template
+      begin
+        format(template, vars)
+      rescue StandardError
+        template
+      end
     end
   end
 end

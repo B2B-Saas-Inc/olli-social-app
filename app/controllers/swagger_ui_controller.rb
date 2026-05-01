@@ -23,7 +23,7 @@ class SwaggerUiController < ActionController::Base
   # GET /api-docs/openapi.yaml
   # Serves the OpenAPI specification file.
   def spec
-    spec_path = Rails.root.join("docs", "openapi.yaml")
+    spec_path = Rails.root.join("docs/openapi.yaml")
 
     if File.exist?(spec_path)
       send_file spec_path, type: "text/yaml", disposition: "inline"
@@ -35,9 +35,9 @@ class SwaggerUiController < ActionController::Base
   private
 
   def ensure_swagger_enabled!
-    unless ENV["SWAGGER_UI_ENABLED"] == "true"
-      render plain: "Not Found", status: :not_found
-    end
+    return if ENV["SWAGGER_UI_ENABLED"] == "true"
+
+    render plain: "Not Found", status: :not_found
   end
 
   # Inline Swagger UI HTML using the unpkg CDN.

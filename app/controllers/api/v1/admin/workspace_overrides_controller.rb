@@ -2,7 +2,6 @@ module Api
   module V1
     module Admin
       class WorkspaceOverridesController < BaseController
-
         # POST /api/v1/admin/feature_flags/:feature_flag_id/workspace_overrides
         def create
           flag_name = params[:feature_flag_id]

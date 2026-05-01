@@ -65,6 +65,7 @@ class Campaign < ApplicationRecord
 
   def end_date_after_start_date
     return unless start_date.present? && end_date.present?
+
     errors.add(:end_date, "must be after start date") if end_date < start_date
   end
 end

@@ -42,14 +42,17 @@ class PlanFeatureService
   end
 
   def features
+    # Some authenticated paths (e.g. profile API key management) call this
+    # service without a workspace context. Fall back to free-plan defaults
+    # rather than raising NoMethodError on nil#workspace_subscription.
+    return features_for(nil) if @workspace.nil?
+
     plan = @workspace.workspace_subscription&.subscription_plan
     plan_features = features_for(plan)
 
     # When manually overridden, user_count on the subscription acts as the enforced member cap
     sub = @workspace.workspace_subscription
-    if sub&.manual_override? && sub.user_count > 0
-      plan_features = plan_features.merge(max_members: sub.user_count)
-    end
+    plan_features = plan_features.merge(max_members: sub.user_count) if sub&.manual_override? && sub.user_count > 0
 
     plan_features
   end
@@ -59,7 +62,7 @@ class PlanFeatureService
   end
 
   def within_limit?(feature, current_count)
-    limit = features["max_#{feature}".to_sym]
+    limit = features[:"max_#{feature}"]
     limit.nil? || current_count < limit
   end
 
@@ -123,9 +126,7 @@ class PlanFeatureService
     # DB limits column stores a hash of limit names to values, e.g.
     # {"max_members": 25, "max_ai_tokens_per_month": 1000000}
     limits = data[:limits]
-    if limits.is_a?(Hash)
-      limits.each { |k, v| merged[k.to_sym] = v }
-    end
+    limits.each { |k, v| merged[k.to_sym] = v } if limits.is_a?(Hash)
 
     merged
   end
@@ -143,7 +144,7 @@ class PlanFeatureService
     end_of_month = Time.current.end_of_month
 
     @workspace.ai_usage_logs
-      .where(created_at: start_of_month..end_of_month)
-      .sum("COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0)")
+              .where(created_at: start_of_month..end_of_month)
+              .sum("COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0)")
   end
 end

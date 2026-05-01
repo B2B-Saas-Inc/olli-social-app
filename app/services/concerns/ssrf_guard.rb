@@ -19,18 +19,14 @@ module SsrfGuard
   def validate_url!(url)
     uri = URI.parse(url)
 
-    unless uri.is_a?(URI::HTTP) || uri.is_a?(URI::HTTPS)
-      raise UnsafeUrlError, "URL must use HTTP or HTTPS scheme"
-    end
+    raise UnsafeUrlError, "URL must use HTTP or HTTPS scheme" unless uri.is_a?(URI::HTTP) || uri.is_a?(URI::HTTPS)
 
     raise UnsafeUrlError, "URL host is missing" if uri.host.blank?
 
     resolved = IPSocket.getaddress(uri.host)
     ip = IPAddr.new(resolved)
 
-    if BLOCKED_CIDRS.any? { |cidr| cidr.include?(ip) }
-      raise UnsafeUrlError, "URL resolves to a private or reserved address: #{resolved}"
-    end
+    raise UnsafeUrlError, "URL resolves to a private or reserved address: #{resolved}" if BLOCKED_CIDRS.any? { |cidr| cidr.include?(ip) }
   rescue SocketError
     raise UnsafeUrlError, "Unable to resolve host: #{uri&.host}"
   rescue IPAddr::InvalidAddressError

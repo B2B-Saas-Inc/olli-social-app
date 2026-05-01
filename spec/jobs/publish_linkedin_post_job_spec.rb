@@ -7,30 +7,28 @@ RSpec.describe PublishLinkedinPostJob, type: :job do
   let(:user)        { create(:user) }
   let(:integration) do
     create(:integration,
-      workspace: workspace,
-      user: user,
-      platform: "linkedin",
-      status: :active,
-      platform_settings: {
-        "linkedin_user_id" => "abc123",
-        "display_name" => "Test User",
-        "selected_organization_id" => "org456",
-        "selected_organization_name" => "Test Org"
-      }
-    )
+           workspace: workspace,
+           user: user,
+           platform: "linkedin",
+           status: :active,
+           platform_settings: {
+             "linkedin_user_id" => "abc123",
+             "display_name" => "Test User",
+             "selected_organization_id" => "org456",
+             "selected_organization_name" => "Test Org"
+           })
   end
 
   let(:calendar_event) do
     create(:calendar_event,
-      workspace: workspace,
-      user: user,
-      integration: integration,
-      author_type: "personal",
-      content: "Hello LinkedIn!",
-      platform: "linkedin",
-      scheduled_for: 1.minute.from_now,
-      status: :scheduled
-    )
+           workspace: workspace,
+           user: user,
+           integration: integration,
+           author_type: "personal",
+           content: "Hello LinkedIn!",
+           platform: "linkedin",
+           scheduled_for: 1.minute.from_now,
+           status: :scheduled)
   end
 
   describe "#perform" do
@@ -55,10 +53,9 @@ RSpec.describe PublishLinkedinPostJob, type: :job do
     context "when posting as organization succeeds" do
       let(:calendar_event) do
         create(:calendar_event,
-          workspace: workspace, user: user, integration: integration,
-          author_type: "organization", content: "Hello from Org!",
-          platform: "linkedin", scheduled_for: 1.minute.from_now, status: :scheduled
-        )
+               workspace: workspace, user: user, integration: integration,
+               author_type: "organization", content: "Hello from Org!",
+               platform: "linkedin", scheduled_for: 1.minute.from_now, status: :scheduled)
       end
 
       before do
@@ -87,9 +84,9 @@ RSpec.describe PublishLinkedinPostJob, type: :job do
       end
 
       it "creates a failure notification for the user" do
-        expect {
+        expect do
           described_class.new.perform(calendar_event.id)
-        }.to change(Notification, :count).by(1)
+        end.to change(Notification, :count).by(1)
 
         notification = Notification.last
         expect(notification.user).to eq(user)

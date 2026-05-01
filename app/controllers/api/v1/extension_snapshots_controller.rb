@@ -14,7 +14,7 @@ module Api
       def index
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         scope = ExtensionAnalyticsSnapshot
-          .where(workspace_id: current_workspace.id, user_id: current_user.id)
+                .where(workspace_id: current_workspace.id, user_id: current_user.id)
 
         scope = scope.by_type(params[:type]) if params[:type].present?
         scope = scope.recent.limit(params.fetch(:limit, 30).to_i.clamp(1, 100))

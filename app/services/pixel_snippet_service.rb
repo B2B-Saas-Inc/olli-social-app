@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class PixelSnippetService
   def self.generate(pixel_id:, api_base_url:)
     tracking_url = "#{api_base_url}/pixel/#{pixel_id}/track.gif"

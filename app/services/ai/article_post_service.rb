@@ -66,11 +66,11 @@ module Ai
       %w[nav footer aside header script style].each { |tag| doc.css(tag).remove }
 
       body = (doc.at_css("article") || doc.at_css("main") || doc.at_css("body"))
-               &.text
-               &.gsub(/\s+/, " ")
-               &.strip
-               .to_s
-               .first(MAX_ARTICLE_CHARS)
+             &.text
+             &.gsub(/\s+/, " ")
+             &.strip
+             .to_s
+             .first(MAX_ARTICLE_CHARS)
 
       [title, body]
     end

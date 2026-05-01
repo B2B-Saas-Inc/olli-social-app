@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Ai
   class GeminiService < BaseService
     API_BASE = "https://generativelanguage.googleapis.com/v1beta"
@@ -50,9 +51,7 @@ module Ai
       body[:tools] = gemini_tools if gemini_tools.any?
 
       # Gemini uses systemInstruction for system prompts
-      if system_prompt.present?
-        body[:systemInstruction] = { parts: [{ text: system_prompt }] }
-      end
+      body[:systemInstruction] = { parts: [{ text: system_prompt }] } if system_prompt.present?
 
       response = request_with_backoff(body: body)
       result = parse_tool_response(response)
@@ -99,7 +98,7 @@ module Ai
       key = ENV["GOOGLE_GEMINI_API_KEY"].presence || ENV["GEMINI_API_KEY"].presence
       if key.nil?
         raise ProviderError,
-          "Gemini API key not configured. Set GOOGLE_GEMINI_API_KEY (preferred) or GEMINI_API_KEY."
+              "Gemini API key not configured. Set GOOGLE_GEMINI_API_KEY (preferred) or GEMINI_API_KEY."
       end
       if ENV["GEMINI_API_KEY"].present? && ENV["GOOGLE_GEMINI_API_KEY"].blank?
         Rails.logger.warn(
@@ -160,9 +159,7 @@ module Ai
     def build_gemini_tools(tool_defs)
       declarations = tool_defs.map do |t|
         decl = { name: t[:name], description: t[:description] }
-        if t[:parameters].present?
-          decl[:parameters] = t[:parameters]
-        end
+        decl[:parameters] = t[:parameters] if t[:parameters].present?
         decl
       end
       [{ functionDeclarations: declarations }]
@@ -216,26 +213,26 @@ module Ai
 
       begin
         circuit_breaker.call do
-        response = connection.post(
-          "/v1beta/models/#{config[:model]}:generateContent",
-          body.to_json,
-          { "Content-Type" => "application/json" }
-        )
+          response = connection.post(
+            "/v1beta/models/#{config[:model]}:generateContent",
+            body.to_json,
+            { "Content-Type" => "application/json" }
+          )
 
-        case response.status
-        when 200
-          JSON.parse(response.body)
-        when 429
-          raise RateLimitError, "Gemini API rate limit exceeded"
-        when 400..499
-          error_msg = parse_error(response)
-          raise ProviderError, "Gemini API client error (#{response.status}): #{error_msg}"
-        when 500..599
-          raise ProviderError, "Gemini API server error (#{response.status})"
-        else
-          raise ProviderError, "Gemini API unexpected status: #{response.status}"
-        end
-      end # circuit_breaker.call
+          case response.status
+          when 200
+            JSON.parse(response.body)
+          when 429
+            raise RateLimitError, "Gemini API rate limit exceeded"
+          when 400..499
+            error_msg = parse_error(response)
+            raise ProviderError, "Gemini API client error (#{response.status}): #{error_msg}"
+          when 500..599
+            raise ProviderError, "Gemini API server error (#{response.status})"
+          else
+            raise ProviderError, "Gemini API unexpected status: #{response.status}"
+          end
+        end # circuit_breaker.call
       rescue CircuitBreaker::CircuitOpenError => e
         raise ProviderError, e.message
       rescue RateLimitError, Faraday::TimeoutError, Faraday::ConnectionFailed => e

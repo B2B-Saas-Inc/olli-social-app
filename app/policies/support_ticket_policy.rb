@@ -31,4 +31,3 @@ class SupportTicketPolicy < ApplicationPolicy
     end
   end
 end
-

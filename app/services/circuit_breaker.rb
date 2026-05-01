@@ -89,8 +89,8 @@ class CircuitBreaker
           Rails.logger.info("[CircuitBreaker] #{@service}: entering half-open state (cooldown elapsed)")
         else
           raise CircuitOpenError,
-            "#{@service} circuit breaker is open (#{@failure_count} consecutive failures). " \
-            "Retry after #{seconds_until_retry}s."
+                "#{@service} circuit breaker is open (#{@failure_count} consecutive failures). " \
+                "Retry after #{seconds_until_retry}s."
         end
       when HALF_OPEN
         # Allow one trial request through
@@ -101,9 +101,7 @@ class CircuitBreaker
   # Record a successful call. Resets the circuit to CLOSED.
   def record_success
     @mutex.synchronize do
-      if @state == HALF_OPEN
-        Rails.logger.info("[CircuitBreaker] #{@service}: circuit closed (trial request succeeded)")
-      end
+      Rails.logger.info("[CircuitBreaker] #{@service}: circuit closed (trial request succeeded)") if @state == HALF_OPEN
       @failure_count = 0
       @state = CLOSED
       @last_failure_at = nil

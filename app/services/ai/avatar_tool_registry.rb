@@ -102,14 +102,14 @@ module Ai
             team_id: ::RubyPi::Schema.integer("Filter by team ID"),
             limit: ::RubyPi::Schema.integer("Max number of campaigns to return (default: 20)")
           )
-        ) { |args|
+        ) do |args|
           campaigns = @workspace.campaigns.includes(:creator, :teams, :icps, :industries)
           campaigns = campaigns.by_status(args[:status]) if args[:status].present?
           campaigns = campaigns.for_team(args[:team_id]) if args[:team_id].present?
           campaigns = campaigns.limit(args[:limit] || 20)
 
           {
-            campaigns: campaigns.map { |c|
+            campaigns: campaigns.map do |c|
               {
                 id: c.id,
                 title: c.title,
@@ -126,10 +126,10 @@ module Ai
                 drafts_count: c.drafts.count,
                 events_count: c.calendar_events.count
               }
-            },
+            end,
             total: campaigns.count
           }
-        },
+        end,
 
         # ── create_campaign ──
         # Creates a new campaign with title (required) and optional metadata.
@@ -153,7 +153,7 @@ module Ai
             end_date: ::RubyPi::Schema.string("Campaign end date (YYYY-MM-DD)", format: "date"),
             team_id: ::RubyPi::Schema.integer("Assign to team by ID")
           )
-        ) { |args|
+        ) do |args|
           campaign = @workspace.campaigns.new(
             title: args[:title],
             description: args[:description],
@@ -165,14 +165,12 @@ module Ai
           )
 
           if campaign.save
-            if args[:team_id].present?
-              CampaignTeam.create(campaign: campaign, team_id: args[:team_id])
-            end
+            CampaignTeam.create(campaign: campaign, team_id: args[:team_id]) if args[:team_id].present?
             { success: true, campaign: { id: campaign.id, title: campaign.title, status: campaign.status } }
           else
             { success: false, errors: campaign.errors.full_messages }
           end
-        },
+        end,
 
         # ── update_campaign ──
         # Updates an existing campaign. Can change title, description, purpose, status, or dates.
@@ -195,7 +193,7 @@ module Ai
             start_date: ::RubyPi::Schema.string("Campaign start date (YYYY-MM-DD)", format: "date"),
             end_date: ::RubyPi::Schema.string("Campaign end date (YYYY-MM-DD)", format: "date")
           )
-        ) { |args|
+        ) do |args|
           campaign = @workspace.campaigns.find(args[:id])
 
           attrs = {}
@@ -211,7 +209,7 @@ module Ai
           else
             { success: false, errors: campaign.errors.full_messages }
           end
-        },
+        end,
 
         # ── delete_campaign ──
         # Archives (soft-deletes) a campaign by setting its status to :archived.
@@ -222,11 +220,11 @@ module Ai
           parameters: ::RubyPi::Schema.object(
             id: ::RubyPi::Schema.string("Campaign ID to archive", required: true)
           )
-        ) { |args|
+        ) do |args|
           campaign = @workspace.campaigns.find(args[:id])
           campaign.update!(status: :archived)
           { success: true, message: "Campaign '#{campaign.title}' archived." }
-        }
+        end
       ]
     end
 
@@ -248,14 +246,14 @@ module Ai
             user_id: ::RubyPi::Schema.integer("Filter by author user ID"),
             limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
-        ) { |args|
+        ) do |args|
           drafts = @workspace.drafts
           drafts = drafts.where(campaign_id: args[:campaign_id]) if args[:campaign_id].present?
           drafts = drafts.where(user_id: args[:user_id]) if args[:user_id].present?
           drafts = drafts.limit(args[:limit] || 20).order(updated_at: :desc)
 
           {
-            drafts: drafts.map { |d|
+            drafts: drafts.map do |d|
               {
                 id: d.id,
                 content: d.content&.truncate(200),
@@ -265,10 +263,10 @@ module Ai
                 scheduled_for: d.scheduled_for,
                 updated_at: d.updated_at
               }
-            },
+            end,
             total: drafts.count
           }
-        },
+        end,
 
         # ── get_draft ──
         # Retrieves full details of a single draft including complete content.
@@ -282,7 +280,7 @@ module Ai
           parameters: ::RubyPi::Schema.object(
             draft_id: ::RubyPi::Schema.string("The UUID of the draft to retrieve", required: true)
           )
-        ) { |args|
+        ) do |args|
           draft = @workspace.drafts.find(args[:draft_id])
 
           {
@@ -298,7 +296,7 @@ module Ai
               updated_at: draft.updated_at
             }
           }
-        },
+        end,
 
         # ── create_draft ──
         # Creates a new content draft with content (required) and optional metadata.
@@ -315,7 +313,7 @@ module Ai
             campaign_id: ::RubyPi::Schema.string("Associate with a campaign"),
             scheduled_for: ::RubyPi::Schema.string("When to publish (ISO 8601)", format: "date-time")
           )
-        ) { |args|
+        ) do |args|
           draft = @workspace.drafts.new(
             content: args[:content],
             platform: args[:platform] || "linkedin",
@@ -329,7 +327,7 @@ module Ai
           else
             { success: false, errors: draft.errors.full_messages }
           end
-        },
+        end,
 
         # ── update_draft ──
         # Updates an existing draft's content, platform, campaign, or schedule.
@@ -347,7 +345,7 @@ module Ai
             campaign_id: ::RubyPi::Schema.string("Associate with a campaign UUID"),
             scheduled_for: ::RubyPi::Schema.string("Schedule for publishing (ISO 8601)", format: "date-time")
           )
-        ) { |args|
+        ) do |args|
           draft = @workspace.drafts.find(args[:draft_id])
 
           attrs = {}
@@ -371,7 +369,7 @@ module Ai
           else
             { success: false, errors: draft.errors.full_messages }
           end
-        },
+        end,
 
         # ── delete_draft ──
         # Permanently deletes a content draft. Use get_drafts first to find the draft ID.
@@ -382,12 +380,12 @@ module Ai
           parameters: ::RubyPi::Schema.object(
             draft_id: ::RubyPi::Schema.string("The UUID of the draft to delete", required: true)
           )
-        ) { |args|
+        ) do |args|
           draft = @workspace.drafts.find(args[:draft_id])
           title = draft.content&.truncate(50)
           draft.destroy!
           { success: true, message: "Draft deleted: '#{title}'" }
-        },
+        end,
 
         # ── publish_draft ──
         # Publishes a draft immediately to the connected social platform (e.g., LinkedIn).
@@ -411,14 +409,14 @@ module Ai
               enum: %w[member organization]
             )
           )
-        ) { |args|
+        ) do |args|
           draft = @workspace.drafts.find(args[:draft_id])
 
           integration = if args[:integration_id].present?
-            @workspace.integrations.find(args[:integration_id])
-          else
-            @workspace.integrations.where(platform: draft.platform, status: :active).first
-          end
+                          @workspace.integrations.find(args[:integration_id])
+                        else
+                          @workspace.integrations.where(platform: draft.platform, status: :active).first
+                        end
 
           raise "No active #{draft.platform} integration found. Connect #{draft.platform} first." unless integration
 
@@ -437,7 +435,7 @@ module Ai
             },
             message: "Draft is being published to #{draft.platform}. It may take a moment to appear."
           }
-        }
+        end
       ]
     end
 
@@ -469,7 +467,7 @@ module Ai
             upcoming: ::RubyPi::Schema.boolean("Only show upcoming events"),
             limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
-        ) { |args|
+        ) do |args|
           events = @workspace.calendar_events
           events = events.by_platform(args[:platform]) if args[:platform].present?
           events = events.by_status(args[:status]) if args[:status].present?
@@ -484,7 +482,7 @@ module Ai
           events = events.limit(args[:limit] || 20).order(scheduled_for: :asc)
 
           {
-            events: events.map { |e|
+            events: events.map do |e|
               {
                 id: e.id,
                 title: e.title,
@@ -494,10 +492,10 @@ module Ai
                 user: e.user&.display_name || e.user&.email,
                 campaign_id: e.campaign_id
               }
-            },
+            end,
             total: events.count
           }
-        },
+        end,
 
         # ── create_calendar_event ──
         # Schedules a new content post on the calendar. Requires title and scheduled_for.
@@ -515,7 +513,7 @@ module Ai
             scheduled_for: ::RubyPi::Schema.string("When to publish (ISO 8601)", format: "date-time", required: true),
             campaign_id: ::RubyPi::Schema.integer("Associate with a campaign")
           )
-        ) { |args|
+        ) do |args|
           event = @workspace.calendar_events.new(
             title: args[:title],
             body: args[:content],
@@ -531,7 +529,7 @@ module Ai
           else
             { success: false, errors: event.errors.full_messages }
           end
-        },
+        end,
 
         # ── update_calendar_event ──
         # Updates a scheduled calendar event. Can reschedule, change content, platform, or campaign.
@@ -550,7 +548,7 @@ module Ai
             scheduled_for: ::RubyPi::Schema.string("New publish datetime (ISO 8601)", format: "date-time"),
             campaign_id: ::RubyPi::Schema.string("Associate with a campaign UUID")
           )
-        ) { |args|
+        ) do |args|
           event = @workspace.calendar_events.find(args[:event_id])
 
           attrs = {}
@@ -575,7 +573,7 @@ module Ai
           else
             { success: false, errors: event.errors.full_messages }
           end
-        },
+        end,
 
         # ── delete_calendar_event ──
         # Cancels and permanently deletes a scheduled calendar event/post.
@@ -586,13 +584,13 @@ module Ai
           parameters: ::RubyPi::Schema.object(
             event_id: ::RubyPi::Schema.string("The calendar event UUID to delete", required: true)
           )
-        ) { |args|
+        ) do |args|
           event = @workspace.calendar_events.find(args[:event_id])
           title = event.title
           scheduled = event.scheduled_for
           event.destroy!
           { success: true, message: "Calendar event '#{title}' (scheduled for #{scheduled}) deleted." }
-        }
+        end
       ]
     end
 
@@ -613,13 +611,13 @@ module Ai
             start_date: ::RubyPi::Schema.string("Start of analytics period (default: 30 days ago)", format: "date"),
             end_date: ::RubyPi::Schema.string("End of analytics period (default: today)", format: "date")
           )
-        ) { |args|
+        ) do |args|
           period_start = (args[:start_date] || 30.days.ago).to_datetime
           period_end = (args[:end_date] || Time.current).to_datetime
 
           posts = @workspace.calendar_events
-            .where(status: :published)
-            .where(scheduled_for: period_start..period_end)
+                            .where(status: :published)
+                            .where(scheduled_for: period_start..period_end)
 
           total_likes = posts.sum("COALESCE((linkedin_metrics->>'likes')::int, 0)")
           total_comments = posts.sum("COALESCE((linkedin_metrics->>'comments')::int, 0)")
@@ -637,7 +635,7 @@ module Ai
             drafts_count: @workspace.drafts.count,
             upcoming_events: @workspace.calendar_events.upcoming.count
           }
-        },
+        end,
 
         # ── get_visitor_sessions ──
         # Returns recent website visitor sessions from the pixel tracking system (prospecting data).
@@ -649,13 +647,13 @@ module Ai
             since: ::RubyPi::Schema.string("Show sessions since this date (default: 7 days ago)", format: "date"),
             limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
-        ) { |args|
+        ) do |args|
           sessions = @workspace.visitor_sessions
           sessions = sessions.where("created_at >= ?", args[:since] || 7.days.ago)
           sessions = sessions.limit(args[:limit] || 20).order(created_at: :desc)
 
           {
-            sessions: sessions.map { |s|
+            sessions: sessions.map do |s|
               {
                 id: s.id,
                 visitor_id: s.visitor_id,
@@ -667,10 +665,10 @@ module Ai
                 country: s.country,
                 created_at: s.created_at
               }
-            },
+            end,
             total: sessions.count
           }
-        },
+        end,
 
         # ── get_leaderboard ──
         # Returns the gamification leaderboard showing team member rankings by content performance.
@@ -687,14 +685,14 @@ module Ai
             team_id: ::RubyPi::Schema.string("Filter to a specific team UUID"),
             limit: ::RubyPi::Schema.integer("Max results (default: 10)")
           )
-        ) { |args|
+        ) do |args|
           period = args[:period] || "month"
           scope = @workspace.leaderboard_entries.for_period(period)
           scope = scope.where(team_id: args[:team_id]) if args[:team_id].present?
           scope = scope.order(total_points: :desc).limit(args[:limit] || 10)
 
           {
-            leaderboard: scope.map.with_index(1) { |entry, rank|
+            leaderboard: scope.map.with_index(1) do |entry, rank|
               {
                 rank: rank,
                 user_name: entry.user&.display_name || entry.user&.email,
@@ -703,11 +701,11 @@ module Ai
                 total_engagement: entry.total_engagement,
                 amplification_actions: entry.amplification_actions
               }
-            },
+            end,
             period: period,
             total_participants: scope.count
           }
-        }
+        end
       ]
     end
 
@@ -740,7 +738,7 @@ module Ai
               enum: %w[short medium long]
             )
           )
-        ) { |args|
+        ) do |args|
           service = Ai::ContentGenerationService.new
           result = service.generate_post(
             platform: args[:platform] || "linkedin",
@@ -752,7 +750,7 @@ module Ai
           )
 
           { content: result[:content], tokens_used: result[:tokens_used] }
-        },
+        end,
 
         # ── get_writing_samples ──
         # Lists writing samples that define the workspace's brand voice and style.
@@ -765,11 +763,11 @@ module Ai
           parameters: ::RubyPi::Schema.object(
             limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
-        ) { |args|
+        ) do |args|
           samples = @workspace.writing_samples.limit(args[:limit] || 20).order(created_at: :desc)
 
           {
-            writing_samples: samples.map { |s|
+            writing_samples: samples.map do |s|
               {
                 id: s.id,
                 title: s.title,
@@ -777,10 +775,10 @@ module Ai
                 platform: s.platform,
                 created_at: s.created_at
               }
-            },
+            end,
             total: samples.count
           }
-        },
+        end,
 
         # ── get_compose_prompts ──
         # Lists saved compose prompt templates for content generation.
@@ -793,11 +791,11 @@ module Ai
           parameters: ::RubyPi::Schema.object(
             limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
-        ) { |args|
+        ) do |args|
           prompts = @workspace.compose_prompts.limit(args[:limit] || 20).order(created_at: :desc)
 
           {
-            compose_prompts: prompts.map { |p|
+            compose_prompts: prompts.map do |p|
               {
                 id: p.id,
                 title: p.title,
@@ -807,10 +805,10 @@ module Ai
                 length: p.length,
                 created_at: p.created_at
               }
-            },
+            end,
             total: prompts.count
           }
-        }
+        end
       ]
     end
 
@@ -831,13 +829,13 @@ module Ai
             search: ::RubyPi::Schema.string("Search ICPs by name"),
             limit: ::RubyPi::Schema.integer("Max results (default: 50)")
           )
-        ) { |args|
+        ) do |args|
           icps = @workspace.icps
           icps = icps.search_by_name(args[:search]) if args[:search].present?
           icps = icps.limit(args[:limit] || 50).order(name: :asc)
 
           {
-            icps: icps.map { |i|
+            icps: icps.map do |i|
               {
                 id: i.id,
                 name: i.name,
@@ -847,10 +845,10 @@ module Ai
                 seniority_level: i.seniority_level,
                 campaigns_count: i.campaigns.count
               }
-            },
+            end,
             total: icps.count
           }
-        },
+        end,
 
         # ── create_icp ──
         # Creates a new Ideal Customer Profile with name (required) and optional targeting details.
@@ -868,7 +866,7 @@ module Ai
             pain_points: ::RubyPi::Schema.string("Key pain points of this ICP"),
             goals: ::RubyPi::Schema.string("Goals of this ICP")
           )
-        ) { |args|
+        ) do |args|
           icp = @workspace.icps.new(
             name: args[:name],
             description: args[:description],
@@ -886,7 +884,7 @@ module Ai
           else
             { success: false, errors: icp.errors.full_messages }
           end
-        }
+        end
       ]
     end
 
@@ -916,12 +914,12 @@ module Ai
             campaign_id: ::RubyPi::Schema.string("Associate with a campaign UUID"),
             integration_id: ::RubyPi::Schema.string("Specific LinkedIn integration UUID (optional)")
           )
-        ) { |args|
+        ) do |args|
           integration = if args[:integration_id].present?
-            @workspace.integrations.find(args[:integration_id])
-          else
-            @workspace.integrations.where(platform: "linkedin", status: :active).first
-          end
+                          @workspace.integrations.find(args[:integration_id])
+                        else
+                          @workspace.integrations.where(platform: "linkedin", status: :active).first
+                        end
 
           raise "No active LinkedIn integration found. Connect LinkedIn first." unless integration
 
@@ -944,7 +942,7 @@ module Ai
             integration: integration.account_name,
             message: "Post is being published to LinkedIn as #{author_type}. It may take a moment to appear."
           }
-        },
+        end,
 
         # ── reply_to_linkedin_conversation ──
         # Sends a reply in a LinkedIn messaging conversation.
@@ -957,7 +955,7 @@ module Ai
             conversation_id: ::RubyPi::Schema.string("LinkedIn conversation ID", required: true),
             message: ::RubyPi::Schema.string("Reply message text", required: true)
           )
-        ) { |args|
+        ) do |args|
           integration = @workspace.integrations.where(platform: "linkedin", status: :active).first
           raise "No active LinkedIn integration found" unless integration
 
@@ -971,7 +969,7 @@ module Ai
           )
 
           { success: true, message: "Reply sent to LinkedIn conversation #{args[:conversation_id]}" }
-        },
+        end,
 
         # ── get_amplification_posts ──
         # Lists posts in the amplification queue. Amplification posts are content shared
@@ -988,13 +986,13 @@ module Ai
             ),
             limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
-        ) { |args|
+        ) do |args|
           posts = @workspace.amplification_posts
           posts = posts.where(status: args[:status]) if args[:status].present?
           posts = posts.limit(args[:limit] || 20).order(created_at: :desc)
 
           {
-            amplification_posts: posts.map { |p|
+            amplification_posts: posts.map do |p|
               {
                 id: p.id,
                 content_preview: p.content_preview&.truncate(200),
@@ -1004,10 +1002,10 @@ module Ai
                 post_url: p.post_url,
                 created_at: p.created_at
               }
-            },
+            end,
             total: posts.count
           }
-        },
+        end,
 
         # ── create_amplification_post ──
         # Adds a post to the amplification queue for team members to engage with.
@@ -1030,7 +1028,7 @@ module Ai
             message: ::RubyPi::Schema.string("Optional message to team about how to engage"),
             post_url: ::RubyPi::Schema.string("Public URL of the live post")
           )
-        ) { |args|
+        ) do |args|
           event = @workspace.calendar_events.find(args[:calendar_event_id])
 
           amp_post = @workspace.amplification_posts.new(
@@ -1048,7 +1046,7 @@ module Ai
           else
             { success: false, errors: amp_post.errors.full_messages }
           end
-        },
+        end,
 
         # ── join_amplification_post ──
         # Joins an amplification post as a participant, signaling that you will engage
@@ -1064,7 +1062,7 @@ module Ai
               required: true
             )
           )
-        ) { |args|
+        ) do |args|
           amp_post = @workspace.amplification_posts.find(args[:amplification_post_id])
           amp_post.participants.find_or_create_by(user: @user)
 
@@ -1073,7 +1071,7 @@ module Ai
             message: "Joined amplification for '#{amp_post.content_preview&.truncate(50)}'",
             participants_count: amp_post.participants.count
           }
-        }
+        end
       ]
     end
 
@@ -1094,23 +1092,23 @@ module Ai
             search: ::RubyPi::Schema.string("Search industries by name"),
             limit: ::RubyPi::Schema.integer("Max results (default: 50)")
           )
-        ) { |args|
+        ) do |args|
           industries = @workspace.industries
           industries = industries.search_by_name(args[:search]) if args[:search].present?
           industries = industries.limit(args[:limit] || 50).order(name: :asc)
 
           {
-            industries: industries.map { |i|
+            industries: industries.map do |i|
               {
                 id: i.id,
                 name: i.name,
                 description: i.description,
                 campaigns_count: i.campaigns.count
               }
-            },
+            end,
             total: industries.count
           }
-        },
+        end,
 
         # ── get_products ──
         # Lists products configured for the workspace with optional name search.
@@ -1122,13 +1120,13 @@ module Ai
             search: ::RubyPi::Schema.string("Search products by name"),
             limit: ::RubyPi::Schema.integer("Max results (default: 50)")
           )
-        ) { |args|
+        ) do |args|
           products = @workspace.products
           products = products.search_by_name(args[:search]) if args[:search].present?
           products = products.limit(args[:limit] || 50).order(name: :asc)
 
           {
-            products: products.map { |p|
+            products: products.map do |p|
               {
                 id: p.id,
                 name: p.name,
@@ -1136,10 +1134,10 @@ module Ai
                 url: p.url,
                 category: p.category
               }
-            },
+            end,
             total: products.count
           }
-        },
+        end,
 
         # ── get_team_members ──
         # Lists active workspace team members with optional role filtering.
@@ -1153,12 +1151,12 @@ module Ai
               enum: %w[admin member]
             )
           )
-        ) { |args|
+        ) do |args|
           memberships = @workspace.workspace_memberships.includes(:user).where(status: :active)
           memberships = memberships.where(role: args[:role]) if args[:role].present?
 
           {
-            members: memberships.map { |m|
+            members: memberships.map do |m|
               {
                 id: m.user.id,
                 display_name: m.user.display_name || m.user.email,
@@ -1166,10 +1164,10 @@ module Ai
                 role: m.role,
                 joined_at: m.created_at
               }
-            },
+            end,
             total: memberships.count
           }
-        },
+        end,
 
         # ── get_assets ──
         # Lists uploaded assets (images, documents, etc.) with optional type filtering.
@@ -1181,13 +1179,13 @@ module Ai
             type: ::RubyPi::Schema.string("Filter by asset type (e.g. image, document, video)"),
             limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
-        ) { |args|
+        ) do |args|
           assets = @workspace.assets
           assets = assets.where(asset_type: args[:type]) if args[:type].present?
           assets = assets.limit(args[:limit] || 20).order(created_at: :desc)
 
           {
-            assets: assets.map { |a|
+            assets: assets.map do |a|
               {
                 id: a.id,
                 filename: a.filename,
@@ -1196,10 +1194,10 @@ module Ai
                 uploaded_by: a.uploader&.display_name || a.uploader&.email,
                 created_at: a.created_at
               }
-            },
+            end,
             total: assets.count
           }
-        },
+        end,
 
         # ── get_notifications ──
         # Returns recent notifications for the current user with optional unread filter.
@@ -1211,13 +1209,13 @@ module Ai
             unread_only: ::RubyPi::Schema.boolean("Only show unread notifications"),
             limit: ::RubyPi::Schema.integer("Max results (default: 10)")
           )
-        ) { |args|
+        ) do |args|
           notifications = @workspace.notifications.where(user: @user)
           notifications = notifications.unread if args[:unread_only]
           notifications = notifications.limit(args[:limit] || 10).order(created_at: :desc)
 
           {
-            notifications: notifications.map { |n|
+            notifications: notifications.map do |n|
               {
                 id: n.id,
                 title: n.title,
@@ -1225,10 +1223,10 @@ module Ai
                 read: n.read?,
                 created_at: n.created_at
               }
-            },
+            end,
             unread_count: @workspace.notifications.where(user: @user).unread.count
           }
-        },
+        end,
 
         # ── get_integrations ──
         # Lists connected social platform integrations and their status.
@@ -1246,12 +1244,12 @@ module Ai
               enum: %w[linkedin twitter slack]
             )
           )
-        ) { |args|
+        ) do |args|
           scope = @workspace.integrations
           scope = scope.where(platform: args[:platform]) if args[:platform].present?
 
           {
-            integrations: scope.map { |i|
+            integrations: scope.map do |i|
               {
                 id: i.id,
                 platform: i.platform,
@@ -1260,10 +1258,10 @@ module Ai
                 connected_at: i.created_at,
                 last_synced_at: i.last_synced_at
               }
-            },
+            end,
             total: scope.count
           }
-        },
+        end,
 
         # ── get_onboarding_status ──
         # Checks onboarding progress for the workspace. Shows which setup steps are
@@ -1274,23 +1272,23 @@ module Ai
                        "completed and what remains (connect LinkedIn, add team members, etc.).",
           category: :workspace,
           parameters: ::RubyPi::Schema.object
-        ) { |_args|
+        ) do |_args|
           onboarding = @workspace.onboarding
           checklist = @workspace.checklist_items
 
           {
             completed: onboarding&.completed?,
             progress_percentage: onboarding&.progress_percentage || 0,
-            checklist: checklist.map { |item|
+            checklist: checklist.map do |item|
               {
                 name: item.name,
                 description: item.description,
                 completed: item.completed?,
                 completed_at: item.completed_at
               }
-            }
+            end
           }
-        }
+        end
       ]
     end
   end

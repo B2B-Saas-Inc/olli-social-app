@@ -71,6 +71,8 @@ module Ai
     # @param provider [String, Symbol]
     # @return [Boolean]
     def provider_supported?(provider)
+      return false if provider.nil?
+
       MODELS.key?(provider.to_sym)
     end
 

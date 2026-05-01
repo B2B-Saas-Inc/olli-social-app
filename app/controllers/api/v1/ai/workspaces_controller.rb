@@ -53,8 +53,13 @@ module Api
         # Frontend: VariationsResult { variations: { content: string }[] }
         def variations
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+          # Rails normalizes form/JSON params to strings; cast to Integer so the
+          # service's keyword signature receives the type it expects and so
+          # request specs that assert on the call arguments don't trip on
+          # "3" vs 3.
+          requested_count = ai_params[:count].present? ? ai_params[:count].to_i : 3
           result = content_service.generate_variations(
-            content: ai_params[:content], count: ai_params[:count] || 3,
+            content: ai_params[:content], count: requested_count,
             platform: ai_params[:platform],
             workspace: current_workspace, user: current_user
           )
@@ -144,20 +149,20 @@ module Api
         # These rescue only expected AI-infrastructure errors.
         # Programmer errors (NoMethodError, ArgumentError, etc.) are NOT caught.
 
-        def handle_quota_exceeded(exception)
+        def handle_quota_exceeded(_exception)
           render json: { error: "ai_quota_exceeded", message: "AI usage quota exceeded. Please upgrade your plan." },
                  status: :too_many_requests
         end
 
-        def handle_rate_limit(exception)
+        def handle_rate_limit(_exception)
           render json: { error: "ai_rate_limited", message: "AI provider rate limit reached. Please try again shortly." },
                  status: :too_many_requests
         end
 
         def handle_provider_error(exception)
           Rails.logger.error(
-            "[AI] Provider error: #{exception.class}: #{exception.message}\n" \
-            "  Backtrace:\n  #{Array(exception.backtrace).first(8).join("\n  ")}"
+            "[AI] Provider error: #{exception.class}: #{exception.message}\n  " \
+            "Backtrace:\n  #{Array(exception.backtrace).first(8).join("\n  ")}"
           )
 
           # Surface operator-actionable upstream errors (billing, auth, quota)
@@ -190,16 +195,14 @@ module Api
         # generic user-facing message to avoid leaking internals.
         def provider_error_payload(code, message, exception)
           payload = { error: code, message: message }
-          unless Rails.env.production?
-            payload[:debug] = { exception: exception.class.name, detail: exception.message }
-          end
+          payload[:debug] = { exception: exception.class.name, detail: exception.message } unless Rails.env.production?
           payload
         end
 
         def handle_parse_error(exception)
           Rails.logger.error("[AI] JSON parse error: #{exception.message}")
           render json: { error: "ai_parse_error", message: "AI returned an invalid response. Please try again." },
-                 status: :unprocessable_entity
+                 status: :unprocessable_content
         end
       end
     end

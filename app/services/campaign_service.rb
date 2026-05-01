@@ -24,9 +24,7 @@ class CampaignService
       campaign = workspace.campaigns.build(params)
       campaign.created_by_id = user.id
 
-      unless campaign.save
-        return { success: false, error: "Campaign creation failed.", details: campaign.errors.full_messages }
-      end
+      return { success: false, error: "Campaign creation failed.", details: campaign.errors.full_messages } unless campaign.save
 
       sync_associations(campaign, assigned_user_ids, team_ids, product_ids, icp_ids, industry_ids)
 
@@ -35,6 +33,7 @@ class CampaignService
         notification_svc = NotificationService.new(workspace: workspace)
         assigned_user_ids.each do |uid|
           next if uid == user.id
+
           assigned_user = User.find_by(id: uid)
           next unless assigned_user
 
@@ -68,9 +67,7 @@ class CampaignService
     end
 
     ActiveRecord::Base.transaction do
-      unless campaign.update(params)
-        return { success: false, error: "Campaign update failed.", details: campaign.errors.full_messages }
-      end
+      return { success: false, error: "Campaign update failed.", details: campaign.errors.full_messages } unless campaign.update(params)
 
       sync_associations(campaign, assigned_user_ids, team_ids, product_ids, icp_ids, industry_ids)
 
@@ -103,9 +100,9 @@ class CampaignService
       icp_ids.each { |iid| CampaignICP.create!(campaign_id: campaign.id, icp_id: iid) }
     end
 
-    if industry_ids
-      CampaignIndustry.where(campaign_id: campaign.id).delete_all
-      industry_ids.each { |iid| CampaignIndustry.create!(campaign_id: campaign.id, industry_id: iid) }
-    end
+    return unless industry_ids
+
+    CampaignIndustry.where(campaign_id: campaign.id).delete_all
+    industry_ids.each { |iid| CampaignIndustry.create!(campaign_id: campaign.id, industry_id: iid) }
   end
 end

@@ -48,9 +48,9 @@ class FeatureFlagService
       # Merge local overrides (takes precedence over PostHog)
       if workspace
         local_overrides = FeatureFlagOverride
-          .where(workspace_id: workspace.id)
-          .pluck(:flag_name, :enabled)
-          .to_h
+                          .where(workspace_id: workspace.id)
+                          .pluck(:flag_name, :enabled)
+                          .to_h
 
         posthog_flags.merge(local_overrides)
       else
@@ -71,21 +71,19 @@ class FeatureFlagService
 
     def create_flag(key:, name:, description: nil, active: true, rollout_percentage: 100)
       api_post("/api/projects/#{PROJECT_ID}/feature_flags/", {
-        key: key,
-        name: name || key,
-        description: description || "",
-        active: active,
-        filters: { groups: [{ properties: [], rollout_percentage: rollout_percentage }] }
-      })
+                 key: key,
+                 name: name || key,
+                 description: description || "",
+                 active: active,
+                 filters: { groups: [{ properties: [], rollout_percentage: rollout_percentage }] }
+               })
     end
 
     def update_flag(flag_id, active: nil, rollout_percentage: nil, description: nil)
       body = {}
       body[:active] = active unless active.nil?
       body[:description] = description unless description.nil?
-      if rollout_percentage
-        body[:filters] = { groups: [{ properties: [], rollout_percentage: rollout_percentage }] }
-      end
+      body[:filters] = { groups: [{ properties: [], rollout_percentage: rollout_percentage }] } if rollout_percentage
       api_patch("/api/projects/#{PROJECT_ID}/feature_flags/#{flag_id}/", body)
     end
 
@@ -103,6 +101,7 @@ class FeatureFlagService
 
     def workspace_group(workspace)
       return {} unless workspace
+
       { "workspace" => workspace.id.to_s }
     end
 
@@ -139,6 +138,7 @@ class FeatureFlagService
 
     def paid_workspace?(workspace)
       return false unless workspace
+
       workspace.workspace_subscription&.active? || workspace.workspace_subscription&.trialing?
     end
 
@@ -160,6 +160,7 @@ class FeatureFlagService
       end
 
       raise "PostHog Decide returned #{response.status}" unless response.success?
+
       JSON.parse(response.body)
     end
 
@@ -171,6 +172,7 @@ class FeatureFlagService
         req.headers["Authorization"] = "Bearer #{PERSONAL_API_KEY}"
       end
       raise "PostHog API #{response.status}: #{response.body.to_s.truncate(200)}" unless response.success?
+
       JSON.parse(response.body)
     end
 
@@ -182,6 +184,7 @@ class FeatureFlagService
         req.body = body.to_json
       end
       raise "PostHog API #{response.status}: #{response.body.to_s.truncate(200)}" unless response.success?
+
       JSON.parse(response.body)
     end
 
@@ -193,6 +196,7 @@ class FeatureFlagService
         req.body = body.to_json
       end
       raise "PostHog API #{response.status}: #{response.body.to_s.truncate(200)}" unless response.success?
+
       JSON.parse(response.body)
     end
 
@@ -202,9 +206,8 @@ class FeatureFlagService
         req.headers["Authorization"] = "Bearer #{PERSONAL_API_KEY}"
       end
       # 204 No Content is success for deletes
-      unless response.success? || response.status == 204
-        raise "PostHog API #{response.status}: #{response.body.to_s.truncate(200)}"
-      end
+      raise "PostHog API #{response.status}: #{response.body.to_s.truncate(200)}" unless response.success? || response.status == 204
+
       true
     end
 

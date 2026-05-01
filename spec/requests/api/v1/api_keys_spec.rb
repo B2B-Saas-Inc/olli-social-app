@@ -47,11 +47,11 @@ RSpec.describe "Api::V1::ApiKeys", type: :request do
 
   describe "POST /v1/profile/api_keys" do
     it "creates an API key and returns the raw token once" do
-      expect {
+      expect do
         post "/v1/profile/api_keys",
-          params: { name: "My Key" },
-          headers: headers
-      }.to change(ApiKey, :count).by(1)
+             params: { name: "My Key" },
+             headers: headers
+      end.to change(ApiKey, :count).by(1)
 
       expect(response).to have_http_status(:created)
       body = response.parsed_body
@@ -75,9 +75,9 @@ RSpec.describe "Api::V1::ApiKeys", type: :request do
     let!(:api_key) { ApiKey.generate_for(user, name: "To Delete")[:api_key] }
 
     it "deletes the API key" do
-      expect {
+      expect do
         delete "/v1/profile/api_keys/#{api_key.id}", headers: headers
-      }.to change(ApiKey, :count).by(-1)
+      end.to change(ApiKey, :count).by(-1)
       expect(response).to have_http_status(:no_content)
     end
 
