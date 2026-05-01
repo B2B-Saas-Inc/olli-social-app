@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/dialog'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import type { AITestResult } from '@/types/admin'
+import { apiErrorMessage } from '@/utils/apiError'
 
 const PROVIDERS = [
   { value: 'gemini', label: 'Google Gemini' },
@@ -67,11 +68,37 @@ const COMPOSE_CATEGORY_COLORS: Record<ComposePromptCategory, string> = {
   custom: 'bg-gray-100 text-gray-800',
 }
 
-// Build model options ensuring the current saved value is always present
-function buildModelOptions(fetchedModels: string[], currentModel: string): string[] {
-  if (!currentModel) return fetchedModels
-  if (fetchedModels.includes(currentModel)) return fetchedModels
-  return fetchedModels.length > 0 ? [currentModel, ...fetchedModels] : [currentModel]
+// Build the model dropdown options.
+//
+// Model values come from three sources, in priority order:
+//   1. Curated catalog (Ai::ModelCatalog) - the only models the backend will
+//      accept on save. Always shown.
+//   2. Live provider /v1/models response - shown for visibility but visually
+//      flagged as 'unsupported' since saving them now returns 422.
+//   3. The currently saved value - included so the form never silently drops
+//      a stale config the operator hasn't replaced yet.
+function buildModelOptions(
+  catalogModels: string[],
+  fetchedModels: string[],
+  currentModel: string
+): { value: string; supported: boolean }[] {
+  const seen = new Set<string>()
+  const out: { value: string; supported: boolean }[] = []
+
+  for (const m of catalogModels) {
+    if (seen.has(m)) continue
+    seen.add(m)
+    out.push({ value: m, supported: true })
+  }
+  for (const m of fetchedModels) {
+    if (seen.has(m)) continue
+    seen.add(m)
+    out.push({ value: m, supported: false })
+  }
+  if (currentModel && !seen.has(currentModel)) {
+    out.push({ value: currentModel, supported: false })
+  }
+  return out
 }
 
 // -- Compose Prompt Form Dialog for Superadmin --
@@ -265,6 +292,12 @@ export default function AIConfigPage() {
   const [posthogConfigured, setPosthogConfigured] = useState(false)
   const [promptsDirty, setPromptsDirty] = useState(false)
 
+  const { data: catalog } = useQuery({
+    queryKey: ['admin', 'ai_model_catalog'],
+    queryFn: () => adminApi.getAIModelCatalog(),
+    staleTime: 60 * 60 * 1000,
+  })
+
   const { data: primaryModels = [], isFetching: primaryModelsFetching } = useQuery({
     queryKey: ['admin', 'ai_models', primaryProvider],
     queryFn: () => adminApi.getAIModels(primaryProvider),
@@ -312,7 +345,17 @@ export default function AIConfigPage() {
       toast.success('AI configuration saved')
       setIsDirty(false)
     },
-    onError: () => toast.error('Failed to save configuration'),
+    onError: (error) => toast.error(apiErrorMessage(error, 'Failed to save configuration')),
+  })
+
+  const resetMut = useMutation({
+    mutationFn: () => adminApi.resetAIConfig(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'ai_config'] })
+      toast.success('AI configuration reset to defaults')
+      setIsDirty(false)
+    },
+    onError: (error) => toast.error(apiErrorMessage(error, 'Failed to reset configuration')),
   })
 
   const updatePromptsMut = useMutation({
@@ -340,8 +383,10 @@ export default function AIConfigPage() {
 
   const markDirty = () => setIsDirty(true)
 
-  const primaryModelOptions = buildModelOptions(primaryModels, primaryModel)
-  const fallbackModelOptions = buildModelOptions(fallbackModels, fallbackModel)
+  const primaryCatalogModels = catalog?.models[primaryProvider] ?? []
+  const fallbackCatalogModels = catalog?.models[fallbackProvider] ?? []
+  const primaryModelOptions = buildModelOptions(primaryCatalogModels, primaryModels, primaryModel)
+  const fallbackModelOptions = buildModelOptions(fallbackCatalogModels, fallbackModels, fallbackModel)
 
   if (isLoading || !config) {
     return <div className="flex items-center justify-center h-64"><p className="text-muted-foreground">Loading AI config...</p></div>
@@ -400,7 +445,11 @@ export default function AIConfigPage() {
                         : <SelectValue placeholder="Select a model" />}
                     </SelectTrigger>
                     <SelectContent>
-                      {primaryModelOptions.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                      {primaryModelOptions.map((m) => (
+                        <SelectItem key={m.value} value={m.value}>
+                          {m.value}{!m.supported && ' (unsupported)'}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -446,7 +495,11 @@ export default function AIConfigPage() {
                         : <SelectValue placeholder="Select a model" />}
                     </SelectTrigger>
                     <SelectContent>
-                      {fallbackModelOptions.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                      {fallbackModelOptions.map((m) => (
+                        <SelectItem key={m.value} value={m.value}>
+                          {m.value}{!m.supported && ' (unsupported)'}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -460,7 +513,18 @@ export default function AIConfigPage() {
             </Card>
           </div>
 
-          <div className="flex justify-end">
+          <div className="flex justify-between items-center">
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (window.confirm('Reset all AI provider/model settings to the application defaults? This clears the config cache and reverts to gemini-2.0-flash + claude-sonnet-4-20250514.')) {
+                  resetMut.mutate()
+                }
+              }}
+              disabled={resetMut.isPending}
+            >
+              {resetMut.isPending ? 'Resetting...' : 'Reset to Defaults'}
+            </Button>
             <Button onClick={() => updateMut.mutate({ primary_provider: primaryProvider, primary_model: primaryModel, fallback_provider: fallbackProvider, fallback_model: fallbackModel, fallback_enabled: fallbackEnabled, rate_limit_rpm: rateLimitRpm, rate_limit_tpm: rateLimitTpm })} disabled={!isDirty || updateMut.isPending} size="lg">
               {updateMut.isPending ? 'Saving...' : 'Save Changes'}
             </Button>

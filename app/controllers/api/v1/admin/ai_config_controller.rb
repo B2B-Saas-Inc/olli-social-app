@@ -42,6 +42,17 @@ module Api
             avatar_provider avatar_model
           ]
 
+          # Validate provider/model pairs against Ai::ModelCatalog before writing
+          # the cache. Anthropic's /v1/models endpoint occasionally exposes
+          # preview aliases (e.g. "claude-opus-4-7") that look valid but reject
+          # inference requests. Persisting one of those was the root cause of
+          # the production 503s on /compose. Reject upfront with a clear 422.
+          validation_error = validate_ai_config_params(params)
+          if validation_error
+            return render json: { error: "validation_failed", message: validation_error },
+                          status: :unprocessable_entity
+          end
+
           changes = {}
           updatable_keys.each do |key|
             if params.key?(key)
@@ -62,6 +73,40 @@ module Api
             message: "AI configuration updated.",
             data: changes
           }
+        end
+
+        # GET /api/v1/admin/ai_config/catalog
+        # Returns the curated allowlist of (provider, model) pairs we accept.
+        # Frontend uses this as the canonical source for the model dropdowns,
+        # falling back to the live /admin/ai_config/models call only when this
+        # endpoint is unreachable. This guarantees admins cannot save a model
+        # the application would actually fail to call at runtime.
+        def catalog
+          render json: { data: { models: ::Ai::ModelCatalog.as_json, providers: ::Ai::ModelCatalog::PROVIDERS } }
+        end
+
+        # POST /api/v1/admin/ai_config/reset
+        # Clears all ai_config:* cache keys so the application reverts to the
+        # current code defaults from Ai::ModelCatalog and Ai::BaseService::PROVIDER_CONFIGS.
+        # Used as a recovery affordance when stale cache values cause provider failures.
+        def reset
+          cleared = %w[
+            primary_provider primary_model
+            fallback_provider fallback_model fallback_enabled
+            rate_limit_rpm rate_limit_tpm
+            avatar_provider avatar_model
+          ]
+          cleared.each { |key| Rails.cache.delete("ai_config:#{key}") }
+
+          AdminAuditLog.create!(
+            admin: current_user,
+            action: "reset_ai_config",
+            resource_type: "AiConfig",
+            resource_id: "global",
+            metadata: { cleared_keys: cleared }
+          )
+
+          render json: { message: "AI configuration reset to defaults.", data: { cleared_keys: cleared } }
         end
 
         PROMPT_KEYS = %w[
@@ -188,20 +233,84 @@ module Api
         private
 
         def current_ai_config
-          default_provider = ENV["GEMINI_API_KEY"].present? ? "gemini" : "anthropic"
+          gemini_configured = ENV["GOOGLE_GEMINI_API_KEY"].present? || ENV["GEMINI_API_KEY"].present?
+          default_primary_provider  = gemini_configured ? "gemini" : "anthropic"
+          default_primary_model     = ::Ai::ModelCatalog.default_model(default_primary_provider) || "gemini-2.0-flash"
+          default_fallback_provider = default_primary_provider == "gemini" ? "anthropic" : "gemini"
+          default_fallback_model    = ::Ai::ModelCatalog.default_model(default_fallback_provider)
+
+          # Read provider first; the fallback model default depends on which
+          # provider is selected, so it must be resolved against the SAME
+          # provider that's actually configured (not a hardcoded provider).
+          primary_provider  = cached_or_env("primary_provider", default_primary_provider)
+          primary_model     = sanitized_model(primary_provider, cached_or_env("primary_model", nil)) ||
+                              ::Ai::ModelCatalog.default_model(primary_provider) ||
+                              default_primary_model
+          fallback_provider = cached_or_env("fallback_provider", default_fallback_provider)
+          fallback_model    = sanitized_model(fallback_provider, cached_or_env("fallback_model", nil)) ||
+                              ::Ai::ModelCatalog.default_model(fallback_provider) ||
+                              default_fallback_model
+          avatar_provider   = cached_or_env("avatar_provider", primary_provider)
+          avatar_model      = sanitized_model(avatar_provider, cached_or_env("avatar_model", nil)) ||
+                              ::Ai::ModelCatalog.default_model(avatar_provider) ||
+                              primary_model
+
           {
-            primary_provider: cached_or_env("primary_provider", default_provider),
-            primary_model: cached_or_env("primary_model", "gemini-2.0-flash"),
-            primary_api_key: resolve_api_key(cached_or_env("primary_provider", default_provider)),
-            fallback_provider: cached_or_env("fallback_provider", "anthropic"),
-            fallback_model: cached_or_env("fallback_model", "claude-3-haiku-20240307"),
-            fallback_api_key: resolve_api_key(cached_or_env("fallback_provider", "anthropic")),
+            primary_provider: primary_provider,
+            primary_model: primary_model,
+            primary_api_key: resolve_api_key(primary_provider),
+            fallback_provider: fallback_provider,
+            fallback_model: fallback_model,
+            fallback_api_key: resolve_api_key(fallback_provider),
             fallback_enabled: cached_or_env("fallback_enabled", "true") == "true",
             rate_limit_rpm: cached_or_env("rate_limit_rpm", "60").to_i,
             rate_limit_tpm: cached_or_env("rate_limit_tpm", "100000").to_i,
-            avatar_provider: cached_or_env("avatar_provider", cached_or_env("primary_provider", default_provider)),
-            avatar_model: cached_or_env("avatar_model", cached_or_env("primary_model", "gemini-2.0-flash"))
+            avatar_provider: avatar_provider,
+            avatar_model: avatar_model
           }
+        end
+
+        # Returns the cached model only if it is still in the allowlist; else nil
+        # so the caller falls through to a fresh default. Protects against stale
+        # cache values left over from earlier deployments.
+        def sanitized_model(provider, model)
+          return nil if model.blank?
+          return nil unless ::Ai::ModelCatalog.allowed?(provider: provider, model: model)
+
+          model
+        end
+
+        # Validates only the keys present in the payload. Unknown keys are
+        # ignored (the calling action filters by an allowlist). Returns a
+        # human-readable error string, or nil if everything passes.
+        def validate_ai_config_params(params)
+          providers_to_check = {
+            "primary_provider"  => "primary_model",
+            "fallback_provider" => "fallback_model",
+            "avatar_provider"   => "avatar_model"
+          }
+
+          providers_to_check.each do |provider_key, model_key|
+            provider_value = params[provider_key].presence
+            model_value    = params[model_key].presence
+
+            if provider_value && !::Ai::ModelCatalog.provider_supported?(provider_value)
+              return "#{provider_key}=#{provider_value.inspect} is not a supported provider. Allowed: #{::Ai::ModelCatalog::PROVIDERS.join(', ')}."
+            end
+
+            # When the model changes (or the provider changes without an explicit
+            # new model), validate the resulting (provider, model) pair against
+            # the catalog so we never persist a non-callable id.
+            next unless model_value
+
+            effective_provider = provider_value || cached_or_env(provider_key, nil)
+            unless ::Ai::ModelCatalog.allowed?(provider: effective_provider.to_s, model: model_value)
+              return "#{model_key}=#{model_value.inspect} is not in the catalog for provider=#{effective_provider.inspect}. " \
+                     "Allowed models: #{::Ai::ModelCatalog::MODELS[effective_provider.to_s.to_sym]&.join(', ') || 'none'}."
+            end
+          end
+
+          nil
         end
 
         def cached_or_env(key, default)
