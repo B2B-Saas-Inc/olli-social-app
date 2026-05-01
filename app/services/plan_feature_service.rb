@@ -42,6 +42,11 @@ class PlanFeatureService
   end
 
   def features
+    # Some authenticated paths (e.g. profile API key management) call this
+    # service without a workspace context. Fall back to free-plan defaults
+    # rather than raising NoMethodError on nil#workspace_subscription.
+    return features_for(nil) if @workspace.nil?
+
     plan = @workspace.workspace_subscription&.subscription_plan
     plan_features = features_for(plan)
 

@@ -61,7 +61,15 @@ module Api
       private
 
       def find_or_initialize_onboarding
-        OnboardingState.find_or_create_by!(user: current_user, workspace: current_workspace)
+        # Invited members didn't create the workspace themselves, so the
+        # 'workspace_created' onboarding step should be pre-completed for them.
+        # OnboardingService applies this rule when completing steps; we have
+        # to apply it on first read too so GET / and PATCH / agree.
+        OnboardingState.find_or_create_by!(user: current_user, workspace: current_workspace) do |state|
+          if current_workspace.owner_id != current_user.id
+            state.steps = OnboardingState::DEFAULT_STEPS.merge("workspace_created" => true)
+          end
+        end
       end
 
       def sync_auto_completable_steps(onboarding)

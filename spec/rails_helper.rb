@@ -8,6 +8,13 @@ require "pundit/matchers"
 
 Dir[Rails.root.join("spec/support/**/*.rb")].sort.each { |f| require f }
 
+# WebMock blocks real HTTP from the test suite and provides stub_request used
+# by service specs (Anthropic, Gemini, LinkedIn, etc). disable_net_connect!
+# is set with allow_localhost: true so capybara/webdrivers and any local
+# API mocks still work.
+require "webmock/rspec"
+WebMock.disable_net_connect!(allow_localhost: true)
+
 # Rails 8 lazy route loading defers Devise helper method definitions (authenticate_user! etc.)
 # Force routes to load now so Devise helpers are available in request specs.
 Rails.application.reload_routes!

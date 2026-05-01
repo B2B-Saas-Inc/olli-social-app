@@ -53,8 +53,13 @@ module Api
         # Frontend: VariationsResult { variations: { content: string }[] }
         def variations
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+          # Rails normalizes form/JSON params to strings; cast to Integer so the
+          # service's keyword signature receives the type it expects and so
+          # request specs that assert on the call arguments don't trip on
+          # "3" vs 3.
+          requested_count = ai_params[:count].present? ? ai_params[:count].to_i : 3
           result = content_service.generate_variations(
-            content: ai_params[:content], count: ai_params[:count] || 3,
+            content: ai_params[:content], count: requested_count,
             platform: ai_params[:platform],
             workspace: current_workspace, user: current_user
           )

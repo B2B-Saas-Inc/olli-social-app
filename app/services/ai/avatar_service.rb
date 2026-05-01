@@ -567,10 +567,18 @@ module Ai
       # Log agent errors so they surface in Fly.io logs for debugging.
       # Without this, errors (e.g. AuthenticationError from missing API keys)
       # are silently swallowed and the user only sees the generic fallback.
-      if result.respond_to?(:success?) && !result.success? && result.respond_to?(:error)
-        Rails.logger.error(
-          "[AvatarService] Agent run failed: #{result.error.class}: #{result.error.message}"
-        )
+      # ruby-pi may return a non-success Result with no error attached when the
+      # run was guillotined (e.g. max_iterations reached). Guard the nil-error
+      # case so the log line itself doesn't raise NoMethodError on the happy
+      # path of error reporting.
+      if result.respond_to?(:success?) && !result.success?
+        err = result.respond_to?(:error) ? result.error : nil
+        stop_reason = result.respond_to?(:stop_reason) ? result.stop_reason : :unknown
+        if err
+          Rails.logger.error("[AvatarService] Agent run failed: #{err.class}: #{err.message}")
+        else
+          Rails.logger.error("[AvatarService] Agent run did not complete cleanly (stop_reason=#{stop_reason})")
+        end
       end
 
       content = result.respond_to?(:content) ? result.content : result.to_s
