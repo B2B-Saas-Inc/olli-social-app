@@ -39,8 +39,8 @@ class PosthogProxyController < ActionController::API
   # frontends always work regardless of env var configuration.
   CORS_ALLOWED_ORIGINS = [
     ENV.fetch("FRONTEND_URL", "http://localhost:3001"),
-    "https://app.olli.social",
-    "https://olli.social"
+    "https://app.ollisocial.com",
+    "https://ollisocial.com"
   ].uniq.freeze
 
   # Headers that must NOT be forwarded between hops (RFC 2616 Â§13.5.1).

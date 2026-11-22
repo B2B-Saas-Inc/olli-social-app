@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
 class AmplificationMailer < ApplicationMailer
-  default from: ENV.fetch("RESEND_FROM_EMAIL", "noreply@olli.social")
+  default from: ENV.fetch("RESEND_FROM_EMAIL", "noreply@ollisocial.com")
 
   def amplification_request(user, post, workspace)
     @user = user
     @post = post
     @workspace = workspace
-    @frontend_url = ENV.fetch("FRONTEND_URL", "https://app.olli.social")
+    @frontend_url = ENV.fetch("FRONTEND_URL", "https://app.ollisocial.com")
     @dashboard_link = "#{@frontend_url}/app/#{@workspace.slug}/amplification"
     @post_url = post.post_url
 
@@ -21,7 +21,7 @@ class AmplificationMailer < ApplicationMailer
     @user = user
     @post = post
     @workspace = workspace
-    @frontend_url = ENV.fetch("FRONTEND_URL", "https://app.olli.social")
+    @frontend_url = ENV.fetch("FRONTEND_URL", "https://app.ollisocial.com")
     @dashboard_link = "#{@frontend_url}/app/#{@workspace.slug}/amplification"
 
     mail(

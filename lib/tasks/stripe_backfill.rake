@@ -36,7 +36,7 @@ namespace :stripe do
       end
 
       owner = workspace.owner
-      email = owner&.email || "workspace-#{workspace.id}@placeholder.olli.social"
+      email = owner&.email || "workspace-#{workspace.id}@placeholder.ollisocial.com"
 
       cohort = if ws_sub.manual_override?
                  :manual_team

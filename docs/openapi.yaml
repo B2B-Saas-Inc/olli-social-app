@@ -34,10 +34,10 @@ info:
   version: "1.0.0"
   contact:
     name: Olli Social Engineering
-    url: https://olli.social
+    url: https://ollisocial.com
   license:
     name: Proprietary
-    url: https://olli.social/terms
+    url: https://ollisocial.com/terms
 
 servers:
   - url: "{protocol}://{host}"
@@ -47,7 +47,7 @@ servers:
         enum: [http, https]
         default: https
       host:
-        default: api.olli.social
+        default: api.ollisocial.com
         description: API hostname
 
 tags:

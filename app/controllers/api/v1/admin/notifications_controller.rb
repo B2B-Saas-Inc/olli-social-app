@@ -123,9 +123,9 @@ module Api
                 read_rate: total_last_month > 0 ? (read_last_month.to_f / total_last_month * 100).round(1) : 0
               },
               by_type: Notification.where("created_at >= ?", Time.current.beginning_of_month)
-                       .group(:notification_type)
-                       .count
-                       .map { |type, count| { type: type, count: count } }
+                                   .group(:notification_type)
+                                   .count
+                                   .map { |type, count| { type: type, count: count } }
             }
           }
         end

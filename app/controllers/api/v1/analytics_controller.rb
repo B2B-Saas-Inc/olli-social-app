@@ -167,7 +167,7 @@ module Api
       def amplification_stats(start_date, end_date)
         {
           posts: current_workspace.amplification_posts
-                 .where(created_at: start_date..end_date)
+                                  .where(created_at: start_date..end_date)
                                   .count,
           total_participants: AmplificationParticipant
                               .joins(:amplification_post)

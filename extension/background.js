@@ -1,7 +1,7 @@
 // Service worker: handles all API calls to Olli backend
 // Receives messages from content scripts and forwards to backend
 
-const OLLI_API_BASE = 'https://api.olli.social/v1';
+const OLLI_API_BASE = 'https://api.ollisocial.com/v1';
 
 async function getToken() {
   return new Promise((resolve) => {

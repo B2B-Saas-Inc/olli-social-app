@@ -1,6 +1,6 @@
 
 olli Social - React SPA Frontend
-The frontend application for olli.social, a social media management platform for B2B teams.
+The frontend application for ollisocial.com, a social media management platform for B2B teams.
 
 ![CI](https://github.com/ejwhite7/olli-social-app/actions/workflows/ci.yml/badge.svg)
 
