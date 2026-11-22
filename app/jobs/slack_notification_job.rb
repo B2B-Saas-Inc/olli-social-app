@@ -51,7 +51,7 @@ class SlackNotificationJob < ApplicationJob
               {
                 type: "button",
                 text: { type: "plain_text", text: "View in Olli" },
-                url: "#{ENV.fetch("FRONTEND_URL", "https://app.olli.social")}#{notification.link}",
+                url: "#{ENV.fetch("FRONTEND_URL", "https://app.ollisocial.com")}#{notification.link}",
                 action_id: "view_notification"
               }
             ]

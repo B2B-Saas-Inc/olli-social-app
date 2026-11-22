@@ -222,7 +222,7 @@ export function CompanyTab() {
             <Label>Slug</Label>
             <Input value={workspace?.slug || ''} disabled />
             <p className="text-xs text-muted-foreground">
-              Your workspace URL: app.olli.social
+              Your workspace URL: app.ollisocial.com
             </p>
           </div>
           <RequireAdmin>

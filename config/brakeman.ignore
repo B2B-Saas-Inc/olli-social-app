@@ -61,7 +61,7 @@
       "user_input": "ENV.fetch(\"FRONTEND_URL\")",
       "confidence": "Weak",
       "cwe_id": [601],
-      "note": "Safe. Every component of the redirect URL is server-controlled: ENV.fetch('FRONTEND_URL') is fixed configuration, and workspace.slug is looked up from the database via decode_oauth_state — which (see app/controllers/api/v1/integrations/base_controller.rb#decode_oauth_state) verifies a Rails message_verifier signature on the nonce and looks the payload up in a single-use server-side cache entry. No user-controllable string reaches the redirect target. allow_other_host: true is required because the API and the frontend run on different subdomains (api.olli.social vs app.olli.social)."
+      "note": "Safe. Every component of the redirect URL is server-controlled: ENV.fetch('FRONTEND_URL') is fixed configuration, and workspace.slug is looked up from the database via decode_oauth_state — which (see app/controllers/api/v1/integrations/base_controller.rb#decode_oauth_state) verifies a Rails message_verifier signature on the nonce and looks the payload up in a single-use server-side cache entry. No user-controllable string reaches the redirect target. allow_other_host: true is required because the API and the frontend run on different subdomains (api.ollisocial.com vs app.ollisocial.com)."
     },
     {
       "warning_type": "Redirect",

@@ -179,7 +179,7 @@ export default function SupportPage() {
         <PageHeader title="Support" icon={HelpCircle} />
         <Card className="max-w-lg">
           <CardContent className="py-8 text-center">
-            <p className="text-muted-foreground">Support is temporarily unavailable. Please email us at <a href="mailto:support@olli.social" className="text-primary hover:underline">support@olli.social</a>.</p>
+            <p className="text-muted-foreground">Support is temporarily unavailable. Please email us at <a href="mailto:support@ollisocial.com" className="text-primary hover:underline">support@ollisocial.com</a>.</p>
           </CardContent>
         </Card>
       </div>

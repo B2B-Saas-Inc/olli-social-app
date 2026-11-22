@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 export default function ReferralsPage() {
 const { workspace } = useWorkspace()
 const user = useAuthStore((s) => s.user)
-const referralLink = `https://olli.social/ref/${workspace?.slug || 'workspace'}?by=${user?.id || ''}`
+const referralLink = `https://ollisocial.com/ref/${workspace?.slug || 'workspace'}?by=${user?.id || ''}`
 const copyLink = () => {
 navigator.clipboard.writeText(referralLink)
 toast.success('Referral link copied!')

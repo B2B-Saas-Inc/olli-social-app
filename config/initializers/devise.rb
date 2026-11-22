@@ -1,7 +1,7 @@
 Devise.setup do |config|
   config.secret_key = ENV.fetch("DEVISE_SECRET_KEY") { Rails.application.credentials.devise_secret_key }
 
-  config.mailer_sender = "noreply@olli.social"
+  config.mailer_sender = "noreply@ollisocial.com"
   config.mailer = "AuthMailer"
 
   require "devise/orm/active_record"

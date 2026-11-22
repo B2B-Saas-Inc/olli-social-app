@@ -14,7 +14,7 @@ RAILS_LOG_TO_STDOUT = "true"
 RAILS_SERVE_STATIC_FILES = "false"
 RUBY_YJIT_ENABLE = "1"
 SOLID_QUEUE_IN_PUMA = "true"
-FRONTEND_URL = "https://app.olli.social"
+FRONTEND_URL = "https://app.ollisocial.com"
 
 [http_service]
 internal_port = 3000
