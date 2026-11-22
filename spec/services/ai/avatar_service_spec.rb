@@ -174,13 +174,13 @@ RSpec.describe Ai::AvatarService do
       # default behavior of raising on un-stubbed methods would mask the test's
       # actual intent, so we stub all three explicitly.
       provider = instance_double(
-        ::RubyPi::LLM::BaseProvider,
+        RubyPi::LLM::BaseProvider,
         model_name: "gemini-2.0-flash",
         provider_name: :gemini
       )
       responses = [first_response, final_response]
       allow(provider).to receive(:complete) do |**_kwargs, &block|
-        block&.call(::RubyPi::LLM::StreamEvent.new(type: :text_delta, data: "Captured Launch."))
+        block&.call(RubyPi::LLM::StreamEvent.new(type: :text_delta, data: "Captured Launch."))
         responses.shift
       end
       allow(service).to receive(:primary_model).and_return(provider)
@@ -240,50 +240,41 @@ RSpec.describe Ai::AvatarService do
 
       messages = service.send(:build_messages, conversation)
 
-      expect(messages).to eq([
-                               { role: "user", content: "Show campaigns" },
-                               { role: "assistant", content: a_string_including("[Used tool: list_campaigns] Result:", "No campaigns yet.") }
-                             ])
+      expect(messages).to match([
+                                  { role: "user", content: "Show campaigns" },
+                                  { role: "assistant", content: a_string_including("[Used tool: list_campaigns] Result:", "No campaigns yet.") }
+                                ])
       expect(messages).not_to include(hash_including(role: "tool"))
     end
   end
 
   describe "#classify_api_error" do
-    let(:error_class) do
-      Class.new(RubyPi::ApiError) do
-        attr_reader :response_body
-        def initialize(response_body)
-          @response_body = response_body
-          super("upstream error")
-        end
-      end
-    end
-
     it "identifies billing failures so operators see the actual cause" do
       # Regression: the production /avatar 503 was misreported as 'message format issue'
       # because the old classifier didn't inspect the response body. Anthropic's
       # zero-balance error has been the most common cause to date.
-      err = error_class.new('{"type":"error","error":{"message":"Your credit balance is too low to access the Anthropic API."}}')
+      err = RubyPi::ApiError.new("upstream error",
+                                 response_body: '{"type":"error","error":{"message":"Your credit balance is too low to access the Anthropic API."}}')
       expect(service.send(:classify_api_error, err)).to eq(:billing)
     end
 
     it "identifies authentication failures" do
-      err = error_class.new('{"error":{"message":"Invalid API key"}}')
+      err = RubyPi::ApiError.new("upstream error", response_body: '{"error":{"message":"Invalid API key"}}')
       expect(service.send(:classify_api_error, err)).to eq(:auth)
     end
 
     it "identifies quota / resource_exhausted (Gemini language) failures" do
-      err = error_class.new('{"error":{"status":"RESOURCE_EXHAUSTED","message":"Quota exceeded"}}')
+      err = RubyPi::ApiError.new("upstream error", response_body: '{"error":{"status":"RESOURCE_EXHAUSTED","message":"Quota exceeded"}}')
       expect(service.send(:classify_api_error, err)).to eq(:quota)
     end
 
     it "falls through to :other for unrecognized errors" do
-      err = error_class.new('{"error":{"message":"Internal server error"}}')
+      err = RubyPi::ApiError.new("upstream error", response_body: '{"error":{"message":"Internal server error"}}')
       expect(service.send(:classify_api_error, err)).to eq(:other)
     end
 
     it "returns :other when the response body is empty" do
-      err = error_class.new("")
+      err = RubyPi::ApiError.new("upstream error", response_body: "")
       expect(service.send(:classify_api_error, err)).to eq(:other)
     end
   end

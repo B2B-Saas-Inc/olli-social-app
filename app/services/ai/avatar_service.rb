@@ -664,12 +664,12 @@ module Ai
         else
           if error.status_code == 400
             "I encountered an issue processing this conversation. " \
-            "Please try starting a new conversation, or try again in a moment."
+              "Please try starting a new conversation, or try again in a moment."
           elsif error.status_code && error.status_code >= 500
             "The AI service is experiencing issues. Please try again in a moment."
           else
             "I encountered an unexpected error communicating with the AI service. " \
-            "Please try again."
+              "Please try again."
           end
         end
       when RubyPi::TimeoutError

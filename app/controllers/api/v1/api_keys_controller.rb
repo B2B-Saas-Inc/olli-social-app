@@ -6,7 +6,8 @@
 module Api
   module V1
     class ApiKeysController < BaseController
-      before_action :check_api_access_available, only: :create
+      before_action :set_profile_workspace, only: %i[create destroy], unless: :workspace_scoped?
+      before_action :enforce_active_subscription, :require_api_access!, only: :create
       before_action :require_workspace_admin!, only: %i[create destroy]
 
       # Skip policy_scope since index returns the user's own keys (not workspace-scoped)
@@ -24,19 +25,17 @@ module Api
       # Creates a new API key for the current user.
       def create
         authorize current_user, :update?, policy_class: UserPolicy
-        key = current_user.api_keys.build(api_key_params.merge(workspace: current_workspace))
-        raw_token = key.generate_token
-
-        if key.save
-          render json: {
-            data: ApiKeySerializer.new(key).serializable_hash[:data],
-            meta: { token: raw_token, warning: "Store this token securely. It will not be shown again." }
-          }, status: :created
-        else
-          render json: {
-            error: { code: "unprocessable_entity", message: "Failed to create API key.", details: key.errors.full_messages }
-          }, status: :unprocessable_content
-        end
+        permitted = params.permit(:name, api_key: [:name])
+        name = permitted.dig(:api_key, :name) || permitted[:name]
+        result = ApiKey.generate_for(current_user, name: name)
+        render json: {
+          data: ApiKeySerializer.new(result.fetch(:api_key)).serializable_hash[:data],
+          token: result.fetch(:token)
+        }, status: :created
+      rescue ActiveRecord::RecordInvalid => e
+        render json: {
+          error: { code: "unprocessable_entity", message: "Failed to create API key.", details: e.record.errors.full_messages }
+        }, status: :unprocessable_content
       end
 
       # DELETE /api/v1/profile/api_keys/:id
@@ -44,20 +43,23 @@ module Api
       def destroy
         authorize current_user, :update?, policy_class: UserPolicy
         key = current_user.api_keys.find(params[:id])
-        key.revoke!
-        render json: { message: "API key revoked." }
+        key.destroy!
+        head :no_content
       end
 
       private
 
-      # Permitted parameters for API key creation.
-      def api_key_params
-        params.require(:api_key).permit(:name)
-      end
-
-      # Checks if the workspace plan supports API access.
-      def check_api_access_available
-        require_api_access!
+      # Profile keys belong to the user. For profile URLs without a workspace ID,
+      # evaluate both gates against the same active admin membership.
+      def set_profile_workspace
+        memberships = current_user.workspace_memberships.active_members
+        memberships = memberships.admins unless current_user.superadmin?
+        workspaces = memberships.includes(workspace: { workspace_subscription: :subscription_plan }).map(&:workspace)
+        @current_workspace = workspaces.find do |workspace|
+          subscription = workspace.workspace_subscription
+          (subscription&.manual_override? || subscription&.active? || subscription&.trialing?) &&
+            PlanFeatureService.new(workspace).feature_enabled?(:api_access)
+        end || workspaces.first
       end
     end
   end

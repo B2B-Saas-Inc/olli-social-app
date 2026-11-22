@@ -59,6 +59,21 @@ RSpec.describe "Api::V1::ApiKeys", type: :request do
       expect(body["token"]).to start_with("olli_sk_")
     end
 
+    it "denies creation when the paid workspace membership is inactive" do
+      user.membership_for(workspace).update!(status: :inactive)
+      expect { post "/v1/profile/api_keys", params: { name: "Key" }, headers: headers }
+        .not_to change(ApiKey, :count)
+      expect(response).to have_http_status(:payment_required)
+    end
+
+    it "denies creation when the user is a member of the paid workspace and an admin of a free workspace" do
+      user.membership_for(workspace).update!(role: :member)
+      create(:workspace, owner: user)
+      expect { post "/v1/profile/api_keys", params: { name: "Key" }, headers: headers }
+        .not_to change(ApiKey, :count)
+      expect(response).to have_http_status(:payment_required)
+    end
+
     it "returns 422 without a name" do
       post "/v1/profile/api_keys", params: {}, headers: headers
       expect(response).to have_http_status(:unprocessable_entity)

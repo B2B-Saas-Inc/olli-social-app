@@ -3,7 +3,7 @@ source "https://rubygems.org"
 # Rails 8
 gem "rails", ">= 8.0"
 gem "pg", ">= 1.5"
-gem "puma", "~> 6.5"
+gem "puma", "~> 7.2.3"
 
 # Rails 8 Solid trifecta (no Redis required)
 gem "solid_queue", ">= 1.1"
