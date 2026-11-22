@@ -74,6 +74,13 @@ RSpec.describe "Api::V1::ApiKeys", type: :request do
       expect(response).to have_http_status(:payment_required)
     end
 
+    it "denies a key for an explicitly selected inactive membership" do
+      user.membership_for(workspace).update!(status: :inactive)
+      post "/v1/profile/api_keys", params: { workspace_id: workspace.id, name: "Key" }, headers: headers
+      expect(response).to have_http_status(:payment_required)
+      expect(user.api_keys).to be_empty
+    end
+
     it "returns 422 without a name" do
       post "/v1/profile/api_keys", params: {}, headers: headers
       expect(response).to have_http_status(:unprocessable_entity)

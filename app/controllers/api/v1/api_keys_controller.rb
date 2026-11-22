@@ -6,7 +6,7 @@
 module Api
   module V1
     class ApiKeysController < BaseController
-      before_action :set_profile_workspace, only: %i[create destroy], unless: :workspace_scoped?
+      before_action :set_profile_workspace, only: %i[create destroy]
       before_action :enforce_active_subscription, :require_api_access!, only: :create
       before_action :require_workspace_admin!, only: %i[create destroy]
 
@@ -49,10 +49,10 @@ module Api
 
       private
 
-      # Profile keys belong to the user. For profile URLs without a workspace ID,
-      # evaluate both gates against the same active admin membership.
+      # Evaluate plan and role against the same active membership.
       def set_profile_workspace
         memberships = current_user.workspace_memberships.active_members
+        memberships = memberships.where(workspace: current_workspace) if workspace_scoped?
         memberships = memberships.admins unless current_user.superadmin?
         workspaces = memberships.includes(workspace: { workspace_subscription: :subscription_plan }).map(&:workspace)
         @current_workspace = workspaces.find do |workspace|
