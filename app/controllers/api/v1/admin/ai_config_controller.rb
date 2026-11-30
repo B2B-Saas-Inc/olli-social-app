@@ -42,9 +42,9 @@ module Api
           ]
 
           # Validate provider/model pairs against Ai::ModelCatalog before writing
-          # the cache. Anthropic's /v1/models endpoint occasionally exposes
-          # preview aliases (e.g. "claude-opus-4-7") that look valid but reject
-          # inference requests. Persisting one of those was the root cause of
+          # the cache. A provider's /v1/models endpoint lists ids that our
+          # request code cannot call (retired models, or models that reject
+          # parameters we send). Persisting one of those was the root cause of
           # the production 503s on /compose. Reject upfront with a clear 422.
           validation_error = validate_ai_config_params(params)
           if validation_error
@@ -235,7 +235,7 @@ module Api
         def current_ai_config
           gemini_configured = ENV["GOOGLE_GEMINI_API_KEY"].present? || ENV["GEMINI_API_KEY"].present?
           default_primary_provider  = gemini_configured ? "gemini" : "anthropic"
-          default_primary_model     = ::Ai::ModelCatalog.default_model(default_primary_provider) || "gemini-2.0-flash"
+          default_primary_model     = ::Ai::ModelCatalog.default_model(default_primary_provider)
           default_fallback_provider = default_primary_provider == "gemini" ? "anthropic" : "gemini"
           default_fallback_model    = ::Ai::ModelCatalog.default_model(default_fallback_provider)
 

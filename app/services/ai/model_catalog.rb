@@ -4,34 +4,58 @@ module Ai
   # Ai::ModelCatalog - Single source of truth for AI provider/model identifiers
   # the application is willing to call.
   #
-  # The Anthropic and Gemini /v1/models endpoints sometimes expose preview
-  # aliases (e.g. "claude-opus-4-7") that look like valid model ids but reject
-  # inference requests at runtime. Letting admins save those into the AI
-  # config cache caused production 503s because both primary and fallback
-  # paths ended up routed at non-callable model ids.
+  # A provider's /v1/models endpoint lists every model the key can see, but
+  # being listed does not mean a model accepts the requests this app sends:
+  # retired ids return 404, and newer Claude models reject parameters the
+  # older ones took (see AnthropicService#generation_params). Letting admins
+  # save such an id into the AI config cache caused production 503s because
+  # both primary and fallback paths ended up routed at non-callable models.
   #
-  # This catalog is the curated allowlist of models known to accept inference
-  # requests with our authentication. Server-side validation in
+  # This catalog is the curated allowlist of models the provider currently
+  # serves and that our request code is written for. Server-side validation in
   # Api::V1::Admin::AiConfigController#update checks against it; the frontend
   # also falls back to it when the live /v1/models call returns nothing.
   #
-  # Update this list when adopting a new model. Tests guard against typos.
+  # Before adding an id, check the provider's model and deprecation pages and
+  # that the request shape in the matching service still suits it. Remove an
+  # id once the provider stops serving it.
+  #   Anthropic: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  #   Gemini:    https://aistudio.google.com/docs/deprecations
   module ModelCatalog
     # Provider symbols mapped to their list of allowed inference model ids.
-    # Order matters: the first entry of each list is treated as the recommended
-    # default for that provider.
+    # Order matters: the first entry of each list is the default for that
+    # provider, used by Ai::BaseService and the avatar when nothing is
+    # configured. Keep the default on a model that needs no request changes.
     MODELS = {
+      # gemini-2.5-flash and gemini-2.5-pro still answer, but Google routes
+      # them to gemini-3.5-flash-lite and gemini-3.8-flash from 2026-12-01.
       gemini: %w[
-        gemini-2.0-flash
-        gemini-2.0-flash-lite
+        gemini-3.6-flash
+        gemini-3.8-flash
+        gemini-3.5-flash-lite
+        gemini-3.1-flash-lite
+        gemini-4-carbon
+        gemini-4-neon
+        gemini-4-hydrogen
+        gemini-4-argon
+        gemini-2.5-flash-lite
         gemini-2.5-flash
         gemini-2.5-pro
       ].freeze,
+      # Mythos models are left out: Anthropic serves them only to verified
+      # organizations.
       anthropic: %w[
-        claude-sonnet-4-20250514
-        claude-opus-4-20250514
-        claude-3-5-sonnet-20241022
-        claude-3-5-haiku-20241022
+        claude-sonnet-4-6
+        claude-sonnet-5-5
+        claude-sonnet-5
+        claude-opus-5-5
+        claude-opus-5
+        claude-opus-4-8
+        claude-opus-4-7
+        claude-opus-4-6
+        claude-haiku-5-5
+        claude-haiku-4-5-20251001
+        claude-fable-5-2
       ].freeze,
       openai: %w[
         gpt-4o

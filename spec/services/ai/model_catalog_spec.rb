@@ -5,18 +5,24 @@ require "rails_helper"
 RSpec.describe Ai::ModelCatalog do
   describe ".allowed?" do
     it "accepts known (provider, model) pairs across all providers" do
-      expect(described_class.allowed?(provider: :gemini,    model: "gemini-2.0-flash")).to be true
-      expect(described_class.allowed?(provider: "gemini",   model: "gemini-2.5-pro")).to be true
-      expect(described_class.allowed?(provider: :anthropic, model: "claude-sonnet-4-20250514")).to be true
+      expect(described_class.allowed?(provider: :gemini,    model: "gemini-3.6-flash")).to be true
+      expect(described_class.allowed?(provider: "gemini",   model: "gemini-4-carbon")).to be true
+      expect(described_class.allowed?(provider: :anthropic, model: "claude-sonnet-4-6")).to be true
+      expect(described_class.allowed?(provider: :anthropic, model: "claude-opus-5-5")).to be true
       expect(described_class.allowed?(provider: "openai",   model: "gpt-4o")).to be true
     end
 
     it "rejects models that look valid but are not in the catalog" do
-      # Real-world regression: the production cache contained "claude-opus-4-7"
-      # which Anthropic's /v1/models endpoint exposed but which rejected
-      # inference requests. The catalog must refuse to allowlist it.
-      expect(described_class.allowed?(provider: :anthropic, model: "claude-opus-4-7")).to be false
+      # Real-world regression: the production cache held a model id that the
+      # provider listed but that our requests could not call. Retired ids are
+      # the commonest case, so the catalog must refuse them.
+      expect(described_class.allowed?(provider: :anthropic, model: "claude-sonnet-4-20250514")).to be false
       expect(described_class.allowed?(provider: :anthropic, model: "claude-3-haiku-20240307")).to be false
+      expect(described_class.allowed?(provider: :gemini,    model: "gemini-2.0-flash")).to be false
+    end
+
+    it "does not offer a model under the wrong provider" do
+      expect(described_class.allowed?(provider: :gemini, model: "claude-sonnet-4-6")).to be false
     end
 
     it "rejects unknown providers" do
@@ -32,8 +38,8 @@ RSpec.describe Ai::ModelCatalog do
 
   describe ".default_model" do
     it "returns the first listed model for each provider" do
-      expect(described_class.default_model(:gemini)).to eq("gemini-2.0-flash")
-      expect(described_class.default_model(:anthropic)).to eq("claude-sonnet-4-20250514")
+      expect(described_class.default_model(:gemini)).to eq("gemini-3.6-flash")
+      expect(described_class.default_model(:anthropic)).to eq("claude-sonnet-4-6")
       expect(described_class.default_model("openai")).to eq("gpt-4o")
     end
 

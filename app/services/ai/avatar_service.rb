@@ -317,12 +317,12 @@ module Ai
       ::RubyPi::LLM::Fallback.new(
         primary: avatar_model(
           :gemini,
-          ENV.fetch("AVATAR_GEMINI_MODEL", "gemini-2.0-flash"),
+          ENV.fetch("AVATAR_GEMINI_MODEL", ModelCatalog.default_model(:gemini)),
           config: config
         ),
         fallback: avatar_model(
           :anthropic,
-          ENV.fetch("AVATAR_ANTHROPIC_MODEL", "claude-sonnet-4-20250514"),
+          ENV.fetch("AVATAR_ANTHROPIC_MODEL", ModelCatalog.default_model(:anthropic)),
           config: config
         ),
         config: config
@@ -478,7 +478,7 @@ module Ai
     # Configuration:
     # - max_tokens: 12,000 — triggers compaction when conversation exceeds this
     # - preserve_last_n: 6 — keeps the 6 most recent messages verbatim
-    # - summary_model: gemini-2.0-flash with Anthropic fallback so that a
+    # - summary_model: the default Gemini model with Anthropic fallback so that a
     #   degraded Gemini does not crash compaction mid-conversation. The avatar's
     #   primary inference path uses the same fallback strategy (see #primary_model).
     #
@@ -489,12 +489,12 @@ module Ai
       summary_model = ::RubyPi::LLM::Fallback.new(
         primary: avatar_model(
           :gemini,
-          ENV.fetch("AVATAR_GEMINI_MODEL", "gemini-2.0-flash"),
+          ENV.fetch("AVATAR_GEMINI_MODEL", ModelCatalog.default_model(:gemini)),
           config: config
         ),
         fallback: avatar_model(
           :anthropic,
-          ENV.fetch("AVATAR_ANTHROPIC_MODEL", "claude-sonnet-4-20250514"),
+          ENV.fetch("AVATAR_ANTHROPIC_MODEL", ModelCatalog.default_model(:anthropic)),
           config: config
         ),
         config: config

@@ -10,17 +10,17 @@ module Ai
     # the admin AI config (Rails.cache: ai_config:primary_model / ai_config:fallback_model)
     # or per-call via ENV (AVATAR_GEMINI_MODEL / AVATAR_ANTHROPIC_MODEL for the avatar path).
     #
-    # Anthropic note: claude-3-5-sonnet-20241022 was deprecated in 2025 and now
-    # returns errors from the Anthropic API. Defaulting to claude-sonnet-4-20250514
-    # to match the avatar service and keep the fallback path operational.
+    # The defaults come from Ai::ModelCatalog so they cannot drift onto a model
+    # the provider has retired: a hardcoded id here keeps being called, and
+    # failing, long after the catalog has dropped it.
     PROVIDER_CONFIGS = {
       gemini: {
-        model: ENV.fetch("AI_GEMINI_MODEL", "gemini-2.0-flash"),
+        model: ENV.fetch("AI_GEMINI_MODEL", ModelCatalog.default_model(:gemini)),
         input_cost_per_1k: 0.125, # cents per 1K tokens
         output_cost_per_1k: 0.375
       },
       anthropic: {
-        model: ENV.fetch("AI_ANTHROPIC_MODEL", "claude-sonnet-4-20250514"),
+        model: ENV.fetch("AI_ANTHROPIC_MODEL", ModelCatalog.default_model(:anthropic)),
         input_cost_per_1k: 0.3,
         output_cost_per_1k: 1.5
       }
