@@ -98,4 +98,76 @@ RSpec.describe Ai::AnthropicService do
       end
     end
   end
+
+  # ------------------------------------------------------------------ #
+  # Request shape per model                                             #
+  # ------------------------------------------------------------------ #
+  describe "request shape" do
+    let(:messages_endpoint) { %r{api\.anthropic\.com/v1/messages} }
+
+    # The service reads its model from whichever config key matches its role,
+    # so both are stubbed to keep these examples independent of AI_PROVIDER.
+    def use_model(model)
+      allow(Rails.cache).to receive(:read).with("ai_config:primary_model").and_return(model)
+      allow(Rails.cache).to receive(:read).with("ai_config:fallback_model").and_return(model)
+    end
+
+    def sent_body
+      body = nil
+      expect(a_request(:post, messages_endpoint).with { |req| body = JSON.parse(req.body) }).to have_been_made
+      body
+    end
+
+    before do
+      stub_request(:post, messages_endpoint)
+        .to_return(
+          status: 200,
+          body: {
+            content: [{ type: "text", text: "Hello" }],
+            usage: { input_tokens: 10, output_tokens: 5 }
+          }.to_json,
+          headers: { "Content-Type" => "application/json" }
+        )
+    end
+
+    it "sends temperature to a model that accepts sampling parameters" do
+      use_model("claude-sonnet-4-6")
+
+      described_class.new.generate_text(prompt: "Hi", max_tokens: 1024, temperature: 0.3)
+
+      expect(sent_body).to include("model" => "claude-sonnet-4-6", "max_tokens" => 1024, "temperature" => 0.3)
+    end
+
+    it "omits temperature and leaves room for thinking on later models" do
+      use_model("claude-sonnet-5-5")
+
+      described_class.new.generate_text(prompt: "Hi", max_tokens: 1024, temperature: 0.3)
+
+      expect(sent_body).to include(
+        "model" => "claude-sonnet-5-5",
+        "max_tokens" => 1024 + described_class::THINKING_HEADROOM_TOKENS
+      )
+      expect(sent_body).not_to have_key("temperature")
+    end
+
+    it "applies the same shape to tool calls" do
+      use_model("claude-opus-5-5")
+      tools = [{ name: "lookup", description: "Look something up", parameters: { type: "object", properties: {} } }]
+
+      described_class.new.generate_with_tools(messages: [{ role: "user", content: "Hi" }], tools: tools)
+
+      expect(sent_body).not_to have_key("temperature")
+    end
+
+    it "only names sampling models that are on the allowlist" do
+      expect(Ai::ModelCatalog::MODELS[:anthropic]).to include(*described_class::SAMPLING_MODELS)
+    end
+
+    # The avatar sends the default model through ruby-pi, which this service's
+    # request shaping does not cover, so the default has to be a model that
+    # needs none.
+    it "keeps the default Anthropic model on one that needs no request changes" do
+      expect(described_class::SAMPLING_MODELS).to include(Ai::ModelCatalog.default_model(:anthropic))
+    end
+  end
 end

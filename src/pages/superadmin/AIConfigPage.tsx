@@ -74,7 +74,8 @@ const COMPOSE_CATEGORY_COLORS: Record<ComposePromptCategory, string> = {
 //   1. Curated catalog (Ai::ModelCatalog) - the only models the backend will
 //      accept on save. Always shown.
 //   2. Live provider /v1/models response - shown for visibility but visually
-//      flagged as 'unsupported' since saving them now returns 422.
+//      flagged as 'unsupported' since saving them returns 422. The flag means
+//      "not in our catalog", not that the provider has dropped the model.
 //   3. The currently saved value - included so the form never silently drops
 //      a stale config the operator hasn't replaced yet.
 function buildModelOptions(
@@ -517,7 +518,8 @@ export default function AIConfigPage() {
             <Button
               variant="outline"
               onClick={() => {
-                if (window.confirm('Reset all AI provider/model settings to the application defaults? This clears the config cache and reverts to gemini-2.0-flash + claude-sonnet-4-20250514.')) {
+                const defaults = [catalog?.models.gemini?.[0], catalog?.models.anthropic?.[0]].filter(Boolean).join(' + ')
+                if (window.confirm(`Reset all AI provider/model settings to the application defaults? This clears the saved settings and reverts to ${defaults || 'the default model for each provider'}.`)) {
                   resetMut.mutate()
                 }
               }}

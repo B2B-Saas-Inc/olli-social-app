@@ -6,6 +6,20 @@ module Ai
     API_VERSION = "2023-06-01"
     MAX_RETRIES = 3
 
+    # The only allowlisted models that still take sampling parameters and do
+    # not think unless asked. Every later Claude model returns a 400 for a
+    # non-default temperature.
+    SAMPLING_MODELS = %w[
+      claude-sonnet-4-6
+      claude-opus-4-6
+      claude-haiku-4-5-20251001
+    ].freeze
+
+    # Later models think by default (or count more tokens for the same text),
+    # and max_tokens caps thinking and the visible reply together. Without
+    # room for the thinking, a short reply can come back cut off or empty.
+    THINKING_HEADROOM_TOKENS = 4096
+
     def initialize
       super(provider: :anthropic)
       @api_key = resolve_api_key
@@ -16,10 +30,8 @@ module Ai
 
       body = {
         model: config[:model],
-        max_tokens: max_tokens,
-        temperature: temperature,
         messages: messages
-      }
+      }.merge(generation_params(max_tokens: max_tokens, temperature: temperature))
       body[:system] = system_prompt if system_prompt.present?
 
       response = request_with_backoff(body: body)
@@ -47,11 +59,9 @@ module Ai
 
       body = {
         model: config[:model],
-        max_tokens: 4096,
-        temperature: 0.7,
         messages: anthropic_messages,
         tools: anthropic_tools
-      }
+      }.merge(generation_params(max_tokens: 4096, temperature: 0.7))
       body[:system] = system_prompt if system_prompt.present?
 
       response = request_with_backoff(body: body)
@@ -88,6 +98,14 @@ module Ai
     end
 
     private
+
+    # Output-limit and sampling parameters in the shape the configured model
+    # accepts. See SAMPLING_MODELS and THINKING_HEADROOM_TOKENS.
+    def generation_params(max_tokens:, temperature:)
+      return { max_tokens: max_tokens, temperature: temperature } if SAMPLING_MODELS.include?(config[:model])
+
+      { max_tokens: max_tokens + THINKING_HEADROOM_TOKENS }
+    end
 
     # Resolve the Anthropic API key from environment variables.
     #
