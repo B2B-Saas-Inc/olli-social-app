@@ -34,6 +34,9 @@ gem "attr_encrypted", ">= 4.0"
 # File Storage
 gem "aws-sdk-s3", ">= 1.170", require: false
 gem "image_processing", ">= 1.13"
+# image_processing 2.x no longer pulls this in. Active Storage needs it for image
+# analysis and variants, and requires it itself, so boot doesn't depend on libvips.
+gem "ruby-vips", ">= 2.2.1", require: false
 
 # Stripe Billing
 gem "stripe", "~> 13.3"
