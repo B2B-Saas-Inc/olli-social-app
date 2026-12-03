@@ -413,11 +413,15 @@ module Api
         def test_openai(model, api_key)
           return "Not configured: OPENAI_API_KEY missing" unless api_key.present?
 
-          uri = URI("https://api.openai.com/v1/chat/completions")
+          # Same endpoint and reasoning settings as Ai::OpenaiService, so a
+          # passing test means the model accepts the requests the app sends.
+          uri = URI("https://api.openai.com/v1/responses")
           body = {
             model: model,
-            max_tokens: 50,
-            messages: [{ role: "user", content: "Reply with: OK. This is a connectivity test." }]
+            input: "Reply with: OK. This is a connectivity test.",
+            max_output_tokens: ::Ai::OpenaiService::REASONING_HEADROOM_TOKENS,
+            reasoning: { effort: ::Ai::OpenaiService::REASONING_EFFORT },
+            store: false
           }.to_json
           http = Net::HTTP.new(uri.host, uri.port)
           http.use_ssl = true
@@ -428,7 +432,8 @@ module Api
           request.body = body
           response = http.request(request)
           parsed = JSON.parse(response.body)
-          parsed.dig("choices", 0, "message", "content") || parsed.to_s.truncate(200)
+          text = Array(parsed["output"]).flat_map { |item| Array(item["content"]) }.filter_map { |part| part["text"] }.join
+          text.presence || parsed.to_s.truncate(200)
         end
       end
     end

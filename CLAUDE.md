@@ -27,7 +27,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Encryption: attr_encrypted (AES-256-GCM) for OAuth tokens
 - File Storage: Active Storage (S3 in prod)
 - Email: Resend
-- AI: ruby-pi `~> 0.1.5` for avatar agents; Anthropic (Claude) + Google Gemini for content services
+- AI: ruby-pi `~> 0.1.5` for avatar agents; Anthropic (Claude), Google Gemini and OpenAI for content services
 - Deployment: Fly.io (`fly deploy --app olli-social-api`)
 
 ### Frontend
@@ -109,7 +109,8 @@ Business logic in `app/services/`. Controllers delegate, never contain business 
 
 **AI services (`app/services/ai/`):**
 - `BaseService` — provider config, fallback routing, usage logging, PostHog `$ai_generation` event capture
-- `AnthropicService` / `GeminiService` — LLM providers (return `{ content:, input_tokens:, output_tokens:, input_messages:, output_content: }`)
+- `AnthropicService` / `GeminiService` / `OpenaiService` — LLM providers (return `{ content:, input_tokens:, output_tokens:, input_messages:, output_content: }`). `OpenaiService` calls the Responses API and has no `generate_with_tools`
+- `ModelCatalog` — allowlist of provider/model ids; the first id per provider is its default. A provider needs an entry here, in `BaseService::PROVIDER_CONFIGS` and in `BaseService#service_for`
 - `ContentGenerationService` — post generation, improvement, variations, hashtags, analysis
 - `CampaignGenerationService` — campaign-specific content with ICP/industry context
 - `AvatarService` — conversational AI backed by ruby-pi `~> 0.1.5` (Agent/Core loop, Gemini primary, Claude fallback, tool calls, compaction, streaming events)
@@ -229,6 +230,7 @@ DEVISE_JWT_SECRET_KEY
 ENCRYPTION_KEY
 STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
 ANTHROPIC_API_KEY, GOOGLE_GEMINI_API_KEY (canonical; GEMINI_API_KEY accepted as deprecated fallback)
+OPENAI_API_KEY (only needed when OpenAI is chosen as a provider in Super Admin)
 POSTHOG_API_KEY=phc_...
 POSTHOG_HOST=https://us.posthog.com
 POSTHOG_INGEST_HOST=https://us.i.posthog.com
@@ -296,7 +298,7 @@ After `db:seed`:
 1. **Flipper for feature flags, NOT PostHog** — PostHog is for analytics/events only. Feature flags use Flipper with `FeatureFlagService` wrapper.
 2. **Chrome extension for LinkedIn impressions** — LinkedIn's `r_member_postAnalytics` requires partner approval. The extension intercepts Voyager API calls as a workaround.
 3. **PostHog reverse proxy** — `/ingest/*` routes through Rails to bypass ad blockers. Ingest traffic goes to `us.i.posthog.com`, API traffic to `us.posthog.com`.
-4. **AI provider fallback** — Avatar chat uses ruby-pi fallback (Gemini primary, Claude fallback) and emits `provider_fallback` during streaming so clients clear partial primary output. Legacy content services use app-level service fallback/circuit breakers.
+4. **AI provider fallback** — Avatar chat uses ruby-pi fallback (Gemini primary, Claude fallback) and emits `provider_fallback` during streaming so clients clear partial primary output. Legacy content services use app-level service fallback/circuit breakers, and fall back to the provider chosen in Super Admin (or `BaseService::DEFAULT_FALLBACKS` when that choice is missing or is the provider that failed).
 5. **Gemini API key resolution** — `GeminiService` reads `GOOGLE_GEMINI_API_KEY` (canonical). If absent, it falls back to `GEMINI_API_KEY` with a deprecation warning. Missing or blank keys raise `ProviderError` at initialization.
 6. **Extension auth is separate from JWT** — Chrome extension uses a custom `extension_token` (not Devise JWT). Validated in `ExtensionController` via `X-Olli-Extension-Token` header.
 7. **`$ai_latency` in SECONDS** — PostHog expects seconds, not milliseconds. The `log_usage` method converts from ms.
