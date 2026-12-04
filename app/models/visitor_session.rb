@@ -14,10 +14,21 @@ class VisitorSession < ApplicationRecord
   scope :by_company, ->(company) { where("company ILIKE ?", "%#{sanitize_sql_like(company)}%") }
   scope :by_source, ->(source) { where(referrer_source: source) }
   scope :from_social, -> { where(referrer_source: %w[linkedin twitter facebook instagram]) }
+  scope :matching, lambda { |term|
+    where("email ILIKE :term OR company ILIKE :term OR visitor_id ILIKE :term",
+          term: "%#{sanitize_sql_like(term)}%")
+  }
+
+  RECENT_PAGE_VIEWS_LIMIT = 50
 
   # Methods
   def enriched?
     enriched_at.present?
+  end
+
+  # Visitor IDs come from the browser, so the lookup stays inside this workspace.
+  def recent_page_views
+    PageView.for_workspace(workspace_id).by_visitor(visitor_id).recent.limit(RECENT_PAGE_VIEWS_LIMIT)
   end
 
   def increment_page_views!

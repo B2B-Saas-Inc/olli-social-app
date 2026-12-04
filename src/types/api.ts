@@ -346,7 +346,6 @@ export interface PageViewRecord {
   url: string
   referrer: string | null
   referrer_source: string | null
-  user_agent: string
   visited_at: string
 }
 
