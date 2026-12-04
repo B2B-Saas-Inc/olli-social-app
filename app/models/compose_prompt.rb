@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 class ComposePrompt < ApplicationRecord
+  include CampaignInWorkspace
+
   belongs_to :workspace, optional: true
-  belongs_to :campaign, optional: true
   belongs_to :created_by, class_name: "User", optional: true
 
   enum :category, {
