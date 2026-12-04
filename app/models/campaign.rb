@@ -19,6 +19,9 @@ class Campaign < ApplicationRecord
 
   has_many :drafts, dependent: :nullify
   has_many :calendar_events, dependent: :nullify
+  has_many :tracked_profiles, dependent: :nullify
+  # Prompts are written by users, so they outlive the campaign and become general workspace prompts.
+  has_many :compose_prompts, dependent: :nullify
 
   has_many :campaign_icps, dependent: :destroy
   has_many :icps, through: :campaign_icps
