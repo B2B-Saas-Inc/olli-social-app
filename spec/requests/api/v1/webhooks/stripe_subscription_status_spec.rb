@@ -105,4 +105,75 @@ RSpec.describe "Stripe subscription status", type: :request do
       )
     end
   end
+
+  describe "on another subscription of a customer whose workspace has working access" do
+    let!(:subscription) { subscribe(slug: "free", current_period_end: 1.month.from_now) }
+    let(:untouched) do
+      { "status" => "active", "stripe_subscription_id" => nil,
+        "subscription_plan_id" => plan("free", 0).id, "user_count" => 1 }
+    end
+
+    def snapshot
+      subscription.reload.attributes.slice("status", "stripe_subscription_id", "subscription_plan_id", "user_count")
+    end
+
+    %w[incomplete incomplete_expired past_due unpaid paused canceled a_status_added_later].each do |stripe_status|
+      it "leaves a free subscription alone when the other one is #{stripe_status}" do
+        deliver(stripe_status, subscription_id: "sub_new", type: "customer.subscription.created")
+
+        expect(snapshot).to eq(untouched)
+        expect(visit_campaigns).to have_http_status(:ok)
+      end
+    end
+
+    it "leaves a free subscription alone, and sends no email, when the other one is deleted" do
+      ActionMailer::Base.deliveries.clear
+
+      perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
+        deliver("canceled", subscription_id: "sub_new", type: "customer.subscription.deleted")
+      end
+
+      expect(snapshot).to eq(untouched)
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "upgrades once the new subscription goes from incomplete to active" do
+      deliver("incomplete", subscription_id: "sub_new", type: "customer.subscription.created")
+      deliver("active", subscription_id: "sub_new")
+
+      expect(snapshot).to eq("status" => "active", "stripe_subscription_id" => "sub_new",
+                             "subscription_plan_id" => plan("team", 2900).id, "user_count" => 3)
+    end
+
+    it "upgrades when the new subscription starts as a trial" do
+      deliver("trialing", subscription_id: "sub_new", type: "customer.subscription.created",
+                          trial_end: 14.days.from_now.to_i)
+
+      expect(snapshot).to include("status" => "trialing", "stripe_subscription_id" => "sub_new")
+    end
+
+    it "keeps the replacement subscription when the one it replaced is deleted" do
+      deliver("active", subscription_id: "sub_old")
+      deliver("active", subscription_id: "sub_new")
+
+      deliver("canceled", subscription_id: "sub_old", type: "customer.subscription.deleted")
+
+      expect(snapshot).to include("status" => "active", "stripe_subscription_id" => "sub_new")
+    end
+  end
+
+  describe "on a new subscription for a workspace whose access has lapsed" do
+    let!(:subscription) { subscribe(status: :canceled, stripe_subscription_id: "sub_old") }
+
+    it "follows the new subscription until it is paid" do
+      deliver("incomplete", subscription_id: "sub_new", type: "customer.subscription.created")
+
+      expect(subscription.reload).to have_attributes(status: "incomplete", stripe_subscription_id: "sub_new")
+      expect(visit_campaigns).to have_http_status(:payment_required)
+
+      deliver("active", subscription_id: "sub_new")
+
+      expect(visit_campaigns).to have_http_status(:ok)
+    end
+  end
 end
