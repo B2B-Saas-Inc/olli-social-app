@@ -128,7 +128,9 @@ export default function BillingPage() {
     onSuccess: (data) => {
       if (data.url) window.location.href = data.url
     },
-    onError: () => toast.error('Failed to start checkout. Please try again.'),
+    // The API says why, such as a subscription that is still running.
+    onError: (error: any) =>
+      toast.error(error?.response?.data?.error?.message || 'Failed to start checkout. Please try again.'),
   })
 
   const portalMutation = useMutation({
