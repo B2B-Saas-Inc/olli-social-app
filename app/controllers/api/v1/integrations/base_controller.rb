@@ -6,12 +6,20 @@ module Api
       # Base controller for all integration controllers (LinkedIn, Slack, Twitter).
       # Provides shared OAuth state encoding/decoding and integration lookup helpers.
       #
+      # SECURITY: Pundit is skipped here, so every action requires an active
+      # membership: set_current_workspace alone accepts any membership row.
+      #
       # SECURITY: OAuth state handling uses server-side session storage keyed by a
       # random nonce to prevent IDOR attacks. The state parameter sent to the OAuth
       # provider contains only a signed nonce -- never user_id or workspace_id.
       class BaseController < Api::V1::BaseController
-        # Skip Pundit - integration controllers use OAuth state + workspace
-        # membership checks via set_current_workspace and require_integration
+        # Subclasses must not redeclare this: that would move it behind their
+        # own filters. The OAuth callback has no signed-in user, and checks the
+        # member named in its state instead.
+        before_action :require_active_membership, unless: -> { action_name == "callback" }
+
+        # Skip Pundit - integration controllers use OAuth state + the active
+        # membership check above and require_integration
         skip_after_action :verify_authorized
         skip_after_action :verify_policy_scoped
 
@@ -33,9 +41,16 @@ module Api
         end
 
         def require_active_membership
-          return if current_user.workspace_memberships.exists?(workspace: current_workspace, status: :active)
+          return if current_user.member_of?(current_workspace)
 
           forbidden
+        end
+
+        # A member can be deactivated while the sign-in is open at the provider.
+        def ensure_active_member!(user, workspace)
+          return if user.member_of?(workspace)
+
+          raise ::Social::PublishError, "Your membership in this workspace is not active."
         end
 
         def require_configured_provider
@@ -54,6 +69,7 @@ module Api
 
           user = User.find(state[:user_id])
           workspace = user.workspaces.find(state[:workspace_id])
+          ensure_active_member!(user, workspace)
           if params[:error].present?
             message = params[:error_description].presence || "The connection was cancelled."
             return redirect_to_settings(workspace, error: message)
