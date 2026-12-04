@@ -114,6 +114,11 @@ module StripeIntegration
             { price: plan.stripe_price_id, quantity: [@workspace.active_member_count, 1].max }
           ],
           trial_period_days: TRIAL_DAYS,
+          # No card is asked for, so a trial that ends without one is canceled
+          # rather than invoiced, which would leave it past due with access.
+          # https://docs.stripe.com/billing/subscriptions/trials/free-trials
+          trial_settings: { end_behavior: { missing_payment_method: "cancel" } },
+          payment_settings: { save_default_payment_method: "on_subscription" },
           metadata: {
             workspace_id: @workspace.id
           }
