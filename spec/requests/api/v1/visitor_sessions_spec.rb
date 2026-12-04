@@ -289,6 +289,104 @@ RSpec.describe "Api::V1::VisitorSessions", type: :request do
     end
   end
 
+  describe "the since parameter on the list and stats" do
+    # Seen once, before the cut-off.
+    let!(:lapsed) do
+      create_visitor(referrer_source: "linkedin", enriched_at: Time.zone.parse("2026-03-10T00:00:00Z"),
+                     first_seen_at: Time.zone.parse("2026-02-01T00:00:00Z"),
+                     last_seen_at: Time.zone.parse("2026-02-28T23:59:59Z"))
+    end
+    let!(:on_the_cut_off) do
+      create_visitor(referrer_source: "google", company: "Analytical Engines",
+                     first_seen_at: Time.zone.parse("2026-03-01T00:00:00Z"),
+                     last_seen_at: Time.zone.parse("2026-03-01T00:00:00Z"))
+    end
+    # First seen before the cut-off and back after it.
+    let!(:returning) do
+      create_visitor(referrer_source: "twitter", enriched_at: Time.zone.parse("2026-02-02T00:00:00Z"),
+                     first_seen_at: Time.zone.parse("2026-01-10T00:00:00Z"),
+                     last_seen_at: Time.zone.parse("2026-03-15T12:00:00Z"))
+    end
+
+    def listed_ids(params)
+      get base_path, params: params, headers: headers
+
+      expect(response).to have_http_status(:ok), "params #{params.inspect}: #{response.body}"
+      response.parsed_body["data"].pluck("id")
+    end
+
+    it "lists the sessions last seen on or after a date, counting from midnight UTC" do
+      expect(listed_ids(since: "2026-03-01")).to eq([returning.id, on_the_cut_off.id])
+      expect(response.parsed_body["meta"]).to include("total_count" => 2)
+    end
+
+    it "accepts a time, with or without a UTC offset" do
+      ["2026-03-01T00:00:00Z", "2026-03-01T02:00:00+02:00", "2026-02-28T19:00:00-05:00",
+       "2026-03-01T00:00:00.000Z", "2026-03-01T00:00"].each do |since|
+        expect(listed_ids(since: since)).to eq([returning.id, on_the_cut_off.id]), "since #{since}"
+      end
+
+      expect(listed_ids(since: "2026-03-01T00:00:01Z")).to eq([returning.id])
+    end
+
+    it "lists every session when since is absent or blank" do
+      [{}, { since: "" }, { since: "  " }].each do |params|
+        expect(listed_ids(params)).to eq([returning.id, on_the_cut_off.id, lapsed.id]), "params #{params}"
+      end
+    end
+
+    it "combines since with the other filters and pagination" do
+      expect(listed_ids(since: "2026-03-01", search: "analytical")).to eq([on_the_cut_off.id])
+      expect(listed_ids(since: "2026-03-01", enriched: "true")).to eq([returning.id])
+      expect(listed_ids(since: "2026-03-01", per_page: 1, page: 2)).to eq([on_the_cut_off.id])
+    end
+
+    it "does not list other workspaces' sessions" do
+      create_visitor(workspace: create(:workspace), last_seen_at: Time.zone.parse("2026-03-20T00:00:00Z"))
+
+      expect(listed_ids(since: "2026-03-01")).to eq([returning.id, on_the_cut_off.id])
+    end
+
+    it "limits every stats count to the sessions last seen since then" do
+      get "#{base_path}/stats", params: { since: "2026-03-01" }, headers: headers
+
+      expect(response.parsed_body).to eq(
+        "total_visitors" => 2,
+        "social_visitors" => 1,
+        "enriched_count" => 1,
+        "by_source" => { "google" => 1, "twitter" => 1 }
+      )
+    end
+
+    it "counts every session in the stats when since is absent" do
+      get "#{base_path}/stats", headers: headers
+
+      expect(response.parsed_body).to include("total_visitors" => 3, "social_visitors" => 2, "enriched_count" => 2)
+    end
+
+    let(:invalid_since) do
+      [
+        "yesterday", "03/01/2026", "1772323200", "2026-03", "26-03-01", "2026-13-01", "2026-02-30",
+        "2026-02-30T10:00:00Z", "2026-03-01T99:00:00Z", "2026-03-01T", "2026-03-01junk", "2026-03-01\u0000",
+        "999999-01-01", "-4800-01-01", "2026-03-01T#{"0" * 200}",
+        # A "+" left unencoded in a query string arrives as a space, so the offset can't be trusted.
+        "2026-03-01T00:00:00 02:00",
+        ["2026-03-01"], { "from" => "2026-03-01" }
+      ]
+    end
+
+    ["", "/stats"].each do |suffix|
+      it "answers 400 for a since it cannot read on GET visitor_sessions#{suffix}" do
+        invalid_since.each do |since|
+          get "#{base_path}#{suffix}", params: { since: since }, headers: headers
+
+          expect(response).to have_http_status(:bad_request), "since #{since.inspect}: #{response.status}"
+          expect(response.parsed_body["error"]).to include("code" => "BAD_REQUEST", "message" => /since/)
+        end
+      end
+    end
+  end
+
   describe "POST /v1/workspaces/:workspace_id/visitor_sessions/:id/enrich" do
     it "queues enrichment, which the job can then run" do
       session = create_visitor(company: "Analytical Engines")
