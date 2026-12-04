@@ -10,6 +10,7 @@ import { RouteErrorBoundary } from '@/components/shared/ErrorBoundary'
 import { AvatarChat } from '@/components/ai/AvatarChat'
 import { ConversationList } from '@/components/ai/ConversationList'
 import { useAvatarChat } from '@/hooks/useAvatarChat'
+import { useRealtimeNotifications } from '@/hooks/useRealtimeNotifications'
 import { useSubscriptionBlock } from '@/hooks/useSubscriptionBlock'
 import { SubscriptionNotice } from '@/components/billing/SubscriptionNotice'
 import { Bot, X, MessageSquare } from 'lucide-react'
@@ -100,6 +101,7 @@ export function AppLayout() {
   const subscription = useSubscriptionBlock()
   const { pathname } = useLocation()
   const isPageOpen = PAGES_OPEN_WHEN_BLOCKED.includes(pathname.replace(/\/+$/, ''))
+  useRealtimeNotifications()
 
   // Still resolving workspaces — show nothing until we know for sure.
   if (isLoading) {
