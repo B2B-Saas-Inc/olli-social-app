@@ -15,7 +15,7 @@ module StripeIntegration
       case event_type
       when "customer.subscription.created"
         handle_subscription_created(data)
-      when "customer.subscription.updated"
+      when "customer.subscription.updated", "customer.subscription.paused", "customer.subscription.resumed"
         handle_subscription_updated(data)
       when "customer.subscription.deleted"
         handle_subscription_deleted(data)

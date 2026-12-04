@@ -22,6 +22,18 @@ class RejectNullBytes
 
   REFUSAL = { error: { code: "BAD_REQUEST", message: "Request contains a null byte." } }.to_json.freeze
 
+  # Whether a parameter, or anything nested in it, holds a null byte. An uploaded
+  # file's contents are left alone; its name and type are text that gets stored.
+  def self.null_byte?(value)
+    case value
+    when String then value.include?("\0")
+    when Array then value.any? { |element| null_byte?(element) }
+    when Hash then value.any? { |key, element| null_byte?(key) || null_byte?(element) }
+    when ActionDispatch::Http::UploadedFile then null_byte?([value.original_filename, value.content_type])
+    else false
+    end
+  end
+
   def initialize(app)
     @app = app
   end
@@ -40,7 +52,9 @@ class RejectNullBytes
     return true if env["PATH_INFO"].include?("%00")
 
     request = ActionDispatch::Request.new(env)
-    [request.query_parameters, request.request_parameters].any? { |params| null_byte?(without_passwords(params)) }
+    [request.query_parameters, request.request_parameters].any? do |params|
+      self.class.null_byte?(without_passwords(params))
+    end
   rescue ActionDispatch::Http::Parameters::ParseError, ActionController::BadRequest
     false # Rails refuses these itself when the controller reads them.
   end
@@ -50,17 +64,5 @@ class RejectNullBytes
     return params unless user.is_a?(Hash)
 
     params.merge("user" => user.reject { |key, value| PASSWORDS.include?(key) && value.is_a?(String) })
-  end
-
-  # An uploaded file's contents are left alone; its name and type are text that
-  # gets stored.
-  def null_byte?(value)
-    case value
-    when String then value.include?("\0")
-    when Array then value.any? { |element| null_byte?(element) }
-    when Hash then value.any? { |key, element| null_byte?(key) || null_byte?(element) }
-    when ActionDispatch::Http::UploadedFile then null_byte?([value.original_filename, value.content_type])
-    else false
-    end
   end
 end

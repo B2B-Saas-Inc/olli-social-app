@@ -6,6 +6,10 @@
 module Api
   module V1
     class SupportTicketMessagesController < BaseController
+      # Open like the tickets themselves, so that replies can be read and
+      # answered whatever the billing status.
+      skip_before_action :enforce_active_subscription
+
       before_action :set_ticket
 
       # Skip policy_scope - messages are scoped by ticket, not standalone

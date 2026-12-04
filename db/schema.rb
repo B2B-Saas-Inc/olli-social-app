@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_100100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -118,7 +118,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_100100) do
     t.string "original_post_id", null: false
     t.string "platform", null: false
     t.string "post_url"
-    t.uuid "submitted_by_id", null: false
+    t.uuid "submitted_by_id"
     t.string "target_audience"
     t.datetime "updated_at", null: false
     t.uuid "workspace_id", null: false
@@ -151,7 +151,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_100100) do
     t.text "tags", default: [], array: true
     t.string "thumbnail_url"
     t.datetime "updated_at", null: false
-    t.uuid "uploaded_by_id", null: false
+    t.uuid "uploaded_by_id"
     t.string "url"
     t.uuid "workspace_id", null: false
     t.index ["tags"], name: "index_assets_on_tags", using: :gin
@@ -275,7 +275,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_100100) do
     t.integer "campaign_duration_days"
     t.integer "campaign_length_type", default: 0, null: false
     t.datetime "created_at", null: false
-    t.uuid "created_by_id", null: false
+    t.uuid "created_by_id"
     t.text "description"
     t.date "end_date"
     t.jsonb "messaging_snippets", default: []
@@ -382,7 +382,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_100100) do
 
   create_table "icps", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.uuid "created_by_id", null: false
+    t.uuid "created_by_id"
     t.jsonb "criteria", default: {}, null: false
     t.text "description"
     t.string "name", null: false
@@ -395,7 +395,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_100100) do
 
   create_table "industries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.uuid "created_by_id", null: false
+    t.uuid "created_by_id"
     t.jsonb "criteria", default: {}, null: false
     t.text "description"
     t.string "name", null: false
@@ -553,7 +553,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_100100) do
 
   create_table "products", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.uuid "created_by_id", null: false
+    t.uuid "created_by_id"
     t.text "description"
     t.jsonb "metadata", default: {}
     t.string "name", null: false
@@ -610,7 +610,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_100100) do
 
   create_table "rss_feeds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.uuid "creator_id", null: false
+    t.uuid "creator_id"
     t.string "error_message"
     t.datetime "last_synced_at"
     t.string "name"
@@ -801,7 +801,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_100100) do
     t.text "body", null: false
     t.datetime "created_at", null: false
     t.uuid "support_ticket_id", null: false
-    t.uuid "user_id", null: false
+    t.uuid "user_id"
     t.index ["support_ticket_id"], name: "index_support_ticket_messages_on_support_ticket_id"
     t.index ["user_id"], name: "index_support_ticket_messages_on_user_id"
   end
@@ -830,7 +830,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_100100) do
 
   create_table "teams", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.uuid "created_by_id", null: false
+    t.uuid "created_by_id"
     t.text "description"
     t.jsonb "metadata", default: {}
     t.string "name", null: false
@@ -913,7 +913,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_100100) do
     t.datetime "created_at", null: false
     t.citext "email", null: false
     t.datetime "expires_at", null: false
-    t.uuid "invited_by_id", null: false
+    t.uuid "invited_by_id"
     t.integer "role", default: 0, null: false
     t.string "token", null: false
     t.datetime "updated_at", null: false
@@ -1028,7 +1028,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_100100) do
     t.integer "connection_count"
     t.datetime "created_at", null: false
     t.integer "follower_count", default: 0, null: false
-    t.uuid "integration_id", null: false
+    t.uuid "integration_id"
     t.jsonb "metadata", default: {}, null: false
     t.string "platform", default: "linkedin", null: false
     t.date "snapshot_date", null: false
@@ -1066,7 +1066,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_100100) do
     t.integer "points_spent", null: false
     t.string "status", default: "pending", null: false
     t.datetime "updated_at", null: false
-    t.uuid "user_id", null: false
+    t.uuid "user_id"
     t.uuid "workspace_id", null: false
     t.index ["approved_by_id"], name: "index_point_redemptions_on_approved_by_id"
     t.index ["incentive_reward_id"], name: "index_point_redemptions_on_incentive_reward_id"
@@ -1076,7 +1076,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_100100) do
 
   create_table "tracked_profiles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.boolean "active", default: true, null: false
-    t.uuid "added_by_id", null: false
+    t.uuid "added_by_id"
     t.jsonb "cached_metrics", default: {}, null: false
     t.uuid "campaign_id"
     t.string "compensation_model", default: "none", null: false

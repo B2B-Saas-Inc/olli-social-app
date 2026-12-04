@@ -5,7 +5,6 @@ module Api
     module Integrations
       class TwitterController < Api::V1::Integrations::BaseController
         skip_before_action :authenticate_user!, only: [:callback]
-        before_action :require_active_membership, only: [:authorize]
         before_action :require_configured_provider, only: [:authorize]
         before_action :require_integration, only: [:disconnect]
 

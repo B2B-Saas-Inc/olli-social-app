@@ -12,6 +12,8 @@ class AmplificationPostSerializer
 
   attribute :submitted_by do |object|
     user = object.submitted_by
+    next unless user
+
     {
       id: user.id,
       display_name: user.display_name || user.full_name,

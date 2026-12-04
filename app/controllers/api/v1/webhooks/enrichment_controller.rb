@@ -29,6 +29,16 @@ module Api
             return
           end
 
+          # RejectNullBytes leaves signed webhooks to their controllers. The job
+          # could not save the byte, and without it a field to match on could
+          # name someone the provider did not.
+          if RejectNullBytes.null_byte?([data, request.query_parameters["pixel_id"]])
+            Rails.logger.warn("[EnrichmentWebhook] Refused: null byte in the payload or pixel_id")
+            render json: { error: { code: "bad_request", message: "Payload contains a null byte" } },
+                   status: :bad_request
+            return
+          end
+
           pixel = find_pixel(data)
           unless pixel
             Rails.logger.warn("[EnrichmentWebhook] Refused: no single active pixel_id in the URL or payload")

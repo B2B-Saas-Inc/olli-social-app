@@ -191,17 +191,14 @@ RSpec.describe "A null byte in a request parameter", type: :request do
       OpenSSL::HMAC.hexdigest("SHA256", "signing-secret", payload)
     end
 
-    it "accepts a signed JSON body with an escaped null byte" do
+    # The middleware would answer 400 whatever the signature said.
+    it "leaves a JSON body with an escaped null byte to the enrichment signature check" do
       stub_secret("ENRICHMENT_WEBHOOK_SECRET", nil)
-      pixel = PixelConfig.create!(workspace: workspace, domain: "example.com")
-      payload = %({"pixel_id":"#{pixel.pixel_id}","vector_id":"v1","note":"a\\u0000b"})
 
-      expect do
-        post "/v1/webhooks/enrichment", params: payload,
-                                        headers: { "Content-Type" => "application/json", "X-Webhook-Signature" => hmac(payload) }
-      end.to have_enqueued_job(EnrichmentWebhookJob)
+      post "/v1/webhooks/enrichment", params: %({"note":"a\\u0000b"}),
+                                      headers: { "Content-Type" => "application/json", "X-Webhook-Signature" => "wrong" }
 
-      expect(response).to have_http_status(:ok)
+      expect(response).to have_http_status(:unauthorized)
     end
 
     it "accepts a signed form body with an encoded null byte" do
