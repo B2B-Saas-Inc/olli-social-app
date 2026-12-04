@@ -47,8 +47,14 @@ RSpec.describe "Workspace settings updates", type: :request do
     expect(workspace.name).to eq("Renamed")
   end
 
+  it "saves brand_voice and keeps the other keys" do
+    update_workspace({ settings: { brand_voice: "Dry and precise." } })
+
+    expect_settings(stored.merge("brand_voice" => "Dry and precise."))
+  end
+
   it "keeps every setting when sent only a key it does not permit" do
-    update_workspace({ settings: { brand_voice: "Loud." } })
+    update_workspace({ settings: { default_member_role: "admin" } })
 
     expect_settings(stored)
   end
@@ -65,7 +71,7 @@ RSpec.describe "Workspace settings updates", type: :request do
     expect_settings(stored)
   end
 
-  { ai_instructions: "", common_misspellings: [], brand_block_list: [] }.each do |key, empty|
+  { ai_instructions: "", brand_voice: "", common_misspellings: [], brand_block_list: [] }.each do |key, empty|
     it "clears only #{key} when sent #{empty.inspect} for it" do
       update_workspace({ settings: { key => empty } })
 
