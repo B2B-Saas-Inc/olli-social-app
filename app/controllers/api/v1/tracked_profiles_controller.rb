@@ -3,6 +3,8 @@
 module Api
   module V1
     class TrackedProfilesController < BaseController
+      require_module :partnerships
+
       before_action :set_tracked_profile, only: %i[show update destroy]
       before_action :authorize_admin!, only: %i[create update destroy]
 

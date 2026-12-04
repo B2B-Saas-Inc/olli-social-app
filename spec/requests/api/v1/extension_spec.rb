@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Chrome extension API" do
+  include_context "with every module on"
+
   let(:workspace) { create(:workspace) }
   let(:member) { member_of(workspace) }
   let(:token) { member.extension_tokens.create!(workspace: workspace) }

@@ -2,17 +2,10 @@ import type { ModuleFlags } from '@/types'
 
 export type RouteFlagState = 'loading' | 'on' | 'off'
 
-interface PlanFlags {
-  flags: ModuleFlags | null
-  plan: string | null
-  isLoading: boolean
-}
-
-export function readModuleFlag(flag: string, { flags, plan, isLoading }: PlanFlags): boolean {
-  // While loading, or with no flags afterwards: paid plans get access
-  if (isLoading || !flags) return plan != null && plan !== 'free'
-
-  return (flags as unknown as Record<string, boolean>)[flag] ?? false
+// A module is on only when the server's flags say so, on any plan: nothing loaded,
+// a failed request and an unknown flag all read as off.
+export function readModuleFlag(flag: string, flags: ModuleFlags | null): boolean {
+  return (flags as unknown as Record<string, boolean> | null)?.[flag] === true
 }
 
 interface RouteFlagInput {

@@ -35,6 +35,13 @@ module Api
         render_error(error.message, code: "reconnect_required")
       end
 
+      # Closes a module's endpoints while its feature flag is off for the
+      # workspace. Declare it above the controller's other filters, so a closed
+      # module neither looks up records nor offers an upgrade.
+      def self.require_module(flag, **)
+        before_action(-> { require_module!(flag) }, **)
+      end
+
       private
 
       # Finds and sets the current workspace from the URL UUID or slug. The UUID
@@ -83,6 +90,16 @@ module Api
         return if current_user.superadmin?
 
         forbidden
+      end
+
+      # Answers as if the endpoint did not exist unless the flag is on. Reads the
+      # same flags as the plan_features endpoint, which the web app goes by.
+      def require_module!(flag)
+        return if FeatureFlagService.flags_for(workspace: current_workspace, user: current_user)[flag.to_s] == true
+
+        render json: {
+          error: { code: "module_disabled", message: "This feature is not enabled for this workspace." }
+        }, status: :not_found
       end
 
       # Requires the workspace plan to include pixel tracking.

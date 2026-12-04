@@ -37,6 +37,8 @@ end
 # Integration controllers skip Pundit, so each action has to require an active
 # membership itself.
 RSpec.describe "Integration membership checks", type: :request do
+  include_context "with every module on"
+
   let(:workspace) { create(:workspace) }
   let(:user) { create(:user) }
   let(:cache) { ActiveSupport::Cache::MemoryStore.new }

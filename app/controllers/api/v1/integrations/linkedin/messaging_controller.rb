@@ -5,6 +5,8 @@ module Api
     module Integrations
       module Linkedin
         class MessagingController < Integrations::BaseController
+          require_module :social_inbox
+
           before_action :require_integration
           before_action :check_messaging_access!
 

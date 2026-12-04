@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Follower figures in workspace analytics" do
+  include_context "with every module on"
+
   let(:workspace) { create(:workspace) }
   let(:member) { member_of(workspace) }
   let(:teammate) { member_of(workspace) }

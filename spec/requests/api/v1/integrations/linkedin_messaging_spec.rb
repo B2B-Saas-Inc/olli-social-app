@@ -5,6 +5,8 @@ require "rails_helper"
 # Direct messages belong to one person, so a teammate's connection never serves
 # them.
 RSpec.describe "LinkedIn messaging connection", type: :request do
+  include_context "with every module on"
+
   let(:workspace) { create(:workspace) }
   let(:base) { "/v1/workspaces/#{workspace.slug}/integrations/linkedin/messaging" }
 

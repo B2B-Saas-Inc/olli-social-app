@@ -84,6 +84,8 @@ end
 # What happens to every row that points at a user when the account is deleted,
 # by the user or by a superadmin.
 RSpec.describe "Deleting a user with rows in other tables", type: :request do
+  include_context "with every module on"
+
   let(:workspace) { create(:workspace) }
   let(:owner) { workspace.owner }
   let!(:user) { member_of(workspace) }

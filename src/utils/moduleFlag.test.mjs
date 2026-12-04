@@ -14,7 +14,7 @@ const resolved = {
   featuresFetched: true,
 }
 // Before that, readModuleFlag has nothing to go on and answers false.
-const unread = readModuleFlag('social_inbox', { flags: null, plan: null, isLoading: false })
+const unread = readModuleFlag('social_inbox', null)
 
 test('reads as off before anything has loaded', () => {
   assert.equal(unread, false)
@@ -37,13 +37,13 @@ test('waits for the plan features of the selected workspace', () => {
 })
 
 test('opens a route whose flag is on', () => {
-  const enabled = readModuleFlag('social_inbox', { flags: { social_inbox: true }, plan: 'free', isLoading: false })
+  const enabled = readModuleFlag('social_inbox', { social_inbox: true })
   assert.equal(routeFlagState({ ...resolved, enabled }), 'on')
 })
 
-test('closes a route whose flag is off or missing, on any plan', () => {
+test('closes a route whose flag is off or missing', () => {
   for (const flags of [{ social_inbox: false }, {}]) {
-    const enabled = readModuleFlag('social_inbox', { flags, plan: 'custom', isLoading: false })
+    const enabled = readModuleFlag('social_inbox', flags)
     assert.equal(routeFlagState({ ...resolved, enabled }), 'off')
   }
 })
@@ -55,8 +55,14 @@ test('closes the route when there is no workspace at all', () => {
   assert.equal(state, 'off')
 })
 
-test('closes the route when plan features failed and no plan is known', () => {
+test('closes the route when plan features failed', () => {
   assert.equal(routeFlagState({ ...resolved, enabled: unread }), 'off')
+})
+
+test('hides a gated sidebar item rather than locking it', () => {
+  const sidebar = read('../components/layout/Sidebar.tsx')
+  assert.match(sidebar, /if \(!enabled\) return null/)
+  assert.doesNotMatch(sidebar, /Lock|\/billing'\)/)
 })
 
 test('is what flagged routes decide with', () => {

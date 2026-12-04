@@ -8,6 +8,8 @@ module Api
     class VisitorSessionsController < BaseController
       include Pagy::Backend
 
+      require_module :prospecting
+
       before_action :require_pixel_tracking!
       before_action :set_visitor_session, only: %i[show enrich]
       before_action :set_since, only: %i[index stats]

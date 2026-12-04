@@ -6,6 +6,8 @@
 module Api
   module V1
     class PixelConfigsController < BaseController
+      require_module :prospecting
+
       before_action :require_pixel_tracking!
       before_action :require_workspace_admin!, only: %i[create destroy]
       before_action :set_pixel_config, only: %i[destroy snippet]

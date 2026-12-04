@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Api::V1::PixelConfigs snippet", type: :request do
+  include_context "with every module on"
+
   include ActiveJob::TestHelper
 
   let(:user) { create(:user) }

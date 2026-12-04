@@ -30,6 +30,9 @@ export function usePlanFeatures(workspaceSlug: string) {
     usage: query.data?.usage || usage,
     plan: query.data?.plan || plan,
     flags: query.data?.flags || flags,
+    // This workspace's own answer. flags falls back to the store, which holds the
+    // previous workspace's while this one's are loading.
+    workspaceFlags: query.data?.flags ?? null,
     isLoading: query.isLoading,
     // Stays false while the query is disabled for want of a workspace slug
     isFetched: query.isFetched,
@@ -102,31 +105,26 @@ export function useWithinLimit(workspaceSlug: string, feature: string): boolean 
   return (used as number) < (limit as number)
 }
 
-// Returns true if module flag is enabled.
-// While loading: fail-open for paid plans, fail-closed for free/unknown plans.
-// After loading: returns the flag value, defaulting to false for unknown flags.
-// The special sentinel '__always_enabled__' always returns true (used for
-// non-gated items that still flow through the same code path).
-export function useModuleFlag(flag: string): boolean {
-  if (flag === '__always_enabled__') return true
-
+// Whether a module is switched on for the current workspace. Call without a flag
+// for items that are not gated.
+export function useModuleFlag(flag?: string): boolean {
   const { workspaceSlug } = useWorkspace()
-  const { flags, plan, isLoading } = usePlanFeatures(workspaceSlug)
+  const { workspaceFlags } = usePlanFeatures(workspaceSlug)
 
-  return readModuleFlag(flag, { flags, plan, isLoading })
+  return !flag || readModuleFlag(flag, workspaceFlags)
 }
 
 // For routes, where reading "off" too early redirects away for good: answers
 // 'loading' until the workspace and its plan features have resolved.
 export function useRouteFlag(flag: string): RouteFlagState {
   const { workspaceSlug, hasWorkspaces, isLoading: workspacesLoading } = useWorkspace()
-  const { flags, plan, isLoading, isFetched } = usePlanFeatures(workspaceSlug)
+  const { workspaceFlags, isFetched } = usePlanFeatures(workspaceSlug)
 
   return routeFlagState({
     workspaceSlug,
     workspacesLoading,
     hasWorkspaces,
     featuresFetched: isFetched,
-    enabled: readModuleFlag(flag, { flags, plan, isLoading }),
+    enabled: readModuleFlag(flag, workspaceFlags),
   })
 }
