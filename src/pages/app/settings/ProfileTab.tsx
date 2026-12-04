@@ -46,7 +46,7 @@ export function ProfileTab() {
   const user = useAuthStore((s) => s.user)
   const { updateProfile, updateProfileLoading } = useAuth()
   const isBlocked = useIsSubscriptionBlocked()
-  const { register, handleSubmit, formState: { errors } } = useForm<ProfileForm>({
+  const { register, handleSubmit, reset, formState: { errors, dirtyFields } } = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
       display_name: user?.display_name || '',
@@ -55,8 +55,17 @@ export function ProfileTab() {
     },
   })
 
+  // The stored user can lack these fields, or be older than the account, so an
+  // untouched box is not sent: it would overwrite what is saved.
   const onSubmit = (data: ProfileForm) => {
-    updateProfile(data)
+    updateProfile(
+      {
+        display_name: data.display_name,
+        ...(dirtyFields.job_title ? { job_title: data.job_title } : {}),
+        ...(dirtyFields.ai_instructions ? { ai_instructions: data.ai_instructions } : {}),
+      },
+      { onSuccess: () => reset(data) },
+    )
   }
 
   return (
@@ -93,13 +102,14 @@ export function ProfileTab() {
               </div>
               <div className="space-y-2">
                 <Label>Job Title</Label>
-                <Input {...register('job_title')} placeholder="e.g. Marketing Manager" />
+                <Input {...register('job_title')} maxLength={100} placeholder="e.g. Marketing Manager" />
               </div>
             </div>
             <div className="space-y-2">
               <Label>Personal AI Instructions</Label>
               <Textarea
                 {...register('ai_instructions')}
+                maxLength={5000}
                 placeholder="Tell the AI about your writing style, preferences, or anything it should know about you..."
                 rows={4}
               />
