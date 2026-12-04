@@ -23,8 +23,10 @@ isAuthenticated: false,
     set({ user, token, isAuthenticated: true })  
   },
 
-  setUser: (user: User) => {  
-    set({ user })  
+  // Only the signed-in account: a profile can answer after its owner has signed out,
+  // or after someone else has signed in.
+  setUser: (user: User) => {
+    set((state) => (state.isAuthenticated && state.user?.id === user.id ? { user } : state))
   },
 
   logout: () => {  
