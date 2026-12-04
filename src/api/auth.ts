@@ -77,6 +77,12 @@ const response = await apiClient.put('/profile', { user: data })
 return { id: response.data.data.id, ...response.data.data.attributes }
 },
 
+// Google sign-in redirects back with a single-use code, which is traded for the JWT
+async exchangeOAuthCode(code: string): Promise<string> {
+const response = await apiClient.post('/auth/exchange', { code })
+return response.data.data.token
+},
+
 googleOAuthUrl(): string {
 const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000/v1'
 return `${baseUrl}/auth/google_oauth2`
