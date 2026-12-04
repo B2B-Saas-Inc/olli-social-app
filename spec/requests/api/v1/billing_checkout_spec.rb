@@ -28,6 +28,8 @@ RSpec.describe "Billing checkout", type: :request do
       data = held.reject { |sub| asked.nil? && sub[:status] == "canceled" }
       { body: { object: "list", url: "/v1/subscriptions", has_more: false, data: data }.to_json }
     end
+    stub_request(:get, sessions_url).with(query: hash_including({}))
+                                    .to_return(body: { object: "list", has_more: false, data: [] }.to_json)
     stub_request(:post, sessions_url).to_return do |request|
       sessions << Rack::Utils.parse_nested_query(request.body)
       { body: { id: "cs_1", object: "checkout.session", url: "https://checkout.stripe.test/cs_1" }.to_json }
