@@ -39,16 +39,15 @@ module Api
             access_token: token_data[:access_token],
             refresh_token: token_data[:refresh_token],
             token_expires_at: token_data[:expires_at],
-            scopes: token_data[:scope],
+            scopes: token_data[:scope].to_s.split(","),
             status: :active,
             connected_at: Time.current,
-            platform_user_id: token_data[:authed_user_id],
+            # Plain jsonb: tokens belong only in the encrypted columns.
             platform_settings: {
               team_id: token_data[:team_id],
               team_name: token_data[:team_name],
               bot_user_id: token_data[:bot_user_id],
-              bot_token: token_data[:access_token],
-              user_token: token_data[:user_access_token]
+              authed_user_id: token_data[:authed_user_id]
             }
           )
 

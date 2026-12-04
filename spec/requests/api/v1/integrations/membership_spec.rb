@@ -219,16 +219,15 @@ RSpec.describe "Integration membership checks", type: :request do
       expect(workspace.integrations.sole).to have_attributes(platform: "linkedin", user: user, status: "active")
     end
 
-    # Only as far as the exchange: saving a Slack connection fails for everyone
-    # on an attribute Integration lacks, which is a separate defect.
-    it "takes an active member's Slack sign-in to the code exchange without a signed-in user" do
+    it "connects Slack for an active member without a signed-in user" do
       join
       oauth, state = start_sign_in("slack")
       allow(oauth).to receive(:exchange_code).and_return(access_token: "a", team_id: "T1", scope: "chat:write")
 
       get "/v1/integrations/slack/callback", params: { code: "c", state: state }
 
-      expect(oauth).to have_received(:exchange_code).with("c")
+      expect(response.location).to include("status=connected")
+      expect(workspace.integrations.sole).to have_attributes(platform: "slack", user: user, status: "active")
     end
   end
 end
