@@ -59,7 +59,7 @@ RSpec.shared_examples "the avatar visitor session list" do
   end
 
   ["garbage", "yesterday", "infinity", "07/01/2026", "2026-02-30", "2026-03-10T25:00:00Z", "999999-01-01",
-   20_260_310, ["2026-03-10"], { "gte" => "2026-03-10" }].each do |value|
+   "2026-03-10\u0000", 20_260_310, ["2026-03-10"], { "gte" => "2026-03-10" }].each do |value|
     it "reports since=#{value.inspect} as a tool error that says what to send" do
       expect(tool_error(since: value)).to end_with(VisitorSession::UNREADABLE_SINCE)
     end
