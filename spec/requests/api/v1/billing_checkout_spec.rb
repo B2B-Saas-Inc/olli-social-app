@@ -131,11 +131,11 @@ RSpec.describe "Billing checkout", type: :request do
     end
 
     it "is refused after starting a trial" do
+      trial = stripe_subscription("trialing", id: "sub_trial")
       stub_request(:post, subscriptions_url).to_return do
-        held << stripe_subscription("trialing", id: "sub_trial")
-        { body: stripe_subscription("trialing", id: "sub_trial")
-          .merge(trial_end: 14.days.from_now.to_i, current_period_start: Time.current.to_i,
-                 current_period_end: 14.days.from_now.to_i).to_json }
+        held << trial
+        ends = 14.days.from_now.to_i
+        { body: trial.merge(trial_end: ends, current_period_start: Time.current.to_i, current_period_end: ends).to_json }
       end
       post "/v1/workspaces/#{workspace.id}/billing/trial",
            params: { price_id: "price_team" }, headers: headers, as: :json
