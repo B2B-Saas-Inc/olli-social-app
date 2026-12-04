@@ -256,13 +256,25 @@ RSpec.describe "Asset uploads", type: :request do
       ["app.jar", "text/plain", zip, "application/java-archive"],
       ["setup.msi", "application/msword", ole, "application/x-ole-storage"],
       ["unnamed", "application/msword", ole, "application/x-ole-storage"],
-      ["macros.docm", docx, zip, "application/vnd.ms-word.document.macroenabled.12"]
+      ["macros.docm", docx, zip, "application/vnd.ms-word.document.macroenabled.12"],
+      ["letter.doc", "application/msword", "{\\rtf1 hi}", "application/rtf"],
+      ["export.xls", "application/vnd.ms-excel", "<?xml version=\"1.0\"?><Workbook/>", "application/xml"]
     ]
 
     # name, declared type, bytes, stored type
     legitimate = [
       ["notes.md", "text/plain", "# Notes\n", "text/markdown"],
       ["app.log", "text/plain", "INFO started\n", "text/x-log"],
+      ["data.json", "text/plain", "{\"a\":1}\n", "application/json"],
+      ["config.yml", "text/plain", "a: 1\n", "text/x-yaml"],
+      ["data.xml", "text/plain", "<?xml version=\"1.0\"?>\n<a/>\n", "application/xml"],
+      ["captions.vtt", "text/plain", "WEBVTT\n", "text/vtt"],
+      ["captions.srt", "text/plain", "1\n00:00:00,000 --> 00:00:01,000\nHi\n", "application/x-subrip"],
+      ["invite.ics", "text/plain", "BEGIN:VCALENDAR\nEND:VCALENDAR\n", "text/calendar"],
+      ["card.vcf", "text/plain", "BEGIN:VCARD\nEND:VCARD\n", "text/vcard"],
+      ["letter.rtf", "text/plain", "{\\rtf1 hi}", "application/rtf"],
+      ["letter.odt", "text/plain", zip, "application/vnd.oasis.opendocument.text"],
+      ["sheet.ods", "text/plain", zip, "application/vnd.oasis.opendocument.spreadsheet"],
       ["data.csv", "text/plain", "a,b\n1,2\n", "text/csv"],
       ["data.csv", "text/csv", "a,b\n1,2\n", "text/csv"],
       ["data.csv", "application/vnd.ms-excel", "a,b\n1,2\n", "application/vnd.ms-excel"],

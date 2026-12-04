@@ -16,8 +16,16 @@ module Api
       ].freeze
 
       # Active Storage stores the type it reads from the bytes and filename, not
-      # the declared one, so that one is checked too. It may also be one of these.
-      ALLOWED_DETECTED_CONTENT_TYPES = (ALLOWED_FILE_CONTENT_TYPES + %w[text/markdown text/x-log]).freeze
+      # the declared one, so that one is checked too. A file declared as plain
+      # text may also turn out to be one of these.
+      PLAIN_TEXT_DETECTED_CONTENT_TYPES = %w[
+        text/markdown text/x-log
+        application/json text/x-yaml application/xml
+        text/vtt application/x-subrip text/calendar text/vcard
+        application/rtf
+        application/vnd.oasis.opendocument.text
+        application/vnd.oasis.opendocument.spreadsheet
+      ].freeze
 
       # Word 97 and password-protected Office files are read as a bare OLE
       # container. So are installers, hence the filename check.
@@ -139,7 +147,7 @@ module Api
         return content_type_refusal(file.content_type) unless ALLOWED_FILE_CONTENT_TYPES.include?(file.content_type)
 
         detected = detected_content_type(file)
-        content_type_refusal(detected) unless allowed_detected_type?(detected, file.original_filename)
+        content_type_refusal(detected) unless allowed_detected_type?(detected, file)
       end
 
       # The type Active Storage will store for this upload.
@@ -148,10 +156,11 @@ module Api
         Marcel::MimeType.for(file.open, name: name, declared_type: file.content_type)
       end
 
-      def allowed_detected_type?(content_type, filename)
-        return OLE_EXTENSIONS.include?(File.extname(filename).downcase) if content_type == OLE_CONTENT_TYPE
+      def allowed_detected_type?(detected, file)
+        return OLE_EXTENSIONS.include?(File.extname(file.original_filename).downcase) if detected == OLE_CONTENT_TYPE
+        return true if ALLOWED_FILE_CONTENT_TYPES.include?(detected)
 
-        ALLOWED_DETECTED_CONTENT_TYPES.include?(content_type)
+        file.content_type == "text/plain" && PLAIN_TEXT_DETECTED_CONTENT_TYPES.include?(detected)
       end
 
       def content_type_refusal(content_type)
