@@ -1,6 +1,8 @@
 import axios from 'axios'
 import type { AxiosError, InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/stores/authStore'
+import { useSubscriptionStore } from '@/stores/subscriptionStore'
+import { isSubscriptionRequiredError, workspaceRefFromUrl } from '@/utils/subscription'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/v1'
 const TOKEN_KEY = 'olli_jwt'
@@ -36,6 +38,10 @@ localStorage.setItem(TOKEN_KEY, token)
 return response
 },
 (error: AxiosError) => {
+if (isSubscriptionRequiredError(error)) {
+const ref = workspaceRefFromUrl(error.config?.url)
+if (ref) useSubscriptionStore.getState().markBlocked(ref)
+}
 // A used or expired sign-in code says nothing about the session already stored
 if (error.response?.status === 401 && error.config?.url !== '/auth/exchange') {
 localStorage.removeItem(TOKEN_KEY)

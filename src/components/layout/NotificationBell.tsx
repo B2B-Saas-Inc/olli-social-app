@@ -5,6 +5,7 @@ import {
   Check, X,
 } from 'lucide-react'
 import { useNotifications } from '@/hooks/useNotifications'
+import { useIsSubscriptionBlocked } from '@/hooks/useSubscriptionBlock'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -101,6 +102,7 @@ function NotificationItem({
 export function NotificationBell() {
   const { notifications, unreadCount, markAsRead, markAllRead } = useNotifications()
   const navigate = useNavigate()
+  const isBlocked = useIsSubscriptionBlocked()
   const [filter, setFilter] = useState<NotificationFilter>('all')
   const [open, setOpen] = useState(false)
 
@@ -184,8 +186,10 @@ export function NotificationBell() {
           {visibleNotifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-10 text-center">
               <Bell className="h-8 w-8 text-muted-foreground/40 mb-2" />
-              <p className="text-sm text-muted-foreground">No notifications</p>
-              {filter !== 'all' && (
+              <p className="px-4 text-sm text-muted-foreground">
+                {isBlocked ? 'Notifications are unavailable until the subscription is restored.' : 'No notifications'}
+              </p>
+              {!isBlocked && filter !== 'all' && (
                 <p className="text-xs text-muted-foreground mt-1">
                   Try switching to &quot;All&quot; to see everything.
                 </p>

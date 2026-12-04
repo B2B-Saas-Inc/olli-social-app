@@ -6,6 +6,9 @@ import {
   TrendingUp, Mail, CheckCircle2, Send
 } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
+import { useRole } from '@/hooks/useRole'
+import { useIsSubscriptionBlocked } from '@/hooks/useSubscriptionBlock'
+import { isSubscriptionCurrent, needsNewSubscription, needsPaymentUpdate } from '@/utils/subscription'
 import { billingApi } from '@/api/billing'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -90,18 +93,16 @@ export default function BillingPage() {
 
     let pollCount = 0
     const maxPolls = 15 // 15 * 2s = 30s
-    const initialPlanSlug = billingQuery.data?.current_plan?.slug
 
     const interval = setInterval(async () => {
       pollCount++
       try {
         await queryClient.invalidateQueries({ queryKey: ['billing', workspaceId] })
         const freshData = queryClient.getQueryData<typeof billingQuery.data>(['billing', workspaceId])
-        // Stop polling if plan changed or max polls reached
-        if (
-          (freshData?.current_plan?.slug && freshData.current_plan.slug !== initialPlanSlug) ||
-          pollCount >= maxPolls
-        ) {
+        // Stop once Stripe's webhook has landed, or after the last poll. A workspace
+        // resubscribing keeps its plan slug, so the status is what changes.
+        const isPaidUp = !!freshData?.current_plan && !freshData.current_plan.free && isSubscriptionCurrent(freshData)
+        if (isPaidUp || pollCount >= maxPolls) {
           clearInterval(interval)
           // Clean up URL param
           const url = new URL(window.location.href)
@@ -191,7 +192,16 @@ export default function BillingPage() {
   const isFreePlan = billing?.current_plan?.free || !billing?.current_plan
   const hasHadTrial = !!billing?.trial_ends_at
   const isCurrentlyTrialing = billing?.subscription_status === 'trialing'
-  const showTrialButton = isFreePlan && !hasHadTrial && !isCurrentlyTrialing
+  // A lapsed workspace keeps its Stripe customer and period end, so those alone
+  // do not mean there is a subscription left to manage. Gated on the API's
+  // refusal so a manual override is never sold a subscription it would not use.
+  const isBlocked = useIsSubscriptionBlocked()
+  const { isAdmin } = useRole()
+  const status = billing?.subscription_status
+  const canResubscribe = isBlocked && isAdmin && needsNewSubscription(status)
+  // Checking out again after a failed payment would leave two subscriptions; the portal fixes this one.
+  const awaitsPayment = needsPaymentUpdate(status)
+  const showTrialButton = isFreePlan && !hasHadTrial && !isCurrentlyTrialing && !isBlocked && !awaitsPayment
 
   // Find the first non-free, non-custom plan with a stripe_price_id for the trial
   const trialPlan = plans.find(p => !p.free && p.slug !== 'custom' && p.stripe_price_id)
@@ -206,7 +216,9 @@ export default function BillingPage() {
         <div className="rounded-lg bg-green-50 border border-green-200 p-4 mb-6">
           <div className="flex items-center justify-between">
             <p className="text-green-800 font-medium">
-              Your plan has been upgraded! Your new features will be available shortly.
+              {isBlocked
+                ? 'Checkout complete. We are waiting for Stripe to confirm your subscription.'
+                : 'Your plan has been upgraded! Your new features will be available shortly.'}
             </p>
             <button
               onClick={() => setShowSuccessBanner(false)}
@@ -314,12 +326,12 @@ export default function BillingPage() {
                 )}
 
                 {/* Upgrade / Subscribe options */}
-                {!isCustom && (
+                {(!isCustom || canResubscribe) && (
                   <div className="border-t pt-4 space-y-2">
-                    {plans.filter(p => !p.free && p.slug !== 'custom').map(plan => {
+                    {!awaitsPayment && plans.filter(p => !p.free && p.slug !== 'custom').map(plan => {
                       const isCurrent = plan.slug === currentPlanSlug
                       const hasStripeSubscription = !!billing?.stripe_customer_id && !!billing?.current_period_end
-                      if (isCurrent && hasStripeSubscription) return null
+                      if (isCurrent && hasStripeSubscription && !canResubscribe) return null
 
                       return (
                         <Button
@@ -328,7 +340,7 @@ export default function BillingPage() {
                           onClick={() => plan.stripe_price_id && checkoutMutation.mutate(plan.stripe_price_id)}
                           disabled={checkoutMutation.isPending || !plan.stripe_price_id}
                         >
-                          {isCurrent
+                          {isCurrent || canResubscribe
                             ? `Subscribe to ${plan.name} -- ${planPrice(plan)}`
                             : `Upgrade to ${plan.name} -- ${planPrice(plan)}`}
                         </Button>
@@ -474,7 +486,7 @@ export default function BillingPage() {
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Next Billing</span>
                     <span className="text-sm font-medium">
-                      {billing?.current_period_end
+                      {billing?.current_period_end && !needsNewSubscription(status)
                         ? formatDate(billing.current_period_end)
                         : '\u2014'}
                     </span>
