@@ -2,9 +2,9 @@
 
 module Twitter
   class OAuthService
-    AUTHORIZATION_URL = "https://twitter.com/i/oauth2/authorize"
-    TOKEN_URL = "https://api.twitter.com/2/oauth2/token"
-    SCOPES = "tweet.read tweet.write users.read offline.access"
+    AUTHORIZATION_URL = "https://x.com/i/oauth2/authorize"
+    TOKEN_URL = "https://api.x.com/2/oauth2/token"
+    SCOPES = "tweet.read tweet.write users.read media.write offline.access"
 
     def initialize
       @client_id = ENV.fetch("TWITTER_CLIENT_ID")
@@ -23,24 +23,19 @@ module Twitter
       )
     end
 
-    def authorization_url(state:)
-      code_verifier = state_data_code_verifier(state)
-      code_challenge = self.class.generate_code_challenge(code_verifier)
-
+    # code_verifier must be the one stored with state, or the token exchange fails.
+    def authorization_url(state:, code_verifier:)
       params = {
         response_type: "code",
         client_id: @client_id,
         redirect_uri: @redirect_uri,
         scope: SCOPES,
         state: state,
-        code_challenge: code_challenge,
+        code_challenge: self.class.generate_code_challenge(code_verifier),
         code_challenge_method: "S256"
       }
 
-      {
-        url: "#{AUTHORIZATION_URL}?#{params.to_query}",
-        state: state
-      }
+      "#{AUTHORIZATION_URL}?#{params.to_query}"
     end
 
     def exchange_code(code:, code_verifier:)
@@ -67,7 +62,9 @@ module Twitter
         expires_at: Time.current + data["expires_in"].to_i.seconds,
         scope: data["scope"],
         user_id: user_info[:id],
-        username: user_info[:username]
+        username: user_info[:username],
+        name: user_info[:name],
+        avatar_url: user_info[:avatar_url]
       }
     end
 
@@ -95,22 +92,17 @@ module Twitter
 
     private
 
-    def state_data_code_verifier(state)
-      # Extract code_verifier from the state if it was embedded
-      # The state is encoded by the base controller
-      state.is_a?(String) ? self.class.generate_code_verifier : state
-    end
-
     def fetch_user_info(access_token)
-      response = Faraday.get("https://api.twitter.com/2/users/me") do |req|
+      response = token_connection.get("https://api.x.com/2/users/me", "user.fields" => "profile_image_url") do |req|
         req.headers["Authorization"] = "Bearer #{access_token}"
       end
 
-      data = JSON.parse(response.body)
+      data = JSON.parse(response.body).fetch("data")
       {
-        id: data.dig("data", "id"),
-        username: data.dig("data", "username"),
-        name: data.dig("data", "name")
+        id: data.fetch("id"),
+        username: data["username"],
+        name: data["name"],
+        avatar_url: data["profile_image_url"]
       }
     end
 

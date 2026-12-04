@@ -48,6 +48,11 @@ export function useFollowerGrowth() {
 
 // ── Extension Token ──
 
+/** The API wraps the token in a resource; "no token" arrives as data: null. */
+function toExtensionToken(resource: { attributes: ExtensionToken } | null): ExtensionToken | null {
+  return resource ? resource.attributes : null
+}
+
 export function useExtensionToken() {
   const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
@@ -56,7 +61,7 @@ export function useExtensionToken() {
     queryKey: ['extension-token', workspaceId],
     queryFn: async () => {
       const response = await apiClient.get(`/workspaces/${workspaceId}/extension_token`)
-      return (response.data.data || response.data) as ExtensionToken | null
+      return toExtensionToken(response.data.data)
     },
     enabled: !!workspaceId,
   })
@@ -64,7 +69,7 @@ export function useExtensionToken() {
   const generateMutation = useMutation({
     mutationFn: async () => {
       const response = await apiClient.post(`/workspaces/${workspaceId}/extension_token`)
-      return (response.data.data || response.data) as ExtensionToken
+      return toExtensionToken(response.data.data)
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['extension-token', workspaceId] })

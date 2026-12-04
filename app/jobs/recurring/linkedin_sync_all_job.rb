@@ -5,10 +5,9 @@ module Recurring
     queue_as :default
 
     def perform
-      Integration.where(platform: "linkedin", status: :active).find_each do |integration|
-        LinkedinSyncJob.perform_later(integration.workspace_id)
-      end
-      Rails.logger.info("[LinkedinSyncAllJob] Enqueued sync for #{Integration.where(platform: "linkedin", status: :active).count} workspaces")
+      workspace_ids = Integration.where(platform: "linkedin", status: :active).distinct.pluck(:workspace_id)
+      workspace_ids.each { |workspace_id| LinkedinSyncJob.perform_later(workspace_id) }
+      Rails.logger.info("[LinkedinSyncAllJob] Enqueued sync for #{workspace_ids.size} workspaces")
     end
   end
 end

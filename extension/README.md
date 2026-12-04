@@ -1,33 +1,47 @@
 # Olli Social Chrome Extension
 
-Connects your LinkedIn analytics to the Olli Social platform. When installed and configured,
-the extension passively collects analytics data as you browse LinkedIn and syncs it to your
-Olli workspace -- unlocking metrics unavailable via the LinkedIn API alone:
+Sends analytics that the LinkedIn API does not give Olli, read from the pages a
+member opens on linkedin.com:
 
-- **Profile views** (last 90 days)
-- **Search appearances** (weekly)
-- **Post impressions** (per-post, from LinkedIn analytics dashboard)
-- **Audience demographics** (via Voyager API interception)
-- **SSI score** (Social Selling Index)
-- **Follower growth** history
+- Post impressions (their own posts)
+- Profile views and search appearances
+- Follower and connection counts
+
+Social Selling Index and audience demographics are not collected.
 
 ## Setup
 
-1. Install from Chrome Web Store (or load unpacked for development)
-2. Click the extension icon in your browser toolbar
-3. Go to **Olli Settings -> Integrations** and copy your Extension Token
-4. Paste the token into the extension popup and click **Connect**
-5. Browse LinkedIn normally -- analytics sync automatically
+1. Install the extension (or load this folder unpacked, below).
+2. In Olli, open **Settings → Integrations → Chrome Extension** and generate a token.
+3. Click the extension icon, paste the token, and click **Connect**.
+4. On LinkedIn, open your analytics dashboard, your connections page, or your recent posts.
+
+An orange `!` on the icon means the last sync failed; open the popup for the reason.
 
 ## Development
 
-Load as unpacked extension:
-1. Open `chrome://extensions`
-2. Enable **Developer mode**
-3. Click **Load unpacked** -> select this `extension/` directory
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and choose this `extension/` directory.
+3. After editing, press reload on the extension card, then reload open LinkedIn tabs.
 
-## Data Collection
+```bash
+node --test extension/test/*.test.js
+```
 
-The extension only collects data when you actively browse relevant LinkedIn pages.
-It does **not** scrape in the background or access any LinkedIn data without user interaction.
-All data is sent to your Olli workspace and never shared with third parties.
+## How it works
+
+- `content-scripts/page-interceptor.js` runs in the page's own JavaScript world,
+  the only place LinkedIn's network responses are visible, and forwards matching
+  ones to the collector.
+- `content-scripts/collector.js` stays loaded across LinkedIn's in-app navigation
+  and reads impression lines and dashboard tiles.
+- `lib/parsers.js` holds the extraction rules. Page-text rules assume LinkedIn is
+  set to English, and need updating when LinkedIn changes its wording.
+- `background.js` stores the token, sends batches, and retries failed ones.
+
+## Data collection
+
+Data is read only from LinkedIn pages you have open, and is sent to your Olli
+workspace. Nothing is collected in the background. LinkedIn's User Agreement
+restricts browser extensions that read its pages; check that this is acceptable
+for your team before distributing the extension.

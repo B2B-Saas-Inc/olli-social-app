@@ -16,7 +16,8 @@ module Api
         scope = ExtensionAnalyticsSnapshot
                 .where(workspace_id: current_workspace.id, user_id: current_user.id)
 
-        scope = scope.by_type(params[:type]) if params[:type].present?
+        type = params[:snapshot_type].presence || params[:type].presence
+        scope = scope.by_type(type) if type
         scope = scope.recent.limit(params.fetch(:limit, 30).to_i.clamp(1, 100))
 
         render json: {
@@ -30,6 +31,7 @@ module Api
         {
           id: snapshot.id,
           type: snapshot.snapshot_type,
+          snapshot_type: snapshot.snapshot_type,
           data: snapshot.data,
           collected_at: snapshot.collected_at,
           created_at: snapshot.created_at

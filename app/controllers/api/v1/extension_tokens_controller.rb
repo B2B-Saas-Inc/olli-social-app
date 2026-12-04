@@ -2,7 +2,7 @@
 
 # Controller: ExtensionTokensController
 # Manages Chrome extension tokens for the current user.
-# Authorized via workspace membership.
+# Authorized via workspace membership: a token only ever acts for its own user.
 module Api
   module V1
     class ExtensionTokensController < BaseController
@@ -30,7 +30,7 @@ module Api
       # Generates a fresh extension token (revokes any existing).
       # Returns the raw plaintext token ONCE -- it cannot be retrieved again.
       def create
-        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         current_user.extension_tokens
                     .where(workspace: current_workspace)
                     .active
@@ -51,7 +51,7 @@ module Api
       # DELETE /api/v1/workspaces/:workspace_id/extension_token
       # Revokes all active tokens for the user in this workspace.
       def destroy
-        authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         count = current_user.extension_tokens
                             .where(workspace: current_workspace)
                             .active

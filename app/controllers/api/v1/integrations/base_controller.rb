@@ -19,12 +19,64 @@ module Api
 
         private
 
-        # Find the integration for the current platform scoped to the workspace
+        # The signed-in member's own connection for this platform, falling back
+        # to a workspace-wide one where #shared_integration_allowed? permits it.
         def current_integration
           @current_integration ||= begin
-            platform = controller_platform
-            current_workspace.integrations.find_by!(platform: platform, status: :active)
+            scope = current_workspace.integrations.where(platform: controller_platform, status: :active)
+            scope.find_by(user: current_user) ||
+              (shared_integration_allowed? ? scope.order(:connected_at).first! : raise(ActiveRecord::RecordNotFound))
           end
+        end
+
+        # Slack is installed once per workspace, so everyone shares it.
+        def shared_integration_allowed?
+          true
+        end
+
+        def require_active_membership
+          return if current_user.workspace_memberships.exists?(workspace: current_workspace, status: :active)
+
+          forbidden
+        end
+
+        def require_configured_provider
+          return if ::Social::Providers.configured?(controller_platform)
+
+          name = ::Social::PostRules::NAMES.fetch(controller_platform)
+          render_error("#{name} connections are not set up on this server yet.", code: "platform_not_configured")
+        end
+
+        # Shared OAuth callback: verifies the state, yields [state, user,
+        # workspace] to build the connection, then returns the browser to
+        # Settings with the outcome.
+        def complete_oauth
+          state = decode_oauth_state(params[:state])
+          return redirect_to_settings(nil, error: "That sign-in link expired. Try connecting again.") unless state
+
+          user = User.find(state[:user_id])
+          workspace = user.workspaces.find(state[:workspace_id])
+          if params[:error].present?
+            message = params[:error_description].presence || "The connection was cancelled."
+            return redirect_to_settings(workspace, error: message)
+          end
+
+          yield state, user, workspace
+
+          OnboardingService.new(user, workspace).complete_step("integration_connected")
+          redirect_to_settings(workspace)
+        rescue StandardError => e
+          message = ::Social::ErrorMessage.from(e)
+          Rails.logger.error("[OAuth] #{controller_platform} callback failed: #{e.class}: #{message}")
+          redirect_to_settings(workspace, error: message)
+        end
+
+        def redirect_to_settings(workspace, error: nil)
+          path = workspace ? "/app/#{workspace.slug}/settings" : "/settings"
+          query = { tab: "integrations", platform: controller_platform, status: error ? "error" : "connected" }
+          query[:message] = error.truncate(200) if error
+
+          redirect_to "#{ENV.fetch("FRONTEND_URL")}#{path}?#{query.to_query}", allow_other_host: true
         end
 
         # Require that the integration exists and is active

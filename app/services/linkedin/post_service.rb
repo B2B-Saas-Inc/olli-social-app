@@ -7,16 +7,24 @@ module Linkedin
     SHARE_STATISTICS_ENDPOINT = "/rest/organizationalEntityShareStatistics"
     ORG_PAGE_STATISTICS_ENDPOINT = "/rest/organizationPageStatistics"
 
+    # LinkedIn's "little text" format reserves these in commentary. A "#" that
+    # starts a word is left alone so hashtags keep working.
+    RESERVED_CHARACTERS = /[|{}@\[\]()<>\\*_~]|#(?![[:word:]])/
+
+    def self.escape_commentary(text)
+      text.to_s.gsub(RESERVED_CHARACTERS) { |character| "\\#{character}" }
+    end
+
     def initialize(integration)
       @client = ApiClient.new(integration)
       @integration = integration
     end
 
     # Create a post on behalf of user or organization
-    def create_post(text:, author_urn:, visibility: "PUBLIC", media_ids: [])
+    def create_post(text:, author_urn:, visibility: "PUBLIC", media_ids: [], image_urn: nil)
       body = {
         author: author_urn,
-        commentary: text,
+        commentary: self.class.escape_commentary(text),
         visibility: visibility,
         distribution: {
           feedDistribution: "MAIN_FEED",
@@ -26,7 +34,9 @@ module Linkedin
         lifecycleState: "PUBLISHED"
       }
 
-      if media_ids.any?
+      if image_urn
+        body[:content] = { media: { id: image_urn } }
+      elsif media_ids.any?
         body[:content] = {
           multiImage: {
             images: media_ids.map { |id| { id: id } }

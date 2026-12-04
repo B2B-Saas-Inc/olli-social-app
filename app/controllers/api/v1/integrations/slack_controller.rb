@@ -54,11 +54,11 @@ module Api
           integration.save!
           OnboardingService.new(user, workspace).complete_step("integration_connected")
 
-          redirect_to "#{ENV.fetch("FRONTEND_URL")}/settings/integrations?platform=slack&status=connected",
+          redirect_to "#{ENV.fetch("FRONTEND_URL")}/settings?tab=integrations&platform=slack&status=connected",
                       allow_other_host: true
         rescue StandardError => e
           Rails.logger.error("Slack OAuth callback failed: #{e.message}")
-          redirect_to "#{ENV.fetch("FRONTEND_URL")}/settings/integrations?platform=slack&status=error&message=#{CGI.escape(e.message)}",
+          redirect_to "#{ENV.fetch("FRONTEND_URL")}/settings?tab=integrations&platform=slack&status=error&message=#{CGI.escape(e.message)}",
                       allow_other_host: true
         end
 

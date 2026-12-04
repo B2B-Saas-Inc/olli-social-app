@@ -131,7 +131,16 @@ Rails.application.routes.draw do
         end
       end
       resources :assets, only: %i[index show create update destroy]
-      resources :calendar_events, only: %i[index show create update destroy]
+      resources :calendar_events, only: %i[index show create update destroy] do
+        post :retry, on: :member
+      end
+
+      # Personal profiles and company pages, and publishing to them
+      resources :social_accounts, only: %i[index update]
+      resources :social_connections, only: [:destroy] do
+        post :refresh, on: :member
+      end
+      resources :social_posts, only: [:create]
       resource  :plan_features, only: [:show], controller: "plan_features"
 
       # Notifications
@@ -250,6 +259,12 @@ Rails.application.routes.draw do
           get    :callback
           delete :disconnect
         end
+
+        # Facebook Pages
+        get "facebook/authorize", to: "facebook#authorize"
+
+        # Instagram professional accounts
+        get "instagram/authorize", to: "instagram#authorize"
       end
     end
 
@@ -269,6 +284,8 @@ Rails.application.routes.draw do
       get  "slack/callback",    to: "slack#callback"
 
       get "twitter/callback", to: "twitter#callback"
+      get "facebook/callback", to: "facebook#callback"
+      get "instagram/callback", to: "instagram#callback"
     end
 
     # -- Webhooks (no auth) --

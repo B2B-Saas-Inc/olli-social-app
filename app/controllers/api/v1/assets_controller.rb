@@ -91,8 +91,11 @@ module Api
       # DELETE /api/v1/workspaces/:workspace_id/assets/:id
       def destroy
         authorize @asset
-        @asset.destroy!
-        render json: { message: "Asset deleted successfully." }, status: :ok
+        if @asset.destroy
+          render json: { message: "Asset deleted successfully." }, status: :ok
+        else
+          render_error(@asset.errors.full_messages.to_sentence, code: "ASSET_IN_USE")
+        end
       end
 
       private

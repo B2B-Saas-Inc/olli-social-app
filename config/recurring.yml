@@ -9,7 +9,22 @@
 #     priority: 2
 #     schedule: at 5am every day
 
+social_publishing: &social_publishing
+  publish_due_social_posts:
+    class: Recurring::PublishDueSocialPostsJob
+    queue: integrations
+    schedule: every minute
+    description: "Send posts that have reached their scheduled time"
+  refresh_instagram_tokens:
+    class: Recurring::RefreshInstagramTokensJob
+    queue: default
+    schedule: at 5am every day
+
+development:
+  <<: *social_publishing
+
 production:
+  <<: *social_publishing
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12

@@ -16,6 +16,7 @@ class Workspace < ApplicationRecord
   has_many :drafts, dependent: :destroy
   has_many :assets, dependent: :destroy
   has_many :calendar_events, dependent: :destroy
+  has_many :social_accounts, dependent: :destroy
   has_many :integrations, dependent: :destroy
   has_many :notifications, dependent: :destroy
 

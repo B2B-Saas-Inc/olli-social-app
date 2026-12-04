@@ -3,72 +3,73 @@ const setupSection = document.getElementById('setup-section');
 const tokenInput = document.getElementById('token-input');
 const connectBtn = document.getElementById('connect-btn');
 
-function renderConnected(data) {
-  statusSection.innerHTML = `
-    <div class="status connected">
-      <div class="status-label">Connected</div>
-      <div class="user-info">${data.user?.name || 'Unknown'} &middot; ${data.workspace?.name || 'Unknown workspace'}</div>
-    </div>
-    <div class="sync-info">Analytics will sync automatically as you browse LinkedIn.</div>
-    <button class="secondary" id="disconnect-btn">Disconnect</button>
-  `;
-  setupSection.style.display = 'none';
+const send = (message) =>
+  chrome.runtime.sendMessage(message).catch(() => ({ ok: false, reason: 'offline' }));
 
-  document.getElementById('disconnect-btn').addEventListener('click', () => {
-    chrome.storage.local.remove(['olli_extension_token'], () => {
-      renderDisconnected();
-    });
-  });
+// Text only: names come from the server and must never be parsed as HTML.
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
 }
 
-function renderDisconnected() {
-  statusSection.innerHTML = `
-    <div class="status disconnected">
-      <div class="status-label">Not Connected</div>
-      <div class="user-info">Enter your Olli token to start syncing analytics.</div>
-    </div>
-  `;
-  setupSection.style.display = 'block';
+function show(kind, label, detail, extra = []) {
+  const box = element('div', `status ${kind}`);
+  box.append(element('div', 'status-label', label), element('div', 'user-info', detail));
+  statusSection.replaceChildren(box, ...extra);
 }
 
-function renderError(message) {
-  statusSection.innerHTML = `
-    <div class="status disconnected">
-      <div class="status-label">Connection Failed</div>
-      <div class="user-info">${message}</div>
-    </div>
-  `;
-  setupSection.style.display = 'block';
+function disconnectButton() {
+  const button = element('button', 'secondary', 'Disconnect');
+  button.addEventListener('click', async () => render(await send({ type: 'OLLI_DISCONNECT' })));
+  return button;
 }
 
-// Check current connection status
-chrome.runtime.sendMessage({ type: 'OLLI_CHECK_STATUS' }, (response) => {
-  if (chrome.runtime.lastError) return renderDisconnected();
-  if (response?.connected) {
-    renderConnected(response);
-  } else {
-    renderDisconnected();
+function render(status) {
+  if (status.ok) {
+    const info = status.lastSync
+      ? `Last sync ${new Date(status.lastSync).toLocaleString()}.`
+      : 'Nothing synced yet. Open your LinkedIn analytics or your recent posts.';
+    const extra = [element('div', 'sync-info', info)];
+    if (status.error) extra.push(element('div', 'sync-info warning', status.error));
+    extra.push(disconnectButton());
+    show('connected', 'Connected', `${status.user?.name || status.user?.email || ''} · ${status.workspace?.name || ''}`, extra);
+    setupSection.hidden = true;
+    return;
   }
-});
 
-connectBtn.addEventListener('click', () => {
+  if (status.reason === 'offline') {
+    show('disconnected', 'Cannot reach Olli', 'Your token is saved. Check your connection and reopen this window.', [disconnectButton()]);
+    setupSection.hidden = true;
+    return;
+  }
+
+  show(
+    'disconnected',
+    status.reason === 'invalid' ? 'Token not accepted' : 'Not connected',
+    status.reason === 'invalid'
+      ? 'It may have been revoked or replaced. Paste a new one from Olli Settings.'
+      : 'Enter your Olli token to start syncing analytics.'
+  );
+  setupSection.hidden = false;
+}
+
+async function connect() {
   const token = tokenInput.value.trim();
   if (!token) return;
-
   connectBtn.textContent = 'Connecting...';
   connectBtn.disabled = true;
+  const status = await send({ type: 'OLLI_CONNECT', token });
+  connectBtn.textContent = 'Connect';
+  connectBtn.disabled = false;
+  if (status.ok) render(await send({ type: 'OLLI_CHECK_STATUS' }));
+  else if (status.reason === 'offline') show('disconnected', 'Cannot reach Olli', 'Check your connection and try again.');
+  else render(status);
+}
 
-  chrome.storage.local.set({ olli_extension_token: token }, () => {
-    chrome.runtime.sendMessage({ type: 'OLLI_CHECK_STATUS' }, (response) => {
-      connectBtn.textContent = 'Connect';
-      connectBtn.disabled = false;
+connectBtn.addEventListener('click', connect);
+tokenInput.addEventListener('keydown', (event) => event.key === 'Enter' && connect());
 
-      if (response?.connected) {
-        renderConnected(response);
-      } else {
-        chrome.storage.local.remove(['olli_extension_token']);
-        renderError('Invalid token. Please check your token and try again.');
-      }
-    });
-  });
-});
+show('disconnected', 'Checking...', '');
+send({ type: 'OLLI_CHECK_STATUS' }).then(render);

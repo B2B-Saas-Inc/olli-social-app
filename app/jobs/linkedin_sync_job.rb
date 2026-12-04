@@ -8,7 +8,7 @@ class LinkedinSyncJob < ApplicationJob
     workspace = Workspace.find_by(id: workspace_id)
     return unless workspace
 
-    integration = workspace.integrations.find_by(platform: "linkedin", status: :active)
+    integration = workspace.integrations.primary_linkedin
     return unless integration
 
     # Step 1: Import posts from LinkedIn (includes natively posted content)

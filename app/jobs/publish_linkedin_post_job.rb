@@ -5,6 +5,11 @@ class PublishLinkedinPostJob < ApplicationJob
 
   def perform(calendar_event_id)
     event = CalendarEvent.includes(:integration, :workspace, :user).find(calendar_event_id)
+    # Only jobs queued before social accounts existed still arrive here.
+    return if event.social_account_id.present? || event.linkedin_post_id.present?
+    # The post was moved later after this job was queued.
+    return self.class.set(wait_until: event.scheduled_for).perform_later(event.id) if event.scheduled_for > 2.minutes.from_now
+
     integration = event.integration
 
     post_service = Linkedin::PostService.new(integration)

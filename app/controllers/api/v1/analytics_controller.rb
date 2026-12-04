@@ -210,7 +210,7 @@ module Api
         # Fallback 1: if API-sourced impressions are still zero, try aggregate
         # org stats stored on the integration by the sync job
         if total_impressions == 0
-          integration = current_workspace.integrations.find_by(platform: "linkedin", status: :active)
+          integration = current_workspace.integrations.primary_linkedin
           org_aggregate = integration&.platform_settings&.dig("org_aggregate_impressions").to_i
           total_impressions = org_aggregate if org_aggregate > 0
 
@@ -379,6 +379,7 @@ module Api
         older_snapshot = ExtensionAnalyticsSnapshot
                          .where(workspace_id: current_workspace.id)
                          .by_type("follower_growth")
+                         .where("data ? 'count'")
                          .where("collected_at <= ?", 30.days.ago)
                          .recent
                          .first
@@ -406,7 +407,7 @@ module Api
 
       # Trigger an async LinkedIn metrics sync if the integration is stale.
       def trigger_linkedin_sync_if_stale
-        integration = current_workspace.integrations.find_by(platform: "linkedin", status: :active)
+        integration = current_workspace.integrations.primary_linkedin
         return unless integration
         return if integration.last_sync_at.present? && integration.last_sync_at > 1.hour.ago
 
@@ -460,9 +461,11 @@ module Api
 
       # Returns the latest follower_growth snapshot for this workspace.
       def latest_follower_snapshot
+        # follower_growth also carries connection counts, which are not followers.
         ExtensionAnalyticsSnapshot
           .where(workspace_id: current_workspace.id)
           .by_type("follower_growth")
+          .where("data ? 'count'")
           .recent
           .first
       end
