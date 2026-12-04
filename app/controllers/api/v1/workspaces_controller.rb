@@ -98,7 +98,7 @@ module Api
       def workspace_update_params
         params.require(:workspace).permit(
           :name, :description, :domain, :industry, :company_size, :logo_attachment,
-          settings: [:ai_instructions, { common_misspellings: %i[wrong correct], brand_block_list: [] }]
+          settings: [:ai_instructions, :brand_voice, { common_misspellings: %i[wrong correct], brand_block_list: [] }]
         )
       end
     end

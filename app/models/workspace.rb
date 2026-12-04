@@ -11,6 +11,13 @@ class Workspace < ApplicationRecord
 
   has_many :workspace_invitations, dependent: :destroy
 
+  # Associations are destroyed in the order declared here. These rows have
+  # foreign keys to campaigns or assets, so they go first.
+  has_many :tracked_profiles, dependent: :destroy
+  has_many :compose_prompts, dependent: :destroy
+  has_many :rss_feeds, dependent: :destroy
+  has_many :rss_feed_items, dependent: :destroy
+
   has_many :teams, dependent: :destroy
   has_many :campaigns, dependent: :destroy
   has_many :drafts, dependent: :destroy
@@ -41,14 +48,10 @@ class Workspace < ApplicationRecord
   has_many :visitor_sessions, dependent: :destroy
   has_many :ai_usage_logs, dependent: :destroy
   has_many :ai_conversations, dependent: :destroy
-  has_many :rss_feeds, dependent: :destroy
-  has_many :rss_feed_items, dependent: :destroy
 
   has_many :incentive_rewards, dependent: :destroy
   has_many :point_redemptions, dependent: :destroy
   has_many :user_point_balances, dependent: :destroy
-  has_many :tracked_profiles, dependent: :destroy
-  has_many :compose_prompts, dependent: :destroy
   has_many :writing_samples, dependent: :destroy
   has_many :follower_snapshots, dependent: :destroy
   has_many :user_streaks, dependent: :destroy

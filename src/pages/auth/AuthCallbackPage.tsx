@@ -15,18 +15,15 @@ useEffect(() => {
 if (started.current) return
 started.current = true
 
-const params = new URLSearchParams(window.location.search)
-const code = params.get('code')
-// For an API that still redirects with the JWT itself. Remove once the API issues codes.
-const legacyToken = params.get('token')
+const code = new URLSearchParams(window.location.search).get('code')
 
-if (!code && !legacyToken) {
+if (!code) {
 navigate('/login', { replace: true })
 return
 }
 
 const signIn = async () => {
-const token = code ? await authApi.exchangeOAuthCode(code) : legacyToken!
+const token = await authApi.exchangeOAuthCode(code)
 setToken(token)
 const user = await authApi.getProfile()
 setAuth(user, token)

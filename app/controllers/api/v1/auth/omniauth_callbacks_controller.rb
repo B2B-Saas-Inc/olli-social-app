@@ -91,7 +91,7 @@ module Api
           render json: {
             error: {
               code: "unauthorized",
-              message: "OAuth authentication failed: #{params[:message]}"
+              message: "OAuth authentication failed."
             }
           }, status: :unauthorized
         end

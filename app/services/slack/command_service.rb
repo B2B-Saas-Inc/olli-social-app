@@ -60,8 +60,8 @@ module Slack
         }
       end
 
-      integration = find_integration(team_id)
-      return integration_not_found_response unless integration
+      integration, refused = acting_integration(team_id)
+      return refused if refused
 
       workspace = integration.workspace
 
@@ -107,8 +107,8 @@ module Slack
     end
 
     def drafts_response(team_id, _user_id)
-      integration = find_integration(team_id)
-      return integration_not_found_response unless integration
+      integration, refused = acting_integration(team_id)
+      return refused if refused
 
       workspace = integration.workspace
       drafts = workspace.drafts.where(user: integration.user).order(created_at: :desc).limit(5)
@@ -140,8 +140,8 @@ module Slack
     end
 
     def campaigns_response(team_id)
-      integration = find_integration(team_id)
-      return integration_not_found_response unless integration
+      integration, refused = acting_integration(team_id)
+      return refused if refused
 
       workspace = integration.workspace
       campaigns = workspace.campaigns.where(status: :active).order(start_date: :asc).limit(5)
@@ -167,8 +167,8 @@ module Slack
     end
 
     def status_response(team_id)
-      integration = find_integration(team_id)
-      return integration_not_found_response unless integration
+      integration, refused = acting_integration(team_id)
+      return refused if refused
 
       workspace = integration.workspace
       integrations = workspace.integrations.where(status: :active)
@@ -202,9 +202,13 @@ module Slack
       }
     end
 
-    def find_integration(team_id)
-      Integration.where(platform: "slack", status: :active)
-                 .find { |i| i.platform_settings&.dig("team_id") == team_id }
+    # The connection to act through, or the response that explains why not.
+    def acting_integration(team_id)
+      connection = Connection.for_team(team_id)
+      return [nil, integration_not_found_response] unless connection
+      return [nil, { response_type: "ephemeral", text: connection.refusal }] if connection.refusal
+
+      [connection.integration, nil]
     end
   end
 end

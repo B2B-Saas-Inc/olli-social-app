@@ -15,6 +15,15 @@ module Api
         application/vnd.openxmlformats-officedocument.presentationml.presentation
       ].freeze
 
+      # Active Storage stores the type it reads from the bytes and filename, not
+      # the declared one, so that one is checked too. It may also be one of these.
+      ALLOWED_DETECTED_CONTENT_TYPES = (ALLOWED_FILE_CONTENT_TYPES + %w[text/markdown text/x-log]).freeze
+
+      # Word 97 and password-protected Office files are read as a bare OLE
+      # container. So are installers, hence the filename check.
+      OLE_CONTENT_TYPE = "application/x-ole-storage".freeze
+      OLE_EXTENSIONS = %w[.doc .dot .docx .xlsx .pptx].freeze
+
       # Skip policy_scope — assets are scoped by workspace, not policy_scope
       skip_after_action :verify_policy_scoped, only: :index
 
@@ -119,17 +128,34 @@ module Api
         asset_object.permit(:name, :asset_type, :url, :thumbnail_url, :file, tags: [])
       end
 
-      # Why asset[file] is refused, or nil. Only an upload of an allowed content
-      # type gets through: Active Storage would take a string as the signed ID of
-      # a stored file, which nothing here has checked. A blank value is no upload
-      # and is left to the action.
+      # Why asset[file] is refused, or nil. Only an upload whose declared and
+      # detected content types are both allowed gets through: Active Storage would
+      # take a string as the signed ID of a stored file, which nothing here has
+      # checked. A blank value is no upload and is left to the action.
       def file_refusal
         file = asset_object[:file]
         return if file.nil? || file == ""
         return "asset[file] must be an uploaded file." unless file.is_a?(ActionDispatch::Http::UploadedFile)
-        return if ALLOWED_FILE_CONTENT_TYPES.include?(file.content_type)
+        return content_type_refusal(file.content_type) unless ALLOWED_FILE_CONTENT_TYPES.include?(file.content_type)
 
-        "File type #{file.content_type} is not allowed."
+        detected = detected_content_type(file)
+        content_type_refusal(detected) unless allowed_detected_type?(detected, file.original_filename)
+      end
+
+      # The type Active Storage will store for this upload.
+      def detected_content_type(file)
+        name = ActiveStorage::Filename.new(file.original_filename).to_s
+        Marcel::MimeType.for(file.open, name: name, declared_type: file.content_type)
+      end
+
+      def allowed_detected_type?(content_type, filename)
+        return OLE_EXTENSIONS.include?(File.extname(filename).downcase) if content_type == OLE_CONTENT_TYPE
+
+        ALLOWED_DETECTED_CONTENT_TYPES.include?(content_type)
+      end
+
+      def content_type_refusal(content_type)
+        "File type #{content_type} is not allowed."
       end
 
       def render_file_refusal(message)

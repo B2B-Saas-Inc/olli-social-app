@@ -34,11 +34,7 @@ module Billable
     # separately by PlanFeatureService (defaults to free-tier caps).
     return if subscription.nil?
 
-    # Manual-override subscriptions are always treated as active
-    # (SysAdmin-assigned plans bypass Stripe billing).
-    return if subscription.manual_override?
-
-    return if subscription.grants_access?
+    return if subscription.permits_use?
 
     render json: {
       error: "Active subscription required",

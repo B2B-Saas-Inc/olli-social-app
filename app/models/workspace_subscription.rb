@@ -29,6 +29,12 @@ class WorkspaceSubscription < ApplicationRecord
     active? || trialing? || status_past_due?
   end
 
+  # Whether the workspace's requests go through. A subscription a SysAdmin
+  # assigned by hand bypasses Stripe, whatever its status.
+  def permits_use?
+    manual_override? || grants_access?
+  end
+
   # The status enum uses `prefix: true`, so Rails generates `status_active?`
   # and `status_trialing?` instead of `active?` and `trialing?`. These are the
   # plain-name wrappers, and `trialing?` also checks the end date.

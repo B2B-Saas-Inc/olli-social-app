@@ -973,6 +973,9 @@ paths:
                       properties:
                         ai_instructions:
                           type: string
+                        brand_voice:
+                          type: string
+                          description: Brand voice guidelines for the AI assistant
                         brand_block_list:
                           type: array
                           items:

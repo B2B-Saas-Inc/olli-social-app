@@ -195,9 +195,9 @@ RSpec.describe "Stripe subscription status", type: :request do
     it "leaves a free subscription alone, and sends no email, when the other one is deleted" do
       ActionMailer::Base.deliveries.clear
 
-      perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
-        deliver("canceled", subscription_id: "sub_new", type: "customer.subscription.deleted")
-      end
+      deliver("canceled", subscription_id: "sub_new", type: "customer.subscription.deleted")
+      # Not around the delivery: its job filter would replace this one.
+      perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob)
 
       expect(snapshot).to eq(untouched)
       expect(ActionMailer::Base.deliveries).to be_empty

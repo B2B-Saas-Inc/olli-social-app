@@ -169,9 +169,8 @@ module StripeIntegration
       attrs = {
         stripe_subscription_id: stripe_sub_id,
         status: new_status,
-        current_period_start: safe_time(stripe_subscription_data["current_period_start"]),
-        current_period_end: safe_time(stripe_subscription_data["current_period_end"]),
-        cancel_at_period_end: stripe_subscription_data["cancel_at_period_end"] || false
+        cancel_at_period_end: stripe_subscription_data["cancel_at_period_end"] || false,
+        **billing_period(stripe_subscription_data)
       }
 
       attrs[:subscription_plan] = plan if plan
@@ -374,6 +373,22 @@ module StripeIntegration
       return nil unless timestamp
 
       Time.at(timestamp.to_i)
+    end
+
+    # The payload follows the webhook endpoint's API version, not the one in
+    # config/initializers/stripe.rb. The billing period is on the subscription
+    # before 2025-03-31.basil, and on each of its items from then on. Items billed
+    # at different intervals have different periods: the subscription's is then
+    # the latest start and the earliest end, so that it ends at the next renewal.
+    # A date the payload does not give is left out, which keeps the stored one.
+    # https://docs.stripe.com/changelog/basil/2025-03-31/deprecate-subscription-current-period-start-and-end
+    # https://docs.stripe.com/billing/subscriptions/mixed-interval
+    def billing_period(data)
+      items = Array(data.dig("items", "data"))
+      starts = data["current_period_start"] || items.filter_map { |item| item["current_period_start"] }.max
+      ends = data["current_period_end"] || items.filter_map { |item| item["current_period_end"] }.min
+
+      { current_period_start: safe_time(starts), current_period_end: safe_time(ends) }.compact
     end
 
     # Issue #24 — Schema column is `payload`, not `data`
