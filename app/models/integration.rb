@@ -8,7 +8,8 @@ class Integration < ApplicationRecord
   has_many :calendar_events, dependent: :nullify
   has_many :follower_snapshots, dependent: :nullify
 
-  ENCRYPTION_KEY = ENV.fetch("ENCRYPTION_KEY", "0" * 32)
+  # The placeholder is for development and test only.
+  ENCRYPTION_KEY = Rails.env.local? ? ENV.fetch("ENCRYPTION_KEY", "0" * 32) : ENV.fetch("ENCRYPTION_KEY")
 
   attr_encrypted :access_token, key: ENCRYPTION_KEY, algorithm: "aes-256-gcm"
   attr_encrypted :refresh_token, key: ENCRYPTION_KEY, algorithm: "aes-256-gcm"
