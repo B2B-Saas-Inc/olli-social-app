@@ -29,15 +29,21 @@ Rails.application.routes.draw do
                class_name: "User",
                path_names: {
                  sign_in: "sign_in",
-                 sign_out: "sign_out",
-                 registration: "sign_up"
+                 sign_out: "sign_out"
                },
                controllers: {
                  sessions: "api/v1/auth/sessions",
-                 registrations: "api/v1/auth/registrations",
                  passwords: "api/v1/auth/passwords",
                  confirmations: "api/v1/auth/confirmations"
-               }
+               },
+               skip: [:registrations]
+
+    # Sign-up is the only registration route. Devise's account update, account
+    # deletion and form routes are left out: profile edits and account deletion
+    # are on /v1/profile.
+    devise_scope :user do
+      post "auth/sign_up", to: "auth/registrations#create", as: :user_registration
+    end
 
     # Google OAuth callback
     get  "auth/google_oauth2",          to: "auth/omniauth_callbacks#passthru"
