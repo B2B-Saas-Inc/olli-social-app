@@ -71,8 +71,9 @@ class ApplicationController < ActionController::API
 
   # -- Rescue handler methods (delegate to ErrorResponse concern) --
 
-  def not_found(exception = nil)
-    render_not_found(exception&.message || "Resource not found")
+  # The exception message names the model and the query, so it is not repeated.
+  def not_found(_exception = nil)
+    render_not_found
   end
 
   def unprocessable_entity_error(exception)
