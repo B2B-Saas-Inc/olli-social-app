@@ -148,7 +148,7 @@ assistant response, not through ruby-pi's closed agent event list.
 same pattern used by `Linkedin::ApiClient`. Circuit breaker instances are created in
 `config/initializers/circuit_breakers.rb`. Avatar chat uses ruby-pi provider retry/fallback
 behavior instead of these service-level circuit-breaker wrappers.
-- `PosthogProxyController` — reverse proxy at `/ingest/*` for ad-blocker bypass (routes ingest traffic to `POSTHOG_INGEST_HOST`, API traffic to `POSTHOG_HOST`)
+- `PosthogProxyController` — reverse proxy at `/ingest/*` for ad-blocker bypass, to `POSTHOG_INGEST_HOST`. The only part of `api/` it opens is the support widget API (`api/conversations/v1/widget/*`)
 
 ### Social Publishing
 
@@ -310,7 +310,7 @@ After `db:seed`:
 
 1. **PostHog feature flags** — `FeatureFlagService` evaluates them server-side with the workspace ID as distinct ID. Local `FeatureFlagOverride` rows win. The Flipper tables are unused.
 2. **Chrome extension for LinkedIn impressions** — LinkedIn's `r_member_postAnalytics` requires partner approval. The extension intercepts Voyager API calls as a workaround.
-3. **PostHog reverse proxy** — `/ingest/*` routes through Rails to bypass ad blockers. Ingest traffic goes to `us.i.posthog.com`, API traffic to `us.posthog.com`.
+3. **PostHog reverse proxy** — `/ingest/*` routes through Rails to bypass ad blockers, to `us.i.posthog.com`. Under `api/` only the support widget API passes.
 4. **AI provider fallback** — Avatar chat uses ruby-pi fallback (Gemini primary, Claude fallback) and emits `provider_fallback` during streaming so clients clear partial primary output. Legacy content services use app-level service fallback/circuit breakers, and fall back to the provider chosen in Super Admin (or `BaseService::DEFAULT_FALLBACKS` when that choice is missing or is the provider that failed).
 5. **Gemini API key resolution** — `GeminiService` reads `GOOGLE_GEMINI_API_KEY` (canonical). If absent, it falls back to `GEMINI_API_KEY` with a deprecation warning. Missing or blank keys raise `ProviderError` at initialization.
 6. **Extension auth is separate from JWT** — Chrome extension uses a custom `extension_token` (not Devise JWT). Validated in `ExtensionController` via `X-Olli-Extension-Token` header.
