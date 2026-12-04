@@ -61,6 +61,11 @@ module Api
 
         private
 
+        # A connection waiting to be reconnected can still be removed.
+        def integration_statuses
+          action_name == "disconnect" ? %i[active error] : super
+        end
+
         def shared_integration_allowed?
           current_membership&.role_admin? || false
         end

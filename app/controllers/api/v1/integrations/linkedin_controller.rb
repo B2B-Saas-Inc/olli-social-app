@@ -145,6 +145,11 @@ module Api
           Rails.logger.warn("[OAuth] LinkedIn company pages not listed: #{e.class}")
         end
 
+        # A connection waiting to be reconnected can still be removed.
+        def integration_statuses
+          action_name == "disconnect" ? %i[active error] : super
+        end
+
         # Company-page reads may use a teammate's connection. Disconnecting or
         # changing one may do so only for workspace admins.
         def shared_integration_allowed?
