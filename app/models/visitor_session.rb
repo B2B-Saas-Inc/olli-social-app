@@ -10,6 +10,7 @@ class VisitorSession < ApplicationRecord
   scope :unenriched, -> { where(enriched_at: nil) }
   scope :with_email, -> { where.not(email: nil) }
   scope :recent, -> { order(last_seen_at: :desc) }
+  scope :seen_since, ->(time) { where(last_seen_at: time..) }
   scope :active_this_week, -> { where("last_seen_at >= ?", 1.week.ago) }
   scope :by_company, ->(company) { where("company ILIKE ?", "%#{sanitize_sql_like(company)}%") }
   scope :by_source, ->(source) { where(referrer_source: source) }
