@@ -6,11 +6,27 @@ class Rack::Attack
     req.get_header("HTTP_FLY_CLIENT_IP").presence || req.ip
   end
 
-  # A POST the router would send to this path. Rack::Attack has already squeezed
-  # repeated slashes and dropped a trailing one, but the router also accepts any
-  # format suffix (/v1/auth/sign_in.json), so never compare paths with ==.
+  # A request the router would send to this path. Rack::Attack has already
+  # squeezed repeated slashes and dropped a trailing one, but the router also
+  # accepts any format suffix (/v1/auth/sign_in.json), so never compare paths
+  # with ==.
+  def self.routed_to?(req, path)
+    req.path.match?(%r{\A#{Regexp.escape(path)}(\.[^/]*)?\z})
+  end
+
   def self.post_to?(req, path)
-    req.post? && req.path.match?(%r{\A#{Regexp.escape(path)}(\.[^/]*)?\z})
+    req.post? && routed_to?(req, path)
+  end
+
+  def self.account_deletion?(req)
+    req.delete? && routed_to?(req, "/v1/profile")
+  end
+
+  # A digest of the session token a request carries, so a throttle can follow
+  # one token across addresses without keeping it in the cache.
+  def self.session_token_digest(req)
+    token = req.get_header("HTTP_AUTHORIZATION").to_s.split.last
+    Digest::SHA256.hexdigest(token) if token
   end
 
   # The email an auth request names, read the way Devise will read it: from a
@@ -74,6 +90,16 @@ class Rack::Attack
   # public and each request emails the admin inbox.
   throttle("contact_sales/ip", limit: 5, period: 1.hour) do |req|
     client_ip(req) if post_to?(req, "/v1/contact_sales")
+  end
+
+  # Limit account deletion attempts by visitor and by session token (5 per hour
+  # each). Each one tries a password.
+  throttle("account_deletion/ip", limit: 5, period: 1.hour) do |req|
+    client_ip(req) if account_deletion?(req)
+  end
+
+  throttle("account_deletion/token", limit: 5, period: 1.hour) do |req|
+    session_token_digest(req) if account_deletion?(req)
   end
 
   # Custom Responses

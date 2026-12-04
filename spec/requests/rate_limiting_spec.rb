@@ -132,6 +132,50 @@ RSpec.describe "Rate limiting", type: :request do
     it_behaves_like "a per-visitor limit", limit: 5, period: 1.hour
   end
 
+  describe "account deletion attempts by address" do
+    let(:path) { "/v1/profile" }
+
+    # A new token each time, so only the address limit is in play.
+    def attempt(number, headers, path: self.path)
+      delete path, headers: headers.merge("Authorization" => "Bearer token-#{number}")
+      response.status
+    end
+
+    it_behaves_like "a per-visitor limit", limit: 5, period: 1.hour
+  end
+
+  describe "account deletion attempts by session token" do
+    let!(:user) { create(:user) }
+    let(:headers) { auth_headers_for(user) }
+
+    # Every attempt comes from a new address, so only the token limit is in play.
+    def guess(number, password: "wrong-password", headers: self.headers)
+      delete "/v1/profile", params: { current_password: password },
+                            headers: headers.merge(another_visitor(number)), as: :json
+      response.status
+    end
+
+    it "stops the sixth password guess on one session from anywhere" do
+      expect(Array.new(5) { |n| guess(n) }).to all(eq(422))
+
+      expect(guess(5, password: "password123!")).to eq(429)
+      expect(User.exists?(user.id)).to be(true)
+    end
+
+    it "leaves other sessions alone" do
+      6.times { |n| guess(n) }
+
+      expect(guess(6, headers: auth_headers_for(create(:user)))).to eq(422)
+    end
+
+    it "does not count profile reads" do
+      6.times { |n| get "/v1/profile", headers: headers.merge(another_visitor(n)) }
+
+      expect(response).to have_http_status(:ok)
+      expect(guess(6)).to eq(422)
+    end
+  end
+
   # For the endpoints that email whoever owns the address. Examples need `path`.
   shared_examples "a per-email mailing limit" do
     def request_mail(email: "ada@example.com", headers: another_visitor(3), path: self.path)
