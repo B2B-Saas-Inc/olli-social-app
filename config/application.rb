@@ -6,6 +6,7 @@ require "rails/all"
 Bundler.require(*Rails.groups)
 
 require_relative "../lib/middleware/fly_client_ip"
+require_relative "../lib/middleware/reject_null_bytes"
 
 module Olli
   class Application < Rails::Application
@@ -20,6 +21,12 @@ module Olli
     # Session middleware required by OmniAuth (API-only mode strips it by default)
     config.middleware.use ActionDispatch::Cookies
     config.middleware.use ActionDispatch::Session::CookieStore, key: "_olli_session"
+
+    # A null byte in a parameter is the caller's error, not a 500. Added after
+    # the gems have added theirs, so that Rack::Attack counts the request first.
+    initializer "olli.reject_null_bytes", after: :load_config_initializers do |app|
+      app.middleware.use RejectNullBytes
+    end
 
     # Active Job queue adapter
     config.active_job.queue_adapter = :solid_queue
