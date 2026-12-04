@@ -7,6 +7,7 @@ import { SuperadminRoute } from '@/components/auth/SuperadminRoute'
 import { FlaggedRoute } from '@/components/auth/FlaggedRoute'
 import { LinkedWorkspace } from '@/components/layout/LinkedWorkspace'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
+import { RouteErrorBoundary } from '@/components/shared/ErrorBoundary'
 
 // Lazy-loaded pages
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'))
@@ -65,6 +66,8 @@ export default function App() {
   return (
     <>
       <PostHogIdentifier />
+      {/* Catches what the layout boundaries cannot: pages without a layout, and the layouts themselves */}
+      <RouteErrorBoundary>
     <Routes>
           {/* Auth routes */}
           <Route path="/login" element={<AppSuspense><LoginPage /></AppSuspense>} />
@@ -159,6 +162,7 @@ export default function App() {
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+      </RouteErrorBoundary>
     </>
   )
 }
