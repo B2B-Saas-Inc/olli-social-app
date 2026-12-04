@@ -31,6 +31,12 @@ class WorkspaceInvitation < ApplicationRecord
     accepted_at.present?
   end
 
+  def status
+    return "accepted" if accepted?
+
+    expired? ? "expired" : "pending"
+  end
+
   def accept!(user)
     return false if expired? || accepted?
 

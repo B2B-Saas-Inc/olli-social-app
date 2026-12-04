@@ -21,6 +21,9 @@ Rails.application.configure do
 
   config.active_storage.service = :test
 
+  # Specs inspect and perform jobs in memory instead of writing to Solid Queue.
+  config.active_job.queue_adapter = :test
+
   config.action_mailer.perform_caching = false
   config.action_mailer.delivery_method = :test
   config.action_mailer.default_url_options = { host: "www.example.com" }

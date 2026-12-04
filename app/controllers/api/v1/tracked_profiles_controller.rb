@@ -39,8 +39,6 @@ module Api
         profile.added_by = current_user
 
         if profile.save
-          # Send invite email if email provided
-          TrackedProfileMailer.invite(profile).deliver_later if profile.metadata["email"].present?
           render json: { data: serialize_profile(profile) }, status: :created
         else
           render json: { errors: profile.errors.full_messages }, status: :unprocessable_content

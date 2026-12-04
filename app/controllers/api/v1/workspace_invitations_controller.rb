@@ -29,7 +29,7 @@ module Api
         )
 
         if invitation.save
-          InvitationMailer.invite(invitation).deliver_later
+          WorkspaceMailer.invitation(invitation).deliver_later
           render json: { data: serialize_invitation(invitation) }, status: :created
         else
           render json: {
@@ -60,7 +60,7 @@ module Api
       # POST /api/v1/workspaces/:workspace_id/invitations/:id/resend
       def resend
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
-        InvitationMailer.invite(@invitation).deliver_later
+        WorkspaceMailer.invitation(@invitation).deliver_later
         render json: { message: "Invitation resent." }
       end
 
