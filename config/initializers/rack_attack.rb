@@ -18,6 +18,11 @@ class Rack::Attack
     req.post? && routed_to?(req, path)
   end
 
+  # A request for an invitation by its token.
+  def self.invitation_lookup?(req)
+    (req.get? || req.head?) && req.path.start_with?("/v1/invitations/")
+  end
+
   def self.account_deletion?(req)
     req.delete? && routed_to?(req, "/v1/profile")
   end
@@ -100,6 +105,17 @@ class Rack::Attack
 
   throttle("account_deletion/token", limit: 5, period: 1.hour) do |req|
     session_token_digest(req) if account_deletion?(req)
+  end
+
+  # Limit invitation lookups (10 a minute per visitor). They need no sign-in and
+  # answer to whoever holds a token.
+  throttle("invitations/ip", limit: 10, period: 1.minute) do |req|
+    client_ip(req) if invitation_lookup?(req)
+  end
+
+  # Limit Google sign-in callbacks (5 a minute per visitor)
+  throttle("google_callback/ip", limit: 5, period: 1.minute) do |req|
+    client_ip(req) if routed_to?(req, "/v1/auth/google_oauth2/callback")
   end
 
   # Custom Responses

@@ -17,7 +17,9 @@ Rails.application.configure do
 
   config.logger = ActiveSupport::TaggedLogging.logger(STDOUT)
   config.log_tags = [:request_id]
-  config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
+  # :debug logs SQL and request bodies, so production never goes below :info.
+  requested_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
+  config.log_level = %w[info warn error fatal unknown].include?(requested_level) ? requested_level.to_sym : :info
 
   config.action_mailer.perform_caching = false
   config.action_mailer.delivery_method = ENV["POSTHOG_SECRET_KEY"].present? ? :posthog : :resend
