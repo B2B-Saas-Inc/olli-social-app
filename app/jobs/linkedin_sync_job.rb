@@ -34,9 +34,10 @@ class LinkedinSyncJob < ApplicationJob
 
     synced = 0
     failed = 0
+    failures = []
 
     posts_to_sync.find_each do |event|
-      result = sync_post_metrics(event, post_service)
+      result = sync_post_metrics(event, post_service, failures)
       if result
         synced += 1
       else
@@ -51,6 +52,7 @@ class LinkedinSyncJob < ApplicationJob
     end
 
     Rails.logger.info("[LinkedinSyncJob] Per-post sync completed: #{synced} synced, #{failed} failed")
+    report_post_failures(integration, failures)
 
     # Step 3: For organization posts, fetch aggregate impressions from
     # organizationalEntityShareStatistics and distribute proportionally.
@@ -72,14 +74,22 @@ class LinkedinSyncJob < ApplicationJob
 
   private
 
-  def sync_post_metrics(event, post_service)
+  # Adds [sync_stage, post URN, error] to failures for anything that went wrong.
+  def sync_post_metrics(event, post_service, failures)
     # Pass the event's author_type so PostService uses the correct LinkedIn API
     response = post_service.fetch_post_metrics(
       event.linkedin_post_id,
       author_type: event.author_type
     )
 
-    return false unless response[:success]
+    unless response[:success]
+      # A post that is gone from LinkedIn comes back without an exception.
+      failures << ["post_metrics", event.linkedin_post_id, response[:exception]] if response[:exception]
+      return false
+    end
+
+    impressions_error = response[:impressions_error]
+    failures << ["post_impressions", event.linkedin_post_id, impressions_error] if impressions_error
 
     metrics_data = response[:data]
     existing = event.linkedin_metrics || {}
@@ -108,8 +118,24 @@ class LinkedinSyncJob < ApplicationJob
     true
   rescue StandardError => e
     Rails.logger.error("[LinkedinSyncJob] Failed to sync metrics for event #{event.id}: #{e.message}")
-    Rails.error.report(e, handled: true)
+    failures << ["post_metrics", event.linkedin_post_id, e]
     false
+  end
+
+  # One report per stage and error class: a single cause can fail every post in
+  # a run. Each post is still logged where it fails.
+  def report_post_failures(integration, failures)
+    failures.group_by { |stage, _, error| [stage, error.class] }.each do |(stage, _), group|
+      Rails.error.report(group.first.last, handled: true, context: {
+                           user_id: integration.user_id,
+                           feature: "linkedin_sync",
+                           workspace_id: integration.workspace_id,
+                           integration_id: integration.id,
+                           sync_stage: stage,
+                           failed_posts: group.size,
+                           post_ids: group.first(5).map { |_, post_id, _| post_id }
+                         })
+    end
   end
 
   # Fetch aggregate organization stats and distribute impressions/clicks

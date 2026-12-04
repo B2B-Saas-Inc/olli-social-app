@@ -133,6 +133,10 @@ module Linkedin
     # organizationalEntityShareStatistics returns 400 in the current REST API
     # version, so per-post org impressions are not available. The sync job uses
     # aggregate org stats instead and distributes them proportionally.
+    #
+    # Failures are handed back rather than reported here, so the caller can
+    # report each cause once per run: :exception when the whole fetch failed,
+    # :impressions_error when only the impression and click counts did.
     def fetch_post_metrics(post_urn, author_type: nil)
       encoded_urn = ERB::Util.url_encode(post_urn)
 
@@ -144,6 +148,7 @@ module Linkedin
 
       impressions = 0
       clicks = 0
+      impressions_error = nil
 
       if author_type == "organization"
         # Organization posts: per-share statistics are not available in the
@@ -155,20 +160,22 @@ module Linkedin
       else
         # Personal posts: use memberCreatorPostAnalytics via MemberAnalyticsService
         member_service = MemberAnalyticsService.new(@integration)
-        member_stats = member_service.fetch_post_impressions([post_urn])
+        member_stats = member_service.fetch_post_impressions([post_urn]) { |error| impressions_error = error }
         if member_stats[post_urn]
           impressions = member_stats[post_urn][:impressions]
           clicks = member_stats[post_urn][:clicks]
         end
       end
 
-      { success: true, data: { impressions: impressions, likes: likes, comments: comments, shares: shares, clicks: clicks } }
+      data = { impressions: impressions, likes: likes, comments: comments, shares: shares, clicks: clicks }
+      { success: true, data: data, impressions_error: impressions_error }
     rescue Faraday::ResourceNotFound
       { success: false, error: "Post not found" }
     rescue Faraday::TooManyRequestsError
       raise # Let caller handle rate limiting
     rescue StandardError => e
-      { success: false, error: e.message }
+      Rails.logger.error("[Linkedin::PostService] Error fetching metrics for #{post_urn}: #{e.class}: #{e.message}")
+      { success: false, error: e.message, exception: e }
     end
 
     # Fetch share statistics for a single post within an organization

@@ -19,7 +19,13 @@ class FollowerSnapshotJob < ApplicationJob
       Rails.logger.info("[FollowerSnapshotJob] Recorded #{follower_count} followers for integration #{integration.id}")
     rescue StandardError => e
       Rails.logger.error("[FollowerSnapshotJob] Error for integration #{integration.id}: #{e.class}: #{e.message}")
-      Rails.error.report(e, handled: true)
+      Rails.error.report(e, handled: true, context: {
+                           user_id: integration.user_id,
+                           feature: "linkedin_sync",
+                           workspace_id: integration.workspace_id,
+                           integration_id: integration.id,
+                           sync_stage: "follower_snapshot"
+                         })
     end
   end
 end
