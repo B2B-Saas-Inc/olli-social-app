@@ -46,6 +46,12 @@ class WorkspaceSubscription < ApplicationRecord
     status_trialing? && trial_ends_at.present? && trial_ends_at > Time.current
   end
 
+  # The member cap a SysAdmin set by hand, which replaces the plan's. Nil when
+  # the plan's applies.
+  def manual_seat_cap
+    user_count if manual_override? && user_count.positive?
+  end
+
   def monthly_revenue_cents
     user_count * price_per_user_cents
   end

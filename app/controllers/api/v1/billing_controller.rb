@@ -134,21 +134,33 @@ module Api
       end
 
       def usage_data
-        quota = current_workspace.usage_quota
-        return {} unless quota
+        limits = current_limits
+        return {} unless limits
 
         ai_logs = current_workspace.ai_usage_logs.this_month
         {
           members_used: current_workspace.active_member_count,
-          members_limit: quota.limit_for("members"),
+          members_limit: limits["members"],
           integrations_used: current_workspace.integrations.active_integrations.count,
-          integrations_limit: quota.limit_for("integrations"),
+          integrations_limit: limits["integrations"],
           drafts_used: current_workspace.feature_usages.find_by(feature: "drafts")&.current_count || 0,
-          drafts_limit: quota.limit_for("drafts"),
+          drafts_limit: limits["drafts"],
           ai_requests_used: ai_logs.count,
-          ai_requests_limit: quota.limit_for("ai_generations"),
+          ai_requests_limit: limits["ai_generations"],
           total_tokens: ai_logs.sum(:input_tokens) + ai_logs.sum(:output_tokens)
         }
+      end
+
+      # The limits of the plan the workspace is on now. The usage quota holds a
+      # copy made when the workspace was created, which a change of plan does not
+      # rewrite, so it is read only where there is no subscription.
+      def current_limits
+        subscription = current_workspace.workspace_subscription
+        return current_workspace.usage_quota&.limits unless subscription
+
+        limits = subscription.subscription_plan.limits
+        seats = subscription.manual_seat_cap
+        seats ? limits.merge("members" => seats) : limits
       end
 
       def team_usage_data

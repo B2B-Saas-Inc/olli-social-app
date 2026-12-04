@@ -50,11 +50,8 @@ class PlanFeatureService
     plan = @workspace.workspace_subscription&.subscription_plan
     plan_features = features_for(plan)
 
-    # When manually overridden, user_count on the subscription acts as the enforced member cap
-    sub = @workspace.workspace_subscription
-    plan_features = plan_features.merge(max_members: sub.user_count) if sub&.manual_override? && sub.user_count > 0
-
-    plan_features
+    seats = @workspace.workspace_subscription&.manual_seat_cap
+    seats ? plan_features.merge(max_members: seats) : plan_features
   end
 
   def feature_enabled?(feature)
