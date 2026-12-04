@@ -4,6 +4,7 @@ import toast from 'react-hot-toast'
 import { X, Plus, Upload, CheckCircle2, AlertCircle, Copy, RefreshCw } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { workspacesApi } from '@/api/workspaces'
+import { apiErrorMessage } from '@/utils/apiError'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -99,24 +100,28 @@ export function CompanyTab() {
   }
 
   const updateMutation = useMutation({
-    mutationFn: () =>
-      workspacesApi.update(
-        workspaceId,
-        {
-          name,
-          description,
-          domain,
-          industry: industry || undefined,
-          company_size: companySize || undefined,
-          settings: {
-            ai_instructions: aiInstructions,
-            common_misspellings: misspellings.filter((m) => m.wrong.trim()),
-            brand_block_list: blockList,
-          },
+    mutationFn: async () => {
+      const saved = await workspacesApi.update(workspaceId, {
+        name,
+        description,
+        domain,
+        industry: industry || undefined,
+        company_size: companySize || undefined,
+        settings: {
+          ai_instructions: aiInstructions,
+          common_misspellings: misspellings.filter((m) => m.wrong.trim()),
+          brand_block_list: blockList,
         },
-        logoFile || undefined
-      ),
-    onSuccess: (updated) => {
+      })
+      if (!logoFile) return { updated: saved }
+      try {
+        return { updated: await workspacesApi.uploadLogo(workspaceId, logoFile) }
+      } catch (logoError) {
+        // The fields are already stored, so this is not a failed save.
+        return { updated: saved, logoError }
+      }
+    },
+    onSuccess: ({ updated, logoError }) => {
       setCurrentWorkspace(updated)
       queryClient.invalidateQueries({ queryKey: ['workspaces'] })
       // Re-sync local state from server response so saved values are reflected
@@ -128,6 +133,11 @@ export function CompanyTab() {
       setAiInstructions(updated.settings?.ai_instructions || '')
       setMisspellings(updated.settings?.common_misspellings || [])
       setBlockList(updated.settings?.brand_block_list || [])
+      if (logoError) {
+        // The chosen file stays selected so that saving again retries it.
+        toast.error(`Changes saved, but the logo did not upload: ${apiErrorMessage(logoError, 'please try again.')}`)
+        return
+      }
       setLogoFile(null)
       setLogoPreview(null)
       toast.success('Workspace updated!')

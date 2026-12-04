@@ -8,10 +8,10 @@ class WorkspaceSerializer
 
   attribute :logo_url do |workspace|
     if workspace.logo_attachment.attached?
-      url_options = Rails.application.config.action_controller.default_url_options || {}
-      host = url_options[:host] || "localhost"
-      port = url_options[:port] || 3000
-      Rails.application.routes.url_helpers.rails_blob_url(workspace.logo_attachment, host: host, port: port)
+      # The mailer options hold the API's public host; the controller ones are not set anywhere.
+      Rails.application.routes.url_helpers.rails_blob_url(
+        workspace.logo_attachment, **Rails.application.config.action_mailer.default_url_options
+      )
     end
   end
 
