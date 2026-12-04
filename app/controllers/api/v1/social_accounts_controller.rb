@@ -9,7 +9,7 @@ module Api
       # GET /api/v1/workspaces/:workspace_id/social_accounts
       def index
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
-        backfill_linkedin_accounts
+        ::Social::AccountSync.backfill_linkedin(current_workspace)
 
         accounts = ::SocialAccount.available_to(current_user, current_workspace)
                                   .includes(:integration, :user)
@@ -38,13 +38,6 @@ module Api
       end
 
       private
-
-      # LinkedIn connections made before social accounts existed.
-      def backfill_linkedin_accounts
-        current_workspace.integrations.active_integrations.by_platform("linkedin")
-                         .where.missing(:social_accounts)
-                         .find_each { |integration| ::Social::AccountSync.new(integration).linkedin_from_settings }
-      end
 
       def serialize(account)
         {

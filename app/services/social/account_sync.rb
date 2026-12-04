@@ -3,6 +3,13 @@
 module Social
   # Turns an OAuth connection into the publishing destinations it grants.
   class AccountSync
+    # LinkedIn connections made before social accounts existed.
+    def self.backfill_linkedin(workspace)
+      workspace.integrations.active_integrations.by_platform("linkedin")
+               .where.missing(:social_accounts)
+               .find_each { |integration| new(integration).linkedin_from_settings }
+    end
+
     def initialize(integration)
       @integration = integration
     end

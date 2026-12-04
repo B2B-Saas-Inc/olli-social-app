@@ -27,7 +27,7 @@ class Api::V1::Ai::AvatarSchemasController < ApplicationController
   # Response format:
   #   {
   #     "tools": [ { "type": "function", "function": { "name": "...", ... } }, ... ],
-  #     "version": "1.0.0",
+  #     "version": "2.0.0",
   #     "generated_at": "2025-01-01T00:00:00Z"
   #   }
   def index
