@@ -18,7 +18,7 @@ RSpec.describe "Billing trial price", type: :request do
     stub_request(:post, "https://api.stripe.com/v1/customers")
       .to_return(status: 200, body: { id: "cus_test" }.to_json)
     stub_request(:get, "https://api.stripe.com/v1/subscriptions").with(query: hash_including({}))
-                                                                 .to_return(status: 200, body: { object: "list", data: [] }.to_json)
+                                                                 .to_return(body: { object: "list", has_more: false, data: [] }.to_json)
     stub_request(:get, "https://api.stripe.com/v1/checkout/sessions").with(query: hash_including({}))
                                                                      .to_return(body: { object: "list", has_more: false, data: [] }.to_json)
     stub_request(:post, "https://api.stripe.com/v1/subscriptions")

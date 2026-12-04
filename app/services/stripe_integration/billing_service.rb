@@ -95,13 +95,16 @@ module StripeIntegration
       with_workspace_lock do
         subscription = @workspace.workspace_subscription
         customer_id = subscription.stripe_customer_id
-        linked = subscription.stripe_subscription_id.present?
+        linked_id = subscription.stripe_subscription_id.presence
+        # A webhook links a record that gives no access to a new subscription
+        # before it is paid. So one stored as incomplete may never have started.
+        used = linked_id.present? && !subscription.status_incomplete?
 
         # A page left open could be paid beside the trial. Closed before Stripe
         # is asked what it holds, so that one just paid is seen.
-        expire_open_checkout_pages(customer_id) unless linked
+        expire_open_checkout_pages(customer_id) unless used
 
-        raise BillingError, "This workspace already has or has had a subscription" if linked || subscribed_in_stripe?(customer_id)
+        raise BillingError, "This workspace already has or has had a subscription" if used || subscribed_in_stripe?(customer_id, linked_id)
 
         stripe_sub = ::Stripe::Subscription.create(
           customer: customer_id,
@@ -304,10 +307,20 @@ module StripeIntegration
       raise BillingError, "Could not close earlier checkout pages, so nothing new was started. Try again."
     end
 
-    # Whether the customer has ever had a subscription. The local record can lag
-    # Stripe: a lost response, a failed save, or a webhook that has not arrived.
-    def subscribed_in_stripe?(customer_id)
-      ::Stripe::Subscription.list(customer: customer_id, status: "all", limit: 1).data.any?
+    # Whether the customer has a subscription or has had one. The local record can
+    # lag Stripe: a lost response, a failed save, or a webhook that has not
+    # arrived. An incomplete_expired one does not count: its first payment never
+    # succeeded, so Stripe voided the invoice and billed nothing. An incomplete
+    # one counts, as it can still be paid. The linked subscription must be among
+    # those listed, or there is no telling what became of it.
+    # https://docs.stripe.com/billing/subscriptions/overview#subscription-statuses
+    # https://docs.stripe.com/api/subscriptions/list
+    def subscribed_in_stripe?(customer_id, linked_id)
+      held = ::Stripe::Subscription.list(customer: customer_id, status: "all", limit: 100)
+                                   .auto_paging_each.to_a
+
+      held.any? { |subscription| subscription.status != "incomplete_expired" } ||
+        (linked_id.present? && held.none? { |subscription| subscription.id == linked_id })
     end
 
     # Asks Stripe, as the local record can lag it either way. The list leaves out
