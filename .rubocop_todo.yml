@@ -47,11 +47,6 @@ Lint/DuplicateBranch:
     - 'app/services/stripe_integration/billing_service.rb'
 
 # Offense count: 1
-Lint/EachWithObjectArgument:
-  Exclude:
-    - 'app/jobs/recurring/cleanup_expired_tokens_job.rb'
-
-# Offense count: 1
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Lint/RedundantDirGlobSort:
   Exclude:
