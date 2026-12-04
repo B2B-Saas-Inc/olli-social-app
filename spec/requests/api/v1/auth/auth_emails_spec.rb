@@ -5,6 +5,8 @@ require "rails_helper"
 # Every request here makes Devise call AuthMailer, which it does with
 # (record, token, opts).
 RSpec.describe "Devise auth emails", type: :request do
+  include ActiveJob::TestHelper
+
   let(:deliveries) { ActionMailer::Base.deliveries }
 
   before { deliveries.clear }
@@ -87,49 +89,143 @@ RSpec.describe "Devise auth emails", type: :request do
     end
   end
 
-  # The web app treats 200 and 422 alike, so these statuses must not change unnoticed.
+  # Neither endpoint may reveal whether an address is registered: every
+  # well-formed address gets the same answer, and the request itself neither
+  # looks the account up nor sends anything.
+  shared_examples "an endpoint that hides which addresses are registered" do
+    def answer_for(email)
+      request_email(email)
+      [response.status, response.parsed_body]
+    end
+
+    def user_queries(&)
+      queries = []
+      record = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?('FROM "users"') }
+      ActiveSupport::Notifications.subscribed(record, "sql.active_record", &)
+      queries
+    end
+
+    let(:addresses) { [recipient.email, other_address, "nobody@example.com"] }
+
+    it "answers every address alike" do
+      answers = addresses.map { |email| answer_for(email) }
+
+      expect(answers.uniq).to eq([[200, { "message" => success_message }]])
+    end
+
+    it "does the same work for every address: one job, no lookup, no send" do
+      addresses.each do |email|
+        clear_enqueued_jobs
+
+        expect(user_queries { request_email(email) }).to be_empty, email
+        expect(enqueued_jobs.map { |job| job["job_class"] }).to eq(["AccountEmailJob"]), email
+      end
+      expect(deliveries).to be_empty
+    end
+
+    it "emails only the address that has something to receive" do
+      addresses.each { |email| request_email(email) }
+      perform_enqueued_jobs
+
+      expect(deliveries.map(&:to)).to eq([[recipient.email]])
+      expect(deliveries.last.subject).to eq(subject_line)
+    end
+
+    it "matches the address regardless of case and surrounding spaces" do
+      request_email("  #{recipient.email.upcase} ")
+      perform_enqueued_jobs
+
+      expect(deliveries.map(&:to)).to eq([[recipient.email]])
+    end
+
+    it "answers as usual when the send fails, and queues another attempt" do
+      allow(AuthMailer).to receive(mailer_action).and_raise(Net::ReadTimeout)
+
+      expect(answer_for(recipient.email)).to eq([200, { "message" => success_message }])
+      perform_enqueued_jobs
+      expect(enqueued_jobs.map { |job| [job["job_class"], job["executions"]] }).to eq([["AccountEmailJob", 1]])
+    end
+
+    # Rejected on the text alone, so this says nothing about any account.
+    ["", "   ", "not-an-address", "#{"a" * 250}@example.com", ["a@example.com"], nil].each do |input|
+      it "rejects #{input.inspect.truncate(30)} without queuing anything" do
+        request_email(input)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body.dig("error", "details")).to eq(["Enter a valid email address"])
+        expect(enqueued_jobs).to be_empty
+      end
+    end
+
+    it "rejects a request without a user object" do
+      post path, params: { user: "a@example.com" }, as: :json
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(enqueued_jobs).to be_empty
+    end
+  end
+
   describe "POST /v1/auth/confirmation" do
-    let(:user) { unconfirmed_user }
+    let(:path) { "/v1/auth/confirmation" }
+    let!(:recipient) { unconfirmed_user }
+    let(:other_address) { create(:user).email } # already confirmed
+    let(:mailer_action) { :confirmation_instructions }
+    let(:success_message) { "If this address is waiting for confirmation, we sent it a new link." }
+    let(:subject_line) { "Confirm your olli account" }
 
-    it "resends the confirmation email" do
-      resend_confirmation(user.email)
+    before { deliveries.clear }
 
-      expect(response).to have_http_status(:ok)
-      expect(deliveries.map(&:to)).to eq([[user.email]])
-      expect(deliveries.last.subject).to eq("Confirm your olli account")
+    def request_email(email)
+      resend_confirmation(email)
     end
 
-    it "answers 422 and sends nothing for an unknown address" do
-      resend_confirmation("nobody@example.com")
+    it_behaves_like "an endpoint that hides which addresses are registered"
 
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(deliveries).to be_empty
+    it "emails a working confirmation token" do
+      resend_confirmation(recipient.email)
+      perform_enqueued_jobs
+
+      get "/v1/auth/confirmation", params: { confirmation_token: token_from(deliveries.last) }
+      expect(recipient.reload).to be_confirmed
     end
 
-    it "answers 422 and sends nothing for a confirmed address" do
-      confirmed = create(:user)
+    it "resends a pending change of address to the new address" do
+      changing = create(:user)
+      changing.update!(email: "moved@example.com")
       deliveries.clear
+      clear_enqueued_jobs
 
-      resend_confirmation(confirmed.email)
+      resend_confirmation("moved@example.com")
+      perform_enqueued_jobs
 
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(deliveries).to be_empty
+      expect(deliveries.map(&:to)).to eq([["moved@example.com"]])
     end
   end
 
   describe "POST /v1/auth/password" do
-    let(:user) { create(:user) }
+    let(:path) { "/v1/auth/password" }
+    let!(:recipient) { create(:user) }
+    let(:other_address) { "someone-else@example.com" }
+    let(:mailer_action) { :reset_password_instructions }
+    let(:success_message) { "If an account exists for this address, we sent password reset instructions." }
+    let(:subject_line) { "Reset your olli password" }
     let(:new_password) { { password: "changed456!", password_confirmation: "changed456!" } }
 
-    it "emails a working reset token" do
-      post "/v1/auth/password", params: { user: { email: user.email } }, as: :json
+    before { deliveries.clear }
 
-      expect(response).to have_http_status(:ok)
-      expect(deliveries.map(&:to)).to eq([[user.email]])
+    def request_email(email)
+      post "/v1/auth/password", params: { user: { email: email } }, as: :json
+    end
+
+    it_behaves_like "an endpoint that hides which addresses are registered"
+
+    it "emails a working reset token" do
+      request_email(recipient.email)
+      perform_enqueued_jobs
 
       reset = new_password.merge(reset_password_token: token_from(deliveries.last))
       put "/v1/auth/password", params: { user: reset }, as: :json
-      expect(user.reload.valid_password?("changed456!")).to be true
+      expect(recipient.reload.valid_password?("changed456!")).to be true
     end
   end
 

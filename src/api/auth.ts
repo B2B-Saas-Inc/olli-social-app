@@ -62,12 +62,9 @@ params: { confirmation_token: token },
 })
 },
 
-// The API answers 422 for an unknown or already confirmed address. That resolves
-// like a send, so the web app never shows which addresses are registered.
+// The API answers the same way whether or not the address is registered.
 async resendConfirmation(email: string): Promise<void> {
-await apiClient.post('/auth/confirmation', { user: { email } }, {
-validateStatus: (status) => status === 200 || status === 422,
-})
+await apiClient.post('/auth/confirmation', { user: { email } })
 },
 
 async getProfile(): Promise<User> {
