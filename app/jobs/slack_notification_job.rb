@@ -23,7 +23,7 @@ class SlackNotificationJob < ApplicationJob
 
     # Send via Slack API
     send_slack_dm(
-      token: slack_integration.decrypted_access_token,
+      token: slack_integration.access_token,
       user_slack_id: find_user_slack_id(user, slack_integration),
       message: message
     )
@@ -34,6 +34,8 @@ class SlackNotificationJob < ApplicationJob
   private
 
   def build_slack_message(notification)
+    link = notification.data["link"]
+
     {
       text: notification.title,
       blocks: [
@@ -44,14 +46,14 @@ class SlackNotificationJob < ApplicationJob
             text: "*#{notification.title}*\n#{notification.body}"
           }
         },
-        if notification.link
+        if link
           {
             type: "actions",
             elements: [
               {
                 type: "button",
                 text: { type: "plain_text", text: "View in Olli" },
-                url: "#{ENV.fetch("FRONTEND_URL", "https://app.ollisocial.com")}#{notification.link}",
+                url: "#{ENV.fetch("FRONTEND_URL", "https://app.ollisocial.com")}#{link}",
                 action_id: "view_notification"
               }
             ]
@@ -97,7 +99,7 @@ class SlackNotificationJob < ApplicationJob
     end
 
     response = conn.get("users.lookupByEmail") do |req|
-      req.headers["Authorization"] = "Bearer #{slack_integration.decrypted_access_token}"
+      req.headers["Authorization"] = "Bearer #{slack_integration.access_token}"
       req.params["email"] = user.email
     end
 

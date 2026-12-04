@@ -36,7 +36,8 @@ module Slack
       end
 
       data = JSON.parse(response.body)
-      raise "Slack OAuth error: #{data["error"]}" unless data["ok"]
+      # PublishError: Slack's error code is safe to show on the Settings page.
+      raise ::Social::PublishError, "Slack OAuth error: #{data["error"]}" unless data["ok"]
 
       {
         access_token: data["access_token"],
@@ -46,8 +47,7 @@ module Slack
         team_id: data.dig("team", "id"),
         team_name: data.dig("team", "name"),
         bot_user_id: data["bot_user_id"],
-        authed_user_id: data.dig("authed_user", "id"),
-        user_access_token: data.dig("authed_user", "access_token")
+        authed_user_id: data.dig("authed_user", "id")
       }
     end
 

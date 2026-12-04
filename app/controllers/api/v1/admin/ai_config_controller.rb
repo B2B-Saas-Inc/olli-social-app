@@ -328,11 +328,13 @@ module Api
         def fetch_gemini_models(api_key)
           return [] unless api_key.present?
 
-          uri = URI("https://generativelanguage.googleapis.com/v1beta/models?key=#{api_key}")
+          uri = URI("https://generativelanguage.googleapis.com/v1beta/models")
           http = Net::HTTP.new(uri.host, uri.port)
           http.use_ssl = true
           http.read_timeout = 10
-          response = http.get(uri)
+          request = Net::HTTP::Get.new(uri)
+          request["x-goog-api-key"] = api_key
+          response = http.request(request)
           parsed = JSON.parse(response.body)
           (parsed["models"] || [])
             .select { |m| Array(m["supportedGenerationMethods"]).include?("generateContent") }
@@ -375,13 +377,14 @@ module Api
         def test_gemini(model, api_key)
           return "Not configured: GEMINI_API_KEY missing" unless api_key.present?
 
-          uri = URI("https://generativelanguage.googleapis.com/v1beta/models/#{model}:generateContent?key=#{api_key}")
+          uri = URI("https://generativelanguage.googleapis.com/v1beta/models/#{model}:generateContent")
           body = { contents: [{ parts: [{ text: "Reply with: OK. This is a connectivity test." }] }] }.to_json
           http = Net::HTTP.new(uri.host, uri.port)
           http.use_ssl = true
           http.read_timeout = 15
           request = Net::HTTP::Post.new(uri)
           request["Content-Type"] = "application/json"
+          request["x-goog-api-key"] = api_key
           request.body = body
           response = http.request(request)
           parsed = JSON.parse(response.body)

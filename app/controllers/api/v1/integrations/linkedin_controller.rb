@@ -99,14 +99,11 @@ module Api
         end
 
         # GET /api/v1/workspaces/:workspace_id/integrations/linkedin/analytics
+        # Lifetime share statistics for the company page named by
+        # organization_id, or else the one selected for the workspace.
         def analytics
-          service = ::Linkedin::PostService.new(current_integration)
-
-          analytics_data = service.fetch_analytics(
-            organization_id: params[:organization_id],
-            start_date: params[:start_date],
-            end_date: params[:end_date]
-          )
+          integration, organization_id = analytics_source
+          analytics_data = ::Linkedin::PostService.new(integration).fetch_analytics(organization_id: organization_id)
 
           render json: {
             data: analytics_data,
@@ -130,6 +127,15 @@ module Api
         end
 
         private
+
+        # A selected page is read through the connection that selected it, as
+        # LinkedinSyncJob does.
+        def analytics_source
+          return [current_integration, params[:organization_id]] if params[:organization_id].present?
+
+          primary = current_workspace.integrations.primary_linkedin
+          [primary, primary.platform_settings["selected_organization_id"].presence]
+        end
 
         # The profile is saved even when LinkedIn will not list company pages;
         # "Refresh company pages" picks them up later.

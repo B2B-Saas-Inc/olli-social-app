@@ -50,6 +50,19 @@ RSpec.describe "Stripe subscription status", type: :request do
     expect(response).to have_http_status(:ok)
   end
 
+  # An invoice names its subscription in `subscription` before API version
+  # 2025-03-31.basil, and under `parent` from then on.
+  def invoice_for(subscription_id, shape)
+    return { subscription: subscription_id } if shape == "subscription"
+
+    { parent: { type: "subscription_details", subscription_details: { subscription: subscription_id } } }
+  end
+
+  def fail_payment(**fields)
+    deliver_event("invoice.payment_failed", id: "in_test", object: "invoice", customer: "cus_test",
+                                            amount_due: 2900, **fields)
+  end
+
   def visit_campaigns
     get "/v1/workspaces/#{workspace.id}/campaigns", headers: headers
     response
@@ -86,11 +99,46 @@ RSpec.describe "Stripe subscription status", type: :request do
       expect(visit_campaigns).to have_http_status(:payment_required)
     end
 
-    it "keeps access when an invoice payment fails" do
-      deliver_event("invoice.payment_failed", id: "in_test", object: "invoice", customer: "cus_test", amount_due: 2900)
+    ["subscription", "parent.subscription_details"].each do |shape|
+      it "marks it past_due, with access, when its invoice fails (#{shape})" do
+        fail_payment(**invoice_for("sub_linked", shape))
 
-      expect(subscription.reload.status).to eq("past_due")
-      expect(visit_campaigns).to have_http_status(:ok)
+        expect(subscription.reload.status).to eq("past_due")
+        expect(visit_campaigns).to have_http_status(:ok)
+      end
+
+      it "leaves it alone when another subscription's invoice fails (#{shape})" do
+        fail_payment(**invoice_for("sub_other", shape))
+
+        expect(subscription.reload.status).to eq("active")
+      end
+    end
+
+    {
+      "no subscription field" => {},
+      "a null subscription" => { subscription: nil },
+      "a null parent" => { parent: nil },
+      "a quote for a parent" => { parent: { type: "quote_details", quote_details: { quote: "qt_test" },
+                                            subscription_details: nil } }
+    }.each do |name, fields|
+      it "leaves it alone when a failed invoice has #{name}" do
+        fail_payment(billing_reason: "manual", **fields)
+
+        expect(subscription.reload.status).to eq("active")
+      end
+    end
+
+    it "records the invoice and tells the owner and admins even when the status is left alone" do
+      ActionMailer::Base.deliveries.clear
+
+      fail_payment(subscription: "sub_other")
+      perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob)
+
+      expect(subscription.reload.status).to eq("active")
+      expect(workspace.invoices.sole).to have_attributes(stripe_invoice_id: "in_test", status: "open")
+      expect(workspace.billing_events.pluck(:event_type)).to eq(["invoice.payment_failed"])
+      expect(ActionMailer::Base.deliveries.map(&:subject)).to include("Payment failed for #{workspace.name}")
+      expect(workspace.notifications.where(notification_type: "billing_alert").map(&:user)).to eq([user])
     end
 
     %w[unpaid paused].each do |stripe_status|
@@ -155,6 +203,21 @@ RSpec.describe "Stripe subscription status", type: :request do
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
+    ["subscription", "parent.subscription_details"].each do |shape|
+      it "leaves a free subscription alone when the other one's first invoice fails (#{shape})" do
+        fail_payment(billing_reason: "subscription_create", **invoice_for("sub_new", shape))
+
+        expect(snapshot).to eq(untouched)
+        expect(visit_campaigns).to have_http_status(:ok)
+      end
+    end
+
+    it "leaves a free subscription alone when a one-off invoice fails" do
+      fail_payment(billing_reason: "manual")
+
+      expect(snapshot).to eq(untouched)
+    end
+
     it "upgrades once the new subscription goes from incomplete to active" do
       deliver("incomplete", subscription_id: "sub_new", type: "customer.subscription.created")
       deliver("active", subscription_id: "sub_new")
@@ -190,6 +253,24 @@ RSpec.describe "Stripe subscription status", type: :request do
         expect(subscription.reload).to have_attributes(status: "past_due", stripe_subscription_id: "sub_linked")
         expect(visit_campaigns).to have_http_status(:ok)
       end
+    end
+  end
+
+  describe "on a failed invoice for a workspace whose local trial has expired" do
+    let!(:subscription) { subscribe(status: :trialing, trial_ends_at: 1.day.ago) }
+
+    it "does not give access back when the invoice is another subscription's" do
+      fail_payment(billing_reason: "subscription_create", subscription: "sub_new")
+
+      expect(subscription.reload.status).to eq("trialing")
+      expect(visit_campaigns).to have_http_status(:payment_required)
+    end
+
+    it "does not give access back when the invoice has no subscription" do
+      fail_payment(billing_reason: "manual")
+
+      expect(subscription.reload.status).to eq("trialing")
+      expect(visit_campaigns).to have_http_status(:payment_required)
     end
   end
 

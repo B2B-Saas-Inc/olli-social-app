@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Starting a trial. The server decides what the workspace gets: the plan must be
-# one on sale, the length is fixed, and a workspace has one trial.
+# a paid one on sale, the length is fixed, and a workspace has one trial.
 RSpec.describe "Billing trial", type: :request do
   include ActiveSupport::Testing::TimeHelpers
 
@@ -78,31 +78,10 @@ RSpec.describe "Billing trial", type: :request do
     end
   end
 
+  # Unknown, inactive and archived prices are in billing_trial_price_spec.rb.
   describe "the price" do
-    it "refuses one that belongs to no plan" do
-      request_trial({ price_id: "price_made_up" })
-
-      expect_refusal("INVALID_PLAN")
-    end
-
     it "refuses the free plan's" do
       request_trial({ price_id: "price_free" })
-
-      expect_refusal("INVALID_PLAN")
-    end
-
-    it "refuses an inactive plan's" do
-      create_plan("legacy", 4900, active: false)
-
-      request_trial({ price_id: "price_legacy" })
-
-      expect_refusal("INVALID_PLAN")
-    end
-
-    it "refuses an archived plan's" do
-      create_plan("retired", 4900, archived_at: 1.day.ago)
-
-      request_trial({ price_id: "price_retired" })
 
       expect_refusal("INVALID_PLAN")
     end

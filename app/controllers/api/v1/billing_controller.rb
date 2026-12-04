@@ -82,8 +82,9 @@ module Api
       # Starts the workspace's one trial of a paid plan. The server sets its length.
       def trial
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
+        # Only a paid plan we sell: Stripe would subscribe to any price in the account.
         plan = SubscriptionPlan.active.paid.find_by(stripe_price_id: params.require(:price_id))
-        return render_error("Invalid or unavailable plan", status: :unprocessable_entity, code: "INVALID_PLAN") unless plan
+        return render_error("Invalid or unavailable plan", status: :unprocessable_content, code: "INVALID_PLAN") unless plan
 
         service = ::StripeIntegration::BillingService.new(current_workspace)
         subscription = service.start_trial(plan: plan)
@@ -91,7 +92,7 @@ module Api
         PosthogService.capture(
           distinct_id: current_user.id,
           event: "trial_started",
-          properties: { workspace_id: current_workspace.id }
+          properties: { workspace_id: current_workspace.id, plan_id: plan.id, plan_name: plan.name }
         )
 
         render json: {
