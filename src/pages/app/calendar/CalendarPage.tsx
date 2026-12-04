@@ -1,4 +1,5 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -91,6 +92,34 @@ export default function CalendarPage() {
   const [scopeDialogMode, setScopeDialogMode] = useState<'edit' | 'delete'>('edit')
   const [pendingEditData, setPendingEditData] = useState<null | { id: string; data: Record<string, unknown> }>(null)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
+
+  // /calendar/:eventId (from a notification) opens that event in its own month
+  const { eventId } = useParams()
+  const navigate = useNavigate()
+  const openedLink = useRef<string | null>(null)
+  const linkedQuery = useQuery({
+    queryKey: ['calendar_events', workspaceId, 'linked', eventId],
+    queryFn: () => calendarApi.get(workspaceId, eventId!),
+    enabled: !!workspaceId && !!eventId,
+    retry: false,
+    // Never open a remembered copy that may since have changed
+    gcTime: 0,
+  })
+
+  useEffect(() => {
+    const event = linkedQuery.data
+    if (!event || openedLink.current === event.id) return
+    openedLink.current = event.id
+    setCurrentMonth(parseISO(event.scheduled_for))
+    setSelectedEvent(event)
+    setEditMode(false)
+  }, [linkedQuery.data])
+
+  useEffect(() => {
+    if (!linkedQuery.isError) return
+    toast.error("That calendar event couldn't be opened. It may have been deleted.")
+    navigate('/calendar', { replace: true })
+  }, [linkedQuery.isError, navigate])
 
   const monthStart = startOfMonth(currentMonth)
   const monthEnd = endOfMonth(currentMonth)
@@ -269,6 +298,10 @@ export default function CalendarPage() {
   const closeDetail = () => {
     setSelectedEvent(null)
     setEditMode(false)
+    if (eventId) {
+      openedLink.current = null
+      navigate('/calendar', { replace: true })
+    }
   }
 
   return (

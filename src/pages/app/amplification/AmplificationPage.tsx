@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import {
   Zap, Users, ExternalLink, Plus, Heart, MessageSquare,
   Share2, Check, LogOut, Linkedin, Twitter, Facebook, Instagram, Loader2, AlertCircle, Link,
@@ -7,6 +8,7 @@ import { useWorkspace } from '@/hooks/useWorkspace'
 import { useAuthStore } from '@/stores/authStore'
 import { usePostHog } from '@/hooks/usePostHog'
 import {
+  useAmplificationPost,
   useAmplificationPosts,
   useCreateAmplificationPost,
   useJoinAmplification,
@@ -431,6 +433,9 @@ export default function AmplificationPage() {
   const [filter, setFilter] = useState<'all' | 'mine' | 'joined'>('all')
   const [modalOpen, setModalOpen] = useState(false)
 
+  const { postId } = useParams()
+  const navigate = useNavigate()
+  const linkedQuery = useAmplificationPost(workspaceId, postId ?? '')
   const postsQuery = useAmplificationPosts(workspaceId, filter)
   const createMutation = useCreateAmplificationPost(workspaceId)
   const joinMutation = useJoinAmplification(workspaceId)
@@ -475,6 +480,35 @@ export default function AmplificationPage() {
           </Button>
         }
       />
+
+      {postId && (
+        <section aria-labelledby="linked-post" className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 id="linked-post" className="text-sm font-medium">Linked post</h2>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/amplification', { replace: true })}>
+              Close
+            </Button>
+          </div>
+          {linkedQuery.data ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              <AmplificationCard
+                post={linkedQuery.data}
+                currentUserId={currentUser?.id}
+                onJoin={handleJoin}
+                onLeave={handleLeave}
+                joinLoading={joinMutation.isPending}
+                leaveLoading={leaveMutation.isPending}
+              />
+            </div>
+          ) : linkedQuery.isError ? (
+            <p role="alert" className="text-sm text-muted-foreground">
+              That amplification post couldn&apos;t be opened. It may have been removed.
+            </p>
+          ) : (
+            <LoadingSpinner />
+          )}
+        </section>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
