@@ -37,11 +37,39 @@ RSpec.describe SlackNotificationJob do
     stub_slack(:post, "conversations.open", body)
   end
 
+  def button_url(link)
+    notification.update!(data: { link: link }.compact)
+    stub_lookup
+    stub_open
+    sent = nil
+    stub_slack(:post, "chat.postMessage", { ok: true }).with { |request| sent = JSON.parse(request.body) }
+
+    deliver
+
+    sent["blocks"].dig(1, "elements", 0, "url")
+  end
+
+  it "links to the notification's page in the workspace it belongs to" do
+    stub_const("ENV", ENV.to_h.merge("FRONTEND_URL" => "https://app.test"))
+
+    expect(button_url("/amplification/42")).to eq("https://app.test/amplification/42?workspace=#{workspace.id}")
+  end
+
+  it "keeps the query a link already has" do
+    stub_const("ENV", ENV.to_h.merge("FRONTEND_URL" => "https://app.test"))
+
+    expect(button_url("/settings?tab=team")).to eq("https://app.test/settings?tab=team&workspace=#{workspace.id}")
+  end
+
+  it "has no button for a notification without a link" do
+    expect(button_url(nil)).to be_nil
+  end
+
   it "sends the notification as a DM with the connection's bot token" do
     stub_lookup
     stub_open
     message = stub_slack(:post, "chat.postMessage", { ok: true })
-              .with { |request| request.body.include?('"channel":"D1"') && request.body.include?('/calendar"') }
+              .with { |request| request.body.include?('"channel":"D1"') && request.body.include?("/calendar?workspace=#{workspace.id}\"") }
 
     deliver
 

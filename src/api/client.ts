@@ -3,6 +3,7 @@ import type { AxiosError, InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/stores/authStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { isSubscriptionRequiredError, workspaceRefFromUrl } from '@/utils/subscription'
+import { rememberLinkedPath } from '@/utils/linkedPath'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/v1'
 const TOKEN_KEY = 'olli_jwt'
@@ -44,6 +45,7 @@ if (ref) useSubscriptionStore.getState().markBlocked(ref)
 }
 // A used or expired sign-in code says nothing about the session already stored
 if (error.response?.status === 401 && error.config?.url !== '/auth/exchange') {
+rememberLinkedPath(window.location)
 localStorage.removeItem(TOKEN_KEY)
 // Clear Zustand auth state so it stays in sync with localStorage
 useAuthStore.getState().logout()

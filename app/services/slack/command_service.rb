@@ -97,7 +97,7 @@ module Slack
               {
                 type: "button",
                 text: { type: "plain_text", text: "Open in olli" },
-                url: "#{ENV.fetch("FRONTEND_URL")}/drafts/#{draft.id}",
+                url: draft_url(draft),
                 action_id: "open_draft"
               }
             ]
@@ -133,7 +133,7 @@ module Slack
           accessory: {
             type: "button",
             text: { type: "plain_text", text: "View" },
-            url: "#{ENV.fetch("FRONTEND_URL")}/drafts/#{draft.id}",
+            url: draft_url(draft),
             action_id: "view_draft_#{draft.id}"
           }
         }
@@ -208,7 +208,7 @@ module Slack
     def integration_not_found_response
       {
         response_type: "ephemeral",
-        text: "olli is not connected to this Slack workspace. Please set it up at #{ENV.fetch("FRONTEND_URL")}/settings/integrations"
+        text: "olli is not connected to this Slack workspace. Please set it up at #{ENV.fetch("FRONTEND_URL")}/settings?tab=integrations"
       }
     end
 
@@ -219,6 +219,11 @@ module Slack
       return [nil, ephemeral(connection.refusal)] if connection.refusal
 
       [connection.integration, nil]
+    end
+
+    # The compose page is where the web app opens a saved draft.
+    def draft_url(draft)
+      WebAppLink.to("/compose?draft=#{draft.id}", workspace_id: draft.workspace_id)
     end
 
     def ephemeral(text)

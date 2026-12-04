@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { authApi, isUnconfirmedError } from '@/api/auth'
 import { identifyUser, resetPostHog } from '@/lib/posthog'
+import { takeLinkedPath } from '@/utils/linkedPath'
 import type { LoginInput, SignupInput } from '@/types'
 
 export function useAuth() {
@@ -53,7 +54,7 @@ export function useAuth() {
         localStorage.removeItem('olli_invitation_token')
         navigate(`/invitations/${invitationToken}/accept`)
       } else {
-        navigate('/')
+        navigate(takeLinkedPath() ?? '/')
       }
     },
     onError: (error) => {

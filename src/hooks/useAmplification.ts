@@ -15,6 +15,7 @@ export function useAmplificationPost(workspaceId: string, postId: string) {
     queryKey: ['amplification_posts', workspaceId, postId],
     queryFn: () => amplificationApi.get(workspaceId, postId),
     enabled: !!workspaceId && !!postId,
+    retry: false,
   })
 }
 

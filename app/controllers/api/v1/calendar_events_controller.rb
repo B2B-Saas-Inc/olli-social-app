@@ -29,7 +29,7 @@ module Api
       # GET /api/v1/workspaces/:workspace_id/calendar_events/:id
       def show
         authorize @calendar_event
-        render_resource(@calendar_event, CalendarEventSerializer, include: %i[user assigned_to campaign])
+        render_resource(@calendar_event, CalendarEventSerializer, include: %i[campaign])
       end
 
       # POST /api/v1/workspaces/:workspace_id/calendar_events

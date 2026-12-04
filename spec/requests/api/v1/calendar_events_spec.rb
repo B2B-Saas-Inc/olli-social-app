@@ -23,6 +23,21 @@ RSpec.describe "Api::V1::CalendarEvents", type: :request do
     delete "#{base_url}/#{id}", params: body, headers: hdrs
   end
 
+  # What the web app loads when someone follows a notification to one event
+  describe "GET /calendar_events/:id" do
+    it "returns the event with its assignee and campaign" do
+      assignee = create(:workspace_membership, workspace: workspace).user
+      campaign = create(:campaign, workspace: workspace)
+      event = create(:calendar_event, workspace: workspace, user: owner, assigned_to: assignee, campaign: campaign)
+
+      get "#{base_url}/#{event.id}", headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.dig("data", "attributes", "assigned_to", "id")).to eq(assignee.id)
+      expect(response.parsed_body.dig("included", 0)).to include("type" => "campaign", "id" => campaign.id)
+    end
+  end
+
   describe "POST /calendar_events (recurring)" do
     let(:valid_params) do
       {

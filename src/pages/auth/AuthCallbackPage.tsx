@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/stores/authStore'
 import { authApi } from '@/api/auth'
 import { setToken } from '@/api/client'
+import { takeLinkedPath } from '@/utils/linkedPath'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 
 export default function AuthCallbackPage() {
@@ -30,7 +31,7 @@ setAuth(user, token)
 // Google sign-in leaves the app, so return to a pending invitation here
 const invitationToken = localStorage.getItem('olli_invitation_token')
 localStorage.removeItem('olli_invitation_token')
-navigate(invitationToken ? `/invitations/${invitationToken}/accept` : '/', { replace: true })
+navigate(invitationToken ? `/invitations/${invitationToken}/accept` : takeLinkedPath() ?? '/', { replace: true })
 }
 
 signIn().catch(() => {
