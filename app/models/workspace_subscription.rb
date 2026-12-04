@@ -5,7 +5,7 @@ class WorkspaceSubscription < ApplicationRecord
   belongs_to :subscription_plan
 
   # Enums
-  enum :status, { active: 0, past_due: 1, canceled: 2, trialing: 3, incomplete: 4 }, prefix: true
+  enum :status, { active: 0, past_due: 1, canceled: 2, trialing: 3, incomplete: 4, unpaid: 5 }, prefix: true
   enum :billing_type, { stripe: "stripe", manual: "manual", invoice: "invoice" }, default: "stripe"
 
   # Validations
@@ -21,10 +21,17 @@ class WorkspaceSubscription < ApplicationRecord
 
   # Methods
 
+  # Whether the status lets the workspace use the product. A past-due payment
+  # keeps access while Stripe retries it; when retries run out Stripe moves the
+  # subscription to canceled or unpaid, or leaves it past due, as the account's
+  # failed-payment settings say.
+  def grants_access?
+    active? || trialing? || status_past_due?
+  end
+
   # The status enum uses `prefix: true`, so Rails generates `status_active?`
-  # and `status_trialing?` instead of `active?` and `trialing?`.
-  # Billable#enforce_active_subscription calls `subscription.active?` and
-  # `subscription.trialing?`, so we provide plain-name wrappers here.
+  # and `status_trialing?` instead of `active?` and `trialing?`. These are the
+  # plain-name wrappers, and `trialing?` also checks the end date.
   def active?
     status_active?
   end

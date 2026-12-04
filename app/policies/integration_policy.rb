@@ -13,9 +13,9 @@ class IntegrationPolicy < ApplicationPolicy
   # subscription at the middleware level (before_action :enforce_active_subscription),
   # so this check is defense-in-depth. Some integrations (e.g. LinkedIn messaging)
   # are plan-gated features; this ensures integrations cannot be created without
-  # an active or trialing subscription.
+  # a subscription that grants access.
   def create?
-    return false unless workspace&.workspace_subscription&.active? || workspace&.workspace_subscription&.trialing?
+    return false unless workspace&.workspace_subscription&.grants_access?
 
     admin?
   end

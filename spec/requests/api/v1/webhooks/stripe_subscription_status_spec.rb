@@ -33,6 +33,10 @@ RSpec.describe "Stripe subscription status", type: :request do
       id: subscription_id, object: "subscription", customer: "cus_test", status: status,
       items: { object: "list", data: [{ id: "si_test", quantity: 3, price: { id: plan("team", 2900).stripe_price_id } }] }
     }.merge(fields)
+    deliver_event(type, **object)
+  end
+
+  def deliver_event(type, **object)
     payload = { id: "evt_#{SecureRandom.hex(8)}", object: "event", type: type, data: { object: object } }.to_json
     timestamp = Time.current
     signature = Stripe::Webhook::Signature.compute_signature(timestamp, payload, ENV.fetch("STRIPE_WEBHOOK_SECRET"))
@@ -55,10 +59,9 @@ RSpec.describe "Stripe subscription status", type: :request do
     let!(:subscription) { subscribe(stripe_subscription_id: "sub_linked") }
 
     {
-      "unpaid" => "past_due",
+      "unpaid" => "unpaid",
       "paused" => "incomplete",
       "a_status_added_later" => "incomplete",
-      "past_due" => "past_due",
       "canceled" => "canceled",
       "incomplete" => "incomplete",
       "incomplete_expired" => "incomplete"
@@ -71,11 +74,23 @@ RSpec.describe "Stripe subscription status", type: :request do
       end
     end
 
-    it "keeps a customer out when retries run out and past_due becomes unpaid" do
+    it "keeps access while Stripe retries a past_due payment, and ends it at unpaid" do
       deliver("past_due", subscription_id: "sub_linked")
+
+      expect(subscription.reload.status).to eq("past_due")
+      expect(visit_campaigns).to have_http_status(:ok)
+
       deliver("unpaid", subscription_id: "sub_linked")
 
+      expect(subscription.reload.status).to eq("unpaid")
       expect(visit_campaigns).to have_http_status(:payment_required)
+    end
+
+    it "keeps access when an invoice payment fails" do
+      deliver_event("invoice.payment_failed", id: "in_test", object: "invoice", customer: "cus_test", amount_due: 2900)
+
+      expect(subscription.reload.status).to eq("past_due")
+      expect(visit_campaigns).to have_http_status(:ok)
     end
 
     %w[unpaid paused].each do |stripe_status|
@@ -162,6 +177,19 @@ RSpec.describe "Stripe subscription status", type: :request do
       deliver("canceled", subscription_id: "sub_old", type: "customer.subscription.deleted")
 
       expect(snapshot).to include("status" => "active", "stripe_subscription_id" => "sub_new")
+    end
+  end
+
+  describe "on another subscription of a customer whose workspace is past due" do
+    let!(:subscription) { subscribe(status: :past_due, stripe_subscription_id: "sub_linked") }
+
+    %w[incomplete incomplete_expired unpaid paused canceled].each do |stripe_status|
+      it "keeps access when the other one is #{stripe_status}" do
+        deliver(stripe_status, subscription_id: "sub_other")
+
+        expect(subscription.reload).to have_attributes(status: "past_due", stripe_subscription_id: "sub_linked")
+        expect(visit_campaigns).to have_http_status(:ok)
+      end
     end
   end
 
