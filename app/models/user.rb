@@ -49,6 +49,7 @@ class User < ApplicationRecord
   validates :email, presence: true, uniqueness: { case_sensitive: false }
   validates :display_name, length: { maximum: 100 }, allow_blank: true
   validates :uid, uniqueness: true, allow_nil: true
+  validate :password_has_no_null_bytes
 
   # Scopes
   scope :confirmed, -> { where.not(confirmed_at: nil) }
@@ -76,5 +77,34 @@ class User < ApplicationRecord
 
   def full_name
     display_name.presence || email.split("@").first
+  end
+
+  # Devise compares here on sign-in.
+  def valid_password?(password)
+    super(bcrypt_safe(password))
+  end
+
+  protected
+
+  # Devise hashes here when a password is assigned, which is also how paranoid
+  # mode spends the time when no account has the email.
+  def password_digest(password)
+    super(bcrypt_safe(password))
+  end
+
+  private
+
+  # bcrypt raises on a null byte. A random string in such a password's place
+  # costs the same to hash, and leaves a digest that no password matches.
+  def bcrypt_safe(password)
+    null_byte?(password) ? SecureRandom.hex(32) : password
+  end
+
+  def null_byte?(password)
+    password.to_s.include?("\0")
+  end
+
+  def password_has_no_null_bytes
+    errors.add(:password, "cannot contain null bytes") if null_byte?(password)
   end
 end

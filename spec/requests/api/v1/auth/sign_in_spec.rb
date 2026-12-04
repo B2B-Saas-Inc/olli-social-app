@@ -36,6 +36,12 @@ RSpec.describe "Failed sign-in", type: :request do
       expect(answer).to eq(refusal)
     end
 
+    it "treats a password with a null byte as any wrong password for #{description}" do
+      # The right password up to the null byte, which bcrypt cannot be given.
+      expect(sign_in_costs(email, "password123!\u0000x")).to eq([stored_cost])
+      expect(answer).to eq(refusal)
+    end
+
     it "hashes nothing for #{description} when the password is blank" do
       expect(sign_in_costs(email, "")).to be_empty
       expect(answer).to eq(refusal)
