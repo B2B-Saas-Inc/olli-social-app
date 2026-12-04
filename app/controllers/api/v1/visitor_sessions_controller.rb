@@ -68,20 +68,8 @@ module Api
       def set_since
         return if params[:since].blank?
 
-        @since = parse_since(params[:since])
-        render_bad_request("since must be an ISO 8601 date (YYYY-MM-DD) or date and time.") unless @since
-      end
-
-      # Returns nil for anything unreadable. A date alone means midnight UTC.
-      def parse_since(value)
-        # The four-digit year keeps the value inside what the database can compare.
-        return unless value.is_a?(String) && value.match?(/\A\d{4}-\d{2}-\d{2}(T|\z)/)
-
-        # Time.zone.iso8601 alone would roll 30 February over into March.
-        Date.iso8601(value)
-        Time.zone.iso8601(value)
-      rescue ArgumentError
-        nil
+        @since = VisitorSession.parse_since(params[:since])
+        render_bad_request(VisitorSession::UNREADABLE_SINCE) unless @since
       end
 
       def sessions_in_period

@@ -421,9 +421,10 @@ module Ai
     end
 
     def get_visitor_sessions(input)
-      sessions = @workspace.visitor_sessions
-      sessions = sessions.where("created_at >= ?", input["since"] || 7.days.ago)
-      sessions = sessions.limit(input["limit"] || 20).order(created_at: :desc)
+      since = input["since"].blank? ? 7.days.ago : VisitorSession.parse_since(input["since"])
+      return { error: VisitorSession::UNREADABLE_SINCE } unless since
+
+      sessions = @workspace.visitor_sessions.seen_since(since).recent.limit(input["limit"] || 20)
 
       {
         sessions: sessions.map do |s|

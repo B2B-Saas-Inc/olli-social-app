@@ -21,6 +21,21 @@ class VisitorSession < ApplicationRecord
   }
 
   RECENT_PAGE_VIEWS_LIMIT = 50
+  UNREADABLE_SINCE =
+    "since must be an ISO 8601 date (YYYY-MM-DD) or date and time.".freeze
+
+  # Reads a caller's `since` value for seen_since. Returns nil for anything
+  # unreadable. A date alone means midnight UTC.
+  def self.parse_since(value)
+    # The four-digit year keeps the value inside what the database can compare.
+    return unless value.is_a?(String) && value.match?(/\A\d{4}-\d{2}-\d{2}(T|\z)/)
+
+    # Time.zone.iso8601 alone would roll 30 February over into March.
+    Date.iso8601(value)
+    Time.zone.iso8601(value)
+  rescue ArgumentError
+    nil
+  end
 
   # Methods
   def enriched?
