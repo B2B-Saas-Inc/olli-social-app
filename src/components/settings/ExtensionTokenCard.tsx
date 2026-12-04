@@ -11,19 +11,20 @@ import { formatRelative } from '@/lib/utils'
 const EXTENSION_URL = (import.meta as unknown as { env: Record<string, string | undefined> }).env.VITE_CHROME_EXTENSION_URL
 
 export function ExtensionTokenCard() {
-  const { token, isLoading, generate, isGenerating, revoke, isRevoking } = useExtensionToken()
+  const { token, issuedToken, isLoading, generate, isGenerating, revoke, isRevoking } =
+    useExtensionToken()
   const [revealed, setRevealed] = useState(false)
 
-  const maskedToken = token?.token
-    ? `${token.token.slice(0, 8)}${'*'.repeat(24)}${token.token.slice(-4)}`
+  const maskedToken = issuedToken
+    ? `${issuedToken.slice(0, 8)}${'*'.repeat(24)}${issuedToken.slice(-4)}`
     : null
 
-  const displayToken = revealed ? token?.token : maskedToken
+  const displayToken = revealed ? issuedToken : maskedToken
 
   const handleCopy = async () => {
-    if (!token?.token) return
+    if (!issuedToken) return
     try {
-      await navigator.clipboard.writeText(token.token)
+      await navigator.clipboard.writeText(issuedToken)
       toast.success('Token copied to clipboard')
     } catch {
       toast.error('Failed to copy token')
@@ -86,27 +87,39 @@ export function ExtensionTokenCard() {
         {token ? (
           <>
             {/* Token display */}
-            <div className="flex items-center gap-2">
-              <div className="flex-1 rounded-md border bg-muted/50 px-3 py-2 font-mono text-sm">
-                {displayToken}
+            {issuedToken ? (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 rounded-md border bg-muted/50 px-3 py-2 font-mono text-sm">
+                    {displayToken}
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setRevealed(!revealed)}
+                    title={revealed ? 'Hide token' : 'Reveal token'}
+                  >
+                    {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={handleCopy}
+                    title="Copy token"
+                  >
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Copy it now. It is not shown again.
+                </p>
               </div>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => setRevealed(!revealed)}
-                title={revealed ? 'Hide token' : 'Reveal token'}
-              >
-                {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={handleCopy}
-                title="Copy token"
-              >
-                <Copy className="h-4 w-4" />
-              </Button>
-            </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                A token is active. It was shown once, when it was generated; regenerate to get a new
+                one.
+              </p>
+            )}
 
             {/* Connection status */}
             <div className="text-xs text-muted-foreground">
