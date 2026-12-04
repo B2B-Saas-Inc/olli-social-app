@@ -227,6 +227,115 @@ RSpec.describe "Asset uploads", type: :request do
     end
   end
 
+  # Active Storage stores the type it reads from the bytes and filename, so a
+  # file may declare an allowed type and be something else.
+  describe "the detected content type" do
+    docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+
+    # The first bytes of each kind of file.
+    exe = "MZ\x90\x00\x03\x00\x00\x00\x04\x00\x00\x00\xFF\xFF\x00\x00".b
+    elf = "\x7FELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x3E\x00".b
+    html = "<!DOCTYPE html>\n<html><script>alert(1)</script></html>\n"
+    zip = "PK\x03\x04\x14\x00\x00\x00\x08\x00".b
+    ole = "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1".b + ("\x00".b * 504)
+    png = "\x89PNG\r\n\x1A\n\x00\x00\x00\rIHDR".b
+    mp4 = "\x00\x00\x00\x20ftypisom\x00\x00\x02\x00".b
+    mov = "\x00\x00\x00\x14ftypqt  \x00\x00\x02\x00".b
+    webm = "\x1A\x45\xDF\xA3\x9F\x42\x82\x84webm".b
+    svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>\n"
+
+    spoofed = [
+      ["evil.exe", "image/png", exe, "application/x-dosexec"],
+      ["photo.png", "image/png", exe, "application/x-msdownload"],
+      ["tool.bin", "text/plain", elf, "application/x-elf"],
+      ["page.html", "text/plain", html, "text/html"],
+      ["page.txt", "text/plain", html, "text/html"],
+      ["run.sh", "text/plain", "#!/bin/sh\necho hi\n", "application/x-sh"],
+      ["app.jar", "text/plain", zip, "application/java-archive"],
+      ["setup.msi", "application/msword", ole, "application/x-ole-storage"],
+      ["unnamed", "application/msword", ole, "application/x-ole-storage"],
+      ["macros.docm", docx, zip, "application/vnd.ms-word.document.macroenabled.12"]
+    ]
+
+    # name, declared type, bytes, stored type
+    legitimate = [
+      ["notes.md", "text/plain", "# Notes\n", "text/markdown"],
+      ["app.log", "text/plain", "INFO started\n", "text/x-log"],
+      ["data.csv", "text/plain", "a,b\n1,2\n", "text/csv"],
+      ["data.csv", "text/csv", "a,b\n1,2\n", "text/csv"],
+      ["data.csv", "application/vnd.ms-excel", "a,b\n1,2\n", "application/vnd.ms-excel"],
+      ["letter.doc", "application/msword", ole, "application/x-ole-storage"],
+      ["LETTER.DOC", "application/msword", ole, "application/x-ole-storage"],
+      ["template.dot", "application/msword", ole, "application/x-ole-storage"],
+      ["locked.docx", docx, ole, "application/x-ole-storage"],
+      ["locked.xlsx", xlsx, ole, "application/x-ole-storage"],
+      ["locked.pptx", pptx, ole, "application/x-ole-storage"],
+      ["sheet.xls", "application/vnd.ms-excel", ole, "application/vnd.ms-excel"],
+      ["deck.ppt", "application/vnd.ms-powerpoint", ole, "application/vnd.ms-powerpoint"],
+      ["letter.docx", docx, zip, docx],
+      ["sheet.xlsx", xlsx, zip, xlsx],
+      ["deck.pptx", pptx, zip, pptx],
+      ["photo.png", "image/png", png, "image/png"],
+      ["photo.jpg", "image/jpeg", png, "image/png"],
+      ["logo.svg", "image/svg+xml", svg, "image/svg+xml"],
+      ["clip.mp4", "video/mp4", mp4, "video/mp4"],
+      ["clip.mov", "video/quicktime", mov, "video/quicktime"],
+      ["clip.webm", "video/webm", webm, "video/webm"]
+    ]
+
+    def named_upload(name, content_type, bytes)
+      Rack::Test::UploadedFile.new(StringIO.new(bytes), content_type, true, original_filename: name)
+    end
+
+    legitimate.each do |name, declared, bytes, stored|
+      it "accepts #{name} declared as #{declared} and stores it as #{stored}" do
+        post_asset({ name: "Upload", asset_type: "document", file: named_upload(name, declared, bytes) })
+
+        expect(response).to have_http_status(:created)
+        asset = Asset.find(response.parsed_body.dig("data", "id"))
+        expect(asset).to have_attributes(file_format: stored, file_size_bytes: bytes.bytesize)
+        expect(asset.file.download.b).to eq(bytes.b)
+      end
+    end
+
+    spoofed.each do |name, declared, bytes, detected|
+      it "refuses #{name} declared as #{declared} with 422" do
+        file = named_upload(name, declared, bytes)
+
+        expect { post_asset({ name: "Upload", asset_type: "document", file: file }) }
+          .not_to(change { [Asset.count, ActiveStorage::Blob.count] })
+
+        expect_error(:unprocessable_content, "File type #{detected} is not allowed.")
+      end
+
+      it "refuses to replace a file with #{name} declared as #{declared}" do
+        asset = create_asset
+        blob_id = asset.file.blob.id
+        attributes = asset.reload.attributes
+        file = named_upload(name, declared, bytes)
+
+        expect { patch "#{path}/#{asset.id}", params: { asset: { file: file } }, headers: auth_headers_for(user) }
+          .not_to change(ActiveStorage::Blob, :count)
+
+        expect_error(:unprocessable_content, "File type #{detected} is not allowed.")
+        expect(asset.reload.attributes).to eq(attributes)
+        expect(asset.file.blob.id).to eq(blob_id)
+      end
+    end
+
+    it "replaces a file with one whose detected type differs and is allowed" do
+      asset = create_asset
+      file = named_upload("notes.md", "text/plain", "# Notes\n")
+
+      patch "#{path}/#{asset.id}", params: { asset: { file: file } }, headers: auth_headers_for(user)
+
+      expect(response).to have_http_status(:ok)
+      expect(asset.reload.file_format).to eq("text/markdown")
+    end
+  end
+
   it "answers 401 without authentication" do
     expect { post_asset(asset_params(disallowed_type), headers: {}) }.not_to change(Asset, :count)
 
