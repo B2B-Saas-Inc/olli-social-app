@@ -36,6 +36,8 @@ module Api
                   email: current_user.email,
                   display_name: current_user.display_name,
                   photo_url: current_user.photo_url,
+                  job_title: current_user.job_title,
+                  ai_instructions: current_user.ai_instructions,
                   confirmed: current_user.confirmed_at.present?,
                   superadmin: current_user.superadmin
                 }

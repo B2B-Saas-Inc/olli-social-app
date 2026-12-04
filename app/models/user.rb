@@ -96,6 +96,10 @@ class User < ApplicationRecord
   # Validations
   validates :email, presence: true, uniqueness: { case_sensitive: false }
   validates :display_name, length: { maximum: 100 }, allow_blank: true
+  # Both go into AI prompts. No allow_blank: that would let any amount of
+  # whitespace through, and a maximum alone already accepts nil.
+  validates :job_title, length: { maximum: 100 }
+  validates :ai_instructions, length: { maximum: 5000 }
   validates :uid, uniqueness: true, allow_nil: true
   validate :password_has_no_null_bytes
 
