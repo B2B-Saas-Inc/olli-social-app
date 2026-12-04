@@ -8,20 +8,24 @@ RSpec.describe "Importing industries and ICPs from CSV", type: :request do
   let(:workspace) { create(:workspace, owner: user) }
   let(:header) { "name,description,key,value\n" }
   let(:good_row) { "Globex,Makes things,size,large\n" }
+  let(:invalid_utf8) { "Invalid byte sequence (the file must be UTF-8 text)" }
 
   def import(resource, contents)
     Tempfile.create(["import", ".csv"], binmode: true) do |file|
       file.write(contents)
       file.close
-      post "/v1/workspaces/#{workspace.slug}/#{resource}/import",
-           params: { file: Rack::Test::UploadedFile.new(file.path, "text/csv") }, headers: auth_headers_for(user)
+      post_import(resource, Rack::Test::UploadedFile.new(file.path, "text/csv"))
     end
   end
 
-  def expect_refusal(line:)
+  def post_import(resource, file)
+    post "/v1/workspaces/#{workspace.slug}/#{resource}/import", params: { file: file }, headers: auth_headers_for(user)
+  end
+
+  def expect_refusal(line:, reason: "Unexpected null byte (the file must be UTF-8 text)")
     expect(response).to have_http_status(:unprocessable_content)
     expect(response.parsed_body).to eq(
-      "error" => { "code" => "422", "message" => "Invalid CSV: Unexpected null byte (the file must be UTF-8 text) in line #{line}." }
+      "error" => { "code" => "422", "message" => "Invalid CSV: #{reason} in line #{line}." }
     )
   end
 
@@ -70,6 +74,74 @@ RSpec.describe "Importing industries and ICPs from CSV", type: :request do
           expect { import(resource, "#{header}#{good_row}".encode(encoding).b) }.not_to change(model, :count)
 
           expect_refusal(line: 1)
+        end
+      end
+
+      it "imports UTF-8 text beyond ASCII, in criterion keys too" do
+        import(resource, "#{header}Zoë Ångström,Fabrique des crêpes,sïze,très grand\nZoë Ångström,,地域,東京 🗼\n")
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to eq("imported" => 1, "errors" => [])
+        expect(model.pluck(:name, :description, :criteria))
+          .to eq([["Zoë Ångström", "Fabrique des crêpes", { "sïze" => "très grand", "地域" => "東京 🗼" }]])
+      end
+
+      # Excel's "CSV UTF-8". These used to answer 200 with nothing imported.
+      {
+        "plain" => "name,description,key,value",
+        "quoted" => "\"name\",\"description\",\"key\",\"value\""
+      }.each do |style, bom_header|
+        it "imports a UTF-8 file with a byte order mark and a #{style} header" do
+          import(resource, "\uFEFF#{bom_header}\r\nCrème,Brûlée,size,large\r\n")
+
+          expect(response).to have_http_status(:ok)
+          expect(response.parsed_body).to eq("imported" => 1, "errors" => [])
+          expect(model.pluck(:name, :description, :criteria))
+            .to eq([["Crème", "Brûlée", { "size" => "large" }]])
+        end
+      end
+
+      {
+        "a name" => "Cr\u00E8me,Makes things,size,large",
+        "a description" => "Acme,Br\u00FBl\u00E9e,size,large",
+        "a criterion key" => "Acme,Makes things,s\u00EFze,large",
+        "a criterion value" => "Acme,Makes things,size,tr\u00E8s",
+        "a column that is not imported" => "Acme,Makes things,size,large,caf\u00E9"
+      }.each do |place, row|
+        it "refuses a Latin-1 file with a non-ASCII letter in #{place} and imports none of it" do
+          contents = "#{header}#{good_row}#{row}\n".encode(Encoding::ISO_8859_1).b
+
+          expect { import(resource, contents) }.not_to change(model, :count)
+
+          expect_refusal(line: 3, reason: invalid_utf8)
+        end
+      end
+
+      it "refuses a Latin-1 header" do
+        contents = "name,description,cat\u00E9gorie\n#{good_row}".encode(Encoding::ISO_8859_1).b
+
+        expect { import(resource, contents) }.not_to change(model, :count)
+
+        expect_refusal(line: 1, reason: invalid_utf8)
+      end
+
+      it "refuses invalid bytes after a UTF-8 byte order mark" do
+        contents = "\uFEFF#{header}#{good_row}".b + "Acme,\xE9,size,large\n".b
+
+        expect { import(resource, contents) }.not_to change(model, :count)
+
+        expect_refusal(line: 3, reason: invalid_utf8)
+      end
+
+      {
+        "a string" => "name,description\nAcme,Makes things\n",
+        "a list" => ["Acme"],
+        "an object" => { name: "Acme" }
+      }.each do |shape, value|
+        it "refuses a file parameter that is #{shape}" do
+          expect { post_import(resource, value) }.not_to change(model, :count)
+
+          expect_refusal(line: 1, reason: "The file parameter must be an uploaded file")
         end
       end
 

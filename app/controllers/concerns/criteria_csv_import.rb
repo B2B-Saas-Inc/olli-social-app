@@ -39,15 +39,30 @@ module CriteriaCsvImport
     [imported, errors]
   end
 
-  # Postgres cannot take a null byte in text, and RejectNullBytes leaves file
-  # contents to whoever reads them. CSV parses one without complaint, so the whole
-  # file is refused here. Every UTF-16 file has them.
+  # Returns the upload as UTF-8 text, without the byte order mark that Excel's
+  # "CSV UTF-8" starts with. Anything else is refused whole, before a row is read.
   def read_csv(file)
-    contents = file.read
-    position = contents.index("\0")
-    return contents unless position
+    # A form field or a JSON body can send any shape under the same name.
+    raise CSV::MalformedCSVError.new("The file parameter must be an uploaded file", 1) unless file.is_a?(ActionDispatch::Http::UploadedFile)
 
-    line = contents[0, position].count("\n") + 1
-    raise CSV::MalformedCSVError.new("Unexpected null byte (the file must be UTF-8 text)", line)
+    contents = file.read
+
+    # Postgres cannot take a null byte in text, and RejectNullBytes leaves file
+    # contents to whoever reads them. CSV parses one without complaint, and it is
+    # valid UTF-8, so it needs its own check. Every UTF-16 file has them.
+    if (position = contents.index("\0"))
+      line = contents[0, position].count("\n") + 1
+      raise CSV::MalformedCSVError.new("Unexpected null byte (the file must be UTF-8 text)", line)
+    end
+
+    # An upload is read as binary: unconverted, a non-ASCII criterion key cannot be
+    # written as JSON, and a byte order mark becomes part of the first header.
+    contents.force_encoding(Encoding::UTF_8)
+    unless contents.valid_encoding?
+      line = contents.each_line.find_index { |text| !text.valid_encoding? } + 1
+      raise CSV::MalformedCSVError.new("Invalid byte sequence (the file must be UTF-8 text)", line)
+    end
+
+    contents.delete_prefix("\uFEFF")
   end
 end
