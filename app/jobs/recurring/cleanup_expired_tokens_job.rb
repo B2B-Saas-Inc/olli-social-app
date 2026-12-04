@@ -11,8 +11,9 @@ module Recurring
         stale_page_views: 0
       }
 
-      # Clean up old JWT denylist entries (older than 30 days)
-      cleaned[:jwt_denylists] = JwtDenylist.where("created_at < ?", 30.days.ago).delete_all
+      # A revoked token only has to stay denylisted until it expires; after that
+      # it is refused on its expiry alone.
+      cleaned[:jwt_denylists] = JwtDenylist.where("exp < ?", Time.current).delete_all
 
       # Clean up expired invitations older than 30 days
       cleaned[:expired_invitations] = WorkspaceInvitation
@@ -24,7 +25,7 @@ module Recurring
       cleaned[:stale_page_views] = PageView
                                    .where("created_at < ?", 90.days.ago)
                                    .in_batches(of: 10_000)
-                                   .each_with_object(0) { |batch, count| count + batch.delete_all }
+                                   .delete_all
 
       Rails.logger.info(
         "[Cleanup] Removed: #{cleaned[:jwt_denylists]} JWT denylist entries, " \
