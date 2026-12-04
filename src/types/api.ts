@@ -202,7 +202,15 @@ export interface CalendarEvent {
   content: string | null
   platform: string | null
   scheduled_for: string
-  status: 'scheduled' | 'published' | 'failed'
+  status: 'scheduled' | 'published' | 'failed' | 'publishing'
+  /** True when the event posts to a social account at scheduled_for. */
+  auto_publish: boolean
+  social_account_id: string | null
+  social_account: Pick<SocialAccount, 'id' | 'platform' | 'account_type' | 'name' | 'handle'> & { owner_id: string } | null
+  media_asset_id: string | null
+  external_post_url: string | null
+  publish_error: string | null
+  published_at: string | null
   creator?: { id: string; email: string; display_name: string | null; photo_url: string | null }
   assigned_to?: { id: string; email: string; display_name: string | null; photo_url: string | null }
   campaign?: Campaign
@@ -258,9 +266,26 @@ export interface SubscriptionPlan {
   updated_at: string
 }
 
+export type SocialPlatform = 'linkedin' | 'twitter' | 'facebook' | 'instagram'
+
+/** One place a post can go: a personal profile or a company page. */
+export interface SocialAccount {
+  id: string
+  integration_id: string
+  platform: SocialPlatform
+  account_type: 'personal' | 'organization'
+  name: string
+  handle: string | null
+  avatar_url: string | null
+  owner: { id: string; name: string }
+  mine: boolean
+  needs_reconnect: boolean
+}
+
 export interface Integration {
   id: string
-  platform: 'linkedin' | 'twitter' | 'slack'
+  user_id: string
+  platform: SocialPlatform | 'slack'
   integration_type: string
   status: 'active' | 'inactive' | 'expired'
   scopes: string[]
@@ -712,6 +737,9 @@ export interface CreateCalendarEventInput {
   campaign_id?: string
   assigned_to_id?: string
   recurrence?: RecurrenceRule
+  /** Set to publish at scheduled_for. An empty string makes it a planning entry again. */
+  social_account_id?: string
+  media_asset_id?: string
 }
 
 export interface UpdateCalendarEventInput extends Partial<CreateCalendarEventInput> {}

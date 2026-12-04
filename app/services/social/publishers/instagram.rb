@@ -1,0 +1,50 @@
+# frozen_string_literal: true
+
+module Social
+  module Publishers
+    # Instagram publishes in two steps: create a media container, wait for
+    # Instagram to fetch the image, then publish the container.
+    class Instagram < Base
+      POLL_SECONDS = 3
+      POLL_ATTEMPTS = 20
+
+      def publish
+        token = ::Instagram::TokenRefresher.call(@integration)
+        container = Social::Http.post(endpoint("#{@account.external_id}/media"),
+                                      image_url: image_url, caption: text, access_token: token)
+        container_id = required(container["id"], "media id")
+        wait_until_ready(container_id, token)
+
+        published = Social::Http.post(endpoint("#{@account.external_id}/media_publish"),
+                                      creation_id: container_id, access_token: token)
+        id = required(published["id"], "post id")
+
+        { id: id, url: permalink(id, token) }
+      end
+
+      private
+
+      def wait_until_ready(container_id, token)
+        POLL_ATTEMPTS.times do
+          state = Social::Http.get(endpoint(container_id), fields: "status_code", access_token: token)["status_code"]
+          return if state == "FINISHED"
+          raise PublishError, "Instagram could not process the image." if %w[ERROR EXPIRED].include?(state)
+
+          sleep(POLL_SECONDS)
+        end
+        raise PublishError, "Instagram was still processing the image. Retry in a few minutes."
+      end
+
+      # The post is already live here, so a missing link is not a failure.
+      def permalink(media_id, token)
+        Social::Http.get(endpoint(media_id), fields: "permalink", access_token: token)["permalink"]
+      rescue Faraday::Error, JSON::ParserError
+        nil
+      end
+
+      def endpoint(path)
+        "#{::Instagram::OAuthService.graph_url}/#{path}"
+      end
+    end
+  end
+end

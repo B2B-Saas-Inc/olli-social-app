@@ -7,6 +7,9 @@ import { Badge } from '@/components/ui/badge'
 import { useExtensionToken } from '@/hooks/useAnalytics'
 import { formatRelative } from '@/lib/utils'
 
+// Set once the extension has a store listing.
+const EXTENSION_URL = (import.meta as unknown as { env: Record<string, string | undefined> }).env.VITE_CHROME_EXTENSION_URL
+
 export function ExtensionTokenCard() {
   const { token, isLoading, generate, isGenerating, revoke, isRevoking } = useExtensionToken()
   const [revealed, setRevealed] = useState(false)
@@ -44,9 +47,9 @@ export function ExtensionTokenCard() {
     })
   }
 
-  // Token exists = connected. last_used_at is only set after first analytics
-  // push, not on status checks, so it can't gate the connected state.
-  const isConnected = !!token
+  // The extension touches the token as soon as it connects, so a token that was
+  // never used is not connected yet.
+  const isConnected = !!token?.last_used_at
 
   return (
     <Card>
@@ -58,7 +61,7 @@ export function ExtensionTokenCard() {
           <div className="flex-1">
             <CardTitle className="text-base">Chrome Extension</CardTitle>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Unlock profile views, search appearances, and SSI score tracking
+              Post impressions, profile views and search appearances from LinkedIn
             </p>
           </div>
           {token ? (
@@ -76,8 +79,8 @@ export function ExtensionTokenCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          Install the Olli Chrome extension, then paste this token to unlock profile views,
-          search appearances, and SSI score tracking from your LinkedIn profile.
+          Install the Olli Chrome extension, paste your token into it, then open your LinkedIn
+          analytics. Your token only reports your own data.
         </p>
 
         {token ? (
@@ -108,8 +111,8 @@ export function ExtensionTokenCard() {
             {/* Connection status */}
             <div className="text-xs text-muted-foreground">
               {isConnected
-                ? `Last synced ${formatRelative(token.last_used_at)}`
-                : 'Waiting for first sync from the extension'}
+                ? `Last seen ${formatRelative(token.last_used_at as string)}`
+                : 'Waiting for the extension to connect'}
             </div>
 
             {/* Actions */}
@@ -141,15 +144,19 @@ export function ExtensionTokenCard() {
           </Button>
         )}
 
-        <a
-          href="https://chromewebstore.google.com/detail/olli-social"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-        >
-          <Chrome className="h-3.5 w-3.5" />
-          Get the Chrome Extension
-        </a>
+        {EXTENSION_URL ? (
+          <a
+            href={EXTENSION_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+          >
+            <Chrome className="h-3.5 w-3.5" />
+            Get the Chrome Extension
+          </a>
+        ) : (
+          <p className="text-sm text-muted-foreground">Ask your workspace admin for the extension package.</p>
+        )}
       </CardContent>
     </Card>
   )

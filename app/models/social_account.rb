@@ -1,0 +1,55 @@
+# frozen_string_literal: true
+
+# One place a post can be published: a personal profile or a company page.
+class SocialAccount < ApplicationRecord
+  include WorkspaceScoped
+  include Auditable
+
+  PLATFORMS = %w[linkedin twitter facebook instagram].freeze
+  ACCOUNT_TYPES = %w[personal organization].freeze
+  # Platforms where the API cannot tell a person from a brand, so the owner says.
+  OWNER_TYPED_PLATFORMS = %w[twitter instagram].freeze
+
+  belongs_to :user
+  belongs_to :integration
+  has_many :calendar_events, dependent: :nullify
+
+  # Facebook Pages publish with their own page token. Other accounts use the
+  # integration's token and leave this empty.
+  attr_encrypted :access_token, key: Integration::ENCRYPTION_KEY, algorithm: "aes-256-gcm"
+
+  enum :status, { active: 0, inactive: 1 }, prefix: true
+
+  validates :platform, presence: true, inclusion: { in: PLATFORMS }
+  validates :account_type, presence: true, inclusion: { in: ACCOUNT_TYPES }
+  validates :external_id, presence: true, uniqueness: { scope: :integration_id }
+  validates :name, presence: true
+
+  # Accounts a member may see and publish to: their own, plus every company
+  # account in the workspace when they administer it.
+  def self.available_to(user, workspace)
+    membership = user.workspace_memberships.find_by(workspace: workspace, status: :active)
+    return none unless membership
+
+    scope = status_active.where(workspace: workspace)
+    own = scope.where(user: user)
+    membership.role_admin? ? own.or(scope.where(account_type: "organization")) : own
+  end
+
+  def usable_by?(someone)
+    membership = someone.workspace_memberships.find_by(workspace_id: workspace_id, status: :active)
+    return false unless membership
+    return true if user_id == someone.id
+
+    account_type == "organization" && membership.role_admin?
+  end
+
+  def connected?
+    status_active? && integration.status_active? &&
+      user.workspace_memberships.exists?(workspace_id: workspace_id, status: :active)
+  end
+
+  def publishing_token
+    access_token.presence || integration.access_token
+  end
+end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_100100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -190,12 +190,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_230000) do
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
     t.uuid "workspace_id", null: false
+    t.uuid "social_account_id"
+    t.uuid "media_asset_id"
+    t.string "external_post_id"
+    t.string "external_post_url"
+    t.text "publish_error"
+    t.datetime "publish_started_at"
+    t.datetime "published_at"
     t.index ["assigned_to_id"], name: "index_calendar_events_on_assigned_to_id"
     t.index ["campaign_id"], name: "index_calendar_events_on_campaign_id"
     t.index ["integration_id"], name: "index_calendar_events_on_integration_id"
     t.index ["linkedin_post_id"], name: "index_calendar_events_on_linkedin_post_id"
+    t.index ["media_asset_id"], name: "index_calendar_events_on_media_asset_id"
     t.index ["recurrence_series_id", "occurrence_index"], name: "index_calendar_events_on_series_id_and_occurrence_index", unique: true, where: "(recurrence_series_id IS NOT NULL)"
     t.index ["recurrence_series_id"], name: "index_calendar_events_on_recurrence_series_id"
+    t.index ["social_account_id"], name: "index_calendar_events_on_social_account_id"
+    t.index ["status", "scheduled_for"], name: "index_calendar_events_due_for_publishing", where: "(social_account_id IS NOT NULL)"
     t.index ["user_id"], name: "index_calendar_events_on_user_id"
     t.index ["workspace_id", "scheduled_for"], name: "index_calendar_events_on_workspace_id_and_scheduled_for"
     t.index ["workspace_id", "status"], name: "index_calendar_events_on_workspace_id_and_status"
@@ -611,6 +621,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_230000) do
     t.index ["creator_id"], name: "index_rss_feeds_on_creator_id"
     t.index ["workspace_id", "url"], name: "index_rss_feeds_on_workspace_id_and_url", unique: true
     t.index ["workspace_id"], name: "index_rss_feeds_on_workspace_id"
+  end
+
+  create_table "social_accounts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.uuid "user_id", null: false
+    t.uuid "integration_id", null: false
+    t.string "platform", null: false
+    t.string "account_type", null: false
+    t.string "external_id", null: false
+    t.string "name", null: false
+    t.string "handle"
+    t.string "avatar_url"
+    t.text "encrypted_access_token"
+    t.string "encrypted_access_token_iv"
+    t.integer "status", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["integration_id", "external_id"], name: "index_social_accounts_on_integration_id_and_external_id", unique: true
+    t.index ["user_id"], name: "index_social_accounts_on_user_id"
+    t.index ["workspace_id", "platform"], name: "index_social_accounts_on_workspace_id_and_platform"
   end
 
   create_table "solid_cable_messages", force: :cascade do |t|
@@ -1146,6 +1176,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_230000) do
   end
 
 
+  add_foreign_key "calendar_events", "assets", column: "media_asset_id", on_delete: :nullify
+  add_foreign_key "calendar_events", "social_accounts", on_delete: :nullify
   add_foreign_key "extension_analytics_snapshots", "extension_tokens"
   add_foreign_key "extension_analytics_snapshots", "users"
   add_foreign_key "extension_analytics_snapshots", "workspaces"
@@ -1158,6 +1190,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_230000) do
   add_foreign_key "point_redemptions", "users"
   add_foreign_key "point_redemptions", "users", column: "approved_by_id"
   add_foreign_key "point_redemptions", "workspaces"
+  add_foreign_key "social_accounts", "integrations", on_delete: :cascade
+  add_foreign_key "social_accounts", "users"
+  add_foreign_key "social_accounts", "workspaces"
   add_foreign_key "tracked_profiles", "campaigns"
   add_foreign_key "tracked_profiles", "users"
   add_foreign_key "tracked_profiles", "users", column: "added_by_id"

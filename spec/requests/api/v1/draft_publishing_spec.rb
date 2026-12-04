@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Api::V1::DraftPublishing", type: :request do
+  include ActiveJob::TestHelper
+
   let(:user)      { create(:user) }
   let(:workspace) { create(:workspace) }
 
@@ -30,26 +32,27 @@ RSpec.describe "Api::V1::DraftPublishing", type: :request do
   describe "POST /v1/workspaces/:workspace_id/drafts/:draft_id/publish_now" do
     let(:valid_params) { { integration_id: integration.id, author_type: "personal" } }
 
-    it "creates a published CalendarEvent" do
-      allow(PublishLinkedinPostJob).to receive(:perform_later)
-
+    it "creates an event and queues it for publishing" do
       expect do
         post "/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/publish_now",
              params: valid_params, headers: auth_headers
-      end.to change(CalendarEvent, :count).by(1)
+      end.to change(CalendarEvent, :count).by(1).and have_enqueued_job(PublishSocialPostJob)
 
       expect(response).to have_http_status(:created)
       event = CalendarEvent.last
-      expect(event.status).to eq("published")
+      expect(event.status).to eq("publishing")
       expect(event.integration).to eq(integration)
       expect(event.author_type).to eq("personal")
       expect(event.content).to eq(draft.content)
     end
 
-    it "enqueues PublishLinkedinPostJob" do
-      expect(PublishLinkedinPostJob).to receive(:perform_later).once
-      post "/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/publish_now",
-           params: valid_params, headers: auth_headers
+    it "refuses to post through a colleague's profile" do
+      colleague = member_of(workspace, role: :admin)
+
+      expect do
+        post "/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/publish_now",
+             params: valid_params, headers: auth_headers_for(colleague)
+      end.not_to change(CalendarEvent, :count)
     end
 
     it "returns 422 when integration_id is missing" do
@@ -72,8 +75,6 @@ RSpec.describe "Api::V1::DraftPublishing", type: :request do
     end
 
     it "creates a scheduled CalendarEvent" do
-      allow(PublishLinkedinPostJob).to receive(:set).and_return(double(perform_later: true))
-
       expect do
         post "/v1/workspaces/#{workspace.slug}/drafts/#{draft.id}/schedule",
              params: valid_params, headers: auth_headers

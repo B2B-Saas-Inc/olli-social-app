@@ -35,6 +35,11 @@ async update(
   return unwrapResource(response.data.data)
 },
 
+async retry(workspaceId: string, eventId: string): Promise<CalendarEvent> {
+  const response = await apiClient.post(`/workspaces/${workspaceId}/calendar_events/${eventId}/retry`)
+  return unwrapResource(response.data.data)
+},
+
 async destroy(
   workspaceId: string,
   eventId: string,

@@ -1,42 +1,42 @@
 {
   "manifest_version": 3,
   "name": "Olli Social — LinkedIn Analytics",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Connects your LinkedIn analytics to Olli Social for team performance tracking.",
-  "permissions": ["storage", "activeTab"],
+  "minimum_chrome_version": "111",
+  "permissions": ["storage"],
   "host_permissions": [
     "https://www.linkedin.com/*",
     "https://api.ollisocial.com/*"
   ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
   "content_scripts": [
     {
-      "matches": ["https://www.linkedin.com/analytics/*"],
-      "js": ["content-scripts/linkedin-analytics.js"],
-      "run_at": "document_idle"
+      "matches": ["https://www.linkedin.com/*"],
+      "js": ["content-scripts/page-interceptor.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
     },
     {
-      "matches": ["https://www.linkedin.com/in/*/recent-activity/*"],
-      "js": ["content-scripts/linkedin-activity.js"],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": ["https://www.linkedin.com/mynetwork/network-manager/*"],
-      "js": ["content-scripts/linkedin-network.js"],
-      "run_at": "document_idle"
+      "matches": ["https://www.linkedin.com/*"],
+      "js": ["lib/parsers.js", "content-scripts/collector.js"],
+      "run_at": "document_start"
     }
   ],
   "action": {
     "default_popup": "popup/index.html",
-    "default_title": "Olli Social"
-  },
-  "web_accessible_resources": [
-    {
-      "resources": ["popup/*"],
-      "matches": ["<all_urls>"]
+    "default_title": "Olli Social",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png"
     }
-  ]
+  }
 }

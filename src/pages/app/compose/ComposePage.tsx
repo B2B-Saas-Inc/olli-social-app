@@ -1,10 +1,9 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
-  Sparkles, Copy, RotateCcw, Send, Calendar,
+  Sparkles, Copy, RotateCcw,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { usePostHog } from '@/hooks/usePostHog'
 import { useAIUsage } from '@/hooks/useAI'
@@ -13,26 +12,19 @@ import { ArticleGallery } from '@/components/compose/ArticleGallery'
 import { CampaignPanel } from '@/components/compose/CampaignPanel'
 import { PromptsPanel } from '@/components/compose/PromptsPanel'
 import { FreeFormPanel } from '@/components/compose/FreeFormPanel'
-import { LinkedInAccountPicker, buildLinkedInAccounts } from '@/components/compose/LinkedInAccountPicker'
-import type { LinkedInAccount } from '@/components/compose/LinkedInAccountPicker'
+import { PublishPanel } from '@/components/compose/PublishPanel'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-} from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { draftsApi } from '@/api/drafts'
-import { apiErrorMessage } from '@/utils/apiError'
-import { workspacesApi } from '@/api/workspaces'
 import type { RssFeedItem } from '@/types'
 
 const PLATFORMS = [
@@ -55,7 +47,6 @@ export default function ComposePage() {
   const { workspace } = useWorkspace()
   const { track } = usePostHog()
   const { data: aiUsage } = useAIUsage()
-  const queryClient = useQueryClient()
 
   const [content, setContent] = useState('')
   const [platform, setPlatform] = useState('linkedin')
@@ -63,10 +54,6 @@ export default function ComposePage() {
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null)
   const [activeCampaignId, setActiveCampaignId] = useState<string | null>(null)
 
-  const [postNowOpen, setPostNowOpen] = useState(false)
-  const [scheduleOpen, setScheduleOpen] = useState(false)
-  const [selectedAccount, setSelectedAccount] = useState<LinkedInAccount | null>(null)
-  const [scheduledAt, setScheduledAt] = useState('')
   const [searchParams] = useSearchParams()
 
   // Load draft from query param (?draft=<id>) when navigating from Drafts page
@@ -97,81 +84,6 @@ export default function ComposePage() {
       if (debounceRef.current) clearTimeout(debounceRef.current)
     }
   }, [content, activeDraftId, workspace?.id])
-
-  const { data: integrations = [] } = useQuery({
-    queryKey: ['integrations', workspace?.id],
-    queryFn: () => workspacesApi.listIntegrations(workspace!.id),
-    enabled: !!workspace?.id,
-  })
-
-  const linkedinIntegration = integrations.find(
-    (i) => i.platform === 'linkedin' && i.status === 'active'
-  ) ?? null
-
-  useEffect(() => {
-    if (linkedinIntegration && !selectedAccount) {
-      const accounts = buildLinkedInAccounts(linkedinIntegration)
-      if (accounts.length > 0) setSelectedAccount(accounts[0])
-    }
-  }, [linkedinIntegration, selectedAccount])
-
-  const postNowMutation = useMutation({
-    mutationFn: async (account: LinkedInAccount) => {
-      let draftId = activeDraftId
-      if (draftId) {
-        await draftsApi.update(workspace!.id, draftId, { content })
-      } else {
-        const draft = await draftsApi.create(workspace!.id, { content, platform })
-        draftId = draft.id
-      }
-      return draftsApi.publishNow(workspace!.id, draftId, {
-        integration_id: account.integrationId,
-        author_type: account.authorType,
-      })
-    },
-    onSuccess: () => {
-      toast.success('Post sent to LinkedIn!')
-      setPostNowOpen(false)
-      setContent('')
-      setActiveDraftId(null)
-      setActiveCampaignId(null)
-      queryClient.invalidateQueries({ queryKey: ['drafts'] })
-      track('post_published', { platform, method: 'post_now' })
-    },
-    onError: (error) => {
-      toast.error(apiErrorMessage(error, 'Failed to publish post. Please try again.'))
-    },
-  })
-
-  const scheduleMutation = useMutation({
-    mutationFn: async (account: LinkedInAccount) => {
-      let draftId = activeDraftId
-      if (draftId) {
-        await draftsApi.update(workspace!.id, draftId, { content })
-      } else {
-        const draft = await draftsApi.create(workspace!.id, { content, platform })
-        draftId = draft.id
-      }
-      return draftsApi.schedulePublish(workspace!.id, draftId, {
-        integration_id: account.integrationId,
-        author_type: account.authorType,
-        scheduled_for: new Date(scheduledAt).toISOString(),
-      })
-    },
-    onSuccess: () => {
-      toast.success('Post scheduled!')
-      setScheduleOpen(false)
-      setContent('')
-      setScheduledAt('')
-      setActiveDraftId(null)
-      setActiveCampaignId(null)
-      queryClient.invalidateQueries({ queryKey: ['drafts'] })
-      track('post_scheduled', { platform })
-    },
-    onError: (error) => {
-      toast.error(apiErrorMessage(error, 'Failed to schedule post. Please try again.'))
-    },
-  })
 
   const handleInsertContent = useCallback(
     (newContent: string, draftId?: string, campaignId?: string) => {
@@ -214,18 +126,6 @@ export default function ComposePage() {
     setContent('')
     setActiveDraftId(null)
     setActiveCampaignId(null)
-  }
-
-  const openPostNow = () => {
-    if (!content.trim()) { toast.error('Please write some content first.'); return }
-    setSelectedAccount(buildLinkedInAccounts(linkedinIntegration)[0] ?? null)
-    setPostNowOpen(true)
-  }
-
-  const openSchedule = () => {
-    if (!content.trim()) { toast.error('Please write some content first.'); return }
-    setSelectedAccount(buildLinkedInAccounts(linkedinIntegration)[0] ?? null)
-    setScheduleOpen(true)
   }
 
   return (
@@ -299,15 +199,6 @@ export default function ComposePage() {
                 </Select>
               </div>
             </CardHeader>
-            {platform === 'linkedin' && linkedinIntegration && (
-              <div className="px-6 pb-2">
-                <LinkedInAccountPicker
-                  integration={linkedinIntegration}
-                  value={selectedAccount}
-                  onChange={setSelectedAccount}
-                />
-              </div>
-            )}
             <CardContent className="space-y-3">
               <Textarea
                 value={content}
@@ -341,30 +232,20 @@ export default function ComposePage() {
                 </div>
               </div>
 
-              {/* Publish actions */}
-              {platform === 'linkedin' && (
-                <div className="flex gap-2 pt-1 border-t">
-                  <Button
-                    size="sm"
-                    onClick={openPostNow}
-                    disabled={!content.trim() || isOverLimit}
-                  >
-                    <Send className="h-3.5 w-3.5 mr-1" />
-                    Post Now
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={openSchedule}
-                    disabled={!content.trim() || isOverLimit}
-                  >
-                    <Calendar className="h-3.5 w-3.5 mr-1" />
-                    Schedule
-                  </Button>
-                </div>
-              )}
             </CardContent>
           </Card>
+
+          {workspace && (
+            <PublishPanel
+              workspaceId={workspace.id}
+              content={content}
+              campaignId={activeCampaignId}
+              onPublished={(scheduled, platforms) => {
+                track(scheduled ? 'post_scheduled' : 'post_published', { platforms, method: scheduled ? 'schedule' : 'post_now' })
+                handleClear()
+              }}
+            />
+          )}
 
           {/* AI Usage */}
           {aiUsage && (
@@ -398,71 +279,6 @@ export default function ComposePage() {
           onAppendContent={handleAppendContent}
         />
       )}
-
-      {/* Post Now Dialog */}
-      <Dialog open={postNowOpen} onOpenChange={setPostNowOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Post to LinkedIn Now</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <LinkedInAccountPicker
-              integration={linkedinIntegration}
-              value={selectedAccount}
-              onChange={setSelectedAccount}
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPostNowOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => selectedAccount && postNowMutation.mutate(selectedAccount)}
-              disabled={!selectedAccount || postNowMutation.isPending}
-            >
-              <Send className="h-4 w-4 mr-2" />
-              {postNowMutation.isPending ? 'Publishing...' : 'Publish'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Schedule Dialog */}
-      <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Schedule LinkedIn Post</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <LinkedInAccountPicker
-              integration={linkedinIntegration}
-              value={selectedAccount}
-              onChange={setSelectedAccount}
-            />
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">Schedule for</label>
-              <Input
-                type="datetime-local"
-                value={scheduledAt}
-                onChange={(e) => setScheduledAt(e.target.value)}
-                min={new Date(Date.now() + 60_000).toISOString().slice(0, 16)}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setScheduleOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => selectedAccount && scheduleMutation.mutate(selectedAccount)}
-              disabled={!selectedAccount || !scheduledAt || scheduleMutation.isPending}
-            >
-              <Calendar className="h-4 w-4 mr-2" />
-              {scheduleMutation.isPending ? 'Scheduling...' : 'Schedule'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

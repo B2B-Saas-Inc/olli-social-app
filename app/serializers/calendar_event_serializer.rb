@@ -6,6 +6,18 @@ class CalendarEventSerializer
 
   attributes :recurrence_series_id, :occurrence_index
 
+  attributes :social_account_id, :media_asset_id, :external_post_url, :publish_error, :published_at
+
+  attribute :auto_publish, &:auto_publish?
+
+  attribute :social_account do |event|
+    account = event.social_account
+    next unless account
+
+    { id: account.id, platform: account.platform, account_type: account.account_type,
+      name: account.name, handle: account.handle, owner_id: account.user_id }
+  end
+
   attribute :recurrence do |event|
     next nil unless event.recurrence_series
 

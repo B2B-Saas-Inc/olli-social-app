@@ -3,6 +3,7 @@ class Integration < ApplicationRecord
   include Auditable
 
   belongs_to :user
+  has_many :social_accounts, dependent: :destroy
 
   ENCRYPTION_KEY = ENV.fetch("ENCRYPTION_KEY", "0" * 32)
 
@@ -23,7 +24,23 @@ class Integration < ApplicationRecord
   scope :active_integrations, -> { where(status: :active) }
   scope :needs_refresh, -> { where("token_expires_at < ?", 5.minutes.from_now) }
 
+  # The connection whose company page drives workspace-wide LinkedIn sync and
+  # analytics. Prefers one with a selected company page, then the oldest, so a
+  # teammate connecting a personal profile does not take it over.
+  def self.primary_linkedin
+    where(platform: "linkedin", status: :active)
+      .order(Arel.sql("(platform_settings->>'selected_organization_id') IS NULL"), :connected_at, :created_at)
+      .first
+  end
+
   # Methods
+  def disconnect!
+    transaction do
+      social_accounts.find_each { |account| account.update!(status: :inactive, access_token: nil) }
+      update!(status: :inactive, access_token: nil, refresh_token: nil, token_expires_at: nil)
+    end
+  end
+
   def token_expired?
     token_expires_at.present? && token_expires_at < Time.current
   end

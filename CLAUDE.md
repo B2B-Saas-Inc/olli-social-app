@@ -148,6 +148,14 @@ same pattern used by `Linkedin::ApiClient`. Circuit breaker instances are create
 behavior instead of these service-level circuit-breaker wrappers.
 - `PosthogProxyController` — reverse proxy at `/ingest/*` for ad-blocker bypass (routes ingest traffic to `POSTHOG_INGEST_HOST`, API traffic to `POSTHOG_HOST`)
 
+### Social Publishing
+
+- `SocialAccount` is one destination: a personal profile or a company page on LinkedIn, X, Facebook (Pages only) or Instagram (professional accounts only). One `Integration` (OAuth grant) can own several.
+- A `CalendarEvent` with a `social_account_id` is published at `scheduled_for`; without one it is a planning entry and is never sent.
+- `Social::Dispatcher` (recurring, every minute) claims due events exactly once; `Social::Publisher` sends them through `Social::Publishers::*`. Failed or interrupted sends are never retried automatically.
+- Personal accounts are usable only by their owner; company accounts by their connector and workspace admins (`SocialAccount#usable_by?`).
+- Never put `Faraday::Error#message` in a log, redirect or response; use `Social::ErrorMessage.from`.
+
 ### Background Jobs (Solid Queue)
 
 Queues: `integrations`, `analytics`, `billing`, `mailers`, `enrichment`, `default`, `low_priority`
@@ -175,9 +183,10 @@ AI services send `$ai_generation` events with `$ai_input`, `$ai_output_choices`,
 
 Located in `extension/`. Key files:
 - `manifest.json` — MV3 manifest, declares content scripts and background service worker
-- `background.js` — service worker, manages token storage, sends snapshots via `X-Olli-Extension-Token` header
-- `content-scripts/linkedin.js` — injected on LinkedIn pages, scrapes post metrics from DOM
-- `content-scripts/voyager-interceptor.js` — intercepts XMLHttpRequest to LinkedIn Voyager API for richer impression data
+- `background.js` — service worker, stores the token, sends and retries snapshots via the `X-Olli-Extension-Token` header
+- `content-scripts/page-interceptor.js` — runs in the page's MAIN world and forwards LinkedIn Voyager responses
+- `content-scripts/collector.js` — isolated world; follows LinkedIn's in-app navigation and reads impression lines and dashboard tiles
+- `lib/parsers.js` — pure extraction rules (`node --test extension/test/*.test.js`)
 - `popup/` — extension popup UI for token setup
 
 Extension tokens are managed via `ExtensionToken` model. Users generate a token in app settings (`ExtensionTokenCard` component), paste it into the extension popup. The extension then authenticates all API calls with `X-Olli-Extension-Token: <token>` header (validated by `ExtensionController`, NOT Devise JWT).

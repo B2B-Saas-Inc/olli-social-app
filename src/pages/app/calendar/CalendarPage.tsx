@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -8,10 +8,14 @@ import {
   format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth,
   isSameDay, addMonths, subMonths, isToday, parseISO,
 } from 'date-fns'
-import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, RefreshCw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, RefreshCw, ExternalLink } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { calendarApi } from '@/api/calendar'
 import { workspacesApi } from '@/api/workspaces'
+import { socialAccountsApi } from '@/api/socialAccounts'
+import { ImageAttachment, type AttachedImage } from '@/components/compose/ImageAttachment'
+import { accountLabel, fromLocalInput, toLocalInput } from '@/lib/social'
+import { apiErrorMessage } from '@/utils/apiError'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -39,6 +43,7 @@ const eventSchema = z.object({
   scheduled_for: z.string().min(1, 'Date is required'),
   status: z.string().default('scheduled'),
   assigned_to_id: z.string().optional(),
+  social_account_id: z.string().optional(),
 })
 
 type EventForm = z.infer<typeof eventSchema>
@@ -68,6 +73,8 @@ export default function CalendarPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
   const [editMode, setEditMode] = useState(false)
+  const [createImage, setCreateImage] = useState<AttachedImage | null>(null)
+  const [editImage, setEditImage] = useState<AttachedImage | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
 
   // Recurrence state (create form)
@@ -91,11 +98,21 @@ export default function CalendarPage() {
   const query = useQuery({
     queryKey: ['calendar_events', workspaceId, format(monthStart, 'yyyy-MM-dd'), format(monthEnd, 'yyyy-MM-dd')],
     queryFn: () => calendarApi.list(workspaceId, {
-      start_date: format(monthStart, 'yyyy-MM-dd'),
-      end_date: format(monthEnd, 'yyyy-MM-dd'),
+      start_date: monthStart.toISOString(),
+      end_date: monthEnd.toISOString(),
+      per_page: 100,
     }),
     enabled: !!workspaceId,
+    // Follow a post that is on its way out until it lands.
+    refetchInterval: (q) => (q.state.data?.events.some((e) => e.status === 'publishing') ? 5000 : false),
   })
+
+  const accountsQuery = useQuery({
+    queryKey: ['social-accounts', workspaceId],
+    queryFn: () => socialAccountsApi.list(workspaceId),
+    enabled: !!workspaceId,
+  })
+  const accounts = accountsQuery.data?.accounts ?? []
 
   const membersQuery = useQuery({
     queryKey: ['memberships', workspaceId],
@@ -124,12 +141,20 @@ export default function CalendarPage() {
           }
         : undefined
 
-      return calendarApi.create(workspaceId, { ...data, recurrence })
+      return calendarApi.create(workspaceId, {
+        ...data,
+        platform: data.social_account_id ? undefined : data.platform,
+        social_account_id: data.social_account_id || undefined,
+        media_asset_id: createImage?.id,
+        scheduled_for: fromLocalInput(data.scheduled_for),
+        recurrence,
+      })
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['calendar_events', workspaceId] })
       toast.success('Event created!')
       setCreateOpen(false)
+      setCreateImage(null)
       createForm.reset()
       setRepeatEnabled(false)
       setRecurrenceInterval(1)
@@ -137,7 +162,7 @@ export default function CalendarPage() {
       setRecurrenceEndsOn('')
       setRecurrenceDaysOfWeek([])
     },
-    onError: () => toast.error('Failed to create event'),
+    onError: (error) => toast.error(apiErrorMessage(error, 'Failed to create event')),
   })
 
   const updateMutation = useMutation({
@@ -152,7 +177,17 @@ export default function CalendarPage() {
       setSelectedEvent(updated)
       setEditMode(false)
     },
-    onError: () => toast.error('Failed to update event'),
+    onError: (error) => toast.error(apiErrorMessage(error, 'Failed to update event')),
+  })
+
+  const retryMutation = useMutation({
+    mutationFn: (id: string) => calendarApi.retry(workspaceId, id),
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({ queryKey: ['calendar_events', workspaceId] })
+      setSelectedEvent(updated)
+      toast.success('Sending it again.')
+    },
+    onError: (error) => toast.error(apiErrorMessage(error, 'Retry failed')),
   })
 
   const deleteMutation = useMutation({
@@ -165,11 +200,18 @@ export default function CalendarPage() {
       setPendingDeleteId(null)
       setSelectedEvent(null)
     },
-    onError: () => toast.error('Failed to delete event'),
+    onError: (error) => toast.error(apiErrorMessage(error, 'Failed to delete event')),
   })
 
   const events = query.data?.events || []
   const members = membersQuery.data || []
+
+  // Keep an open event in step with the list, e.g. when publishing finishes.
+  useEffect(() => {
+    setSelectedEvent((current) => current && (query.data?.events.find((e) => e.id === current.id) ?? current))
+  }, [query.data])
+
+  const locked = !!selectedEvent?.auto_publish && ['publishing', 'published'].includes(selectedEvent.status)
 
   const days = useMemo(() => {
     const start = startOfMonth(currentMonth)
@@ -215,10 +257,12 @@ export default function CalendarPage() {
       title: selectedEvent.title,
       content: selectedEvent.content || '',
       platform: selectedEvent.platform || '',
-      scheduled_for: selectedEvent.scheduled_for.slice(0, 16), // datetime-local format
+      scheduled_for: toLocalInput(selectedEvent.scheduled_for),
+      social_account_id: selectedEvent.social_account_id || '',
       status: selectedEvent.status,
       assigned_to_id: selectedEvent.assigned_to?.id || '',
     })
+    setEditImage(selectedEvent.media_asset_id ? { id: selectedEvent.media_asset_id, name: 'Attached image' } : null)
     setEditMode(true)
   }
 
@@ -316,7 +360,7 @@ export default function CalendarPage() {
 
       {/* Create Dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Create Calendar Event</DialogTitle>
           </DialogHeader>
@@ -330,20 +374,41 @@ export default function CalendarPage() {
               <Label>Content</Label>
               <Textarea placeholder="Event content..." {...createForm.register('content')} />
             </div>
+            <div className="space-y-2">
+              <Label>Publish to</Label>
+              <Select
+                value={createForm.watch('social_account_id') || 'none'}
+                onValueChange={(v) => createForm.setValue('social_account_id', v === 'none' ? '' : v)}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Nowhere (planning entry only)</SelectItem>
+                  {accounts.map((a) => <SelectItem key={a.id} value={a.id}>{accountLabel(a)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {createForm.watch('social_account_id') && (
+                <>
+                  <p className="text-xs text-muted-foreground">The content below is posted at the time you choose.</p>
+                  <ImageAttachment workspaceId={workspaceId} value={createImage} onChange={setCreateImage} />
+                </>
+              )}
+            </div>
             <div className="grid grid-cols-2 gap-4">
+              {!createForm.watch('social_account_id') && (
               <div className="space-y-2">
                 <Label>Platform</Label>
                 <Select onValueChange={(v) => createForm.setValue('platform', v)}>
                   <SelectTrigger><SelectValue placeholder="Select platform" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="linkedin">LinkedIn</SelectItem>
-                    <SelectItem value="twitter">Twitter</SelectItem>
+                    <SelectItem value="twitter">X</SelectItem>
                     <SelectItem value="facebook">Facebook</SelectItem>
                     <SelectItem value="instagram">Instagram</SelectItem>
                     <SelectItem value="slack">Slack</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
+              )}
               <div className="space-y-2">
                 <Label>Date & Time</Label>
                 <Input type="datetime-local" {...createForm.register('scheduled_for')} />
@@ -495,7 +560,7 @@ export default function CalendarPage() {
 
       {/* Event Detail / Edit Dialog */}
       <Dialog open={!!selectedEvent} onOpenChange={closeDetail}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           {selectedEvent && !editMode && (
             <>
               <DialogHeader>
@@ -526,13 +591,35 @@ export default function CalendarPage() {
               </DialogHeader>
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
-                  <StatusBadge status={selectedEvent.status} />
+                  {(selectedEvent.auto_publish || selectedEvent.status !== 'scheduled') && (
+                    <StatusBadge status={selectedEvent.status} />
+                  )}
                   {selectedEvent.platform && (
                     <Badge variant="secondary" className={platformColor(selectedEvent.platform)}>
                       {selectedEvent.platform}
                     </Badge>
                   )}
                 </div>
+                <p className="text-sm">
+                  {selectedEvent.social_account
+                    ? `Publishes to ${selectedEvent.social_account.name}.`
+                    : 'Planning entry. Nothing is posted automatically.'}
+                </p>
+                {selectedEvent.status === 'failed' && selectedEvent.publish_error && (
+                  <div role="alert" className="space-y-2 rounded-md border border-destructive/40 p-3">
+                    <p className="text-sm text-destructive">{selectedEvent.publish_error}</p>
+                    {selectedEvent.auto_publish && (
+                      <Button size="sm" variant="outline" disabled={retryMutation.isPending} onClick={() => retryMutation.mutate(selectedEvent.id)}>
+                        <RefreshCw className="mr-1 h-3 w-3" /> Retry now
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {selectedEvent.external_post_url && (
+                  <a href={selectedEvent.external_post_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary underline">
+                    View post <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
                 <div>
                   <p className="text-sm text-muted-foreground">Scheduled for</p>
                   <p className="text-sm font-medium">{formatDate(selectedEvent.scheduled_for, 'MMM d, yyyy h:mm a')}</p>
@@ -570,14 +657,20 @@ export default function CalendarPage() {
               </DialogHeader>
               <form
                 onSubmit={editForm.handleSubmit((d) => {
-                  const payload: UpdateCalendarEventInput = {
-                    title: d.title,
-                    content: d.content,
-                    platform: d.platform,
-                    scheduled_for: d.scheduled_for,
-                    status: d.status,
-                    assigned_to_id: d.assigned_to_id || undefined,
-                  }
+                  const publishes = !!d.social_account_id
+                  // A sent post keeps its content; only its calendar details can change.
+                  const payload: UpdateCalendarEventInput = locked
+                    ? { title: d.title, assigned_to_id: d.assigned_to_id || undefined }
+                    : {
+                        title: d.title,
+                        content: d.content,
+                        platform: publishes ? undefined : d.platform,
+                        scheduled_for: fromLocalInput(d.scheduled_for),
+                        status: publishes ? undefined : d.status,
+                        social_account_id: d.social_account_id ?? '',
+                        media_asset_id: editImage?.id ?? '',
+                        assigned_to_id: d.assigned_to_id || undefined,
+                      }
                   if (selectedEvent?.recurrence_series_id) {
                     setPendingEditData({ id: selectedEvent.id, data: payload as Record<string, unknown> })
                     setScopeDialogMode('edit')
@@ -593,47 +686,73 @@ export default function CalendarPage() {
                   <Input {...editForm.register('title')} />
                   {editForm.formState.errors.title && <p className="text-sm text-destructive">{editForm.formState.errors.title.message}</p>}
                 </div>
-                <div className="space-y-2">
-                  <Label>Content</Label>
-                  <Textarea {...editForm.register('content')} />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>Platform</Label>
-                    <Select
-                      defaultValue={selectedEvent.platform || ''}
-                      onValueChange={(v) => editForm.setValue('platform', v === 'none' ? '' : v)}
-                    >
-                      <SelectTrigger><SelectValue placeholder="Select platform" /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">None</SelectItem>
-                        <SelectItem value="linkedin">LinkedIn</SelectItem>
-                        <SelectItem value="twitter">Twitter</SelectItem>
-                        <SelectItem value="facebook">Facebook</SelectItem>
-                        <SelectItem value="instagram">Instagram</SelectItem>
-                        <SelectItem value="slack">Slack</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Status</Label>
-                    <Select
-                      defaultValue={selectedEvent.status}
-                      onValueChange={(v) => editForm.setValue('status', v)}
-                    >
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="scheduled">Scheduled</SelectItem>
-                        <SelectItem value="published">Published</SelectItem>
-                        <SelectItem value="failed">Failed</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label>Date & Time</Label>
-                  <Input type="datetime-local" {...editForm.register('scheduled_for')} />
-                </div>
+                {locked ? (
+                  <p className="text-sm text-muted-foreground">
+                    This post has been sent, so its content, account and time cannot change.
+                  </p>
+                ) : (
+                  <>
+                    <div className="space-y-2">
+                      <Label>Content</Label>
+                      <Textarea {...editForm.register('content')} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Publish to</Label>
+                      <Select
+                        value={editForm.watch('social_account_id') || 'none'}
+                        onValueChange={(v) => editForm.setValue('social_account_id', v === 'none' ? '' : v)}
+                      >
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Nowhere (planning entry only)</SelectItem>
+                          {accounts.map((a) => <SelectItem key={a.id} value={a.id}>{accountLabel(a)}</SelectItem>)}
+                          {selectedEvent.social_account && !accounts.some((a) => a.id === selectedEvent.social_account_id) && (
+                            <SelectItem value={selectedEvent.social_account.id}>{selectedEvent.social_account.name}</SelectItem>
+                          )}
+                        </SelectContent>
+                      </Select>
+                      {editForm.watch('social_account_id') && (
+                        <ImageAttachment workspaceId={workspaceId} value={editImage} onChange={setEditImage} />
+                      )}
+                    </div>
+                    {!editForm.watch('social_account_id') && (
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label>Platform</Label>
+                          <Select
+                            defaultValue={selectedEvent.platform || ''}
+                            onValueChange={(v) => editForm.setValue('platform', v === 'none' ? '' : v)}
+                          >
+                            <SelectTrigger><SelectValue placeholder="Select platform" /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">None</SelectItem>
+                              <SelectItem value="linkedin">LinkedIn</SelectItem>
+                              <SelectItem value="twitter">X</SelectItem>
+                              <SelectItem value="facebook">Facebook</SelectItem>
+                              <SelectItem value="instagram">Instagram</SelectItem>
+                              <SelectItem value="slack">Slack</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Status</Label>
+                          <Select defaultValue={selectedEvent.status} onValueChange={(v) => editForm.setValue('status', v)}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="scheduled">Scheduled</SelectItem>
+                              <SelectItem value="published">Published</SelectItem>
+                              <SelectItem value="failed">Failed</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    )}
+                    <div className="space-y-2">
+                      <Label>Date & Time</Label>
+                      <Input type="datetime-local" {...editForm.register('scheduled_for')} />
+                    </div>
+                  </>
+                )}
                 <div className="space-y-2">
                   <Label>Assign to</Label>
                   <Select

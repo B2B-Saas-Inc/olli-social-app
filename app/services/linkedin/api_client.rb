@@ -65,10 +65,18 @@ module Linkedin
           req.headers.merge!(headers) if headers.any?
         end
 
-        JSON.parse(response.body)
+        parse(response)
       end
     rescue Faraday::UnauthorizedError
       refresh_and_retry!(method, path, params: params, body: body, headers: headers)
+    end
+
+    # Creating a post answers 201 with no body; its id is in a header.
+    def parse(response)
+      data = response.body.present? ? JSON.parse(response.body) : {}
+      id = response.headers["x-restli-id"]
+      data["id"] ||= id if id.present?
+      data
     end
 
     # Retry after refreshing the OAuth token.
@@ -83,7 +91,7 @@ module Linkedin
           req.headers.merge!(headers) if headers.any?
         end
 
-        JSON.parse(response.body)
+        parse(response)
       end
     end
 

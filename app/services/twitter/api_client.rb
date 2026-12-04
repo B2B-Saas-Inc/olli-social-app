@@ -2,7 +2,7 @@
 
 module Twitter
   class ApiClient
-    BASE_URL = "https://api.twitter.com/2"
+    BASE_URL = "https://api.x.com/2/"
 
     def initialize(integration)
       @integration = integration
@@ -36,8 +36,7 @@ module Twitter
     end
 
     def refresh_and_retry!(method, path, params: {}, body: {})
-      ::Twitter::OAuthService.new.refresh_token(@integration)
-      @connection = nil
+      refresh_token!(force: true)
 
       response = connection.public_send(method, path) do |req|
         req.params = params if params.any?
@@ -48,10 +47,19 @@ module Twitter
     end
 
     def ensure_valid_token!
-      return unless @integration.token_expires_soon?
+      refresh_token!(force: false) if @integration.token_expires_soon?
+    end
 
-      ::Twitter::OAuthService.new.refresh_token(@integration)
-      @integration.reload
+    # X rotates refresh tokens, so two jobs refreshing at once would revoke the
+    # connection. The row lock lets only the first one refresh.
+    def refresh_token!(force:)
+      stale = @integration.access_token
+
+      Integration.transaction do
+        current = Integration.lock.find(@integration.id)
+        ::Twitter::OAuthService.new.refresh_token(current) if current.access_token == stale && (force || current.token_expires_soon?)
+        @integration = current
+      end
       @connection = nil
     end
 
@@ -61,6 +69,8 @@ module Twitter
         conn.response :raise_error
         conn.headers["Authorization"] = "Bearer #{@integration.access_token}"
         conn.headers["Content-Type"] = "application/json"
+        conn.options.open_timeout = 5
+        conn.options.timeout = 30
         conn.adapter Faraday.default_adapter
       end
     end

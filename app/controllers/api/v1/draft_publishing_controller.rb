@@ -2,78 +2,74 @@
 
 module Api
   module V1
+    # Publishes or schedules a saved draft to one account. Takes
+    # social_account_id, or the older LinkedIn integration_id + author_type.
     class DraftPublishingController < BaseController
       before_action :set_draft
-      before_action :set_integration
+      before_action :authorize_draft
+      before_action :set_social_account
 
       # POST /api/v1/workspaces/:workspace_id/drafts/:draft_id/publish_now
       def publish_now
-        authorize @draft
-        event = build_calendar_event(scheduled_for: Time.current, status: :published)
-
-        return render_error("Failed to create publish record", details: event.errors.full_messages) unless event.save
-
-        PublishLinkedinPostJob.perform_later(event.id)
+        event = compose(scheduled_for: nil)
+        return unless event
 
         render json: { data: { calendar_event_id: event.id, status: "publishing" } }, status: :created
       end
 
       # POST /api/v1/workspaces/:workspace_id/drafts/:draft_id/schedule
       def schedule
-        authorize @draft
-        scheduled_for = parse_scheduled_for
-        return if performed?
+        return render_error("scheduled_for is required") if params[:scheduled_for].blank?
 
-        event = build_calendar_event(scheduled_for: scheduled_for, status: :scheduled)
+        event = compose(scheduled_for: params[:scheduled_for])
+        return unless event
 
-        return render_error("Failed to schedule post", details: event.errors.full_messages) unless event.save
-
-        PublishLinkedinPostJob.set(wait_until: scheduled_for).perform_later(event.id)
-
-        render json: { data: { calendar_event_id: event.id, scheduled_for: scheduled_for } }, status: :created
+        render json: { data: { calendar_event_id: event.id, scheduled_for: event.scheduled_for } }, status: :created
       end
 
       private
 
       def set_draft
-        @draft = current_workspace.drafts.find(params[:id])
+        @draft = current_workspace.drafts.find(params[:draft_id] || params[:id])
       end
 
-      def set_integration
-        integration_id = params[:integration_id]
-        return render_error("integration_id is required", status: :unprocessable_entity) if integration_id.blank?
-
-        @integration = current_workspace.integrations.active_integrations
-                                        .where(platform: "linkedin")
-                                        .find_by(id: integration_id)
-
-        render_error("LinkedIn integration not found or inactive", status: :unprocessable_entity) unless @integration
+      def authorize_draft
+        authorize @draft
       end
 
-      def parse_scheduled_for
-        raw = params[:scheduled_for]
-        return render_error("scheduled_for is required", status: :unprocessable_entity) if raw.blank?
-
-        time = Time.zone.parse(raw.to_s)
-        return render_error("scheduled_for must be in the future", status: :unprocessable_entity) if time <= Time.current
-
-        time
-      rescue ArgumentError
-        render_error("scheduled_for is not a valid datetime", status: :unprocessable_entity)
+      def set_social_account
+        if params[:social_account_id].present?
+          @social_account_id = params[:social_account_id]
+        elsif params[:integration_id].present?
+          @social_account_id = linkedin_account_for(params[:integration_id])&.id
+          render_error("LinkedIn account not found or inactive") unless @social_account_id
+        else
+          render_error("social_account_id is required")
+        end
       end
 
-      def build_calendar_event(scheduled_for:, status:)
-        current_workspace.calendar_events.build(
-          user: current_user,
-          integration: @integration,
-          campaign: @draft.campaign,
-          author_type: params[:author_type],
+      def linkedin_account_for(integration_id)
+        integration = current_workspace.integrations.active_integrations.by_platform("linkedin")
+                                       .find_by(id: integration_id)
+        return unless integration
+
+        ::Social::AccountSync.new(integration).linkedin_from_settings
+        settings = integration.platform_settings || {}
+        key = params[:author_type] == "organization" ? "selected_organization_id" : "linkedin_user_id"
+        settings[key].presence && integration.social_accounts.status_active.find_by(external_id: settings[key].to_s)
+      end
+
+      def compose(scheduled_for:)
+        ::Social::Composer.new(workspace: current_workspace, user: current_user).call(
+          account_ids: [@social_account_id],
           content: @draft.content,
-          platform: @draft.platform || "linkedin",
-          title: @draft.content.truncate(100),
           scheduled_for: scheduled_for,
-          status: status
-        )
+          media_asset: params[:media_asset_id].presence && current_workspace.assets.find(params[:media_asset_id]),
+          campaign: @draft.campaign
+        ).first
+      rescue ::Social::Composer::Invalid => e
+        render_error(e.message, code: "invalid_post", details: e.details)
+        nil
       end
     end
   end

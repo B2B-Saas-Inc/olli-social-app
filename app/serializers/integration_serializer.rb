@@ -5,7 +5,7 @@ class IntegrationSerializer
 
   attributes :platform, :integration_type, :status,
              :scopes, :connected_at, :last_sync_at,
-             :created_at, :updated_at
+             :created_at, :updated_at, :user_id
 
   attribute :token_expired do |integration|
     integration.token_expired?
@@ -40,9 +40,13 @@ class IntegrationSerializer
         selected_organization_logo_url: settings["selected_organization_logo_url"]
       }
 
-    when "twitter"
+    when "twitter", "instagram"
       {
         username: settings["username"]
+      }
+    when "facebook"
+      {
+        display_name: settings["display_name"]
       }
     when "slack"
       {
@@ -59,7 +63,7 @@ class IntegrationSerializer
     case integration.platform
     when "linkedin"
       %w[posts analytics organizations messaging mentions sync]
-    when "twitter"
+    when "twitter", "facebook", "instagram"
       %w[posts]
     when "slack"
       %w[channels messaging commands events]

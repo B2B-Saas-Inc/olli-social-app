@@ -7,6 +7,10 @@ class Asset < ApplicationRecord
   # Active Storage
   has_one_attached :file
 
+  has_many :scheduled_posts, class_name: "CalendarEvent", foreign_key: :media_asset_id,
+                             inverse_of: :media_asset, dependent: nil
+  before_destroy :keep_while_posts_are_waiting, prepend: true
+
   # Enums
   enum :asset_type, { image: 0, video: 1, link: 2, quote: 3, document: 4 }, prefix: true
 
@@ -25,5 +29,15 @@ class Asset < ApplicationRecord
     return nil unless file_size_bytes
 
     (file_size_bytes / 1_048_576.0).round(2)
+  end
+
+  private
+
+  def keep_while_posts_are_waiting
+    return if destroyed_by_association
+    return unless scheduled_posts.exists?(status: %i[scheduled publishing])
+
+    errors.add(:base, "This file is attached to a scheduled post. Remove it from the post first.")
+    throw :abort
   end
 end

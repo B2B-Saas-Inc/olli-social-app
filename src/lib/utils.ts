@@ -61,6 +61,10 @@ case 'linkedin':
 return 'bg-blue-100 text-blue-800'
 case 'twitter':
 return 'bg-sky-100 text-sky-800'
+case 'facebook':
+return 'bg-indigo-100 text-indigo-800'
+case 'instagram':
+return 'bg-pink-100 text-pink-800'
 case 'slack':
 return 'bg-purple-100 text-purple-800'
 default:
@@ -70,6 +74,10 @@ return 'bg-gray-100 text-gray-800'
 
 export function statusColor(status: string): string {
 switch (status) {
+case 'publishing':
+return 'bg-blue-100 text-blue-800'
+case 'failed':
+return 'bg-red-100 text-red-800'
 case 'active':
 case 'published':
 case 'paid':
