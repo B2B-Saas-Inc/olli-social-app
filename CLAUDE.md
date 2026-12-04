@@ -124,7 +124,7 @@ Business logic in `app/services/`. Controllers delegate, never contain business 
 - `ApiClient` — HTTP client with token management
 - `PostService` — create/fetch posts, fetch metrics (socialActions + org share stats)
 - `MemberAnalyticsService` — member post analytics (requires restricted `r_member_postAnalytics` scope — NOT available without LinkedIn Partner approval)
-- `SyncService` — imports LinkedIn posts into calendar_events
+- `SyncService` — imports LinkedIn posts into calendar_events (company Page posts; a member's own posts need the closed `r_member_social` permission and are skipped without it)
 - `OrganizationService` — fetch managed LinkedIn pages
 
 **PostHog services:**

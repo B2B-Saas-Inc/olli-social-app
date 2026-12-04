@@ -33,7 +33,8 @@ RSpec.describe Linkedin::SyncService do
   context "when LinkedIn answers 400 invalid_grant to the token refresh" do
     let(:integration) do
       create(:integration, platform_settings: settings, token_expires_at: 1.minute.ago,
-                           access_token: "stale", refresh_token: "revoked")
+                           access_token: "stale", refresh_token: "revoked",
+                           scopes: [Linkedin::PostService::MEMBER_READ_SCOPE])
     end
 
     before { stub_request(:post, token_url).to_return(status: 400, body: { error: "invalid_grant" }.to_json) }
