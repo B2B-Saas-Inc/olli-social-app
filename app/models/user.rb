@@ -107,6 +107,12 @@ class User < ApplicationRecord
     workspace_memberships.exists?(workspace: workspace, status: :active)
   end
 
+  # Whether the person may act in the workspace at all. An inactive or pending
+  # membership row is not access; superadmins are not held to that.
+  def may_act_in?(workspace)
+    superadmin? || member_of?(workspace)
+  end
+
   def membership_for(workspace)
     workspace_memberships.find_by(workspace: workspace)
   end

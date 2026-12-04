@@ -34,9 +34,8 @@ module IntegrationMembershipSpec
   ].freeze
 end
 
-# Integration controllers skip Pundit, and set_current_workspace finds a
-# workspace through any membership row, so each action has to require an active
-# one itself.
+# Integration controllers skip Pundit, so each action has to require an active
+# membership itself.
 RSpec.describe "Integration membership checks", type: :request do
   let(:workspace) { create(:workspace) }
   let(:user) { create(:user) }
@@ -203,6 +202,19 @@ RSpec.describe "Integration membership checks", type: :request do
           expect(oauth).not_to have_received(:exchange_code)
           expect(workspace.integrations).to be_empty
         end
+      end
+
+      it "refuses a #{platform} sign-in once its member's account is suspended" do
+        join
+        oauth, state = start_sign_in(platform)
+        user.update!(disabled_at: Time.current)
+        allow(oauth).to receive(:exchange_code)
+
+        get "/v1/integrations/#{platform}/callback", params: { code: "c", state: state }
+
+        expect(response.location).to include("status=error", "suspended")
+        expect(oauth).not_to have_received(:exchange_code)
+        expect(workspace.integrations).to be_empty
       end
     end
 

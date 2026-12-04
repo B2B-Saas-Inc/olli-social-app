@@ -77,7 +77,7 @@ RSpec.describe "Api::V1::ApiKeys", type: :request do
     it "denies a key for an explicitly selected inactive membership" do
       user.membership_for(workspace).update!(status: :inactive)
       post "/v1/profile/api_keys", params: { workspace_id: workspace.id, name: "Key" }, headers: headers
-      expect(response).to have_http_status(:payment_required)
+      expect(response).to have_http_status(:forbidden)
       expect(user.api_keys).to be_empty
     end
 
