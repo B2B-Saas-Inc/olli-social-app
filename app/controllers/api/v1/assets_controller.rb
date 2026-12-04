@@ -41,9 +41,12 @@ module Api
 
         assets = current_workspace.assets.includes(:uploader)
 
-        assets = assets.by_type(params[:type]) if params[:type].present?
+        type = filter_param(:type, :asset_type)
+        query = filter_param(:q, :search)
+
+        assets = assets.by_type(type) if type
         assets = assets.by_tag(params[:tag]) if params[:tag].present?
-        assets = assets.search_by_name(params[:q]) if params[:q].present?
+        assets = assets.search_by_name(query) if query
 
         assets = assets.order(created_at: :desc)
 
@@ -121,6 +124,12 @@ module Api
 
       def set_asset
         @asset = current_workspace.assets.find(params[:id])
+      end
+
+      # The first of these query params that holds text. The web and mobile apps
+      # send asset_type and search; the MCP server sends type and q.
+      def filter_param(*names)
+        names.filter_map { |name| params[name].presence }.grep(String).first
       end
 
       # The request's asset object. A string or a list in its place is refused as
