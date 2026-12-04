@@ -35,8 +35,8 @@ module Slack
       # Skip bot messages to prevent loops
       return if event["bot_id"].present? || event["subtype"] == "bot_message"
 
-      integration = find_integration(team_id)
-      return unless integration
+      team = Team.find(team_id)
+      return unless team
 
       channel_id = event["channel"]
       user_id = event["user"]
@@ -45,34 +45,36 @@ module Slack
 
       Rails.logger.info("[SlackEvent] Message from #{user_id} in #{channel_id}: #{text&.truncate(50)}")
 
-      # Check if the message mentions the bot
-      bot_user_id = integration.platform_settings&.dig("bot_user_id")
+      # Check if the message mentions the bot, which is the same bot for every
+      # connection to the team
+      bot_user_id = team.connections.first.integration.platform_settings&.dig("bot_user_id")
       return unless bot_user_id && text&.include?("<@#{bot_user_id}>")
 
-      handle_bot_mention(integration, channel_id, user_id, text, ts)
+      handle_bot_mention(team, channel_id, user_id, ts)
     end
 
     def handle_app_mention(payload)
       event = payload["event"]
       team_id = payload["team_id"]
 
-      integration = find_integration(team_id)
-      return unless integration
+      team = Team.find(team_id)
+      return unless team
 
-      channel_id = event["channel"]
-      user_id = event["user"]
-      text = event["text"]
-      ts = event["ts"]
-
-      handle_bot_mention(integration, channel_id, user_id, text, ts)
+      handle_bot_mention(team, event["channel"], event["user"], event["ts"])
     end
 
-    def handle_bot_mention(integration, channel_id, user_id, _text, ts)
-      client = ApiClient.new(integration)
+    def handle_bot_mention(team, channel_id, user_id, ts)
+      connection = team.destination(channel_id)
+      next_step = if connection
+                    "Use `/olli help` to see what I can do!"
+                  else
+                    "Run `/olli workspace` to link this channel to an olli workspace."
+                  end
+      client = ApiClient.new((connection || team.connections.first).integration)
 
       client.post("chat.postMessage", body: {
                     channel: channel_id,
-                    text: "Hey <@#{user_id}>! I'm olli, your social media assistant. Use `/olli help` to see what I can do!",
+                    text: "Hey <@#{user_id}>! I'm olli, your social media assistant. #{next_step}",
                     thread_ts: ts
                   })
     rescue ApiClient::SlackApiError => e
@@ -91,10 +93,11 @@ module Slack
       event = payload["event"]
       team_id = payload["team_id"]
 
-      integration = find_integration(team_id)
-      return unless integration
+      team = Team.find(team_id)
+      return unless team
 
-      publish_home_tab(integration, event["user"])
+      # The home tab shows nothing of any one workspace
+      publish_home_tab(team.connections.first.integration, event["user"])
     end
 
     def publish_home_tab(integration, slack_user_id)
@@ -113,7 +116,7 @@ module Slack
           type: "section",
           text: {
             type: "mrkdwn",
-            text: "Use `/olli` commands to manage your social media content directly from Slack.\n\n*Available Commands:*\n- `/olli help` - Show help\n- `/olli schedule` - Schedule a post\n- `/olli drafts` - View your drafts\n- `/olli campaigns` - View active campaigns"
+            text: "Use `/olli` commands to manage your social media content directly from Slack.\n\n*Available Commands:*\n- `/olli help` - Show help\n- `/olli schedule` - Schedule a post\n- `/olli drafts` - View your drafts\n- `/olli campaigns` - View active campaigns\n- `/olli workspace` - Link a channel to a workspace"
           }
         }
       ]
@@ -127,11 +130,6 @@ module Slack
                   })
     rescue ApiClient::SlackApiError => e
       Rails.logger.error("[SlackEvent] Error publishing home tab: #{e.message}")
-    end
-
-    def find_integration(team_id)
-      Integration.where(platform: "slack", status: :active)
-                 .find { |i| i.platform_settings&.dig("team_id") == team_id }
     end
   end
 end

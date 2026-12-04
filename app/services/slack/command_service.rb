@@ -9,13 +9,15 @@ module Slack
       when "help", nil, ""
         help_response
       when "schedule"
-        schedule_response(args.join(" "), trigger_id, team_id)
+        schedule_response(args.join(" "), team_id, channel_id)
       when "drafts"
-        drafts_response(team_id, user_id)
+        drafts_response(team_id, channel_id)
       when "campaigns"
-        campaigns_response(team_id)
+        campaigns_response(team_id, channel_id)
       when "status"
-        status_response(team_id)
+        status_response(team_id, channel_id)
+      when "workspace"
+        workspace_response(args.join(" "), team_id, channel_id, user_id)
       else
         unknown_command_response(subcommand)
       end
@@ -44,7 +46,8 @@ module Slack
                 "`/olli schedule <text>` - Schedule a social media post",
                 "`/olli drafts` - View your recent drafts",
                 "`/olli campaigns` - View active campaigns",
-                "`/olli status` - Check integration status"
+                "`/olli status` - Check integration status",
+                "`/olli workspace [name]` - Show or set the olli workspace this channel acts in"
               ].join("\n")
             }
           }
@@ -52,7 +55,7 @@ module Slack
       }
     end
 
-    def schedule_response(text, _trigger_id, team_id)
+    def schedule_response(text, team_id, channel_id)
       if text.blank?
         return {
           response_type: "ephemeral",
@@ -60,7 +63,7 @@ module Slack
         }
       end
 
-      integration, refused = acting_integration(team_id)
+      integration, refused = acting_integration(team_id, channel_id)
       return refused if refused
 
       workspace = integration.workspace
@@ -106,8 +109,8 @@ module Slack
       { response_type: "ephemeral", text: "Something went wrong creating your draft. Please try again." }
     end
 
-    def drafts_response(team_id, _user_id)
-      integration, refused = acting_integration(team_id)
+    def drafts_response(team_id, channel_id)
+      integration, refused = acting_integration(team_id, channel_id)
       return refused if refused
 
       workspace = integration.workspace
@@ -139,8 +142,8 @@ module Slack
       { response_type: "ephemeral", blocks: blocks }
     end
 
-    def campaigns_response(team_id)
-      integration, refused = acting_integration(team_id)
+    def campaigns_response(team_id, channel_id)
+      integration, refused = acting_integration(team_id, channel_id)
       return refused if refused
 
       workspace = integration.workspace
@@ -166,8 +169,8 @@ module Slack
       { response_type: "ephemeral", blocks: blocks }
     end
 
-    def status_response(team_id)
-      integration, refused = acting_integration(team_id)
+    def status_response(team_id, channel_id)
+      integration, refused = acting_integration(team_id, channel_id)
       return refused if refused
 
       workspace = integration.workspace
@@ -188,6 +191,13 @@ module Slack
       }
     end
 
+    def workspace_response(name, team_id, channel_id, user_id)
+      team = Team.find(team_id)
+      return integration_not_found_response unless team
+
+      ephemeral(WorkspaceCommand.new(team, channel_id: channel_id, slack_user_id: user_id).call(name))
+    end
+
     def unknown_command_response(subcommand)
       {
         response_type: "ephemeral",
@@ -203,12 +213,16 @@ module Slack
     end
 
     # The connection to act through, or the response that explains why not.
-    def acting_integration(team_id)
-      connection = Connection.for_team(team_id)
+    def acting_integration(team_id, channel_id)
+      connection = Team.find(team_id)&.connection_for(channel_id)
       return [nil, integration_not_found_response] unless connection
-      return [nil, { response_type: "ephemeral", text: connection.refusal }] if connection.refusal
+      return [nil, ephemeral(connection.refusal)] if connection.refusal
 
       [connection.integration, nil]
+    end
+
+    def ephemeral(text)
+      { response_type: "ephemeral", text: text }
     end
   end
 end

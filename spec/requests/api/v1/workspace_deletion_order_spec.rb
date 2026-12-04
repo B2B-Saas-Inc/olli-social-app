@@ -12,7 +12,7 @@ RSpec.describe "Workspace deletion order", type: :request do
       Team, TeamMembership, CampaignTeam, Campaign, CampaignAssignment, TrackedProfile, ComposePrompt, Draft, CalendarEvent, RecurrenceSeries,
       ExtensionToken, ExtensionAnalyticsSnapshot, IncentiveReward, PointRedemption,
       AiConversation, AiMessage, AmplificationPost, AmplificationParticipant,
-      SupportTicket, SupportTicketMessage
+      SupportTicket, SupportTicketMessage, SlackChannelLink
     ]
   end
   let(:owner) { create(:user) }
@@ -80,6 +80,7 @@ RSpec.describe "Workspace deletion order", type: :request do
     create_follower_snapshot(integration: integration)
     create_campaign_references(campaign)
     create_calendar_events(campaign, integration, asset)
+    SlackChannelLink.create!(workspace: workspace, team_id: "T1", channel_id: "C1")
   end
 
   def create_extension_and_reward_records

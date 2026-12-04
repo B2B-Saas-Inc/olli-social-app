@@ -25,6 +25,7 @@ class Workspace < ApplicationRecord
   has_many :calendar_events, dependent: :destroy
   has_many :social_accounts, dependent: :destroy
   has_many :integrations, dependent: :destroy
+  has_many :slack_channel_links, dependent: :delete_all
   has_many :notifications, dependent: :destroy
   has_many :notification_preferences, dependent: :destroy
   has_many :feature_flag_overrides, dependent: :destroy

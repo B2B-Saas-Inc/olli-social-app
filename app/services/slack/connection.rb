@@ -7,24 +7,12 @@ module Slack
   # of the workspace (superadmins included, as for integrations), and a
   # subscription that permits use.
   class Connection
-    # Nil when no connection names the team. Of one workspace's connections, the
-    # earliest that may act is used, so a colleague's own connection covers for a
-    # member who lost access. A refusal never moves the request to another
-    # workspace connected to the same team.
-    def self.for_team(team_id)
-      matches = Integration.where(platform: "slack", status: :active)
-                           .order(:connected_at, :created_at)
-                           .select { |i| i.platform_settings&.dig("team_id") == team_id }
-      return if matches.empty?
-
-      candidates = matches.select { |i| i.workspace_id == matches.first.workspace_id }.map { |i| new(i) }
-      candidates.find { |c| c.refusal.nil? } || candidates.first
-    end
-
     attr_reader :integration
 
-    def initialize(integration)
+    # A refusal given here stands in place of the checks below.
+    def initialize(integration, refusal: nil)
       @integration = integration
+      @refusal = refusal if refusal
     end
 
     # What to tell Slack when the request may not act; nil when it may.

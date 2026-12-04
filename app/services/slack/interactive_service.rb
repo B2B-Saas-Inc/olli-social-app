@@ -122,62 +122,33 @@ module Slack
     end
 
     def open_create_draft_modal(payload)
-      connection = find_connection(payload)
-      return {} unless connection
+      team = find_team(payload)
+      return {} unless team
 
       trigger_id = payload["trigger_id"]
-      return open_notice(connection.integration, trigger_id, connection.refusal) if connection.refusal
+      usable = team.connections.reject(&:refusal)
+      if usable.empty?
+        connection = team.connections.first
+        return open_notice(connection.integration, trigger_id, connection.refusal)
+      end
 
-      client = ApiClient.new(connection.integration)
-
-      client.post("views.open", body: {
-                    trigger_id: trigger_id,
-                    view: {
-                      type: "modal",
-                      callback_id: "schedule_post_modal",
-                      title: { type: "plain_text", text: "Create Draft" },
-                      submit: { type: "plain_text", text: "Create" },
-                      blocks: [
-                        {
-                          type: "input",
-                          block_id: "content_block",
-                          label: { type: "plain_text", text: "Post Content" },
-                          element: {
-                            type: "plain_text_input",
-                            action_id: "content",
-                            multiline: true,
-                            placeholder: { type: "plain_text", text: "Write your post content..." }
-                          }
-                        },
-                        {
-                          type: "input",
-                          block_id: "platform_block",
-                          label: { type: "plain_text", text: "Platform" },
-                          element: {
-                            type: "static_select",
-                            action_id: "platform",
-                            options: [
-                              { text: { type: "plain_text", text: "LinkedIn" }, value: "linkedin" },
-                              { text: { type: "plain_text", text: "Twitter" }, value: "twitter" }
-                            ]
-                          }
-                        }
-                      ]
-                    }
-                  })
+      view = DraftForm.view(pick_from: team.shared? ? usable : [])
+      ApiClient.new(usable.first.integration).post("views.open", body: { trigger_id: trigger_id, view: view })
 
       {}
     end
 
     def handle_schedule_post_submission(payload)
-      connection = find_connection(payload)
-      return {} unless connection
+      team = find_team(payload)
+      return {} unless team
+
+      values = payload.dig("view", "state", "values") || {}
+      connection = DraftForm.connection_for(team, values)
       # Slack shows this under the field and keeps the modal, and the text, open.
       return { response_action: "errors", errors: { content_block: connection.refusal } } if connection.refusal
 
       integration = connection.integration
 
-      values = payload.dig("view", "state", "values") || {}
       content = values.dig("content_block", "content", "value")
       platform = values.dig("platform_block", "platform", "selected_option", "value")
 
@@ -242,8 +213,12 @@ module Slack
       {}
     end
 
+    def find_team(payload)
+      Team.find(payload.dig("team", "id"))
+    end
+
     def find_connection(payload)
-      Connection.for_team(payload.dig("team", "id"))
+      find_team(payload)&.connection_for(payload.dig("channel", "id"))
     end
   end
 end
