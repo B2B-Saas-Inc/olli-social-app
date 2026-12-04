@@ -6,6 +6,9 @@ module Api
     # performance data. All aggregation is performed in SQL to avoid loading
     # large record sets into Ruby memory (MEDIUM-9 audit finding).
     class AnalyticsController < BaseController
+      # index stays open: the dashboard reads its summary.
+      require_module :analytics, only: :posts
+
       # Skip policy_scope - analytics index is not a standard resource listing
       skip_after_action :verify_policy_scoped, only: %i[index posts]
 

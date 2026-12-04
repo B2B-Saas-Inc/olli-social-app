@@ -3,6 +3,8 @@
 module Api
   module V1
     class IncentiveRewardsController < BaseController
+      require_module :incentives
+
       before_action :set_reward, only: %i[show update destroy]
 
       # Skip policy_scope — rewards are scoped by workspace, not policy_scope

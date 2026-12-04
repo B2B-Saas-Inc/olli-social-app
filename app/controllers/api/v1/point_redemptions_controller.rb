@@ -3,6 +3,8 @@
 module Api
   module V1
     class PointRedemptionsController < BaseController
+      require_module :incentives
+
       before_action :set_redemption, only: %i[show approve reject fulfill]
 
       # Skip policy_scope — redemptions are scoped by workspace, not policy_scope

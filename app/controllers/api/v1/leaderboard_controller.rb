@@ -3,6 +3,8 @@
 module Api
   module V1
     class LeaderboardController < BaseController
+      require_module :leaderboard
+
       # Skip policy_scope - leaderboard index is a computed view, not a resource listing
       skip_after_action :verify_policy_scoped, only: :index
 

@@ -6,6 +6,8 @@
 module Api
   module V1
     class ExtensionSnapshotsController < BaseController
+      require_module :analytics
+
       # Skip policy_scope - index is scoped to current user, not a standard resource
       skip_after_action :verify_policy_scoped, only: :index
 

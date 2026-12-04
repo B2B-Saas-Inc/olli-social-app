@@ -8,6 +8,8 @@
 module Api
   module V1
     class AmplificationPostsController < BaseController
+      require_module :amplify
+
       before_action :set_post, only: %i[show destroy]
 
       # Index uses `authorize` with a new record instead of `policy_scope`;

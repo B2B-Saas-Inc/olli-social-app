@@ -5,6 +5,8 @@ require "rails_helper"
 # API keys are limited to workspaces whose plan includes API access. That check
 # reads current_workspace, so it must run after set_current_workspace.
 RSpec.describe "API key plan enforcement", type: :request do
+  include_context "with every module on"
+
   let(:user) { create(:user) }
   let(:token) { ApiKey.generate_for(user, name: "MCP").fetch(:token) }
   let(:headers) { { "X-API-Key" => token } }

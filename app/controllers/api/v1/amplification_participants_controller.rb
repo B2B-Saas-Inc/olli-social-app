@@ -6,6 +6,8 @@
 module Api
   module V1
     class AmplificationParticipantsController < BaseController
+      require_module :amplify
+
       before_action :set_post
 
       # Skip policy_scope - non-index actions only

@@ -7,6 +7,8 @@
 module Api
   module V1
     class PointsController < BaseController
+      require_module :incentives
+
       # Skip Pundit policy_scope check -- balance is a singular resource lookup,
       # not a collection. Authorization is handled via WorkspaceMemberPolicy.
       skip_after_action :verify_policy_scoped
