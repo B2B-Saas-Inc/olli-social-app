@@ -25,6 +25,8 @@ RSpec.describe "Billing trial", type: :request do
       .to_return(body: { id: "cus_trial", object: "customer" }.to_json)
     stub_request(:get, subscriptions_url).with(query: hash_including({}))
                                          .to_return { { body: { object: "list", data: held }.to_json } }
+    stub_request(:get, "https://api.stripe.com/v1/checkout/sessions").with(query: hash_including({}))
+                                                                     .to_return(body: { object: "list", has_more: false, data: [] }.to_json)
     stub_request(:post, subscriptions_url).to_return do |request|
       fields = Rack::Utils.parse_nested_query(request.body)
       created << fields

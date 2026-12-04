@@ -19,46 +19,14 @@ module StripeIntegration
 
     # Create or retrieve Stripe customer
     def ensure_customer
-      subscription = @workspace.workspace_subscription
-
-      return subscription.stripe_customer_id if subscription&.stripe_customer_id.present?
-
-      customer = ::Stripe::Customer.create(
-        name: @workspace.name,
-        email: @workspace.owner.email,
-        metadata: {
-          workspace_id: @workspace.id,
-          workspace_slug: @workspace.slug
-        }
-      )
-
-      if subscription
-        subscription.update!(stripe_customer_id: customer.id)
-      else
-        plan = SubscriptionPlan.find_by(slug: "free") || SubscriptionPlan.active.free.first
-        raise BillingError, "No free plan configured" unless plan
-
-        @workspace.create_workspace_subscription!(
-          subscription_plan: plan,
-          stripe_customer_id: customer.id,
-          status: :active,
-          user_count: @workspace.active_member_count,
-          price_per_user_cents: 0
-        )
-      end
-
-      customer.id
+      # Open Checkout pages are found by customer, so two requests at once must
+      # not each make one.
+      linked_customer_id || with_workspace_lock { linked_customer_id || create_customer }
     end
 
     # Create a Stripe Checkout Session for a new subscription
     def create_checkout_session(price_id:, success_url:, cancel_url:)
       customer_id = ensure_customer
-
-      # Checkout only adds a subscription: one still running would be billed
-      # beside the new one. Changing plan or paying what is owed is the portal's.
-      if running_subscription_in_stripe?(customer_id)
-        raise BillingError, "This workspace already has a subscription. Use the billing portal to change it."
-      end
 
       # Issue #34 — Build success_url with proper URI handling instead of string concatenation
       uri = URI.parse(success_url)
@@ -67,28 +35,40 @@ module StripeIntegration
       uri.query = URI.encode_www_form(existing_params)
       safe_success_url = uri.to_s
 
-      ::Stripe::Checkout::Session.create(
-        customer: customer_id,
-        mode: "subscription",
-        payment_method_types: ["card"],
-        line_items: [
-          {
-            price: price_id,
-            quantity: [@workspace.active_member_count, 1].max
-          }
-        ],
-        success_url: safe_success_url,
-        cancel_url: cancel_url,
-        subscription_data: {
+      # One at a time, so that two requests cannot each leave a page open.
+      with_workspace_lock do
+        expire_open_checkout_pages(customer_id)
+
+        # Checkout only adds a subscription: one still running would be billed
+        # beside the new one. Changing plan or paying what is owed is the portal's.
+        # Asked once no page is left open, so that one just paid is seen.
+        if running_subscription_in_stripe?(customer_id)
+          raise BillingError, "This workspace already has a subscription. Use the billing portal to change it."
+        end
+
+        ::Stripe::Checkout::Session.create(
+          customer: customer_id,
+          mode: "subscription",
+          payment_method_types: ["card"],
+          line_items: [
+            {
+              price: price_id,
+              quantity: [@workspace.active_member_count, 1].max
+            }
+          ],
+          success_url: safe_success_url,
+          cancel_url: cancel_url,
+          subscription_data: {
+            metadata: {
+              workspace_id: @workspace.id
+            }
+          },
           metadata: {
             workspace_id: @workspace.id
-          }
-        },
-        metadata: {
-          workspace_id: @workspace.id
-        },
-        allow_promotion_codes: true
-      )
+          },
+          allow_promotion_codes: true
+        )
+      end
     rescue ::Stripe::StripeError => e
       raise BillingError, e.message
     end
@@ -111,14 +91,17 @@ module StripeIntegration
       ensure_customer
 
       # Locked so two requests at once cannot both find that there has been no
-      # trial. NO KEY lets rows that reference the workspace still be written.
-      @workspace.with_lock("FOR NO KEY UPDATE") do
+      # trial, and no checkout can open a page while this one is starting.
+      with_workspace_lock do
         subscription = @workspace.workspace_subscription
         customer_id = subscription.stripe_customer_id
+        linked = subscription.stripe_subscription_id.present?
 
-        if subscription.stripe_subscription_id.present? || subscribed_in_stripe?(customer_id)
-          raise BillingError, "This workspace already has or has had a subscription"
-        end
+        # A page left open could be paid beside the trial. Closed before Stripe
+        # is asked what it holds, so that one just paid is seen.
+        expire_open_checkout_pages(customer_id) unless linked
+
+        raise BillingError, "This workspace already has or has had a subscription" if linked || subscribed_in_stripe?(customer_id)
 
         stripe_sub = ::Stripe::Subscription.create(
           customer: customer_id,
@@ -261,6 +244,65 @@ module StripeIntegration
     end
 
     private
+
+    def linked_customer_id
+      @workspace.workspace_subscription&.stripe_customer_id.presence
+    end
+
+    # Create the workspace's Stripe customer and record it
+    def create_customer
+      subscription = @workspace.workspace_subscription
+
+      customer = ::Stripe::Customer.create(
+        name: @workspace.name,
+        email: @workspace.owner.email,
+        metadata: {
+          workspace_id: @workspace.id,
+          workspace_slug: @workspace.slug
+        }
+      )
+
+      if subscription
+        subscription.update!(stripe_customer_id: customer.id)
+      else
+        plan = SubscriptionPlan.find_by(slug: "free") || SubscriptionPlan.active.free.first
+        raise BillingError, "No free plan configured" unless plan
+
+        @workspace.create_workspace_subscription!(
+          subscription_plan: plan,
+          stripe_customer_id: customer.id,
+          status: :active,
+          user_count: @workspace.active_member_count,
+          price_per_user_cents: 0
+        )
+      end
+
+      customer.id
+    end
+
+    # Holds the workspace's row, and rereads the workspace, until the block ends.
+    # NO KEY lets rows that reference the workspace still be written.
+    def with_workspace_lock(&)
+      @workspace.with_lock("FOR NO KEY UPDATE", &)
+    end
+
+    # A Checkout page stays payable until it expires, and each one paid adds a
+    # subscription. A page Stripe will not expire stops the caller: it may have
+    # just been paid, or still be payable. On the next try an expired or paid
+    # page is no longer open, and a paid one shows as a subscription.
+    # The list has no filter for mode.
+    # https://docs.stripe.com/api/checkout/sessions/list
+    # https://docs.stripe.com/api/checkout/sessions/expire
+    def expire_open_checkout_pages(customer_id)
+      ::Stripe::Checkout::Session.list(customer: customer_id, status: "open", limit: 100)
+                                 .auto_paging_each
+                                 .select { |session| session.mode == "subscription" }
+                                 .each { |session| ::Stripe::Checkout::Session.expire(session.id) }
+    rescue ::Stripe::StripeError => e
+      Rails.logger.warn("[StripeBilling] Could not close open checkout pages for workspace " \
+                        "#{@workspace.id}: #{e.message}")
+      raise BillingError, "Could not close earlier checkout pages, so nothing new was started. Try again."
+    end
 
     # Whether the customer has ever had a subscription. The local record can lag
     # Stripe: a lost response, a failed save, or a webhook that has not arrived.
