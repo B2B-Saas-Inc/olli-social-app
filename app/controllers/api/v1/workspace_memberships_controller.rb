@@ -32,7 +32,7 @@ module Api
       def update
         authorize @membership, policy_class: WorkspaceMembershipPolicy
 
-        if @membership.update(membership_params)
+        if update_membership
           render_resource(@membership, WorkspaceMembershipSerializer)
         else
           render json: {
@@ -62,6 +62,16 @@ module Api
       end
 
       private
+
+      # Reactivating a member takes a seat; other changes do not.
+      def update_membership
+        current_workspace.with_lock("FOR NO KEY UPDATE") do
+          @membership.assign_attributes(membership_params)
+          taking_seat = @membership.status_active? && @membership.status_changed?
+          UsageEnforcementService.new(current_workspace).check_member_limit! if taking_seat
+          @membership.save
+        end
+      end
 
       def set_membership
         @membership = current_workspace.workspace_memberships.find(params[:id])

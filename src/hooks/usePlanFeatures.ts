@@ -91,7 +91,7 @@ export function useWithinLimit(workspaceSlug: string, feature: string): boolean 
 
   const limitMap: Record<string, { usageKey: keyof PlanUsage; limitKey: keyof PlanFeatures }> = {
     max_members: { usageKey: 'members', limitKey: 'max_members' },
-    max_ai_tokens_per_month: { usageKey: 'ai_tokens_this_month', limitKey: 'max_ai_tokens_per_month' },
+    max_ai_requests_per_month: { usageKey: 'ai_requests_this_month', limitKey: 'max_ai_requests_per_month' },
     max_campaigns: { usageKey: 'campaigns', limitKey: 'max_campaigns' },
   }
 

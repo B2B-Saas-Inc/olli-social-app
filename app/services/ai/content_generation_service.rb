@@ -47,7 +47,7 @@ module Ai
 
     def generate_post(platform:, topic:, tone:, length:, workspace:, user:)
       feature = "generate_post"
-      check_quota!(workspace: workspace, feature: feature)
+      check_quota!(workspace: workspace)
       Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
 
       platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
@@ -108,7 +108,7 @@ module Ai
 
     def improve_post(content:, instruction:, platform:, workspace:, user:)
       feature = "improve_post"
-      check_quota!(workspace: workspace, feature: feature)
+      check_quota!(workspace: workspace)
       Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
 
       platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
@@ -168,7 +168,7 @@ module Ai
 
     def generate_variations(content:, platform:, workspace:, user:, count: 3)
       feature = "generate_variations"
-      check_quota!(workspace: workspace, feature: feature)
+      check_quota!(workspace: workspace)
       Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
 
       count = [[count.to_i, 1].max, 5].min
@@ -215,7 +215,7 @@ module Ai
 
     def generate_hashtags(content:, platform:, workspace:, user:)
       feature = "generate_hashtags"
-      check_quota!(workspace: workspace, feature: feature)
+      check_quota!(workspace: workspace)
       Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
 
       prompt = <<~PROMPT
@@ -251,7 +251,7 @@ module Ai
 
     def analyze_post(content:, platform:, workspace:, user:)
       feature = "analyze_post"
-      check_quota!(workspace: workspace, feature: feature)
+      check_quota!(workspace: workspace)
       Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
 
       platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])

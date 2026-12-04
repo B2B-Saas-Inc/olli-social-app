@@ -86,6 +86,7 @@ module Ai
     def chat_stream(conversation_id:, message:, &)
       return unless block_given?
 
+      check_quota!
       conversation = find_or_create_conversation(conversation_id)
 
       # Build prior conversation context before persisting the current message.
@@ -123,6 +124,9 @@ module Ai
       if (audio_event = emit_voice_chunk(assistant_message.content))
         yield audio_event
       end
+    rescue UsageEnforcementService::QuotaExceededError => e
+      # A used-up allowance is not a fault to report.
+      yield sse_event("error", { message: e.message })
     rescue StandardError => e
       Rails.logger.error("[AvatarService] Streaming error: #{e.class}: #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}")
       Rails.error.report(e, handled: true, context: { user_id: @user.id, feature: "avatar_chat" })
@@ -139,6 +143,7 @@ module Ai
     # @param message [String] the user's input message
     # @return [Hash] { message: AiMessage, conversation: AiConversation }
     def chat(conversation_id:, message:)
+      check_quota!
       conversation = find_or_create_conversation(conversation_id)
 
       # Build prior conversation context before persisting the current message.
@@ -173,6 +178,10 @@ module Ai
     end
 
     private
+
+    def check_quota!
+      UsageEnforcementService.new(@workspace).check_ai_request_quota!
+    end
 
     # One trace per user turn, grouped into a session per conversation. Held on
     # the instance because tools can run on their own threads.

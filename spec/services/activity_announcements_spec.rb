@@ -204,6 +204,7 @@ RSpec.describe "Activity announcements", type: :request do
 
   describe "members" do
     it "announces an accepted invitation" do
+      put_on_plan(workspace, "team")
       invitation = workspace.workspace_invitations.create!(email: "new@example.com", role: :member, inviter: owner)
       newcomer = create(:user, email: "new@example.com")
 

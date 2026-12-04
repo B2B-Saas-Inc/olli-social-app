@@ -9,6 +9,9 @@ RSpec.describe WorkspaceInvitation do
       workspace.workspace_invitations.create!(email: "invitee@example.com", inviter: workspace.owner)
     end
 
+    # A workspace without a plan has the Free plan's single seat.
+    before { put_on_plan(workspace, "team") }
+
     it "is single use even for a copy loaded before the first acceptance" do
       stale_copy = described_class.find(invitation.id)
 

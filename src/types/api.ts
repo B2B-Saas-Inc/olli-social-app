@@ -408,13 +408,13 @@ export interface AnalyticsData {
 
 export interface BillingUsage {
   members_used: number
-  members_limit: number
+  members_limit: number | null
   integrations_used: number
-  integrations_limit: number
+  integrations_limit: number | null
   drafts_used: number
-  drafts_limit: number
+  drafts_limit: number | null
   ai_requests_used: number
-  ai_requests_limit: number
+  ai_requests_limit: number | null
   total_tokens: number
 }
 
@@ -511,12 +511,13 @@ export interface PlanFeatures {
   custom_integrations: boolean
   priority_support: boolean
   max_members: number | null
-  max_ai_tokens_per_month: number | null
+  max_ai_requests_per_month: number | null
   max_campaigns: number | null
 }
 
 export interface PlanUsage {
   members: number
+  ai_requests_this_month: number
   ai_tokens_this_month: number
   campaigns: number
 }

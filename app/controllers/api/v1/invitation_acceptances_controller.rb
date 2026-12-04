@@ -14,6 +14,11 @@ module Api
 
       before_action :set_invitation
 
+      rescue_from UsageEnforcementService::MemberLimitError do
+        render_error("This workspace has no free seat. Ask a workspace admin to add one, then try again.",
+                     code: "MEMBER_LIMIT_REACHED", status: :unprocessable_content)
+      end
+
       # GET /v1/invitations/:token
       # Public endpoint showing invitation details before auth.
       def show

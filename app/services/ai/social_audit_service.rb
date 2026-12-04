@@ -4,7 +4,7 @@ module Ai
   class SocialAuditService < BaseService
     def audit_profile(linkedin_profile:, workspace:, user:)
       feature = "social_audit"
-      check_quota!(workspace: workspace, feature: feature)
+      check_quota!(workspace: workspace)
       Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
 
       prompt = <<~PROMPT

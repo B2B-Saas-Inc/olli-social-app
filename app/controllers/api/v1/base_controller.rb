@@ -35,6 +35,10 @@ module Api
         render_error(error.message, code: "reconnect_required")
       end
 
+      rescue_from ::UsageEnforcementService::MemberLimitError do |error|
+        render_error(error.message, code: "member_limit_reached")
+      end
+
       # Closes a module's endpoints while its feature flag is off for the
       # workspace. Declare it above the controller's other filters, so a closed
       # module neither looks up records nor offers an upgrade.

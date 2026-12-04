@@ -29,7 +29,12 @@ module Api
           inviter: current_user
         )
 
-        if invitation.save
+        saved = current_workspace.with_lock("FOR NO KEY UPDATE") do
+          check_free_seat!
+          invitation.save
+        end
+
+        if saved
           WorkspaceMailer.invitation(invitation).deliver_later
           render json: { data: serialize_invitation(invitation) }, status: :created
         else
@@ -54,6 +59,12 @@ module Api
       end
 
       private
+
+      # A pending invitation holds a seat until it is accepted or expires.
+      def check_free_seat!
+        UsageEnforcementService.new(current_workspace)
+                               .check_member_limit!(held: current_workspace.workspace_invitations.pending.count)
+      end
 
       def set_invitation
         @invitation = current_workspace.workspace_invitations.find(params[:id])
