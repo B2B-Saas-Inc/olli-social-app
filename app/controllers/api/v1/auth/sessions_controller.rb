@@ -50,9 +50,9 @@ module Api
         end
 
         # Every sign-out gets the same success. Devise passes the status it would
-        # answer with, and passes :unauthorized whenever no session cookie names a
-        # user, which is every request carrying only a JWT, so it is not used.
-        # devise-jwt revokes the request's token after this response.
+        # answer with, and passes :unauthorized whenever the session names no
+        # user, which here is always, so it is not used. devise-jwt revokes the
+        # request's token after this response.
         def respond_to_on_destroy(**)
           render json: { message: "Signed out successfully." }, status: :ok
         end

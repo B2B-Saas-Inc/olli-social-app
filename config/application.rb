@@ -18,7 +18,8 @@ module Olli
     # Rails::Rack::Logger so the "Started ..." line names the visitor too.
     config.middleware.insert_after ActionDispatch::RemoteIp, FlyClientIp
 
-    # Session middleware required by OmniAuth (API-only mode strips it by default)
+    # Session middleware required by OmniAuth (API-only mode strips it by default).
+    # It does not sign anyone in: see User.serialize_from_session.
     config.middleware.use ActionDispatch::Cookies
     config.middleware.use ActionDispatch::Session::CookieStore, key: "_olli_session"
 
