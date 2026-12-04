@@ -20,7 +20,7 @@ module Api
           # GET /api/v1/workspaces/:workspace_id/integrations/linkedin/messaging
           # Lists LinkedIn DM conversations for the connected user
           def conversations
-            service = ::Linkedin::MessagingService.new(integration: current_user_integration)
+            service = ::Linkedin::MessagingService.new(integration: current_integration)
 
             conversations_list = service.list_conversations(
               start: params.fetch(:start, 0).to_i,
@@ -38,7 +38,7 @@ module Api
           # GET /api/v1/workspaces/:workspace_id/integrations/linkedin/messaging/:conversation_id/messages
           # Fetch messages for a specific conversation
           def messages
-            service = ::Linkedin::MessagingService.new(integration: current_user_integration)
+            service = ::Linkedin::MessagingService.new(integration: current_integration)
 
             result = service.get_messages(
               conversation_id: params[:conversation_id],
@@ -59,7 +59,7 @@ module Api
           # Send a reply in an existing conversation
           def reply
             message_text = params.require(:message)
-            service = ::Linkedin::MessagingService.new(integration: current_user_integration)
+            service = ::Linkedin::MessagingService.new(integration: current_integration)
 
             result = service.send_reply(
               conversation_id: params[:conversation_id],
@@ -79,7 +79,7 @@ module Api
             recipient_id = params.require(:recipient_linkedin_id)
             message_text = params.require(:message)
 
-            service = ::Linkedin::MessagingService.new(integration: current_user_integration)
+            service = ::Linkedin::MessagingService.new(integration: current_integration)
 
             result = service.create_conversation(
               recipient_linkedin_id: recipient_id,
@@ -100,13 +100,13 @@ module Api
             "linkedin"
           end
 
-          # Find the LinkedIn integration for the current user (not workspace-level)
-          def current_user_integration
-            @current_user_integration ||= current_workspace.integrations.find_by!(
-              platform: "linkedin",
-              user_id: current_user.id,
-              status: :active
-            )
+          # Messages are personal, so a teammate's connection never serves them.
+          def shared_integration_allowed?
+            false
+          end
+
+          def require_integration
+            current_integration
           rescue ActiveRecord::RecordNotFound
             render json: {
               error: {
