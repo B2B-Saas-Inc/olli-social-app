@@ -95,6 +95,14 @@ module Api
             workspace_id: current_workspace.id
           )
         end
+
+        # Channel reads may use a teammate's connection. Disconnecting one may
+        # do so only for workspace admins.
+        def shared_integration_allowed?
+          return true unless action_name == "disconnect"
+
+          current_membership&.role_admin? || false
+        end
       end
     end
   end

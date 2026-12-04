@@ -85,11 +85,15 @@ class WorkspaceService
     { success: true }
   end
 
-  def update_settings(workspace:, settings:)
-    if workspace.update(settings: workspace.settings.merge(settings))
-      { success: true, workspace: workspace }
-    else
-      { success: false, error: "Settings update failed." }
+  # A settings update changes only the keys it names: each is replaced whole and
+  # the others stay stored. The row is locked so that two updates naming
+  # different keys cannot overwrite each other.
+  def update_workspace(workspace:, attributes:)
+    attributes = attributes.to_h
+
+    workspace.with_lock do
+      attributes[:settings] = workspace.settings.merge(attributes[:settings]) if attributes.key?(:settings)
+      workspace.update(attributes)
     end
   end
 end

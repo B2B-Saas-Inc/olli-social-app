@@ -48,7 +48,9 @@ module Api
       def update
         authorize current_workspace
 
-        if current_workspace.update(workspace_update_params)
+        service = WorkspaceService.new(current_user)
+
+        if service.update_workspace(workspace: current_workspace, attributes: workspace_update_params)
           render_resource(current_workspace, WorkspaceSerializer)
         else
           render json: {
