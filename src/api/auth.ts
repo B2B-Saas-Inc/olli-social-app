@@ -1,5 +1,14 @@
+import { isAxiosError } from 'axios'
 import { apiClient, setToken, clearToken } from './client'
 import type { LoginInput, SignupInput, User } from '@/types'
+
+// Devise's answer to a correct password on an unconfirmed account; a wrong password
+// never gets it. Pinned by spec/requests/api/v1/auth/auth_emails_spec.rb.
+const UNCONFIRMED_ERROR = 'You have to confirm your email address before continuing.'
+
+export function isUnconfirmedError(error: unknown): boolean {
+return isAxiosError(error) && error.response?.data?.error === UNCONFIRMED_ERROR
+}
 
 export const authApi = {
 async login(data: LoginInput): Promise<User> {
@@ -50,6 +59,14 @@ password_confirmation: passwordConfirmation,
 async confirmEmail(token: string): Promise<void> {
 await apiClient.get('/auth/confirmation', {
 params: { confirmation_token: token },
+})
+},
+
+// The API answers 422 for an unknown or already confirmed address. That resolves
+// like a send, so the web app never shows which addresses are registered.
+async resendConfirmation(email: string): Promise<void> {
+await apiClient.post('/auth/confirmation', { user: { email } }, {
+validateStatus: (status) => status === 200 || status === 422,
 })
 },
 

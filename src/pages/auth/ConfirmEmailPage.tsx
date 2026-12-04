@@ -1,6 +1,7 @@
 import { useSearchParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { authApi } from '@/api/auth'
+import { ResendConfirmation } from '@/components/auth/ResendConfirmation'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { CheckCircle, XCircle, Loader2 } from 'lucide-react'
 
@@ -48,10 +49,16 @@ return (
 <CardTitle>Confirmation failed</CardTitle>
 <CardDescription>
 This link is invalid or has already been used. If you already confirmed your email, sign in.
+If not, send yourself a new link.
 </CardDescription>
 </>
 )}
 </CardHeader>
+{status === 'error' && (
+<CardContent>
+<ResendConfirmation />
+</CardContent>
+)}
 <CardFooter className="justify-center">
 <Link to="/login" className="text-sm text-primary hover:underline">Go to login</Link>
 </CardFooter>

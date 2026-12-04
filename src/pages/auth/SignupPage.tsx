@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { authApi } from '@/api/auth'
+import { ResendConfirmation } from '@/components/auth/ResendConfirmation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -25,16 +26,16 @@ type SignupForm = z.infer<typeof signupSchema>
 
 export default function SignupPage() {
 const { signup, signupLoading } = useAuth()
-const [success, setSuccess] = useState(false)
+const [sentTo, setSentTo] = useState('')
 const { register, handleSubmit, formState: { errors } } = useForm<SignupForm>({
 resolver: zodResolver(signupSchema),
 })
 
 const onSubmit = (data: SignupForm) => {
-signup(data, { onSuccess: () => setSuccess(true) } as never)
+signup(data, { onSuccess: () => setSentTo(data.email) } as never)
 }
 
-if (success) {
+if (sentTo) {
 return (
 <div className="flex min-h-screen items-center justify-center bg-background px-4">
 <Card className="w-full max-w-md text-center">
@@ -43,10 +44,14 @@ return (
 <CheckCircle className="h-16 w-16 text-green-500" />
 </div>
 <CardTitle>Check your email</CardTitle>
-<CardDescription>
-We sent a confirmation link to your email address. Please click the link to verify your account.
+<CardDescription className="break-words">
+We sent a confirmation link to {sentTo}. Click the link to verify your account.
 </CardDescription>
 </CardHeader>
+<CardContent className="space-y-3">
+<p className="text-sm text-muted-foreground">Didn&apos;t get it?</p>
+<ResendConfirmation email={sentTo} />
+</CardContent>
 <CardFooter className="justify-center">
 <Link to="/login" className="text-sm text-primary hover:underline">
 Back to login

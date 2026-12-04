@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { useAuthStore } from '@/stores/authStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
-import { authApi } from '@/api/auth'
+import { authApi, isUnconfirmedError } from '@/api/auth'
 import { identifyUser, resetPostHog } from '@/lib/posthog'
 import type { LoginInput, SignupInput } from '@/types'
 
@@ -56,8 +56,9 @@ export function useAuth() {
         navigate('/')
       }
     },
-    onError: () => {
-      toast.error('Invalid email or password')
+    onError: (error) => {
+      // LoginPage explains this one in place, next to a resend button
+      if (!isUnconfirmedError(error)) toast.error('Invalid email or password')
     },
   })
 
@@ -108,6 +109,7 @@ export function useAuth() {
     profileQuery,
     login: loginMutation.mutate,
     loginLoading: loginMutation.isPending,
+    unconfirmedEmail: isUnconfirmedError(loginMutation.error) ? loginMutation.variables?.email : undefined,
     signup: signupMutation.mutate,
     signupLoading: signupMutation.isPending,
     logout: logoutFn,
