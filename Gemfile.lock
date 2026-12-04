@@ -197,10 +197,6 @@ GEM
     hashdiff (1.2.1)
     hashie (5.1.0)
       logger
-    httparty (0.24.2)
-      csv
-      mini_mime (>= 1.0.0)
-      multi_xml (>= 0.5.2)
     i18n (1.14.8)
       concurrent-ruby (~> 1.0)
     image_processing (2.2.2)
@@ -413,8 +409,6 @@ GEM
       io-console (~> 0.5)
     request_store (1.7.0)
       rack (>= 1.4)
-    resend (0.27.0)
-      httparty (>= 0.21.0)
     responders (3.2.0)
       actionpack (>= 7.0)
       railties (>= 7.0)
@@ -536,6 +530,7 @@ DEPENDENCIES
   bootsnap
   brakeman
   bundler-audit
+  csv
   database_cleaner-active_record (>= 2.2)
   debug
   devise (>= 4.9)
@@ -568,7 +563,6 @@ DEPENDENCIES
   rack-attack (>= 6.7)
   rack-cors (>= 2.0)
   rails (>= 8.0)
-  resend (~> 0.17)
   rspec-rails (>= 7.1)
   rubocop (>= 1.69)
   rubocop-rails (>= 2.27)
