@@ -87,10 +87,6 @@ async resendInvitation(workspaceId: string, invitationId: string): Promise<void>
 await apiClient.post(`/workspaces/${workspaceId}/invitations/${invitationId}/resend`)
 },
 
-async acceptInvitation(workspaceId: string, invitationId: string): Promise<void> {
-await apiClient.post(`/workspaces/${workspaceId}/invitations/${invitationId}/accept`)
-},
-
 // Token-based invitation (no workspace_id needed)
 async lookupInvitation(token: string): Promise<{
   id: string

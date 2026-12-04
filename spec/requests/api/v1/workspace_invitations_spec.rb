@@ -33,6 +33,54 @@ RSpec.describe "Api::V1::WorkspaceInvitations", type: :request do
     end
   end
 
+  describe "POST /v1/workspaces/:workspace_id/invitations with the web app's nested payload" do
+    def invite(payload)
+      post "/v1/workspaces/#{workspace.slug}/invitations", params: { invitation: payload }, headers: headers, as: :json
+    end
+
+    it "creates the invitation with the requested role" do
+      invite(email: "nested@example.com", role: "influencer")
+
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body.dig("data", "attributes").slice("email", "role"))
+        .to eq("email" => "nested@example.com", "role" => "influencer")
+    end
+
+    it "defaults the role to member" do
+      invite(email: "nested@example.com")
+
+      expect(response.parsed_body.dig("data", "attributes", "role")).to eq("member")
+    end
+
+    it "returns 400 without an email" do
+      invite(role: "member")
+
+      expect(response).to have_http_status(:bad_request)
+    end
+
+    it "returns 400 when the invitation is not an object" do
+      invite("nested@example.com")
+
+      expect(response).to have_http_status(:bad_request)
+    end
+
+    it "returns 422 for an unknown role" do
+      invite(email: "nested@example.com", role: "owner")
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(workspace.workspace_invitations).to be_empty
+    end
+  end
+
+  describe "POST /v1/workspaces/:workspace_id/invitations/:id/accept" do
+    it "no longer exists: invitations are accepted by token" do
+      post "/v1/workspaces/#{workspace.slug}/invitations/#{invitation.id}/accept", headers: headers
+
+      expect(response).to have_http_status(:not_found)
+      expect(invitation.reload).not_to be_accepted
+    end
+  end
+
   describe "POST /v1/workspaces/:workspace_id/invitations/:id/resend" do
     it "emails the accept link again" do
       perform_enqueued_jobs do

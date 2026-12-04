@@ -23,7 +23,10 @@ export default function AuthCallbackPage() {
     authApi.getProfile()
       .then((user) => {
         setAuth(user, token)
-        navigate('/', { replace: true })
+        // Google sign-in leaves the app, so return to a pending invitation here
+        const invitationToken = localStorage.getItem('olli_invitation_token')
+        localStorage.removeItem('olli_invitation_token')
+        navigate(invitationToken ? `/invitations/${invitationToken}/accept` : '/', { replace: true })
       })
       .catch(() => {
         navigate('/login', { replace: true })
