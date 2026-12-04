@@ -88,11 +88,14 @@ RSpec.describe "Stripe subscription status", type: :request do
       end
     end
 
-    it "stores a pause event from Stripe as no access" do
-      deliver("paused", subscription_id: "sub_linked", type: "customer.subscription.updated")
+    it "follows the pause and resume events" do
       deliver("paused", subscription_id: "sub_linked", type: "customer.subscription.paused")
 
       expect(visit_campaigns).to have_http_status(:payment_required)
+
+      deliver("active", subscription_id: "sub_linked", type: "customer.subscription.resumed")
+
+      expect(visit_campaigns).to have_http_status(:ok)
     end
 
     it "reports a status it does not know" do
