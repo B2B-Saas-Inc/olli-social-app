@@ -56,6 +56,62 @@ RSpec.describe "Admin announcements", type: :request do
     expect(pushed_to(other_workspace.owner, other_workspace)).to be_empty
   end
 
+  def join(user, in_workspace, since:, status: :active)
+    create(:workspace_membership, user: user, workspace: in_workspace, status: status, created_at: since)
+  end
+
+  def announced_in(user)
+    Notification.where(user: user, notification_type: "system_announcement").map(&:workspace)
+  end
+
+  it "files a targeted announcement in the targeted workspace, not the recipient's oldest one" do
+    user = create(:user)
+    join(user, other_workspace, since: 2.days.ago)
+    join(user, workspace, since: 1.day.ago)
+
+    perform_enqueued_jobs { announce(target: [workspace.id]) }
+
+    expect(announced_in(user)).to eq([workspace])
+    expect_pushed_once(user, workspace)
+    expect(pushed_to(user, other_workspace)).to be_empty
+  end
+
+  it "sends one announcement to someone in several targeted workspaces, in the one they joined first" do
+    third_workspace = create(:workspace)
+    user = create(:user)
+    join(user, other_workspace, since: 3.days.ago)
+    join(user, third_workspace, since: 2.days.ago)
+    join(user, workspace, since: 1.day.ago)
+
+    perform_enqueued_jobs { announce(target: [workspace.id, third_workspace.id]) }
+
+    expect(announced_in(user)).to eq([third_workspace])
+    expect(response.parsed_body["recipients_count"]).to eq(4)
+    expect_pushed_once(user, third_workspace)
+  end
+
+  it "passes over a targeted workspace where the recipient's membership is not active" do
+    third_workspace = create(:workspace)
+    user = create(:user)
+    join(user, workspace, since: 2.days.ago, status: :inactive)
+    join(user, third_workspace, since: 1.day.ago)
+
+    announce(target: [workspace.id, third_workspace.id])
+
+    expect(announced_in(user)).to eq([third_workspace])
+  end
+
+  it "files an announcement to everyone in the recipient's oldest active workspace" do
+    user = create(:user)
+    join(user, workspace, since: 3.days.ago, status: :inactive)
+    join(user, other_workspace, since: 2.days.ago)
+    join(user, create(:workspace), since: 1.day.ago)
+
+    announce
+
+    expect(announced_in(user)).to eq([other_workspace])
+  end
+
   it "pushes nothing to accounts that get no announcement" do
     disabled = create(:workspace_membership, workspace: workspace, user: create(:user, disabled_at: Time.current)).user
     unconfirmed = create(:workspace_membership, workspace: workspace, user: create(:user, confirmed_at: nil)).user
