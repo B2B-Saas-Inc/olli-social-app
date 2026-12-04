@@ -1,6 +1,10 @@
 class CalendarEvent < ApplicationRecord
   include WorkspaceScoped
   include Auditable
+  include AnnouncesActivity
+
+  announces_activity created: "calendar_event_updated", updated: "calendar_event_updated",
+                     destroyed: "calendar_event_deleted"
 
   belongs_to :user # creator/owner
   belongs_to :assigned_to, class_name: "User", optional: true # optional assignee

@@ -19,6 +19,7 @@ module Social
     def self.publish_now(event)
       return false unless claim(event.id)
 
+      announce(event)
       PublishSocialPostJob.perform_later(event.id)
       true
     end
@@ -61,7 +62,13 @@ module Social
         PublishSocialPostJob.perform_later(event.id)
       end
     end
-    private_class_method :claim, :recover
+
+    def self.announce(event)
+      BroadcastService.announce_activity(workspace_id: event.workspace_id, event_type: "calendar_event_updated",
+                                         id: event.id)
+    end
+
+    private_class_method :claim, :recover, :announce
   end
   # rubocop:enable Naming/PredicateMethod
 end

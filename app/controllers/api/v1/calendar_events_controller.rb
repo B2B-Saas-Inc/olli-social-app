@@ -256,7 +256,9 @@ module Api
         end
         fields = fields.merge("status" => CalendarEvent.statuses.fetch(fields["status"])) if fields["status"]
 
-        relation.update_all(fields)
+        return if relation.update_all(fields).zero?
+
+        BroadcastService.announce_activity(workspace_id: current_workspace.id, event_type: "calendar_event_updated")
       end
 
       def render_update_failure(details)

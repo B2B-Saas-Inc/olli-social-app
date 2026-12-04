@@ -1,6 +1,9 @@
 class Draft < ApplicationRecord
   include WorkspaceScoped
   include Auditable
+  include AnnouncesActivity
+
+  announces_activity created: "draft_updated", updated: "draft_updated", destroyed: "draft_deleted"
 
   belongs_to :user
   belongs_to :campaign, optional: true

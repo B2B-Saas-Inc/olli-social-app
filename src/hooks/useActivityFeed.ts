@@ -1,57 +1,29 @@
-import { useCallback } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useActionCable } from './useActionCable'
+import { useIsSubscriptionBlocked } from './useSubscriptionBlock'
 import { useWorkspace } from './useWorkspace'
+import { createActivityRefresher } from '@/lib/activityRefresh'
 
-interface ActivityFeedEvent {
-  type: string
-  data: unknown
-  timestamp: string
-}
-
-// Maps event types to the TanStack Query keys they should invalidate
-const EVENT_QUERY_MAP: Record<string, string[]> = {
-  draft_updated:          ['drafts'],
-  campaign_updated:       ['campaigns'],
-  calendar_event_updated: ['calendar_events'],
-  member_joined:          ['memberships', 'workspaces'],
-}
-
+// Refreshes the drafts, campaigns, calendar and member lists when the server
+// announces a change. Mount once, in the app layout.
 export function useActivityFeed() {
-  const { workspaceId, workspaceSlug } = useWorkspace()
+  const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
+  const isBlocked = useIsSubscriptionBlocked()
 
-  const handleReceived = useCallback(
-    (rawData: unknown) => {
-      const event = rawData as ActivityFeedEvent
-      if (!event.type) return
-
-      // Look up which query keys to invalidate for this event type
-      const queryKeys = EVENT_QUERY_MAP[event.type]
-
-      if (queryKeys) {
-        queryKeys.forEach((key) => {
-          // Invalidate queries using both workspaceId and workspaceSlug
-          // since different hooks may use either as the query key parameter
-          queryClient.invalidateQueries({ queryKey: [key, workspaceId] })
-          if (workspaceSlug && workspaceSlug !== workspaceId) {
-            queryClient.invalidateQueries({ queryKey: [key, workspaceSlug] })
-          }
-        })
-      }
-
-      // Also invalidate the general activity feed query if it exists
-      queryClient.invalidateQueries({ queryKey: ['activity', workspaceId] })
-    },
-    [workspaceId, workspaceSlug, queryClient]
+  const refresher = useMemo(
+    () => createActivityRefresher(queryClient, workspaceId),
+    [queryClient, workspaceId]
   )
+  useEffect(() => refresher.cancel, [refresher])
 
-  const { isConnected } = useActionCable({
+  useActionCable({
     channel: 'ActivityFeedChannel',
     params: { workspace_id: workspaceId },
-    onReceived: handleReceived,
-    enabled: !!workspaceId,
+    onReceived: refresher.received,
+    // Fetches whatever changed while there was no subscription to announce it
+    onConnected: refresher.refreshAll,
+    enabled: !!workspaceId && !isBlocked,
   })
-
-  return { isConnected }
 }

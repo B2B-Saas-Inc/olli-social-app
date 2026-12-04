@@ -1,5 +1,8 @@
 class WorkspaceMembership < ApplicationRecord
   include Auditable
+  include AnnouncesActivity
+
+  announces_activity created: "member_joined", updated: "member_updated", destroyed: "member_removed"
 
   belongs_to :user
   belongs_to :workspace

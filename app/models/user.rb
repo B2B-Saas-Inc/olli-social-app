@@ -156,10 +156,12 @@ class User < ApplicationRecord
   # the account they would stay "scheduled" and never go out.
   def fail_posts_waiting_on_my_accounts
     accounts = SocialAccount.where(user_id: id).or(SocialAccount.where(integration_id: integrations.select(:id)))
-    CalendarEvent.status_scheduled
-                 .where(social_account_id: accounts.select(:id))
-                 .where.not(user_id: id)
-                 .update_all(status: :failed, publish_error: REMOVED_ACCOUNT_POST_ERROR, updated_at: Time.current)
+    waiting = CalendarEvent.status_scheduled.where(social_account_id: accounts.select(:id)).where.not(user_id: id)
+    workspace_ids = waiting.distinct.pluck(:workspace_id)
+    waiting.update_all(status: :failed, publish_error: REMOVED_ACCOUNT_POST_ERROR, updated_at: Time.current)
+    workspace_ids.each do |workspace_id|
+      BroadcastService.announce_activity(workspace_id: workspace_id, event_type: "calendar_event_updated")
+    end
   end
 
   def reject_my_pending_redemptions

@@ -14,49 +14,32 @@ class BroadcastService
       Rails.logger.warn("[BroadcastService] Failed to broadcast notification: #{e.message}")
     end
 
-    def broadcast_activity(workspace:, event_type:, data:)
-      ActionCable.server.broadcast(
-        "activity_feed_#{workspace.id}",
-        {
-          type: event_type,
-          data: data,
-          timestamp: Time.current.iso8601
-        }
-      )
+    # Tells open apps that something in the workspace changed. No record goes
+    # with it: every member hears this, and the app fetches what they may see.
+    def broadcast_activity(workspace_id:, event_type:, id: nil)
+      ActionCable.server.broadcast("activity_feed_#{workspace_id}", { type: event_type, id: id })
     rescue StandardError => e
       Rails.logger.warn("[BroadcastService] Failed to broadcast activity: #{e.message}")
     end
 
-    def broadcast_draft_update(workspace:, draft:)
-      broadcast_activity(
-        workspace: workspace,
-        event_type: "draft_updated",
-        data: serialize_resource(DraftSerializer, draft)
-      )
-    end
+    # broadcast_activity once the surrounding transaction commits, and once for
+    # each kind of change in it, so a series of a year of events is one message.
+    # It names a record only when that was the only one.
+    def announce_activity(workspace_id:, event_type:, id: nil)
+      transaction = ActiveRecord::Base.current_transaction
+      pending = (ActiveSupport::IsolatedExecutionState[:pending_activity] ||= {})
+      key = [transaction, workspace_id, event_type]
 
-    def broadcast_campaign_update(workspace:, campaign:)
-      broadcast_activity(
-        workspace: workspace,
-        event_type: "campaign_updated",
-        data: serialize_resource(CampaignSerializer, campaign)
-      )
-    end
+      if pending.key?(key)
+        pending[key] = nil unless pending[key] == id
+        return
+      end
 
-    def broadcast_calendar_event_update(workspace:, calendar_event:)
-      broadcast_activity(
-        workspace: workspace,
-        event_type: "calendar_event_updated",
-        data: serialize_resource(CalendarEventSerializer, calendar_event)
-      )
-    end
-
-    def broadcast_member_joined(workspace:, membership:)
-      broadcast_activity(
-        workspace: workspace,
-        event_type: "member_joined",
-        data: serialize_resource(WorkspaceMembershipSerializer, membership)
-      )
+      pending[key] = id
+      transaction.after_rollback { pending.delete(key) }
+      transaction.after_commit do
+        broadcast_activity(workspace_id: workspace_id, event_type: event_type, id: pending.delete(key))
+      end
     end
 
     private
@@ -75,10 +58,6 @@ class BroadcastService
           created_at: notification.created_at.iso8601
         }
       }
-    end
-
-    def serialize_resource(serializer_class, resource)
-      serializer_class.new(resource).serializable_hash[:data]
     end
   end
 end
