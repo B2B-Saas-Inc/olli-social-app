@@ -112,14 +112,31 @@ RSpec.describe "Admin announcements", type: :request do
     expect(announced_in(user)).to eq([other_workspace])
   end
 
+  def member_with(**attributes)
+    create(:workspace_membership, workspace: workspace, user: create(:user, **attributes)).user
+  end
+
   it "pushes nothing to accounts that get no announcement" do
-    disabled = create(:workspace_membership, workspace: workspace, user: create(:user, disabled_at: Time.current)).user
-    unconfirmed = create(:workspace_membership, workspace: workspace, user: create(:user, confirmed_at: nil)).user
+    disabled = member_with(disabled_at: Time.current)
+    unconfirmed = member_with(confirmed_at: nil)
 
     perform_enqueued_jobs { announce }
 
     expect(pushed_to(disabled, workspace)).to be_empty
     expect(pushed_to(unconfirmed, workspace)).to be_empty
+  end
+
+  it "leaves disabled and unconfirmed members out of a targeted announcement and its count" do
+    disabled = member_with(disabled_at: Time.current)
+    unconfirmed = member_with(confirmed_at: nil)
+
+    perform_enqueued_jobs { announce(target: [workspace.id]) }
+
+    expect(announced_in(disabled)).to be_empty
+    expect(announced_in(unconfirmed)).to be_empty
+    expect(response.parsed_body["recipients_count"]).to eq(2)
+    expect(AdminAuditLog.last.metadata["recipients_count"]).to eq(2)
+    expect_pushed_once(member, workspace)
   end
 
   it "leaves the pushing to a job, outside the request" do
