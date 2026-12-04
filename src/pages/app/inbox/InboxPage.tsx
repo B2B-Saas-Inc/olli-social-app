@@ -158,20 +158,15 @@ export default function InboxPage() {
   const messages = conversationData?.messages || []
   const selectedConversation = conversations.find(c => c.id === selectedConversationId) ?? null
 
-  // Subscribe to real-time message events
+  // The server announces notifications, not LinkedIn messages, so new messages
+  // arrive by polling (useInbox). A notification also refreshes the list.
   const handleRealtime = useCallback(
     (rawData: unknown) => {
-      const data = rawData as { type: string; conversation_id?: string }
-      if (data.type === 'new_message' || data.type === 'new_notification') {
+      if ((rawData as { type?: string }).type === 'new_notification') {
         queryClient.invalidateQueries({ queryKey: ['conversations', workspaceId] })
-        if (data.conversation_id && data.conversation_id === selectedConversationId) {
-          queryClient.invalidateQueries({
-            queryKey: ['conversation', workspaceId, selectedConversationId],
-          })
-        }
       }
     },
-    [workspaceId, selectedConversationId, queryClient]
+    [workspaceId, queryClient]
   )
 
   useActionCable({
