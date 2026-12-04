@@ -327,19 +327,20 @@ module StripeIntegration
     def would_revoke_access?(subscription, new_status)
       return false if %i[active trialing].include?(new_status)
 
-      subscription.active? || subscription.trialing?
+      subscription.grants_access?
     end
 
-    # Only :active and :trialing grant access (see Billable). Stripe says to
-    # revoke access on `unpaid`, where retries are over; it is :past_due here
-    # because the invoices are still owed and the subscription can recover.
-    # `paused` bills nothing until resumed, so it waits as :incomplete.
+    # :active, :trialing and :past_due grant access (see
+    # WorkspaceSubscription#grants_access?). Stripe says to revoke access on
+    # `unpaid`, where retries are over, so it has a status of its own. `paused`
+    # bills nothing until resumed, so it waits as :incomplete.
     # https://docs.stripe.com/billing/subscriptions/overview#subscription-statuses
     def map_stripe_status(status)
       case status
       when "active" then :active
       when "trialing" then :trialing
-      when "past_due", "unpaid" then :past_due
+      when "past_due" then :past_due
+      when "unpaid" then :unpaid
       when "canceled" then :canceled
       when "incomplete", "incomplete_expired", "paused" then :incomplete
       else

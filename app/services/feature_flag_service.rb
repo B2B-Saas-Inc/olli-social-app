@@ -140,7 +140,7 @@ class FeatureFlagService
     def paid_workspace?(workspace)
       return false unless workspace
 
-      workspace.workspace_subscription&.active? || workspace.workspace_subscription&.trialing?
+      !!workspace.workspace_subscription&.grants_access?
     end
 
     def default_paid_flags

@@ -26,7 +26,7 @@ RSpec.describe "Subscription enforcement", type: :request do
 
   lapsed = {
     "canceled" => { status: :canceled },
-    "past due" => { status: :past_due },
+    "unpaid" => { status: :unpaid },
     "incomplete" => { status: :incomplete },
     "trialing past its end date" => { status: :trialing, trial_ends_at: 1.day.ago },
     "trialing with no end date" => { status: :trialing, trial_ends_at: nil }
@@ -56,6 +56,7 @@ RSpec.describe "Subscription enforcement", type: :request do
 
   current = {
     "active" => { status: :active },
+    "past due while Stripe retries the payment" => { status: :past_due },
     "trialing before its end date" => { status: :trialing, trial_ends_at: 1.day.from_now },
     "canceled under a manual override" => { status: :canceled, manual_override: true }
   }
@@ -74,6 +75,35 @@ RSpec.describe "Subscription enforcement", type: :request do
     get "/v1/workspaces/#{workspace.id}/campaigns", headers: headers
 
     expect(response).to have_http_status(:ok)
+  end
+
+  # Past due is let through everywhere access depends on the subscription, not
+  # only by the enforcement check.
+  context "when the subscription is past due" do
+    before { subscribe(workspace, status: :past_due) }
+
+    it "lets an admin create a campaign" do
+      post "/v1/workspaces/#{workspace.id}/campaigns",
+           params: { campaign: { title: "Launch", purpose: "awareness" } }, headers: headers, as: :json
+
+      expect(response).to have_http_status(:created)
+    end
+
+    it "lets an admin create an API key" do
+      workspace
+
+      post "/v1/profile/api_keys", params: { name: "MCP" }, headers: headers, as: :json
+
+      expect(response).to have_http_status(:created)
+    end
+
+    it "keeps the paid modules on while PostHog is unreachable" do
+      allow(FeatureFlagService).to receive(:evaluate).and_raise(StandardError, "PostHog is down")
+
+      get "/v1/workspaces/#{workspace.id}/plan_features", headers: headers
+
+      expect(response.parsed_body.dig("data", "flags", "analytics")).to be(true)
+    end
   end
 
   context "when the subscription is canceled" do

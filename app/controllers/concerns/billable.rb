@@ -38,7 +38,7 @@ module Billable
     # (SysAdmin-assigned plans bypass Stripe billing).
     return if subscription.manual_override?
 
-    return if subscription.active? || subscription.trialing?
+    return if subscription.grants_access?
 
     render json: {
       error: "Active subscription required",

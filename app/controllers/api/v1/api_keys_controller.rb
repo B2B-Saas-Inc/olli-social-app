@@ -57,7 +57,7 @@ module Api
         workspaces = memberships.includes(workspace: { workspace_subscription: :subscription_plan }).map(&:workspace)
         @current_workspace = workspaces.find do |workspace|
           subscription = workspace.workspace_subscription
-          (subscription&.manual_override? || subscription&.active? || subscription&.trialing?) &&
+          (subscription&.manual_override? || subscription&.grants_access?) &&
             PlanFeatureService.new(workspace).feature_enabled?(:api_access)
         end || workspaces.first
       end
