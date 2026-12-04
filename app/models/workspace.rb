@@ -19,6 +19,8 @@ class Workspace < ApplicationRecord
   has_many :social_accounts, dependent: :destroy
   has_many :integrations, dependent: :destroy
   has_many :notifications, dependent: :destroy
+  has_many :notification_preferences, dependent: :destroy
+  has_many :feature_flag_overrides, dependent: :destroy
 
   has_many :amplification_posts, dependent: :destroy
   has_many :extension_analytics_snapshots, dependent: :destroy
