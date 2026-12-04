@@ -12,6 +12,19 @@ module Linkedin
     CONNECT_TIMEOUT = 5
     READ_TIMEOUT    = 10
 
+    # Writes query values into the URL exactly as given. LinkedIn's Rest.li 2.0
+    # syntax reads "(", ")" and ":" as structure, so they must not be escaped;
+    # the caller escapes whatever inside a value is data.
+    module RestliParamsEncoder
+      def self.encode(params)
+        params.map { |key, value| "#{key}=#{value}" }.join("&")
+      end
+
+      def self.decode(query)
+        Faraday::FlatParamsEncoder.decode(query)
+      end
+    end
+
     def initialize(integration)
       @integration = integration
     end
@@ -21,9 +34,10 @@ module Linkedin
     # @param path [String] API path (e.g. "/v2/me")
     # @param params [Hash] query parameters
     # @param headers [Hash] additional headers
+    # @param restli [Boolean] send the params unescaped; see RestliParamsEncoder
     # @return [Hash] parsed JSON response
-    def get(path, params: {}, headers: {})
-      request(:get, path, params: params, headers: headers)
+    def get(path, params: {}, headers: {}, restli: false)
+      request(:get, path, params: params, headers: headers, restli: restli)
     end
 
     # Perform a POST request to the LinkedIn API.
@@ -51,10 +65,10 @@ module Linkedin
     # refuses it.
     #
     # @raise [Linkedin::ReconnectRequiredError] when only a new sign-in will help
-    def request(method, path, params: {}, body: {}, headers: {})
+    def request(method, path, params: {}, body: {}, headers: {}, restli: false)
       ensure_valid_token!
 
-      send_refreshing_once(method, path, params: params, body: body, headers: headers)
+      send_refreshing_once(method, path, params: params, body: body, headers: headers, restli: restli)
     end
 
     # Apart from #request so that a 401 from the refresh above is not taken for
@@ -73,9 +87,10 @@ module Linkedin
     #
     # @raise [CircuitBreaker::CircuitOpenError] when the circuit is open
     # @raise [Faraday::TimeoutError] on request timeout
-    def perform(method, path, params:, body:, headers:)
+    def perform(method, path, params:, body:, headers:, restli:)
       circuit_breaker.call do
         response = connection.public_send(method, path) do |req|
+          req.options.params_encoder = RestliParamsEncoder if restli
           req.params = params if params.any?
           req.body = body.to_json if body.any? && method != :get
           req.headers.merge!(headers) if headers.any?
