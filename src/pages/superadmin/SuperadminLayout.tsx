@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ImpersonationBanner } from '@/components/shared/ImpersonationBanner'
+import { RouteErrorBoundary } from '@/components/shared/ErrorBoundary'
 
 const navItems = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/superadmin' },
@@ -67,7 +68,9 @@ export default function SuperadminLayout() {
           <h2 className="text-lg font-semibold">Super Admin</h2>
         </header>
         <main className="flex-1 overflow-y-auto bg-background p-6">
-          <Outlet />
+          <RouteErrorBoundary>
+            <Outlet />
+          </RouteErrorBoundary>
         </main>
       </div>
     </div>
