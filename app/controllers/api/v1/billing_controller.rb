@@ -82,16 +82,20 @@ module Api
       # Starts a trial subscription. Validates price_id against known plans.
       def trial
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
+        # Only a price we sell: Stripe would subscribe to any price in the account.
+        plan = SubscriptionPlan.active.find_by(stripe_price_id: params.require(:price_id))
+        return render_error("Invalid or unavailable plan", status: :unprocessable_content, code: "INVALID_PLAN") unless plan
+
         service = ::StripeIntegration::BillingService.new(current_workspace)
         subscription = service.start_trial(
-          price_id: params.require(:price_id),
+          price_id: plan.stripe_price_id,
           trial_days: params.fetch(:trial_days, 14).to_i
         )
 
         PosthogService.capture(
           distinct_id: current_user.id,
           event: "trial_started",
-          properties: { workspace_id: current_workspace.id }
+          properties: { workspace_id: current_workspace.id, plan_id: plan.id, plan_name: plan.name }
         )
 
         render json: {
