@@ -5,7 +5,6 @@ module Api
     module Integrations
       class LinkedinController < Api::V1::Integrations::BaseController
         skip_before_action :authenticate_user!, only: [:callback]
-        before_action :require_active_membership, only: [:authorize]
         before_action :require_configured_provider, only: [:authorize]
         before_action :require_integration, only: %i[disconnect sync organizations select_organization analytics mentions]
         before_action :require_workspace_admin!, only: [:select_organization]

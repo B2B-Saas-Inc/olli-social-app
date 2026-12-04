@@ -4,7 +4,8 @@ class AmplificationPost < ApplicationRecord
   include WorkspaceScoped
   include Auditable
 
-  belongs_to :submitted_by, class_name: "User"
+  # The author's account may since have been deleted.
+  belongs_to :submitted_by, class_name: "User", optional: true
   has_many :amplification_participants, dependent: :destroy
   has_many :participants, through: :amplification_participants, source: :user
 
@@ -13,7 +14,7 @@ class AmplificationPost < ApplicationRecord
   # Validations
   validates :original_post_id, presence: true
   validates :platform, presence: true, inclusion: { in: PLATFORMS }
-  validates :submitted_by_id, presence: true
+  validates :submitted_by_id, presence: true, on: :create
 
   # Scopes
   scope :by_platform, ->(platform) { where(platform: platform) }

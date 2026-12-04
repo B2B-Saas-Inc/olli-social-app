@@ -125,7 +125,7 @@ RSpec.describe "Subscription enforcement", type: :request do
     end
 
     # One endpoint from each of the other controller families.
-    %w[memberships drafts ai/usage ai/avatar/conversations visitor_sessions integrations].each do |path|
+    %w[notifications drafts ai/usage ai/avatar/conversations visitor_sessions integrations].each do |path|
       it "refuses GET #{path}" do
         get "/v1/workspaces/#{workspace.id}/#{path}", headers: headers
 
@@ -134,9 +134,41 @@ RSpec.describe "Subscription enforcement", type: :request do
       end
     end
 
-    # These stay open so that a lapsed workspace can pay, see its plan and ask
-    # for help.
-    %w[billing billing/invoices plan_features onboarding support_tickets].each do |path|
+    # The member list is exempt for the web app, which reads it to learn the
+    # signed-in person's role. Reading or changing one membership is not.
+    it "refuses to show, change or remove a membership" do
+      membership = create(:workspace_membership, workspace: workspace)
+      path = "/v1/workspaces/#{workspace.id}/memberships/#{membership.id}"
+
+      get path, headers: headers
+      expect(response).to have_http_status(:payment_required)
+
+      patch path, params: { membership: { role: "admin" } }, headers: headers, as: :json
+      expect(response).to have_http_status(:payment_required)
+      expect(membership.reload).to be_role_member
+
+      delete path, headers: headers
+      expect(response).to have_http_status(:payment_required)
+      expect(WorkspaceMembership.exists?(membership.id)).to be(true)
+    end
+
+    it "lets a member read and answer replies on a support ticket" do
+      ticket = workspace.support_tickets.create!(user: user, subject: "Cannot pay")
+      ticket.support_ticket_messages.create!(user: create(:user), body: "How can we help?")
+      path = "/v1/workspaces/#{workspace.id}/support_tickets/#{ticket.id}/messages"
+
+      get path, headers: headers
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["data"].map { |m| m.dig("attributes", "body") }).to eq(["How can we help?"])
+
+      post path, params: { body: "My card was declined." }, headers: headers, as: :json
+      expect(response).to have_http_status(:created)
+      expect(ticket.support_ticket_messages.count).to eq(2)
+    end
+
+    # These stay open so that a lapsed workspace can pay, see its plan, tell who
+    # its admins are and ask for help.
+    %w[billing billing/invoices plan_features onboarding support_tickets memberships].each do |path|
       it "still answers GET #{path}" do
         allow(FeatureFlagService).to receive(:flags_for).and_return({}) # no PostHog in tests
 
@@ -146,7 +178,9 @@ RSpec.describe "Subscription enforcement", type: :request do
       end
     end
 
-    it "still answers routes that name no workspace" do
+    # The workspace's own routes stay open to a signed-in user too: see
+    # workspace_member_routes_spec.rb.
+    it "still answers routes that name no workspace, and the workspace itself" do
       %w[/v1/profile /v1/workspaces /v1/profile/api_keys].push("/v1/workspaces/#{workspace.id}").each do |path|
         get path, headers: headers
 
@@ -154,10 +188,12 @@ RSpec.describe "Subscription enforcement", type: :request do
       end
     end
 
-    it "tells someone outside the workspace nothing about its subscription" do
-      get "/v1/workspaces/#{workspace.id}/campaigns", headers: auth_headers_for(create(:user))
+    it "tells someone outside the workspace nothing about it" do
+      %w[campaigns memberships].each do |path|
+        get "/v1/workspaces/#{workspace.id}/#{path}", headers: auth_headers_for(create(:user))
 
-      expect(response).to have_http_status(:not_found)
+        expect(response).to have_http_status(:not_found), "#{path} answered #{response.status}"
+      end
     end
   end
 

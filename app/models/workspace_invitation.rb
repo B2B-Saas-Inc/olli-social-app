@@ -2,7 +2,9 @@ class WorkspaceInvitation < ApplicationRecord
   include WorkspaceScoped
   include Auditable
 
-  belongs_to :inviter, class_name: "User", foreign_key: :invited_by_id, inverse_of: false
+  # The author's account may since have been deleted.
+  belongs_to :inviter, class_name: "User", foreign_key: :invited_by_id, inverse_of: false, optional: true
+  validates :inviter, presence: true, on: :create
 
   # Enums
   enum :role, { admin: 0, member: 1, influencer: 2, vip: 3 }, prefix: true, validate: true

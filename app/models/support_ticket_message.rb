@@ -1,6 +1,8 @@
 class SupportTicketMessage < ApplicationRecord
   belongs_to :support_ticket
-  belongs_to :user
+  # The author's account may since have been deleted.
+  belongs_to :user, optional: true
+  validates :user, presence: true, on: :create
 
   # Validations
   validates :body, presence: true, length: { maximum: 10_000 }

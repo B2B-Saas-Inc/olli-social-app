@@ -25,6 +25,7 @@ module Api
 
           user = User.find(state[:user_id])
           workspace = user.workspaces.find(state[:workspace_id])
+          ensure_active_member!(user, workspace)
 
           oauth = ::Slack::OAuthService.new
           token_data = oauth.exchange_code(params[:code])
