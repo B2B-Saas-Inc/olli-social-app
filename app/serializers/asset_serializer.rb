@@ -9,12 +9,7 @@ class AssetSerializer
   end
 
   attribute :file_url do |asset|
-    if asset.file.attached?
-      url_options = Rails.application.config.action_controller.default_url_options || {}
-      host = url_options[:host] || "localhost"
-      port = url_options[:port] || 3000
-      Rails.application.routes.url_helpers.rails_blob_url(asset.file, host: host, port: port)
-    end
+    PublicBlobUrl.for(asset.file)
   end
 
   belongs_to :uploader, serializer: UserSerializer, record_type: :user, id_method_name: :uploaded_by_id
