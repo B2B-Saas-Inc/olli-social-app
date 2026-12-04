@@ -27,7 +27,7 @@ class BillingMailer < ApplicationMailer
   def subscription_canceled(workspace)
     @workspace = workspace
     @owner = workspace.owner
-    @billing_url = "#{frontend_url}/workspaces/#{workspace.slug}/settings/billing"
+    @billing_url = "#{frontend_url}/billing"
 
     mail(
       to: @owner.email,

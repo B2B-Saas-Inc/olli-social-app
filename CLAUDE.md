@@ -26,8 +26,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Pagination: Pagy (default 25, max 100)
 - Encryption: attr_encrypted (AES-256-GCM) for OAuth tokens
 - File Storage: Active Storage (S3 in prod)
-- Email: Resend
-- AI: ruby-pi `~> 0.1.5` for avatar agents; Anthropic (Claude), Google Gemini and OpenAI for content services
+- Email: Action Mailer; PostHog transactional API (`PosthogEmailDelivery`) when `POSTHOG_SECRET_KEY` is set, otherwise Resend
+- AI: ruby-pi `~> 0.1.5` for avatar agents; Anthropic (Claude) + Google Gemini and OpenAI for content services
 - Deployment: Fly.io (`fly deploy --app olli-social-api`)
 
 ### Frontend
@@ -236,7 +236,8 @@ POSTHOG_HOST=https://us.posthog.com
 POSTHOG_INGEST_HOST=https://us.i.posthog.com
 POSTHOG_PERSONAL_API_KEY=phx_...
 POSTHOG_PROJECT_ID=<numeric>
-RESEND_API_KEY
+POSTHOG_SECRET_KEY=phs_... (sends email through PostHog)
+RESEND_API_KEY (email fallback while POSTHOG_SECRET_KEY is unset)
 AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_BUCKET
 FRONTEND_URL (for CORS)
 ```

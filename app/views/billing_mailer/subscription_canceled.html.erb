@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Subscription Canceled</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f4f4f7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f7;">
+    <tr>
+      <td align="center" style="padding: 40px 0;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);">
+          <!-- Header -->
+          <tr>
+            <td style="background-color: #4F46E5; padding: 32px 40px; text-align: center;">
+              <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 700;">olli</h1>
+            </td>
+          </tr>
+          <!-- Body -->
+          <tr>
+            <td style="padding: 40px;">
+              <h2 style="color: #1a1a2e; margin: 0 0 16px; font-size: 20px;">Your subscription has been canceled</h2>
+              <p style="color: #51545e; font-size: 16px; line-height: 24px; margin: 0 0 24px;">
+                Hi <%= @owner.display_name || @owner.email %>,
+              </p>
+              <p style="color: #51545e; font-size: 16px; line-height: 24px; margin: 0 0 24px;">
+                The olli subscription for <strong><%= @workspace.name %></strong> has been canceled.
+              </p>
+              <p style="color: #51545e; font-size: 16px; line-height: 24px; margin: 0 0 24px;">
+                You can review plans or subscribe again from your billing page.
+              </p>
+              <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 auto 24px;">
+                <tr>
+                  <td style="background-color: #4F46E5; border-radius: 6px;">
+                    <a href="<%= @billing_url %>" style="display: inline-block; padding: 14px 32px; color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 600;">
+                      View billing
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="color: #85878e; font-size: 14px; line-height: 20px; margin: 0;">
+                If you didn't expect this, contact us at support@ollisocial.com.
+              </p>
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td style="background-color: #f4f4f7; padding: 24px 40px; text-align: center;">
+              <p style="color: #85878e; font-size: 13px; line-height: 20px; margin: 0;">
+                olli - Social Media Management for Teams
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

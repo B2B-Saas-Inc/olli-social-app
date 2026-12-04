@@ -20,7 +20,7 @@ Rails.application.configure do
   config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
 
   config.action_mailer.perform_caching = false
-  config.action_mailer.delivery_method = :resend
+  config.action_mailer.delivery_method = ENV["POSTHOG_SECRET_KEY"].present? ? :posthog : :resend
   config.action_mailer.default_url_options = { host: "api.ollisocial.com", protocol: "https" }
 
   config.i18n.fallbacks = true

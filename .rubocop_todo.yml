@@ -311,7 +311,6 @@ Rails/I18nLocaleTexts:
     - 'app/mailers/amplification_mailer.rb'
     - 'app/mailers/auth_mailer.rb'
     - 'app/mailers/billing_mailer.rb'
-    - 'app/mailers/lifecycle_mailer.rb'
     - 'app/models/amplification_participant.rb'
     - 'app/models/campaign_assignment.rb'
     - 'app/models/feature_flag_override.rb'
@@ -426,7 +425,6 @@ Style/ClassAndModuleChildren:
 Style/CollectionQuerying:
   Exclude:
     - 'app/controllers/api/v1/admin/notifications_controller.rb'
-    - 'app/jobs/lifecycle_email_job.rb'
     - 'app/services/ai/avatar_service.rb'
 
 # Offense count: 1
