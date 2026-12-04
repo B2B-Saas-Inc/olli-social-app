@@ -492,7 +492,7 @@ export default function AnalyticsPage() {
             />
             <OverviewCard
               title="Followers"
-              value={postData?.follower_count ?? 0}
+              value={postData?.follower_count ?? '—'}
               icon={Users}
               color="bg-indigo-100 text-indigo-600"
               delta={postData?.follower_delta}
