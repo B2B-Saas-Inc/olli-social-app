@@ -165,6 +165,8 @@ module Api
             "Backtrace:\n  #{Array(exception.backtrace).first(8).join("\n  ")}"
           )
 
+          report_handled_ai_error(exception)
+
           # Surface operator-actionable upstream errors (billing, auth, quota)
           # with a clearer user message than the generic 'temporarily unavailable'.
           # Pattern matching mirrors Ai::AvatarService#classify_api_error so the
@@ -185,8 +187,14 @@ module Api
 
         def handle_network_error(exception)
           Rails.logger.error("[AI] Network error: #{exception.class}: #{exception.message}")
+          report_handled_ai_error(exception)
           render json: provider_error_payload("ai_network_error", "Could not reach AI service. Please try again.", exception),
                  status: :service_unavailable
+        end
+
+        # These errors are rendered here, so automatic capture never sees them.
+        def report_handled_ai_error(exception)
+          Rails.error.report(exception, handled: true, context: { user_id: current_user&.id, feature: "ai" })
         end
 
         # Includes the underlying exception class + message in non-production

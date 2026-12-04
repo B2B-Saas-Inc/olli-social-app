@@ -24,19 +24,15 @@ module Ai
       title, body = fetch_article_content(url)
       prompt = build_prompt(title: title, body: body, platform: platform, tone: tone)
 
-      start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      Ai::Observability.start_trace(user: user, workspace: workspace, feature: "article_generate")
       result = with_fallback { |svc| svc.generate_text(prompt: prompt, max_tokens: 512, temperature: 0.7) }
-      latency_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round
 
       usage = log_usage(
         user: user,
         workspace: workspace,
         feature: "article_generate",
         input_tokens: result[:input_tokens] || estimate_tokens(prompt),
-        output_tokens: result[:output_tokens] || estimate_tokens(result[:content]),
-        latency_ms: latency_ms,
-        input_messages: result[:input_messages],
-        output_content: result[:output_content]
+        output_tokens: result[:output_tokens] || estimate_tokens(result[:content])
       )
 
       { content: result[:content], tokens_used: usage[:input_tokens] + usage[:output_tokens] }

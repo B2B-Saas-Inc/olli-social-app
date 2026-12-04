@@ -1,20 +1,26 @@
 # frozen_string_literal: true
 
+# Server-side product events. Sent through the posthog-ruby client configured in
+# config/initializers/posthog.rb, which batches on a background thread.
 class PosthogService
-  API_KEY = ENV.fetch("POSTHOG_API_KEY", "").freeze
-  HOST = ENV.fetch("POSTHOG_HOST", "https://us.posthog.com").freeze
-
   class << self
-    # Fire-and-forget event capture via background job
-    def capture(distinct_id:, event:, properties: {})
-      return if API_KEY.blank?
+    def enabled?
+      ENV["POSTHOG_API_KEY"].present? && PostHog.initialized?
+    end
 
-      PosthogEventJob.perform_later(
-        distinct_id: distinct_id.to_s,
-        event: event,
-        properties: properties.deep_stringify_keys,
-        timestamp: Time.current.iso8601
-      )
+    def ingest_host
+      ENV["POSTHOG_INGEST_HOST"].presence || "https://us.i.posthog.com"
+    end
+
+    # Never raises: analytics must not break the request that triggered it.
+    def capture(distinct_id:, event:, properties: {}, groups: nil)
+      return unless enabled?
+
+      properties = properties.deep_stringify_keys
+      groups ||= { "workspace" => properties["workspace_id"].to_s } if properties["workspace_id"].present?
+      PostHog.capture({ distinct_id: distinct_id.to_s, event: event, properties: properties, groups: groups }.compact)
+    rescue StandardError => e
+      Rails.logger.warn("[PostHog] Failed to capture '#{event}': #{e.message}")
     end
 
     # Convenience methods for common events
@@ -55,10 +61,10 @@ class PosthogService
 
     # Identify user for PostHog person profiles
     def identify(user:)
-      return if API_KEY.blank?
+      return unless enabled?
 
-      PosthogEventJob.perform_later(
-        distinct_id: user.id.to_s,
+      capture(
+        distinct_id: user.id,
         event: "$identify",
         properties: {
           "$set" => {
@@ -68,26 +74,19 @@ class PosthogService
             superadmin: user.superadmin,
             workspace_count: user.workspaces.count
           }
-        },
-        timestamp: Time.current.iso8601
+        }
       )
     end
 
     # Sync workspace group properties to PostHog for feature flag targeting.
     # This allows PostHog to target flags based on plan, subscription status, etc.
     def group_identify(workspace_id, properties = {})
-      return if API_KEY.blank?
+      return unless enabled?
 
-      PosthogEventJob.perform_later(
-        distinct_id: "workspace_#{workspace_id}",
-        event: "$groupidentify",
-        properties: {
-          "$group_type" => "workspace",
-          "$group_key" => workspace_id.to_s,
-          "$group_set" => properties.deep_stringify_keys
-        },
-        timestamp: Time.current.iso8601
-      )
+      PostHog.group_identify(group_type: "workspace", group_key: workspace_id.to_s,
+                             properties: properties.deep_stringify_keys)
+    rescue StandardError => e
+      Rails.logger.warn("[PostHog] Failed to identify workspace group: #{e.message}")
     end
   end
 end

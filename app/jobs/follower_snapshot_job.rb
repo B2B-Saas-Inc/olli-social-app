@@ -19,6 +19,7 @@ class FollowerSnapshotJob < ApplicationJob
       Rails.logger.info("[FollowerSnapshotJob] Recorded #{follower_count} followers for integration #{integration.id}")
     rescue StandardError => e
       Rails.logger.error("[FollowerSnapshotJob] Error for integration #{integration.id}: #{e.class}: #{e.message}")
+      Rails.error.report(e, handled: true)
     end
   end
 end

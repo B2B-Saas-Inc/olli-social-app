@@ -5,6 +5,7 @@ module Ai
     def audit_profile(linkedin_profile:, workspace:, user:)
       feature = "social_audit"
       check_quota!(workspace: workspace, feature: feature)
+      Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
 
       prompt = <<~PROMPT
         Analyze the following LinkedIn profile information and provide a comprehensive social presence audit.

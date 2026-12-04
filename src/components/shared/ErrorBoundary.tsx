@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { captureError } from '@/lib/posthog'
 
 interface Props {
 children: ReactNode
@@ -21,6 +22,7 @@ return { hasError: true, error }
 
 public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
 console.error('Error boundary caught:', error, errorInfo)
+captureError(error, { component_stack: errorInfo.componentStack })
 }
 
 public render() {

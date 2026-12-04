@@ -64,56 +64,20 @@ module Ai
       block.call(fallback)
     end
 
-    def log_usage(user:, workspace:, feature:, input_tokens:, output_tokens:, latency_ms: nil, input_messages: nil, output_content: nil,
-                  trace_id: nil)
+    # Records usage for quotas and billing. PostHog gets its own events from the
+    # provider calls (see Ai::Observability).
+    def log_usage(user:, workspace:, feature:, input_tokens:, output_tokens:)
       cost_cents = estimate_cost(input_tokens: input_tokens, output_tokens: output_tokens)
 
       AiUsageLog.create!(
         user: user,
         workspace: workspace,
-        model_name: config[:model],
+        model_name: Ai::Observability.current&.served&.dig(:model) || config[:model],
         feature: feature,
         input_tokens: input_tokens,
         output_tokens: output_tokens,
         cost_cents: cost_cents
       )
-
-      # Send $ai_generation event to PostHog for LLM analytics (inline, not via job)
-      begin
-        properties = {
-          "$ai_provider" => provider.to_s,
-          "$ai_model" => config[:model],
-          "$ai_input_tokens" => input_tokens,
-          "$ai_output_tokens" => output_tokens,
-          "$ai_latency" => latency_ms ? (latency_ms / 1000.0).round(3) : nil,
-          "$ai_trace_id" => trace_id || SecureRandom.uuid,
-          "feature" => feature,
-          "workspace_id" => workspace.id,
-          "cost_cents" => cost_cents,
-          "$lib" => "olli-rails"
-        }
-
-        properties["$ai_input"] = input_messages if input_messages.present?
-        properties["$ai_output_choices"] = [{ "role" => "assistant", "content" => output_content }] if output_content.present?
-
-        conn = Faraday.new(url: PosthogService::HOST) do |f|
-          f.request :json
-          f.adapter Faraday.default_adapter
-          f.options.timeout = 5
-        end
-        conn.post("/capture/") do |req|
-          req.headers["Content-Type"] = "application/json"
-          req.body = {
-            api_key: PosthogService::API_KEY,
-            event: "$ai_generation",
-            distinct_id: user.id.to_s,
-            timestamp: Time.current.iso8601,
-            properties: properties
-          }.to_json
-        end
-      rescue StandardError => e
-        Rails.logger.warn("[AI] Failed to send $ai_generation to PostHog: #{e.message}")
-      end
 
       { input_tokens: input_tokens, output_tokens: output_tokens, cost_cents: cost_cents }
     end
@@ -128,6 +92,33 @@ module Ai
     end
 
     protected
+
+    # Runs one provider request and records it as an $ai_generation, including
+    # failures. Providers describe their own response shape in +describe+.
+    def observe_generation(input:, max_tokens: nil, temperature: nil, tools: nil)
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      elapsed = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) - started }
+      request = { provider: provider, input: input, max_tokens: max_tokens, temperature: temperature, tools: tools }
+
+      begin
+        response = yield
+      rescue StandardError => e
+        Ai::Observability.generation(**request, model: config[:model], latency: elapsed.call, error: e,
+                                                http_status: (429 if e.is_a?(RateLimitError)))
+        raise
+      end
+
+      record_generation(request, response, elapsed.call)
+      response
+    end
+
+    def record_generation(request, response, latency)
+      described = describe(response)
+      model = described.delete(:model).presence || config[:model]
+      Ai::Observability.generation(**request, **described, model: model, latency: latency, http_status: 200)
+    rescue StandardError => e
+      Rails.logger.warn("[AI] Failed to trace generation: #{e.message}")
+    end
 
     def estimate_tokens(text)
       (text.to_s.length / 4.0).ceil

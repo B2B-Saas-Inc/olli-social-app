@@ -48,6 +48,7 @@ module Ai
     def generate_post(platform:, topic:, tone:, length:, workspace:, user:)
       feature = "generate_post"
       check_quota!(workspace: workspace, feature: feature)
+      Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
 
       platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
       tone_desc = TONE_DESCRIPTIONS.fetch(tone, TONE_DESCRIPTIONS["professional"])
@@ -99,9 +100,7 @@ module Ai
         workspace: workspace,
         feature: feature,
         input_tokens: input_tokens,
-        output_tokens: output_tokens,
-        input_messages: result[:input_messages],
-        output_content: result[:output_content]
+        output_tokens: output_tokens
       )
 
       { content: result[:content].strip, tokens_used: input_tokens + output_tokens }
@@ -110,6 +109,7 @@ module Ai
     def improve_post(content:, instruction:, platform:, workspace:, user:)
       feature = "improve_post"
       check_quota!(workspace: workspace, feature: feature)
+      Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
 
       platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
       custom_instructions = build_custom_instructions(workspace, user)
@@ -160,9 +160,7 @@ module Ai
         workspace: workspace,
         feature: feature,
         input_tokens: input_tokens,
-        output_tokens: output_tokens,
-        input_messages: result[:input_messages],
-        output_content: result[:output_content]
+        output_tokens: output_tokens
       )
 
       { content: result[:content].strip }
@@ -171,6 +169,7 @@ module Ai
     def generate_variations(content:, platform:, workspace:, user:, count: 3)
       feature = "generate_variations"
       check_quota!(workspace: workspace, feature: feature)
+      Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
 
       count = [[count.to_i, 1].max, 5].min
       platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
@@ -217,6 +216,7 @@ module Ai
     def generate_hashtags(content:, platform:, workspace:, user:)
       feature = "generate_hashtags"
       check_quota!(workspace: workspace, feature: feature)
+      Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
 
       prompt = <<~PROMPT
         Analyze the following #{platform} post and suggest 10 relevant hashtags.
@@ -252,6 +252,7 @@ module Ai
     def analyze_post(content:, platform:, workspace:, user:)
       feature = "analyze_post"
       check_quota!(workspace: workspace, feature: feature)
+      Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
 
       platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
       custom_instructions = build_custom_instructions(workspace, user)

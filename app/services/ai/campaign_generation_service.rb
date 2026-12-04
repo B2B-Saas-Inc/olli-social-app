@@ -131,6 +131,7 @@ module Ai
     def generate_for_campaign(campaign:, snippet_body:, is_dm:, platform:, user:, workspace:, optional_prompt: nil, prompt_instructions: nil)
       feature = "campaign_generate"
       check_quota!(workspace: workspace, feature: feature)
+      Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
 
       membership  = user.workspace_memberships.find_by(workspace: workspace, status: :active)
       user_role   = membership&.role || "member"
@@ -162,10 +163,7 @@ module Ai
         brand_block_list: workspace.settings&.dig("brand_block_list")&.join(", ").presence || "None"
       }
 
-      cache_key = is_dm ? "ai_prompt:dm_prompt" : "ai_prompt:post_prompt"
-      default   = is_dm ? DM_PROMPT : POST_PROMPT
-      template  = Rails.cache.read(cache_key).presence || default
-      prompt    = render_prompt(template, vars)
+      prompt = campaign_prompt(is_dm ? "dm_prompt" : "post_prompt", is_dm ? DM_PROMPT : POST_PROMPT, vars)
 
       schema = {
         type: "object",
@@ -212,15 +210,22 @@ module Ai
         workspace: workspace,
         feature: feature,
         input_tokens: input_tokens,
-        output_tokens: output_tokens,
-        input_messages: [{ role: "user", content: prompt }],
-        output_content: result.to_json
+        output_tokens: output_tokens
       )
 
       { recommendations: recommendations, tokens_used: input_tokens + output_tokens }
     end
 
     private
+
+    # A PostHog prompt ({{variable}} syntax) wins over the admin's saved
+    # template and the code default (both %<variable>s syntax).
+    def campaign_prompt(name, default, vars)
+      managed = PosthogPromptsService.managed(name)
+      return PosthogPromptsService.compile(managed, vars) if managed
+
+      render_prompt(Rails.cache.read("ai_prompt:#{name}").presence || default, vars)
+    end
 
     def fetch_writing_samples(user, workspace)
       samples = WritingSample.for_user_in_workspace(user.id, workspace.id).order(created_at: :desc).first(3)
