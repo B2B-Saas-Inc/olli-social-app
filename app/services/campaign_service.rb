@@ -70,6 +70,9 @@ class CampaignService
       return { success: false, error: "Campaign update failed.", details: campaign.errors.full_messages } unless campaign.update(params)
 
       sync_associations(campaign, assigned_user_ids, team_ids, product_ids, icp_ids, industry_ids)
+      # An edit of only these lists changes no column of the campaign itself.
+      BroadcastService.announce_activity(workspace_id: campaign.workspace_id, event_type: "campaign_updated",
+                                         id: campaign.id)
 
       { success: true, campaign: campaign.reload }
     end

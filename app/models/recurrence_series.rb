@@ -9,9 +9,13 @@ class RecurrenceSeries < ApplicationRecord
 
   # dependent: :delete_all is intentional per spec (see design doc).
   # delete_all bypasses ALL ActiveRecord callbacks on CalendarEvent, not just Auditable.
-  # Verify that CalendarEvent has no before_destroy/after_destroy callbacks before keeping this.
-  # As of implementation: CalendarEvent has no destroy callbacks.
+  # CalendarEvent's only destroy callback announces the deletion to open apps, which
+  # the after_destroy below does once for the series. Check any other added later.
   has_many :calendar_events, dependent: :delete_all
+
+  after_destroy do
+    BroadcastService.announce_activity(workspace_id: workspace_id, event_type: "calendar_event_deleted")
+  end
 
   validates :frequency, inclusion: { in: FREQUENCIES }
   validates :end_type,  inclusion: { in: END_TYPES }

@@ -3,6 +3,9 @@
 class Campaign < ApplicationRecord
   include WorkspaceScoped
   include Auditable
+  include AnnouncesActivity
+
+  announces_activity created: "campaign_updated", updated: "campaign_updated", destroyed: "campaign_deleted"
 
   # The author's account may since have been deleted.
   belongs_to :creator, class_name: "User", foreign_key: :created_by_id, inverse_of: :campaigns_created, optional: true

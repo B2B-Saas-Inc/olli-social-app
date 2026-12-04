@@ -35,7 +35,10 @@ module Social
       changed = CalendarEvent.where(id: @event.id, status: from)
                              .update_all(status: CalendarEvent.statuses[:failed], publish_error: message,
                                          updated_at: Time.current)
-      notify_failure(message) if changed == 1
+      if changed == 1
+        announce
+        notify_failure(message)
+      end
       false
     end
 
@@ -58,8 +61,14 @@ module Social
       attributes[:linkedin_post_id] = result[:id] if @event.platform == "linkedin"
       # update_all: the post is live, so no validation may undo recording it.
       CalendarEvent.where(id: @event.id).update_all(attributes)
+      announce
       after_success
       true
+    end
+
+    def announce
+      BroadcastService.announce_activity(workspace_id: @event.workspace_id, event_type: "calendar_event_updated",
+                                         id: @event.id)
     end
 
     # Nothing here may turn a published post into a failed one.
