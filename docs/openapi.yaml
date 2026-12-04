@@ -966,6 +966,10 @@ paths:
                       type: string
                     settings:
                       type: object
+                      description: >-
+                        Only the keys sent change. A list is replaced as a whole.
+                        Send an empty string or empty array to clear one key.
+                        Other keys are ignored.
                       properties:
                         ai_instructions:
                           type: string
