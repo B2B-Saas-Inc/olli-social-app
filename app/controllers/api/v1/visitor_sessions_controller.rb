@@ -26,7 +26,7 @@ module Api
 
         pagy_obj, records = pagy(sessions)
         render json: {
-          data: records.map { |s| serialize_session(s) },
+          data: serialize_sessions(records),
           meta: pagination_meta(pagy_obj)
         }
       end
@@ -34,7 +34,7 @@ module Api
       # GET /api/v1/workspaces/:workspace_id/visitor_sessions/:id
       def show
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
-        render json: { data: serialize_session(@visitor_session) }
+        render_resource(@visitor_session, VisitorSessionSerializer)
       end
 
       # GET /api/v1/workspaces/:workspace_id/visitor_sessions/stats
@@ -56,11 +56,8 @@ module Api
         @visitor_session = current_workspace.visitor_sessions.find(params[:id])
       end
 
-      def serialize_session(session)
-        { id: session.id, type: "visitor_session",
-          attributes: { ip: session.ip_address, user_agent: session.user_agent,
-                        source: session.source, enriched: session.enriched?,
-                        company: session.company_name, created_at: session.created_at } }
+      def serialize_sessions(records)
+        VisitorSessionSerializer.new(records).serializable_hash[:data]
       end
     end
   end

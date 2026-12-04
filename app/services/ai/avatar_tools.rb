@@ -430,12 +430,11 @@ module Ai
           {
             id: s.id,
             visitor_id: s.visitor_id,
-            company_name: s.company_name,
-            company_domain: s.company_domain,
-            page_views_count: s.page_views_count,
-            duration_seconds: s.duration_seconds,
-            referrer: s.referrer,
-            country: s.country,
+            company: s.company,
+            referrer_source: s.referrer_source,
+            page_view_count: s.page_view_count,
+            first_seen_at: s.first_seen_at,
+            last_seen_at: s.last_seen_at,
             created_at: s.created_at
           }
         end,
