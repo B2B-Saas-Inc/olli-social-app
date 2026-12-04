@@ -201,21 +201,16 @@ RSpec.describe "A null byte in a request parameter", type: :request do
       expect(response).to have_http_status(:unauthorized)
     end
 
-    it "accepts a signed form body with an encoded null byte" do
+    it "leaves a signed form body with an encoded null byte to the Slack signature check" do
       stub_secret("SLACK_SIGNING_SECRET")
-      service = instance_double(Slack::CommandService, handle: { text: "ok" })
-      allow(Slack::CommandService).to receive(:new).and_return(service)
-      payload = "command=%2Folli&text=help%00"
-      timestamp = Time.current.to_i.to_s
 
-      post "/v1/integrations/slack/commands", params: payload, headers: {
+      post "/v1/integrations/slack/commands", params: "command=%2Folli&text=help%00", headers: {
         "Content-Type" => "application/x-www-form-urlencoded",
-        "X-Slack-Request-Timestamp" => timestamp,
-        "X-Slack-Signature" => "v0=#{hmac("v0:#{timestamp}:#{payload}")}"
+        "X-Slack-Request-Timestamp" => Time.current.to_i.to_s,
+        "X-Slack-Signature" => "v0=wrong"
       }
 
-      expect(response).to have_http_status(:ok)
-      expect(service).to have_received(:handle).with(hash_including(text: "help\u0000"))
+      expect(response).to have_http_status(:unauthorized)
     end
   end
 

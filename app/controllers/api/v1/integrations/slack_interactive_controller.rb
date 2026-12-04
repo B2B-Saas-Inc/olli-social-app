@@ -9,8 +9,15 @@ module Api
 
         # POST /api/v1/integrations/slack/interactive
         def create
-          # Slack sends interactive payloads as form-encoded with a "payload" field
-          payload = JSON.parse(params[:payload])
+          payload = parsed_payload
+          return render_bad_request("payload must be a JSON object.") unless payload
+
+          # RejectNullBytes leaves signed Slack requests to their controllers,
+          # and a draft cannot be saved with the byte.
+          if RejectNullBytes.null_byte?(payload)
+            Rails.logger.warn("[SlackInteractive] Refused: null byte in the payload")
+            return render_bad_request("Request contains a null byte.")
+          end
 
           result = ::Slack::InteractiveService.new.handle(payload)
 
@@ -18,6 +25,18 @@ module Api
         end
 
         private
+
+        # Slack sends interactive payloads form-encoded, as JSON in a "payload"
+        # field. Nil when that field is missing or holds anything but an object.
+        def parsed_payload
+          raw = params[:payload]
+          return unless raw.is_a?(String)
+
+          data = JSON.parse(raw)
+          data if data.is_a?(Hash)
+        rescue JSON::ParserError
+          nil
+        end
 
         def verify_slack_signature
           timestamp = request.headers["X-Slack-Request-Timestamp"]

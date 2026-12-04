@@ -6,6 +6,7 @@ module Api
       class SlackCommandsController < ApplicationController
         skip_before_action :authenticate_user!
         before_action :verify_slack_signature
+        before_action :refuse_null_byte
 
         # POST /api/v1/integrations/slack/commands
         def create
@@ -31,6 +32,16 @@ module Api
         end
 
         private
+
+        # RejectNullBytes leaves signed Slack requests to their controllers. A
+        # draft cannot be saved with the byte, and the command parser's strip
+        # would remove one at the end and save what is left.
+        def refuse_null_byte
+          return unless RejectNullBytes.null_byte?(params.to_unsafe_h)
+
+          Rails.logger.warn("[SlackCommands] Refused: null byte in a parameter")
+          render_bad_request("Request contains a null byte.")
+        end
 
         def verify_slack_signature
           timestamp = request.headers["X-Slack-Request-Timestamp"]

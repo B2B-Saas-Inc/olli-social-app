@@ -68,8 +68,7 @@ module Slack
       draft = workspace.drafts.create!(
         user: integration.user,
         content: text,
-        platform: "linkedin",
-        source: "slack"
+        platform: "linkedin"
       )
 
       {

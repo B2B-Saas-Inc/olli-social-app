@@ -180,8 +180,7 @@ module Slack
       integration.workspace.drafts.create!(
         user: integration.user,
         content: content,
-        platform: platform || "linkedin",
-        source: "slack"
+        platform: platform || "linkedin"
       )
 
       {}
@@ -197,8 +196,7 @@ module Slack
       integration.workspace.drafts.create!(
         user: integration.user,
         content: message_text,
-        platform: "linkedin",
-        source: "slack"
+        platform: "linkedin"
       )
 
       # Respond to the user
