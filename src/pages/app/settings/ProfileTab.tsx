@@ -26,6 +26,7 @@ import {
 import { getInitials } from '@/lib/utils'
 import { EnhancedFeatureGate } from '@/components/shared/FeatureGate'
 import { WritingSamplesTab } from './WritingSamplesTab'
+import { useIsSubscriptionBlocked } from '@/hooks/useSubscriptionBlock'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -44,6 +45,7 @@ type ProfileForm = z.infer<typeof profileSchema>
 export function ProfileTab() {
   const user = useAuthStore((s) => s.user)
   const { updateProfile, updateProfileLoading } = useAuth()
+  const isBlocked = useIsSubscriptionBlocked()
   const { register, handleSubmit, formState: { errors } } = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
@@ -118,7 +120,8 @@ export function ProfileTab() {
         <ApiKeysCard />
       </EnhancedFeatureGate>
 
-      <WritingSamplesTab />
+      {/* Writing samples belong to the workspace, so a refused one cannot load them. */}
+      {!isBlocked && <WritingSamplesTab />}
     </div>
   )
 }

@@ -13,6 +13,7 @@ import { ProfileTab } from './ProfileTab'
 import { TargetingTab } from './TargetingTab'
 import { RssFeedsTab } from './RssFeedsTab'
 import { ExtensionTokenCard } from '@/components/settings/ExtensionTokenCard'
+import { useIsSubscriptionBlocked } from '@/hooks/useSubscriptionBlock'
 
 const TABS = [
   { value: 'profile', label: 'Profile', icon: User },
@@ -26,6 +27,9 @@ const TABS = [
   { value: 'billing', label: 'Billing', icon: CreditCard },
 ]
 
+// The other tabs load data the API refuses for a lapsed workspace.
+const TABS_OPEN_WHEN_BLOCKED = ['profile', 'billing']
+
 export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const initialTab = searchParams.get('tab') || 'profile'
@@ -37,6 +41,10 @@ export default function SettingsPage() {
       setTab(paramTab)
     }
   }, [searchParams, tab])
+
+  const isBlocked = useIsSubscriptionBlocked()
+  const tabs = isBlocked ? TABS.filter((t) => TABS_OPEN_WHEN_BLOCKED.includes(t.value)) : TABS
+  const shownTab = tabs.some((t) => t.value === tab) || !isBlocked ? tab : 'profile'
 
   const handleTabChange = (value: string) => {
     setTab(value)
@@ -50,9 +58,9 @@ export default function SettingsPage() {
         description="Manage your account and workspace settings"
       />
 
-      <Tabs value={tab} onValueChange={handleTabChange}>
+      <Tabs value={shownTab} onValueChange={handleTabChange}>
         <TabsList>
-          {TABS.map((t) => {
+          {tabs.map((t) => {
             const Icon = t.icon
             return (
               <TabsTrigger key={t.value} value={t.value} className="gap-2">

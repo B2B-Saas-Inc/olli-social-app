@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Outlet, Navigate } from 'react-router-dom'
+import { Outlet, Navigate, useLocation } from 'react-router-dom'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
@@ -9,6 +9,8 @@ import { FeatureGate } from '@/components/shared/FeatureGate'
 import { AvatarChat } from '@/components/ai/AvatarChat'
 import { ConversationList } from '@/components/ai/ConversationList'
 import { useAvatarChat } from '@/hooks/useAvatarChat'
+import { useSubscriptionBlock } from '@/hooks/useSubscriptionBlock'
+import { SubscriptionNotice } from '@/components/billing/SubscriptionNotice'
 import { Bot, X, MessageSquare } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -88,9 +90,15 @@ function AvatarSlideOver({
   )
 }
 
+// Pages that still work when the API refuses the workspace for its subscription.
+const PAGES_OPEN_WHEN_BLOCKED = ['/billing', '/help', '/support', '/settings']
+
 export function AppLayout() {
   const [isAvatarOpen, setIsAvatarOpen] = useState(false)
   const { workspace, isLoading, hasWorkspaces } = useWorkspace()
+  const subscription = useSubscriptionBlock()
+  const { pathname } = useLocation()
+  const isPageOpen = PAGES_OPEN_WHEN_BLOCKED.includes(pathname.replace(/\/+$/, ''))
 
   // Still resolving workspaces — show nothing until we know for sure.
   if (isLoading) {
@@ -108,34 +116,43 @@ export function AppLayout() {
       <Sidebar />
       <div className="flex flex-1 flex-col overflow-hidden">
         <ImpersonationBanner />
-        <TrialBanner />
+        {!subscription.isBlocked && <TrialBanner />}
         <Topbar />
+        {subscription.isBlocked && isPageOpen && <SubscriptionNotice variant="banner" {...subscription} />}
         <main className="flex-1 overflow-y-auto bg-background p-6">
-          <Outlet />
+          {subscription.isBlocked && !isPageOpen ? (
+            <SubscriptionNotice variant="page" {...subscription} />
+          ) : (
+            <Outlet />
+          )}
         </main>
       </div>
 
       {/* Floating "Ask Olli" Button */}
-      <FeatureGate feature="avatar_chat">
-        <button
-          onClick={() => setIsAvatarOpen(true)}
-          className={cn(
-            'fixed bottom-6 right-6 z-30 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-white shadow-lg hover:bg-primary/90 transition-all hover:scale-105',
-            isAvatarOpen && 'hidden'
-          )}
-        >
-          <Bot className="h-5 w-5" />
-          <span className="text-sm font-medium">Ask Olli</span>
-        </button>
-      </FeatureGate>
+      {!subscription.isBlocked && (
+        <FeatureGate feature="avatar_chat">
+          <button
+            onClick={() => setIsAvatarOpen(true)}
+            className={cn(
+              'fixed bottom-6 right-6 z-30 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-white shadow-lg hover:bg-primary/90 transition-all hover:scale-105',
+              isAvatarOpen && 'hidden'
+            )}
+          >
+            <Bot className="h-5 w-5" />
+            <span className="text-sm font-medium">Ask Olli</span>
+          </button>
+        </FeatureGate>
+      )}
 
       {/* Avatar Slide-Over */}
-      <FeatureGate feature="avatar_chat">
-        <AvatarSlideOver
-          isOpen={isAvatarOpen}
-          onClose={() => setIsAvatarOpen(false)}
-        />
-      </FeatureGate>
+      {!subscription.isBlocked && (
+        <FeatureGate feature="avatar_chat">
+          <AvatarSlideOver
+            isOpen={isAvatarOpen}
+            onClose={() => setIsAvatarOpen(false)}
+          />
+        </FeatureGate>
+      )}
     </div>
   )
 }

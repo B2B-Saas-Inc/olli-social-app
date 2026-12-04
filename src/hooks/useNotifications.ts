@@ -1,16 +1,18 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { notificationsApi } from '@/api/notifications'
 import { useWorkspace } from './useWorkspace'
+import { useIsSubscriptionBlocked } from './useSubscriptionBlock'
 
 export function useNotifications() {
 const { workspaceId } = useWorkspace()
 const queryClient = useQueryClient()
+const isBlocked = useIsSubscriptionBlocked()
 
 const query = useQuery({
 queryKey: ['notifications', workspaceId],
 queryFn: () => notificationsApi.list(workspaceId, { per_page: 20 }),
 enabled: !!workspaceId,
-refetchInterval: 30000, // Poll every 30 seconds
+refetchInterval: isBlocked ? false : 30000, // Poll every 30 seconds
 })
 
 const markAsReadMutation = useMutation({
