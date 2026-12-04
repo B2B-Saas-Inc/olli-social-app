@@ -1961,23 +1961,17 @@ paths:
     get:
       operationId: linkedinAnalytics
       tags: [LinkedIn]
-      summary: Get LinkedIn analytics data
+      summary: Get LinkedIn company page analytics
+      description: >-
+        Lifetime share statistics for one company page. Without organization_id,
+        the page selected for the workspace is used. The data object is empty
+        when no page is selected or LinkedIn returns no statistics.
       parameters:
         - $ref: "#/components/parameters/WorkspaceId"
         - name: organization_id
           in: query
           schema:
             type: string
-        - name: start_date
-          in: query
-          schema:
-            type: string
-            format: date
-        - name: end_date
-          in: query
-          schema:
-            type: string
-            format: date
       responses:
         "200":
           description: Analytics data
