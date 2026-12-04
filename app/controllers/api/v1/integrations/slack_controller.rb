@@ -50,14 +50,14 @@ module Api
         # GET /api/v1/workspaces/:workspace_id/integrations/slack/channels
         def channels
           service = ::Slack::ChannelService.new(current_integration)
-          channels_list = service.list_channels(
+          page = service.list_channels(
             types: params.fetch(:types, "public_channel"),
             limit: params.fetch(:limit, 100).to_i
           )
 
           render json: {
-            data: channels_list,
-            meta: { count: channels_list.size }
+            data: page,
+            meta: { count: page[:channels].size }
           }, status: :ok
         end
 

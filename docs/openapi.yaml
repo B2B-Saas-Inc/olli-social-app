@@ -2096,21 +2096,28 @@ paths:
             default: 100
       responses:
         "200":
-          description: Channels list
+          description: One page of channels
           content:
             application/json:
               schema:
                 type: object
                 properties:
                   data:
-                    type: array
-                    items:
-                      type: object
+                    type: object
+                    properties:
+                      channels:
+                        type: array
+                        items:
+                          type: object
+                      next_cursor:
+                        type: string
+                        nullable: true
                   meta:
                     type: object
                     properties:
                       count:
                         type: integer
+                        description: Number of channels in this page
 
   # --- Twitter ---
   /v1/workspaces/{workspace_id}/integrations/twitter/authorize:

@@ -68,7 +68,7 @@ RSpec.describe "DELETE /v1/workspaces/:workspace_id/integrations/slack/disconnec
   it "still lets a member list channels through a teammate's connection" do
     connect(workspace.owner)
     allow(Slack::ChannelService).to receive(:new)
-      .and_return(instance_double(Slack::ChannelService, list_channels: []))
+      .and_return(instance_double(Slack::ChannelService, list_channels: { channels: [], next_cursor: nil }))
 
     get "/v1/workspaces/#{workspace.slug}/integrations/slack/channels", headers: auth_headers_for(member)
 

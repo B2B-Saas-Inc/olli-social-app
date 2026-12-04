@@ -56,7 +56,7 @@ RSpec.describe "Integration membership checks", type: :request do
     end
     stub_linkedin_calls
     allow(Slack::ChannelService).to receive(:new)
-      .and_return(instance_double(Slack::ChannelService, list_channels: []))
+      .and_return(instance_double(Slack::ChannelService, list_channels: { channels: [], next_cursor: nil }))
   end
 
   def stub_linkedin_calls

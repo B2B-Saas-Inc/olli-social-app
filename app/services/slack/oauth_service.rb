@@ -4,7 +4,11 @@ module Slack
   class OAuthService
     AUTHORIZATION_URL = "https://slack.com/oauth/v2/authorize"
     TOKEN_URL = "https://slack.com/api/oauth.v2.access"
-    BOT_SCOPES = "channels:read,channels:history,chat:write,chat:write.public,commands,incoming-webhook,users:read"
+    # users:read.email and im:write are what a notification DM takes: finding the
+    # member by email, then opening the DM. The Slack app's settings must list
+    # every scope here too.
+    BOT_SCOPES = "channels:read,channels:history,chat:write,chat:write.public,commands,im:write," \
+                 "incoming-webhook,users:read,users:read.email"
     USER_SCOPES = "channels:read,chat:write"
 
     def initialize

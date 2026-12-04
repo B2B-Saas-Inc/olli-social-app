@@ -42,6 +42,14 @@ RSpec.describe "Slack connection", type: :request do
     Rack::Utils.parse_query(URI(response.location).query)
   end
 
+  # Notification DMs find the member by email, then open a DM with them.
+  it "asks for the scopes a notification DM needs" do
+    get "#{base}/slack/authorize", headers: auth_headers_for(member)
+
+    query = Rack::Utils.parse_query(URI(response.parsed_body.dig("data", "authorize_url")).query)
+    expect(query.fetch("scope").split(",")).to include("users:read", "users:read.email", "im:write", "chat:write")
+  end
+
   it "saves the connection and returns to the workspace's settings" do
     stub_exchange
 
