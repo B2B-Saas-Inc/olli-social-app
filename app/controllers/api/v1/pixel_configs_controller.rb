@@ -43,10 +43,19 @@ module Api
       # GET /api/v1/workspaces/:workspace_id/pixel_configs/:id/snippet
       def snippet
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
-        render json: { data: { snippet: @pixel_config.tracking_snippet } }
+        snippet = PixelSnippetService.generate(pixel_id: @pixel_config.pixel_id, api_base_url: public_api_base_url)
+        render json: { snippet: snippet, pixel_id: @pixel_config.pixel_id }
       end
 
       private
+
+      # Customers paste the snippet into their own sites, so in production it
+      # names the public API host, not whichever host served this request.
+      def public_api_base_url
+        origin = ENV["API_BASE_URL"].presence ||
+                 (Rails.env.production? ? "https://api.ollisocial.com" : request.base_url)
+        "#{origin.chomp("/").delete_suffix("/v1")}/v1"
+      end
 
       def set_pixel_config
         @pixel_config = current_workspace.pixel_configs.find(params[:id])
