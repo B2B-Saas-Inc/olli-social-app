@@ -6,38 +6,57 @@ class Rack::Attack
     req.get_header("HTTP_FLY_CLIENT_IP").presence || req.ip
   end
 
-  # Throttle Rules
-
-  # Limit all requests by IP (300 requests per 5 minutes)
-  throttle("req/ip", limit: 300, period: 5.minutes) do |req|
-    req.ip unless req.path.start_with?("/assets") || req.path.start_with?("/ingest")
+  # A POST the router would send to this path. Rack::Attack has already squeezed
+  # repeated slashes and dropped a trailing one, but the router also accepts any
+  # format suffix (/v1/auth/sign_in.json), so never compare paths with ==.
+  def self.post_to?(req, path)
+    req.post? && req.path.match?(%r{\A#{Regexp.escape(path)}(\.[^/]*)?\z})
   end
 
-  # Limit login attempts by IP (5 per 20 seconds)
+  # The email a sign-in attempt names, read the way Devise will read it: from a
+  # JSON or form body, or the query string. Rack's req.params never sees JSON.
+  def self.sign_in_email(req)
+    request = ActionDispatch::Request.new(req.env)
+    user = request.request_parameters.merge(request.query_parameters)["user"]
+    email = user["email"] if user.is_a?(Hash)
+    email.downcase.strip.presence if email.is_a?(String)
+  rescue ActionDispatch::Http::Parameters::ParseError, ActionController::BadRequest
+    nil # Rails rejects the request itself.
+  end
+
+  # Throttle Rules
+
+  # Limit all requests by visitor (300 requests per 5 minutes). The PostHog
+  # proxy is left out: posthog-js sends events and session recordings often
+  # enough to use up the allowance the app itself needs.
+  throttle("req/ip", limit: 300, period: 5.minutes) do |req|
+    client_ip(req) unless req.path.start_with?("/ingest/")
+  end
+
+  # Limit login attempts by visitor (5 per 20 seconds)
   throttle("logins/ip", limit: 5, period: 20.seconds) do |req|
-    req.ip if req.path == "/v1/auth/sign_in" && req.post?
+    client_ip(req) if post_to?(req, "/v1/auth/sign_in")
   end
 
   # Limit login attempts by email (5 per minute)
   throttle("logins/email", limit: 5, period: 60.seconds) do |req|
-    req.params.dig("user", "email")&.downcase&.strip if req.path == "/v1/auth/sign_in" && req.post?
+    sign_in_email(req) if post_to?(req, "/v1/auth/sign_in")
   end
 
-  # Limit signup attempts by IP (3 per hour)
+  # Limit signup attempts by visitor (3 per hour)
   throttle("signups/ip", limit: 3, period: 1.hour) do |req|
-    req.ip if req.path == "/v1/auth/sign_up" && req.post?
+    client_ip(req) if post_to?(req, "/v1/auth/sign_up")
   end
 
-  # Limit password reset requests (5 per hour)
+  # Limit password reset requests by visitor (5 per hour)
   throttle("passwords/ip", limit: 5, period: 1.hour) do |req|
-    req.ip if req.path == "/v1/auth/password" && req.post?
+    client_ip(req) if post_to?(req, "/v1/auth/password")
   end
 
   # Limit contact sales inquiries (5 per hour per visitor). The endpoint is
-  # public and each request emails the admin inbox. The router also accepts a
-  # format suffix (/v1/contact_sales.json), so count that too.
+  # public and each request emails the admin inbox.
   throttle("contact_sales/ip", limit: 5, period: 1.hour) do |req|
-    client_ip(req) if req.post? && req.path.match?(%r{\A/v1/contact_sales(\.[^/]*)?\z})
+    client_ip(req) if post_to?(req, "/v1/contact_sales")
   end
 
   # Custom Responses
