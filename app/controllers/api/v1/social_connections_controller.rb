@@ -16,7 +16,8 @@ module Api
       # POST /api/v1/workspaces/:workspace_id/social_connections/:id/refresh
       # Re-reads the company pages a LinkedIn member administers.
       def refresh
-        return render_error("Reconnect this account to refresh it.") unless @connection.platform == "linkedin"
+        refreshable = @connection.platform == "linkedin" && @connection.status_active?
+        return render_error("Reconnect this account to refresh it.") unless refreshable
 
         accounts = ::Social::AccountSync.new(@connection).linkedin
         render json: { data: { accounts: accounts.size } }
@@ -29,8 +30,9 @@ module Api
 
       def set_connection
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
-        @connection = current_workspace.integrations.active_integrations
-                                       .where(platform: ::SocialAccount::PLATFORMS)
+        # One waiting to be reconnected can still be disconnected.
+        @connection = current_workspace.integrations
+                                       .where(status: %i[active error], platform: ::SocialAccount::PLATFORMS)
                                        .find(params[:id])
         return if @connection.user_id == current_user.id || current_membership&.role_admin?
 

@@ -13,6 +13,8 @@ class LinkedinSyncJob < ApplicationJob
 
     # Step 1: Import posts from LinkedIn (includes natively posted content)
     Linkedin::SyncService.new(integration).sync!
+    # LinkedIn turned the connection away: nothing below can succeed.
+    return if integration.status_error?
 
     # Step 2: Fetch per-post social metrics (likes/comments/shares)
     post_service = Linkedin::PostService.new(integration)

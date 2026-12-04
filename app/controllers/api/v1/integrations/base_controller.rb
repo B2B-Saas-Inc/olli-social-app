@@ -30,10 +30,17 @@ module Api
         # to a workspace-wide one where #shared_integration_allowed? permits it.
         def current_integration
           @current_integration ||= begin
-            scope = current_workspace.integrations.where(platform: controller_platform, status: :active)
+            # Where more than active ones are allowed, active ones still go first.
+            scope = current_workspace.integrations.where(platform: controller_platform, status: integration_statuses)
+                                     .order(:status)
             scope.find_by(user: current_user) ||
               (shared_integration_allowed? ? scope.order(:connected_at).first! : raise(ActiveRecord::RecordNotFound))
           end
+        end
+
+        # The connections #current_integration may pick from.
+        def integration_statuses
+          %i[active]
         end
 
         # Slack is installed once per workspace, so everyone shares it.

@@ -30,6 +30,11 @@ module Api
       after_action :verify_authorized
       after_action :verify_policy_scoped, only: :index
 
+      # Not a 401: it is the LinkedIn sign-in that lapsed, not this session.
+      rescue_from ::Linkedin::ReconnectRequiredError do |error|
+        render_error(error.message, code: "reconnect_required")
+      end
+
       private
 
       # Finds and sets the current workspace from the URL UUID or slug. The UUID

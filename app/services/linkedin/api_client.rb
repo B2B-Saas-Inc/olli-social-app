@@ -47,6 +47,24 @@ module Linkedin
 
     private
 
+    # Refreshes the token first when it is due, and once more if LinkedIn
+    # refuses it.
+    #
+    # @raise [Linkedin::ReconnectRequiredError] when only a new sign-in will help
+    def request(method, path, params: {}, body: {}, headers: {})
+      ensure_valid_token!
+
+      send_refreshing_once(method, path, params: params, body: body, headers: headers)
+    end
+
+    # Apart from #request so that a 401 from the refresh above is not taken for
+    # a refused API call and refreshed a second time.
+    def send_refreshing_once(method, path, **)
+      perform(method, path, **)
+    rescue Faraday::UnauthorizedError
+      refresh_and_retry!(method, path, **)
+    end
+
     # Execute an HTTP request through the LinkedIn circuit breaker.
     #
     # The circuit breaker tracks consecutive failures and opens after 5,
@@ -55,9 +73,7 @@ module Linkedin
     #
     # @raise [CircuitBreaker::CircuitOpenError] when the circuit is open
     # @raise [Faraday::TimeoutError] on request timeout
-    def request(method, path, params: {}, body: {}, headers: {})
-      ensure_valid_token!
-
+    def perform(method, path, params:, body:, headers:)
       circuit_breaker.call do
         response = connection.public_send(method, path) do |req|
           req.params = params if params.any?
@@ -67,8 +83,6 @@ module Linkedin
 
         parse(response)
       end
-    rescue Faraday::UnauthorizedError
-      refresh_and_retry!(method, path, params: params, body: body, headers: headers)
     end
 
     # Creating a post answers 201 with no body; its id is in a header.
@@ -80,24 +94,20 @@ module Linkedin
     end
 
     # Retry after refreshing the OAuth token.
-    def refresh_and_retry!(method, path, params: {}, body: {}, headers: {})
+    def refresh_and_retry!(method, path, **)
       Linkedin::OAuthService.new.refresh_token(@integration)
       @connection = nil
 
-      circuit_breaker.call do
-        response = connection.public_send(method, path) do |req|
-          req.params = params if params.any?
-          req.body = body.to_json if body.any? && method != :get
-          req.headers.merge!(headers) if headers.any?
-        end
-
-        parse(response)
-      end
+      perform(method, path, **)
     end
 
     # Refresh the OAuth token if it is about to expire.
     def ensure_valid_token!
+      # Marked earlier, possibly by this same job: LinkedIn has already said no.
+      raise ReconnectRequiredError if @integration.status_error?
       return unless @integration.token_expires_soon?
+      # With nothing to refresh with, use what is left of the access token.
+      return if @integration.refresh_token.blank? && !@integration.token_expired?
 
       Linkedin::OAuthService.new.refresh_token(@integration)
       @integration.reload

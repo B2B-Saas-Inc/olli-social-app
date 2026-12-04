@@ -26,7 +26,6 @@ class Integration < ApplicationRecord
   # Scopes
   scope :by_platform, ->(platform) { where(platform: platform) }
   scope :active_integrations, -> { where(status: :active) }
-  scope :needs_refresh, -> { where("token_expires_at < ?", 5.minutes.from_now) }
 
   # The connection whose company page drives workspace-wide LinkedIn sync and
   # analytics. Prefers one with a selected company page, then the oldest, so a
