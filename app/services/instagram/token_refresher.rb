@@ -20,6 +20,7 @@ module Instagram
     rescue Faraday::Error => e
       Rails.logger.warn("[Instagram] Token refresh failed for integration #{integration.id}: " \
                         "#{Social::ErrorMessage.from(e)}")
+      Rails.error.report(e, handled: true, context: { user_id: integration.user_id, feature: "instagram_token" })
       integration.access_token
     end
   end

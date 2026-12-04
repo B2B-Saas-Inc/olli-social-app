@@ -68,6 +68,7 @@ module Api
         rescue StandardError => e
           message = ::Social::ErrorMessage.from(e)
           Rails.logger.error("[OAuth] #{controller_platform} callback failed: #{e.class}: #{message}")
+          Rails.error.report(e, handled: true, context: { user_id: user&.id, feature: "oauth_callback" })
           redirect_to_settings(workspace, error: message)
         end
 

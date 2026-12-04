@@ -27,6 +27,21 @@ RSpec.describe PosthogScrubber do
     expect(sent[:attributes]).to eq("rails.action" => "create")
   end
 
+  it "keeps tokens quoted in an error message out of the exception" do
+    message = "the server responded with status 400 for GET https://graph.test/refresh?access_token=SECRET"
+    event = described_class.event({ event: "$exception", properties: { "$exception_list" => [{ "value" => message }] } })
+
+    expect(event[:properties]["$exception_list"].first["value"]).to end_with("https://graph.test/refresh?[filtered]")
+  end
+
+  it "removes visitor addresses from request lines and pixel errors" do
+    sent = described_class.log_record(record('Started GET "/v1/campaigns" for 203.0.113.9 at 2026-12-04'))
+    expect(sent[:body]).to eq('Started GET "/v1/campaigns" at 2026-12-04')
+
+    properties = { "$current_url" => "https://api.test/v1/pixel/collect", "$ip" => "203.0.113.9" }
+    expect(described_class.event({ event: "$exception", properties: properties })[:properties]).not_to have_key("$ip")
+  end
+
   it "strips query strings from exception URLs" do
     event = described_class.event({ event: "$exception", properties: { "$current_url" => "https://x.test/a?token=1" } })
 
