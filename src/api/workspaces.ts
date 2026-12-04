@@ -24,24 +24,18 @@ const response = await apiClient.post('/workspaces', { workspace: data })
 return unwrapResource(response.data.data)
 },
 
-async update(id: string, data: UpdateWorkspaceInput, logoFile?: File): Promise<Workspace> {
-if (logoFile) {
-  const formData = new FormData()
-  formData.append('logo_attachment', logoFile)
-  Object.entries(data).forEach(([key, value]) => {
-    if (value !== undefined && key !== 'settings') {
-      formData.append(`workspace[${key}]`, String(value))
-    }
-  })
-  if (data.settings) {
-    formData.append('workspace[settings]', JSON.stringify(data.settings))
-  }
-  const response = await apiClient.patch(`/workspaces/${id}`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  })
-  return unwrapResource(response.data.data)
-}
+async update(id: string, data: UpdateWorkspaceInput): Promise<Workspace> {
 const response = await apiClient.put(`/workspaces/${id}`, { workspace: data })
+return unwrapResource(response.data.data)
+},
+
+// The logo goes on its own: multipart cannot carry nested settings or an emptied list.
+async uploadLogo(id: string, logoFile: File): Promise<Workspace> {
+const formData = new FormData()
+formData.append('workspace[logo_attachment]', logoFile)
+const response = await apiClient.patch(`/workspaces/${id}`, formData, {
+headers: { 'Content-Type': 'multipart/form-data' },
+})
 return unwrapResource(response.data.data)
 },
 

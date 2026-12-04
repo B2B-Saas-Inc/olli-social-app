@@ -987,6 +987,16 @@ paths:
                               correct:
                                 type: string
               required: [workspace]
+          multipart/form-data:
+            schema:
+              type: object
+              description: >-
+                For uploading the logo. Multipart cannot express an empty list,
+                so send settings as JSON.
+              properties:
+                workspace[logo_attachment]:
+                  type: string
+                  format: binary
       responses:
         "200":
           description: Workspace updated
