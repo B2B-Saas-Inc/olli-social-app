@@ -6,7 +6,7 @@ require "open3"
 # Without ENCRYPTION_KEY, integration tokens were encrypted with 32 zeros, a key
 # anyone can read in this repository. daba98c made production refuse to boot;
 # merge 2bc17b1 dropped that.
-RSpec.describe Integration, "ENCRYPTION_KEY at boot" do
+RSpec.describe "ENCRYPTION_KEY at boot" do # rubocop:disable RSpec/DescribeClass
   def boot(env, key)
     Open3.capture2e({ "RAILS_ENV" => env, "ENCRYPTION_KEY" => key },
                     "bin/rails", "runner", "puts 'booted with ' + Integration::ENCRYPTION_KEY",
