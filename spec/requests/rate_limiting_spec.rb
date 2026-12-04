@@ -42,8 +42,8 @@ RSpec.describe "Rate limiting", type: :request do
     response.status
   end
 
-  def reset_password(headers: visitor("203.0.113.7"), path: "/v1/auth/password")
-    post path, params: { user: { email: "nobody@example.com" } }, headers: headers, as: :json
+  def reset_password(email: "ada@example.com", headers: visitor("203.0.113.7"), path: "/v1/auth/password")
+    post path, params: { user: { email: email } }, headers: headers, as: :json
     response.status
   end
 
@@ -113,8 +113,9 @@ RSpec.describe "Rate limiting", type: :request do
   describe "password reset requests by address" do
     let(:path) { "/v1/auth/password" }
 
-    def attempt(_number, headers, path: self.path)
-      reset_password(headers: headers, path: path)
+    # A new email each time, so only the address limit is in play.
+    def attempt(number, headers, path: self.path)
+      reset_password(email: "user#{number}@example.com", headers: headers, path: path)
     end
 
     it_behaves_like "a per-visitor limit", limit: 5, period: 1.hour
@@ -131,19 +132,25 @@ RSpec.describe "Rate limiting", type: :request do
     it_behaves_like "a per-visitor limit", limit: 5, period: 1.hour
   end
 
-  describe "confirmation resends by email" do
+  # For the endpoints that email whoever owns the address. Examples need `path`.
+  shared_examples "a per-email mailing limit" do
+    def request_mail(email: "ada@example.com", headers: another_visitor(3), path: self.path)
+      post path, params: { user: { email: email } }, headers: headers, as: :json
+      response.status
+    end
+
     # Every attempt comes from a new address, so only the email limit is in play.
     def exhaust(email = "ada@example.com")
-      Array.new(3) { |n| resend_confirmation(email: email, headers: another_visitor(n)) }
+      Array.new(3) { |n| request_mail(email: email, headers: another_visitor(n)) }
     end
 
     # The limit must not reveal whether anyone has registered the email.
     %w[registered unregistered].each do |kind|
-      it "stops the fourth resend to an #{kind} email from anywhere" do
+      it "stops the fourth request for an #{kind} email from anywhere" do
         create(:user, email: "ada@example.com") if kind == "registered"
         expect(exhaust).to all(eq(200))
 
-        expect(resend_confirmation(headers: another_visitor(3))).to eq(429)
+        expect(request_mail).to eq(429)
         expect(response.headers["Retry-After"]).to eq("3600")
       end
     end
@@ -151,27 +158,60 @@ RSpec.describe "Rate limiting", type: :request do
     it "treats case and surrounding spaces as Devise does" do
       exhaust(" ADA@Example.com ")
 
-      expect(resend_confirmation(headers: another_visitor(3))).to eq(429)
+      expect(request_mail).to eq(429)
     end
 
     it "counts form posts and query strings along with JSON" do
-      resend_confirmation(headers: another_visitor(0))
-      post "/v1/auth/confirmation", params: { user: { email: "ada@example.com" } }, headers: another_visitor(1)
-      post "/v1/auth/confirmation?user[email]=ada@example.com", headers: another_visitor(2)
+      request_mail(headers: another_visitor(0))
+      post path, params: { user: { email: "ada@example.com" } }, headers: another_visitor(1)
+      post "#{path}?user[email]=ada@example.com", headers: another_visitor(2)
 
-      expect(resend_confirmation(headers: another_visitor(3))).to eq(429)
+      expect(request_mail).to eq(429)
+    end
+
+    it "counts every spelling of the path the router accepts" do
+      exhaust
+
+      spellings(path).each_with_index do |spelling, n|
+        expect(request_mail(headers: another_visitor(3 + n), path: spelling)).to eq(429), spelling
+      end
     end
 
     it "leaves other emails alone" do
       exhaust
 
-      expect(resend_confirmation(email: "grace@example.com", headers: another_visitor(3))).to eq(200)
+      expect(request_mail(email: "grace@example.com")).to eq(200)
     end
 
     it "is separate from the sign-in limit on the same email" do
       exhaust
 
       expect(sign_in(headers: another_visitor(3))).to eq(401)
+    end
+
+    it "allows the email again after an hour" do
+      exhaust
+
+      travel 1.hour
+      expect(request_mail).to eq(200)
+    end
+  end
+
+  describe "confirmation resends by email" do
+    let(:path) { "/v1/auth/confirmation" }
+
+    it_behaves_like "a per-email mailing limit"
+  end
+
+  describe "password reset requests by email" do
+    let(:path) { "/v1/auth/password" }
+
+    it_behaves_like "a per-email mailing limit"
+
+    it "is separate from the confirmation limit on the same email" do
+      3.times { |n| reset_password(headers: another_visitor(n)) }
+
+      expect(resend_confirmation(headers: another_visitor(3))).to eq(200)
     end
   end
 

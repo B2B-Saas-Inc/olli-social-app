@@ -13,6 +13,10 @@ Devise.setup do |config|
 
   config.stretches = Rails.env.test? ? 1 : 12
 
+  # Hash the submitted password even when no account has the email, so that a
+  # failed sign-in takes as long either way and does not say who is registered.
+  config.paranoid = true
+
   config.reconfirmable = true
   config.expire_all_remember_me_on_sign_out = true
 

@@ -53,6 +53,12 @@ class Rack::Attack
     client_ip(req) if post_to?(req, "/v1/auth/password")
   end
 
+  # Limit password reset requests by email (3 per hour), registered or not. Each
+  # can put another message in that inbox.
+  throttle("passwords/email", limit: 3, period: 1.hour) do |req|
+    submitted_email(req) if post_to?(req, "/v1/auth/password")
+  end
+
   # Limit confirmation resends by visitor (5 per hour)
   throttle("confirmations/ip", limit: 5, period: 1.hour) do |req|
     client_ip(req) if post_to?(req, "/v1/auth/confirmation")
