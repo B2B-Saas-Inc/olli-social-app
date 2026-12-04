@@ -75,6 +75,9 @@ module Linkedin
     # To get per-post data you must filter the request by the specific post URN
     # using shares[0]=<urn> or ugcPosts[0]=<urn> with timeGranularityType=ALL.
     # We make one request per URN and aggregate across any returned elements.
+    #
+    # A failed request leaves that URN out of the result. Its error is yielded
+    # to the block, if one is given, for the caller to report.
     def fetch_post_impressions(post_urns = nil)
       linkedin_member_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
       return {} if linkedin_member_id.blank?
@@ -117,15 +120,18 @@ module Linkedin
         results[post_urn] = entry
       rescue StandardError => e
         Rails.logger.error("[MemberAnalyticsService] Error fetching impressions for #{post_urn}: #{e.class}: #{e.message}")
+        yield e if block_given?
       end
 
       results
     rescue StandardError => e
       Rails.logger.error("[MemberAnalyticsService] Error fetching post impressions: #{e.class}: #{e.message}")
+      yield e if block_given?
       {}
     end
 
-    # Fetch current follower count for the authenticated member
+    # Fetch current follower count for the authenticated member.
+    # Request errors are raised for the caller to report.
     def fetch_follower_count
       linkedin_member_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
       return nil if linkedin_member_id.blank?
@@ -138,9 +144,6 @@ module Linkedin
                          })
 
       data["followerCount"]
-    rescue StandardError => e
-      Rails.logger.error("[MemberAnalyticsService] Error fetching follower count: #{e.class}: #{e.message}")
-      nil
     end
 
     private
