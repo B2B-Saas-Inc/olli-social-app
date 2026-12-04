@@ -35,10 +35,15 @@ module Api
       # Finds and sets the current workspace from the URL UUID or slug. The UUID
       # is tried first: a slug may look like one, and must not take over the
       # address of the workspace that owns that ID.
+      #
+      # SECURITY: a membership row alone is not access. Policies that go by
+      # ownership of a record rely on inactive and pending members stopping here.
       def set_current_workspace
         @current_workspace = current_user.workspaces.find_by(id: workspace_identifier) ||
                              current_user.workspaces.find_by(slug: workspace_identifier)
         raise ActiveRecord::RecordNotFound, "Couldn't find Workspace" unless @current_workspace
+
+        forbidden unless current_user.may_act_in?(@current_workspace)
       end
 
       # The parameter that names the request's workspace.
@@ -49,9 +54,11 @@ module Api
       # Returns the current workspace (set by set_current_workspace).
       attr_reader :current_workspace
 
-      # Returns the current user's membership in the current workspace.
+      # Returns the current user's active membership in the current workspace.
       def current_membership
-        @current_membership ||= current_user.membership_for(current_workspace)
+        return @current_membership if defined?(@current_membership)
+
+        @current_membership = current_user.workspace_memberships.active_members.find_by(workspace: current_workspace)
       end
 
       # Returns true if the request names a workspace.
