@@ -464,33 +464,7 @@ module Ai
     # ── Sprint 1: Write Gap Tools ──
 
     def publish_draft(input)
-      draft = @workspace.drafts.find(input["draft_id"])
-
-      integration = if input["integration_id"].present?
-                      @workspace.integrations.find(input["integration_id"])
-                    else
-                      @workspace.integrations.where(platform: draft.platform, status: :active).first
-                    end
-
-      raise "No active #{draft.platform} integration found. Connect #{draft.platform} first." unless integration
-
-      author_type = input["author_type"] || "member"
-      draft.update!(integration_id: integration.id, status: :publishing)
-      PublishLinkedinPostJob.perform_later(draft, author_type: author_type)
-
-      {
-        success: true,
-        draft: {
-          id: draft.id,
-          content: draft.content&.truncate(100),
-          platform: draft.platform,
-          status: "publishing",
-          integration: integration.account_name
-        },
-        message: "Draft is being published to #{draft.platform}. It may take a moment to appear."
-      }
-    rescue ActiveRecord::RecordNotFound
-      { error: "Draft not found with ID: #{input["draft_id"]}" }
+      social_publishing.publish_draft(input.symbolize_keys)
     end
 
     def update_draft(input)
@@ -714,36 +688,11 @@ module Ai
     end
 
     def linkedin_direct_post(input)
-      integration = if input["integration_id"].present?
-                      @workspace.integrations.find(input["integration_id"])
-                    else
-                      @workspace.integrations.where(platform: "linkedin", status: :active).first
-                    end
+      social_publishing.direct_post(input.symbolize_keys)
+    end
 
-      raise "No active LinkedIn integration found. Connect LinkedIn first." unless integration
-
-      # Create the draft
-      draft = @workspace.drafts.create!(
-        content: input["content"],
-        platform: "linkedin",
-        campaign_id: input["campaign_id"],
-        user: @user,
-        integration_id: integration.id,
-        status: :publishing
-      )
-
-      # Publish immediately
-      author_type = input["author_type"] || "member"
-      PublishLinkedinPostJob.perform_later(draft, author_type: author_type)
-
-      {
-        success: true,
-        draft: { id: draft.id, platform: "linkedin", status: "publishing" },
-        integration: integration.account_name,
-        message: "Post is being published to LinkedIn as #{author_type}. It may take a moment to appear."
-      }
-    rescue ActiveRecord::RecordNotFound
-      { error: "Integration not found" }
+    def social_publishing
+      SocialPublishing.new(workspace: @workspace, user: @user)
     end
 
     # ── Sprint 5: Cross-System Tools ──
@@ -1077,23 +1026,13 @@ module Ai
     def publish_draft_definition
       {
         name: "publish_draft",
-        description: "Publish a draft immediately to the connected social platform (e.g., LinkedIn). " \
-                     "The draft must exist and the workspace must have the target platform connected. " \
-                     "Use get_drafts first to find the draft ID, and get_integrations to verify a " \
-                     "connected account exists.",
+        description: SocialPublishing::PUBLISH_DRAFT_DESCRIPTION,
         parameters: {
           type: "object",
           properties: {
             draft_id: { type: "string", description: "The UUID of the draft to publish" },
-            integration_id: {
-              type: "string",
-              description: "Specific integration UUID to publish through. If omitted, uses the workspace's default active integration for the draft's platform."
-            },
-            author_type: {
-              type: "string",
-              enum: %w[member organization],
-              description: "Publish as personal profile (member) or company page (organization). Default: member."
-            }
+            social_account_id: { type: "string", description: SocialPublishing::ACCOUNT_PARAMETER },
+            media_asset_id: { type: "string", description: SocialPublishing::MEDIA_PARAMETER }
           },
           required: ["draft_id"]
         }
@@ -1318,20 +1257,15 @@ module Ai
     def linkedin_direct_post_definition
       {
         name: "linkedin_direct_post",
-        description: "Create and immediately publish a post to LinkedIn in one step. " \
-                     "This is a convenience tool that creates a draft and publishes it. " \
-                     "Requires an active LinkedIn integration. Use get_integrations to verify first.",
+        description: SocialPublishing::DIRECT_POST_DESCRIPTION,
         parameters: {
           type: "object",
           properties: {
             content: { type: "string", description: "Post content to publish (required)" },
-            author_type: {
-              type: "string",
-              enum: %w[member organization],
-              description: "Publish as personal profile (member) or company page (organization). Default: member."
-            },
-            campaign_id: { type: "string", description: "Associate with a campaign UUID" },
-            integration_id: { type: "string", description: "Specific LinkedIn integration UUID (optional)" }
+            platform: { type: "string", enum: SocialAccount::PLATFORMS, description: SocialPublishing::PLATFORM_PARAMETER },
+            social_account_id: { type: "string", description: SocialPublishing::ACCOUNT_PARAMETER },
+            media_asset_id: { type: "string", description: SocialPublishing::MEDIA_PARAMETER },
+            campaign_id: { type: "string", description: "Associate with a campaign UUID" }
           },
           required: ["content"]
         }

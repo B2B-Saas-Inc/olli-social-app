@@ -32,7 +32,7 @@ module Ai
   class AvatarToolRegistry
     # Schema version — bump when tool definitions change.
     # The MCP server uses this to detect schema staleness.
-    SCHEMA_VERSION = "1.0.0"
+    SCHEMA_VERSION = "2.0.0"
 
     # Returns tool schemas in OpenAI function format for MCP consumption.
     # Does not require user/workspace context — schema only, no implementations.
@@ -80,6 +80,10 @@ module Ai
     end
 
     private
+
+    def social_publishing
+      SocialPublishing.new(workspace: @workspace, user: @user)
+    end
 
     # ============================================================================
     # CAMPAIGNS — 4 tools
@@ -388,53 +392,18 @@ module Ai
         end,
 
         # ── publish_draft ──
-        # Publishes a draft immediately to the connected social platform (e.g., LinkedIn).
-        # The draft must exist and the workspace must have the target platform connected.
-        # Use get_drafts first to find the draft ID, and get_integrations to verify connection.
+        # Publishes a saved draft to one social account. See SocialPublishing.
         ::RubyPi::Tool.define(
           name: "publish_draft",
-          description: "Publish a draft immediately to the connected social platform (e.g., LinkedIn). " \
-                       "The draft must exist and the workspace must have the target platform connected. " \
-                       "Use get_drafts first to find the draft ID, and get_integrations to verify a " \
-                       "connected account exists.",
+          description: SocialPublishing::PUBLISH_DRAFT_DESCRIPTION,
           category: :drafts,
           parameters: ::RubyPi::Schema.object(
             draft_id: ::RubyPi::Schema.string("The UUID of the draft to publish", required: true),
-            integration_id: ::RubyPi::Schema.string(
-              "Specific integration UUID to publish through. If omitted, uses the workspace's " \
-              "default active integration for the draft's platform."
-            ),
-            author_type: ::RubyPi::Schema.string(
-              "Publish as personal profile (member) or company page (organization). Default: member.",
-              enum: %w[member organization]
-            )
+            social_account_id: ::RubyPi::Schema.string(SocialPublishing::ACCOUNT_PARAMETER),
+            media_asset_id: ::RubyPi::Schema.string(SocialPublishing::MEDIA_PARAMETER)
           )
         ) do |args|
-          draft = @workspace.drafts.find(args[:draft_id])
-
-          integration = if args[:integration_id].present?
-                          @workspace.integrations.find(args[:integration_id])
-                        else
-                          @workspace.integrations.where(platform: draft.platform, status: :active).first
-                        end
-
-          raise "No active #{draft.platform} integration found. Connect #{draft.platform} first." unless integration
-
-          author_type = args[:author_type] || "member"
-          draft.update!(integration_id: integration.id, status: :publishing)
-          PublishLinkedinPostJob.perform_later(draft, author_type: author_type)
-
-          {
-            success: true,
-            draft: {
-              id: draft.id,
-              content: draft.content&.truncate(100),
-              platform: draft.platform,
-              status: "publishing",
-              integration: integration.account_name
-            },
-            message: "Draft is being published to #{draft.platform}. It may take a moment to appear."
-          }
+          social_publishing.publish_draft(args)
         end
       ]
     end
@@ -895,52 +864,21 @@ module Ai
     def linkedin_tools
       [
         # ── linkedin_direct_post ──
-        # Creates and immediately publishes a post to LinkedIn in one step.
-        # This is a convenience tool that creates a draft and publishes it.
-        # Requires an active LinkedIn integration. Use get_integrations to verify first.
+        # Writes and publishes a post in one step. The name predates the other
+        # networks; platform selects them. See SocialPublishing.
         ::RubyPi::Tool.define(
           name: "linkedin_direct_post",
-          description: "Create and immediately publish a post to LinkedIn in one step. " \
-                       "This is a convenience tool that creates a draft and publishes it. " \
-                       "Requires an active LinkedIn integration. Use get_integrations to verify first.",
+          description: SocialPublishing::DIRECT_POST_DESCRIPTION,
           category: :linkedin,
           parameters: ::RubyPi::Schema.object(
             content: ::RubyPi::Schema.string("Post content to publish", required: true),
-            author_type: ::RubyPi::Schema.string(
-              "Publish as personal profile (member) or company page (organization). Default: member.",
-              enum: %w[member organization]
-            ),
-            campaign_id: ::RubyPi::Schema.string("Associate with a campaign UUID"),
-            integration_id: ::RubyPi::Schema.string("Specific LinkedIn integration UUID (optional)")
+            platform: ::RubyPi::Schema.string(SocialPublishing::PLATFORM_PARAMETER, enum: SocialAccount::PLATFORMS),
+            social_account_id: ::RubyPi::Schema.string(SocialPublishing::ACCOUNT_PARAMETER),
+            media_asset_id: ::RubyPi::Schema.string(SocialPublishing::MEDIA_PARAMETER),
+            campaign_id: ::RubyPi::Schema.string("Associate with a campaign UUID")
           )
         ) do |args|
-          integration = if args[:integration_id].present?
-                          @workspace.integrations.find(args[:integration_id])
-                        else
-                          @workspace.integrations.where(platform: "linkedin", status: :active).first
-                        end
-
-          raise "No active LinkedIn integration found. Connect LinkedIn first." unless integration
-
-          # Create the draft and publish immediately
-          draft = @workspace.drafts.create!(
-            content: args[:content],
-            platform: "linkedin",
-            campaign_id: args[:campaign_id],
-            user: @user,
-            integration_id: integration.id,
-            status: :publishing
-          )
-
-          author_type = args[:author_type] || "member"
-          PublishLinkedinPostJob.perform_later(draft, author_type: author_type)
-
-          {
-            success: true,
-            draft: { id: draft.id, platform: "linkedin", status: "publishing" },
-            integration: integration.account_name,
-            message: "Post is being published to LinkedIn as #{author_type}. It may take a moment to appear."
-          }
+          social_publishing.direct_post(args)
         end,
 
         # ── reply_to_linkedin_conversation ──
