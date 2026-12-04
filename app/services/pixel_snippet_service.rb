@@ -35,16 +35,21 @@ class PixelSnippetService
             +'&t='+Date.now();
         }
 
-        // Identify visitor
+        // Identify visitor. A form-encoded body is CORS-safelisted, so the
+        // beacon is sent from any site, and the API reads the fields.
         function identifyVisitor(data){
           var payload=Object.assign({visitor_id:vid},data);
+          var body=new URLSearchParams();
+          Object.keys(payload).forEach(function(key){
+            if(payload[key]!=null){body.append(key,payload[key]);}
+          });
           if(navigator.sendBeacon){
-            navigator.sendBeacon(identifyUrl,JSON.stringify(payload));
+            navigator.sendBeacon(identifyUrl,body);
           }else{
             var xhr=new XMLHttpRequest();
             xhr.open('POST',identifyUrl,true);
-            xhr.setRequestHeader('Content-Type','application/json');
-            xhr.send(JSON.stringify(payload));
+            xhr.setRequestHeader('Content-Type','application/x-www-form-urlencoded;charset=UTF-8');
+            xhr.send(body.toString());
           }
         }
 
