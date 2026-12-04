@@ -1,4 +1,5 @@
 class CampaignTeam < ApplicationRecord
-  belongs_to :campaign
-  belongs_to :team
+  include CampaignLinkInWorkspace
+
+  links_campaign_with :team
 end

@@ -120,10 +120,10 @@ module Ai
             purpose: c.purpose,
             start_date: c.start_date,
             end_date: c.end_date,
-            teams: c.teams.pluck(:name),
+            teams: c.workspace_teams.map(&:name),
             created_by: c.creator&.display_name || c.creator&.email,
-            icps: c.icps.pluck(:name),
-            industries: c.industries.pluck(:name),
+            icps: c.workspace_icps.map(&:name),
+            industries: c.workspace_industries.map(&:name),
             assigned_users_count: c.assigned_users.count,
             drafts_count: c.drafts.count,
             events_count: c.calendar_events.count
@@ -144,8 +144,7 @@ module Ai
         created_by_id: @user.id
       )
 
-      if campaign.save
-        CampaignTeam.create(campaign: campaign, team_id: input["team_id"]) if input["team_id"].present?
+      if campaign.save_with_team(input["team_id"])
         { success: true, campaign: { id: campaign.id, title: campaign.title, status: campaign.status } }
       else
         { success: false, errors: campaign.errors.full_messages }

@@ -1,4 +1,5 @@
 class CampaignProduct < ApplicationRecord
-  belongs_to :campaign
-  belongs_to :product
+  include CampaignLinkInWorkspace
+
+  links_campaign_with :product
 end

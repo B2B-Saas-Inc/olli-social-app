@@ -1,6 +1,7 @@
 class CampaignIndustry < ApplicationRecord
-  belongs_to :campaign
-  belongs_to :industry
+  include CampaignLinkInWorkspace
+
+  links_campaign_with :industry
 
   # Validations
   validates :industry_id, uniqueness: { scope: :campaign_id }
