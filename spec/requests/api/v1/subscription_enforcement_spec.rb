@@ -116,7 +116,9 @@ RSpec.describe "Subscription enforcement", type: :request do
       end
     end
 
-    it "still answers routes that name no workspace" do
+    # The workspace's own routes stay open to a signed-in user too: see
+    # workspace_member_routes_spec.rb.
+    it "still answers routes that name no workspace, and the workspace itself" do
       %w[/v1/profile /v1/workspaces /v1/profile/api_keys].push("/v1/workspaces/#{workspace.id}").each do |path|
         get path, headers: headers
 

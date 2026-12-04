@@ -32,11 +32,18 @@ module Api
 
       private
 
-      # Finds and sets the current workspace from the URL slug or UUID.
+      # Finds and sets the current workspace from the URL UUID or slug. The UUID
+      # is tried first: a slug may look like one, and must not take over the
+      # address of the workspace that owns that ID.
       def set_current_workspace
-        @current_workspace = current_user.workspaces.find_by!(slug: params[:workspace_id])
-      rescue ActiveRecord::RecordNotFound
-        @current_workspace = current_user.workspaces.find(params[:workspace_id])
+        @current_workspace = current_user.workspaces.find_by(id: workspace_identifier) ||
+                             current_user.workspaces.find_by(slug: workspace_identifier)
+        raise ActiveRecord::RecordNotFound, "Couldn't find Workspace" unless @current_workspace
+      end
+
+      # The parameter that names the request's workspace.
+      def workspace_identifier
+        params[:workspace_id]
       end
 
       # Returns the current workspace (set by set_current_workspace).
@@ -47,9 +54,9 @@ module Api
         @current_membership ||= current_user.membership_for(current_workspace)
       end
 
-      # Returns true if the request includes a workspace_id parameter.
+      # Returns true if the request names a workspace.
       def workspace_scoped?
-        params[:workspace_id].present?
+        workspace_identifier.present?
       end
 
       # Requires the current user to be a workspace admin or superadmin.
