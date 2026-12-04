@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { authApi, isUnconfirmedError } from '@/api/auth'
 import { identifyUser, resetPostHog } from '@/lib/posthog'
+import { profileQueryOptions, storeSavedProfile } from '@/lib/profileSync'
 import { takeLinkedPath } from '@/utils/linkedPath'
 import type { LoginInput, SignupInput } from '@/types'
 
@@ -16,10 +17,9 @@ export function useAuth() {
   const [searchParams] = useSearchParams()
   const queryClient = useQueryClient()
 
-  // Fetch current profile (for rehydration)
+  // Refreshes the stored user, which is otherwise as old as the sign-in
   const profileQuery = useQuery({
-    queryKey: ['profile'],
-    queryFn: () => authApi.getProfile(),
+    ...profileQueryOptions(() => authApi.getProfile(), setUser),
     enabled: isAuthenticated,
     retry: false,
     staleTime: 1000 * 60 * 5,
@@ -89,8 +89,8 @@ export function useAuth() {
   const updateProfileMutation = useMutation({
     mutationFn: (data: Partial<{ display_name: string; photo_url: string; job_title: string; ai_instructions: string }>) =>
       authApi.updateProfile(data),
-    onSuccess: (updatedUser) => {
-      setUser(updatedUser)
+    onSuccess: async (updatedUser) => {
+      await storeSavedProfile(queryClient, updatedUser, setUser)
       identifyUser({
         id: updatedUser.id,
         email: updatedUser.email,

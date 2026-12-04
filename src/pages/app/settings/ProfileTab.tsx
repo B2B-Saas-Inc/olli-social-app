@@ -32,7 +32,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiKeysApi } from '@/api/apiKeys'
-import type { ApiKey } from '@/types'
+import type { ApiKey, User } from '@/types'
 
 const profileSchema = z.object({
   display_name: z.string().min(1, 'Name is required'),
@@ -42,30 +42,38 @@ const profileSchema = z.object({
 
 type ProfileForm = z.infer<typeof profileSchema>
 
+function toForm(user: User | null): Required<ProfileForm> {
+  return {
+    display_name: user?.display_name || '',
+    job_title: user?.job_title || '',
+    ai_instructions: user?.ai_instructions || '',
+  }
+}
+
 export function ProfileTab() {
   const user = useAuthStore((s) => s.user)
   const { updateProfile, updateProfileLoading } = useAuth()
   const isBlocked = useIsSubscriptionBlocked()
-  const { register, handleSubmit, reset, formState: { errors, dirtyFields } } = useForm<ProfileForm>({
+  const { register, handleSubmit, getValues, resetField, formState: { errors, dirtyFields } } = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
-    defaultValues: {
-      display_name: user?.display_name || '',
-      job_title: user?.job_title || '',
-      ai_instructions: user?.ai_instructions || '',
-    },
+    // The stored user is refreshed from the API while this form is open. A box takes
+    // the new value unless it holds an unsaved edit.
+    values: toForm(user),
+    resetOptions: { keepDirtyValues: true },
   })
+  const edited = (Object.keys(profileSchema.shape) as (keyof ProfileForm)[]).filter((name) => dirtyFields[name])
 
-  // The stored user can lack these fields, or be older than the account, so an
-  // untouched box is not sent: it would overwrite what is saved.
+  // An untouched box is not sent: it may be older than the account, and would
+  // overwrite what has been saved through the API or MCP since.
   const onSubmit = (data: ProfileForm) => {
-    updateProfile(
-      {
-        display_name: data.display_name,
-        ...(dirtyFields.job_title ? { job_title: data.job_title } : {}),
-        ...(dirtyFields.ai_instructions ? { ai_instructions: data.ai_instructions } : {}),
+    updateProfile(Object.fromEntries(edited.map((name) => [name, data[name]])), {
+      onSuccess: (saved) => {
+        for (const name of edited) {
+          // Anything typed since Save was pressed stays as an unsaved edit
+          if (getValues(name) === data[name]) resetField(name, { defaultValue: toForm(saved)[name] })
+        }
       },
-      { onSuccess: () => reset(data) },
-    )
+    })
   }
 
   return (
@@ -98,7 +106,7 @@ export function ProfileTab() {
               </div>
               <div className="space-y-2">
                 <Label>Email</Label>
-                <Input defaultValue={user?.email || ''} disabled />
+                <Input value={user?.email || ''} disabled />
               </div>
               <div className="space-y-2">
                 <Label>Job Title</Label>
@@ -118,7 +126,7 @@ export function ProfileTab() {
               </p>
             </div>
             <div className="flex justify-end">
-              <Button type="submit" disabled={updateProfileLoading}>
+              <Button type="submit" disabled={updateProfileLoading || edited.length === 0}>
                 {updateProfileLoading ? 'Saving…' : 'Save Changes'}
               </Button>
             </div>
