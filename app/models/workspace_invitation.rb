@@ -5,7 +5,7 @@ class WorkspaceInvitation < ApplicationRecord
   belongs_to :inviter, class_name: "User", foreign_key: :invited_by_id, inverse_of: false
 
   # Enums
-  enum :role, { admin: 0, member: 1, influencer: 2, vip: 3 }, prefix: true
+  enum :role, { admin: 0, member: 1, influencer: 2, vip: 3 }, prefix: true, validate: true
 
   # Validations
   validates :email, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP }
@@ -37,10 +37,16 @@ class WorkspaceInvitation < ApplicationRecord
     expired? ? "expired" : "pending"
   end
 
-  def accept!(user)
-    return false if expired? || accepted?
+  def addressed_to?(address)
+    email.casecmp?(address.to_s)
+  end
 
-    transaction do
+  # Returns false if the invitation has expired or was already used. The row
+  # lock re-reads it, so two simultaneous requests cannot both accept it.
+  def accept!(user)
+    with_lock do
+      next false if expired? || accepted?
+
       update!(accepted_at: Time.current)
       WorkspaceMembership.create!(
         user: user,
@@ -50,8 +56,8 @@ class WorkspaceInvitation < ApplicationRecord
         invited_by_id: invited_by_id,
         joined_at: Time.current
       )
+      true
     end
-    true
   end
 
   private

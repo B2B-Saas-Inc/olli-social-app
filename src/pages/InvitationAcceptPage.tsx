@@ -40,6 +40,13 @@ export default function InvitationAcceptPage() {
     }
   }, [token])
 
+  // Forget a dead link, so it does not hijack every later sign-in
+  useEffect(() => {
+    if (isError) {
+      localStorage.removeItem('olli_invitation_token')
+    }
+  }, [isError])
+
   // If already authenticated, auto-accept
   useEffect(() => {
     if (isAuthenticated && invitation && !acceptMut.isPending && !acceptMut.isSuccess && !acceptMut.isError) {
@@ -120,6 +127,11 @@ export default function InvitationAcceptPage() {
               {invitation.inviter_name} invited you to join as <span className="font-medium">{invitation.role}</span>
             </p>
           </div>
+          {acceptMut.isError && (
+            <p role="alert" className="text-center text-sm text-destructive">
+              {(acceptMut.error as any)?.response?.data?.error?.message || 'Failed to accept invitation.'}
+            </p>
+          )}
           <div className="flex flex-col gap-2 w-full mt-2">
             <Link to={`/login?invitation_token=${token}`} className="w-full">
               <Button className="w-full">Sign in to accept</Button>

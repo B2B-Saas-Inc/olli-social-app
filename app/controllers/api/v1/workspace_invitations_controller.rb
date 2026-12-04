@@ -7,7 +7,7 @@ module Api
   module V1
     class WorkspaceInvitationsController < BaseController
       before_action :require_workspace_admin!, only: %i[create destroy resend]
-      before_action :set_invitation, only: %i[destroy accept resend]
+      before_action :set_invitation, only: %i[destroy resend]
 
       # Skip policy_scope - invitations are listed with authorize check instead
       skip_after_action :verify_policy_scoped, only: :index
@@ -22,9 +22,10 @@ module Api
       # POST /api/v1/workspaces/:workspace_id/invitations
       def create
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
+        attributes = invitation_params
         invitation = current_workspace.workspace_invitations.build(
-          email: params.require(:email),
-          role: params.fetch(:role, "member"),
+          email: attributes.require(:email),
+          role: attributes.fetch(:role, "member"),
           inviter: current_user
         )
 
@@ -45,18 +46,6 @@ module Api
         render json: { message: "Invitation revoked." }
       end
 
-      # POST /api/v1/workspaces/:workspace_id/invitations/:id/accept
-      def accept
-        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
-        service = InvitationService.new(@invitation, current_user)
-        result = service.accept!
-        if result[:success]
-          render json: { data: result[:membership], message: "Invitation accepted." }
-        else
-          render json: { error: { code: "unprocessable_entity", message: result[:error] } }, status: :unprocessable_content
-        end
-      end
-
       # POST /api/v1/workspaces/:workspace_id/invitations/:id/resend
       def resend
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
@@ -68,6 +57,14 @@ module Api
 
       def set_invitation
         @invitation = current_workspace.workspace_invitations.find(params[:id])
+      end
+
+      # The web app and MCP server nest the attributes under :invitation; flat
+      # parameters are still accepted for other API callers.
+      def invitation_params
+        return params.slice(:email, :role) unless params.key?(:invitation)
+
+        params.expect(invitation: %i[email role])
       end
 
       def serialize_invitation(invitation)

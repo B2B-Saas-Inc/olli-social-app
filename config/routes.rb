@@ -72,10 +72,7 @@ Rails.application.routes.draw do
 
       # Invitations
       resources :invitations, controller: "workspace_invitations", only: %i[index create destroy] do
-        member do
-          post :accept
-          post :resend
-        end
+        post :resend, on: :member
       end
 
       # Teams
