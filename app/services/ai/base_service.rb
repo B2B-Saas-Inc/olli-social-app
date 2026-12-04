@@ -23,8 +23,16 @@ module Ai
         model: ENV.fetch("AI_ANTHROPIC_MODEL", ModelCatalog.default_model(:anthropic)),
         input_cost_per_1k: 0.3,
         output_cost_per_1k: 1.5
+      },
+      openai: {
+        model: ENV.fetch("AI_OPENAI_MODEL", ModelCatalog.default_model(:openai)),
+        input_cost_per_1k: 0.2,
+        output_cost_per_1k: 1.0
       }
     }.freeze
+
+    # Provider that takes over when the admin has not chosen a usable fallback.
+    DEFAULT_FALLBACKS = { gemini: :anthropic, anthropic: :gemini, openai: :gemini }.freeze
 
     attr_reader :provider, :config
 
@@ -43,14 +51,7 @@ module Ai
     end
 
     def provider_service
-      @provider_service ||= case provider
-                            when :gemini
-                              Ai::GeminiService.new
-                            when :anthropic
-                              Ai::AnthropicService.new
-                            else
-                              raise ProviderError, "Unknown AI provider: #{provider}"
-                            end
+      @provider_service ||= service_for(provider)
     end
 
     def with_fallback(&block)
@@ -138,13 +139,28 @@ module Ai
       (input_cost + output_cost).ceil
     end
 
+    def service_for(name)
+      case name
+      when :gemini then Ai::GeminiService.new
+      when :anthropic then Ai::AnthropicService.new
+      when :openai then Ai::OpenaiService.new
+      else
+        raise ProviderError, "Unknown AI provider: #{name}"
+      end
+    end
+
     def fallback_provider_service
-      @fallback_provider_service ||= case provider
-                                     when :gemini
-                                       Ai::AnthropicService.new
-                                     when :anthropic
-                                       Ai::GeminiService.new
-                                     end
+      name = fallback_provider
+      @fallback_provider_service ||= name && service_for(name)
+    end
+
+    # The admin's fallback choice, unless it is missing, unknown, or the same
+    # provider that just failed.
+    def fallback_provider
+      configured = Rails.cache.read("ai_config:fallback_provider").to_s.to_sym
+      return configured if configured != provider && PROVIDER_CONFIGS.key?(configured)
+
+      DEFAULT_FALLBACKS[provider]
     end
 
     def resolved_provider
@@ -161,7 +177,13 @@ module Ai
         return cached if cached.present?
       end
       cache_key = provider_sym == resolved_provider ? "ai_config:primary_model" : "ai_config:fallback_model"
-      Rails.cache.read(cache_key) || PROVIDER_CONFIGS.dig(provider_sym, :model)
+      cached = Rails.cache.read(cache_key)
+      # A saved model is only used by the provider it belongs to. The fallback
+      # slot holds another provider's model whenever the provider falling back
+      # is not the one the admin chose, and calling it would always fail.
+      return cached if ModelCatalog.allowed?(provider: provider_sym, model: cached)
+
+      PROVIDER_CONFIGS.dig(provider_sym, :model)
     end
   end
 end

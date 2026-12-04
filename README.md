@@ -59,12 +59,14 @@ VITE_POSTHOG_HOST	PostHog host	https://app.posthog.com
 
 ### AI Providers
 
-The Rails backend uses two AI providers with automatic failover:
+The Rails backend supports three AI providers for content generation, with automatic failover.
+Super Admin chooses the primary and fallback provider and model on the AI Configuration page:
 
 | Provider | Env Var | Role |
 |----------|---------|------|
 | Google Gemini | `GOOGLE_GEMINI_API_KEY` | Primary (default) |
-| Anthropic Claude | `ANTHROPIC_API_KEY` | Fallback |
+| Anthropic Claude | `ANTHROPIC_API_KEY` | Fallback (default) |
+| OpenAI | `OPENAI_API_KEY` | Optional; used only when chosen in Super Admin |
 
 `GEMINI_API_KEY` is accepted as a deprecated fallback for `GOOGLE_GEMINI_API_KEY`.
 New deployments should use `GOOGLE_GEMINI_API_KEY` exclusively.

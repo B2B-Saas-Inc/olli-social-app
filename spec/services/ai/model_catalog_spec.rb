@@ -9,7 +9,7 @@ RSpec.describe Ai::ModelCatalog do
       expect(described_class.allowed?(provider: "gemini",   model: "gemini-4-carbon")).to be true
       expect(described_class.allowed?(provider: :anthropic, model: "claude-sonnet-4-6")).to be true
       expect(described_class.allowed?(provider: :anthropic, model: "claude-opus-5-5")).to be true
-      expect(described_class.allowed?(provider: "openai",   model: "gpt-4o")).to be true
+      expect(described_class.allowed?(provider: "openai",   model: "gpt-6.2-sol")).to be true
     end
 
     it "rejects models that look valid but are not in the catalog" do
@@ -40,7 +40,7 @@ RSpec.describe Ai::ModelCatalog do
     it "returns the first listed model for each provider" do
       expect(described_class.default_model(:gemini)).to eq("gemini-3.6-flash")
       expect(described_class.default_model(:anthropic)).to eq("claude-sonnet-4-6")
-      expect(described_class.default_model("openai")).to eq("gpt-4o")
+      expect(described_class.default_model("openai")).to eq("gpt-6.2-sol")
     end
 
     it "returns nil for unsupported providers" do

@@ -21,6 +21,7 @@ module Ai
   # id once the provider stops serving it.
   #   Anthropic: https://platform.claude.com/docs/en/about-claude/model-deprecations
   #   Gemini:    https://aistudio.google.com/docs/deprecations
+  #   OpenAI:    https://developers.openai.com/api/docs/deprecations
   module ModelCatalog
     # Provider symbols mapped to their list of allowed inference model ids.
     # Order matters: the first entry of each list is the default for that
@@ -57,11 +58,13 @@ module Ai
         claude-haiku-4-5-20251001
         claude-fable-5-2
       ].freeze,
+      # Every model here reasons before answering and must support the
+      # Responses API, which is what OpenaiService calls.
       openai: %w[
-        gpt-4o
-        gpt-4o-mini
-        gpt-4.1
-        gpt-4.1-mini
+        gpt-6.2-sol
+        gpt-6.2-astra
+        gpt-6.1-terra
+        gpt-6-luna
       ].freeze
     }.freeze
 
