@@ -69,6 +69,15 @@ RSpec.describe "Billing trial", type: :request do
     end
   end
 
+  # A trial starts without a card. One that reaches its end without one stops
+  # there, and does not become an unpaid invoice on a workspace that keeps access.
+  it "asks Stripe to cancel a trial that ends with no payment method" do
+    request_trial
+
+    expect(created.first.dig("trial_settings", "end_behavior")).to eq("missing_payment_method" => "cancel")
+    expect(created.first.dig("payment_settings", "save_default_payment_method")).to eq("on_subscription")
+  end
+
   [730, 15, 1, 0, -1, "forever", nil].each do |requested|
     it "ignores a requested trial length of #{requested.inspect}" do
       request_trial({ price_id: "price_team", trial_days: requested })
