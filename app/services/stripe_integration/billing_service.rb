@@ -4,6 +4,9 @@ module StripeIntegration
   class BillingService
     class BillingError < StandardError; end
 
+    # How long a trial lasts. The web app's trial button promises this.
+    TRIAL_DAYS = 14
+
     def initialize(workspace)
       @workspace = workspace
     end
@@ -91,38 +94,44 @@ module StripeIntegration
       raise BillingError, e.message
     end
 
-    # Start a trial subscription
-    def start_trial(price_id:, trial_days: 14)
-      customer_id = ensure_customer
-      subscription = @workspace.workspace_subscription
+    # Start the workspace's one trial of a paid plan
+    def start_trial(plan:)
+      ensure_customer
 
-      raise BillingError, "Workspace already has an active subscription" if subscription&.stripe_subscription_id.present?
+      # Locked so two requests at once cannot both find that there has been no
+      # trial. NO KEY lets rows that reference the workspace still be written.
+      @workspace.with_lock("FOR NO KEY UPDATE") do
+        subscription = @workspace.workspace_subscription
+        customer_id = subscription.stripe_customer_id
 
-      stripe_sub = ::Stripe::Subscription.create(
-        customer: customer_id,
-        items: [
-          { price: price_id, quantity: [@workspace.active_member_count, 1].max }
-        ],
-        trial_period_days: trial_days,
-        metadata: {
-          workspace_id: @workspace.id
-        }
-      )
+        if subscription.stripe_subscription_id.present? || subscribed_in_stripe?(customer_id)
+          raise BillingError, "This workspace already has or has had a subscription"
+        end
 
-      plan = find_plan_for_price(price_id)
+        stripe_sub = ::Stripe::Subscription.create(
+          customer: customer_id,
+          items: [
+            { price: plan.stripe_price_id, quantity: [@workspace.active_member_count, 1].max }
+          ],
+          trial_period_days: TRIAL_DAYS,
+          metadata: {
+            workspace_id: @workspace.id
+          }
+        )
 
-      subscription.update!(
-        subscription_plan: plan,
-        stripe_subscription_id: stripe_sub.id,
-        status: :trialing,
-        trial_ends_at: Time.at(stripe_sub.trial_end),
-        current_period_start: Time.at(stripe_sub.current_period_start),
-        current_period_end: Time.at(stripe_sub.current_period_end),
-        user_count: @workspace.active_member_count,
-        price_per_user_cents: plan.price_per_user_cents
-      )
+        subscription.update!(
+          subscription_plan: plan,
+          stripe_subscription_id: stripe_sub.id,
+          status: :trialing,
+          trial_ends_at: Time.at(stripe_sub.trial_end),
+          current_period_start: Time.at(stripe_sub.current_period_start),
+          current_period_end: Time.at(stripe_sub.current_period_end),
+          user_count: @workspace.active_member_count,
+          price_per_user_cents: plan.price_per_user_cents
+        )
 
-      subscription
+        subscription
+      end
     rescue ::Stripe::StripeError => e
       raise BillingError, e.message
     end
@@ -236,6 +245,12 @@ module StripeIntegration
     end
 
     private
+
+    # Whether the customer has ever had a subscription. The local record can lag
+    # Stripe: a lost response, a failed save, or a webhook that has not arrived.
+    def subscribed_in_stripe?(customer_id)
+      ::Stripe::Subscription.list(customer: customer_id, status: "all", limit: 1).data.any?
+    end
 
     # Push an admin subscription change to Stripe.
     #

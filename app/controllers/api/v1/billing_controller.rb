@@ -79,14 +79,14 @@ module Api
       end
 
       # POST /api/v1/workspaces/:workspace_id/billing/trial
-      # Starts a trial subscription. Validates price_id against known plans.
+      # Starts the workspace's one trial of a paid plan. The server sets its length.
       def trial
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
+        plan = SubscriptionPlan.active.paid.find_by(stripe_price_id: params.require(:price_id))
+        return render_error("Invalid or unavailable plan", status: :unprocessable_entity, code: "INVALID_PLAN") unless plan
+
         service = ::StripeIntegration::BillingService.new(current_workspace)
-        subscription = service.start_trial(
-          price_id: params.require(:price_id),
-          trial_days: params.fetch(:trial_days, 14).to_i
-        )
+        subscription = service.start_trial(plan: plan)
 
         PosthogService.capture(
           distinct_id: current_user.id,
