@@ -8,7 +8,6 @@ module Api
     class VisitorSessionsController < BaseController
       include Pagy::Backend
 
-      before_action :set_current_workspace
       before_action :require_pixel_tracking!
       before_action :set_visitor_session, only: %i[show enrich]
 

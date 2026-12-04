@@ -10,8 +10,6 @@ module Api
       # random nonce to prevent IDOR attacks. The state parameter sent to the OAuth
       # provider contains only a signed nonce -- never user_id or workspace_id.
       class BaseController < Api::V1::BaseController
-        before_action :set_current_workspace, if: :workspace_scoped?
-
         # Skip Pundit - integration controllers use OAuth state + workspace
         # membership checks via set_current_workspace and require_integration
         skip_after_action :verify_authorized
