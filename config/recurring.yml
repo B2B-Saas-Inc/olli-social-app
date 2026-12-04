@@ -42,3 +42,8 @@ production:
     queue: default
     schedule: every 3 hours
     description: "Enqueue LinkedIn metric sync for all connected workspaces"
+  cleanup_expired_tokens:
+    class: Recurring::CleanupExpiredTokensJob
+    queue: default
+    schedule: at 3am every day
+    description: "Delete expired denylist rows, old expired invitations and page views older than 90 days"

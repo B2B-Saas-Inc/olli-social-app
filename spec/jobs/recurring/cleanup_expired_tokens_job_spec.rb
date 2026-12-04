@@ -15,6 +15,15 @@ RSpec.describe Recurring::CleanupExpiredTokensJob do
                      url: "https://example.com", created_at: created_at)
   end
 
+  it "is scheduled in production" do
+    entries = Rails.application.config_for(:recurring, env: "production")
+    tasks = entries.map { |key, options| SolidQueue::RecurringTask.from_configuration(key.to_s, **options) }
+    task = tasks.find { |candidate| candidate.class_name == described_class.name }
+
+    expect(task).to have_attributes(schedule: "at 3am every day", queue_name: "default")
+    expect(task).to be_valid
+  end
+
   it "deletes denylist entries only once their token has expired" do
     JwtDenylist.create!(jti: "expired", exp: 1.minute.ago)
     JwtDenylist.create!(jti: "live", exp: 1.minute.from_now)
