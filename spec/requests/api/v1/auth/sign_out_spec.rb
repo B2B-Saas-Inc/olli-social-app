@@ -11,7 +11,7 @@ RSpec.describe "Sign-out", type: :request do
   let(:user) { create(:user, password: "password123!") }
 
   # The web client holds the JWT only: its requests are cross-origin and send no
-  # cookies, so the session cookie that sign-in also sets is dropped here.
+  # cookies, so any cookie the sign-in response sets is dropped here.
   def sign_in_token
     post "/v1/auth/sign_in", params: { user: { email: user.email, password: "password123!" } }, as: :json
     expect(response).to have_http_status(:ok)
@@ -70,9 +70,8 @@ RSpec.describe "Sign-out", type: :request do
     expect(profile_status(kept)).to eq(200)
   end
 
-  # A client that keeps cookies sends the session cookie too, which takes Devise
-  # through its other call to respond_to_on_destroy.
-  it "revokes the token of a client that also sends the session cookie" do
+  # The mobile app's HTTP stack keeps cookies, and sends them with the token.
+  it "revokes the token of a client that also sends the sign-in cookies" do
     post "/v1/auth/sign_in", params: { user: { email: user.email, password: "password123!" } }, as: :json
     token = response.headers.fetch("Authorization").delete_prefix("Bearer ")
 

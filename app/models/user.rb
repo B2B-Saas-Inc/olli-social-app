@@ -3,9 +3,17 @@ class User < ApplicationRecord
 
   # Devise modules
   devise :database_authenticatable, :registerable,
-         :recoverable, :rememberable, :validatable,
+         :recoverable, :validatable,
          :confirmable, :trackable,
          :jwt_authenticatable, jwt_revocation_strategy: ::JwtDenylist
+
+  # A cookie never signs anyone in: the API takes a bearer token or an API key.
+  # Sign-in writes no user to the session (config/initializers/devise.rb), and
+  # this refuses the session cookies issued while it did, which never expire.
+  # :rememberable is left out above for the same reason.
+  def self.serialize_from_session(*)
+    nil
+  end
 
   REMOVED_ACCOUNT_POST_ERROR = "The connected account for this post was removed. " \
                                "Choose another account and schedule it again.".freeze

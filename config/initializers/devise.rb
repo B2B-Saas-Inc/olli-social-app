@@ -9,7 +9,9 @@ Devise.setup do |config|
   config.case_insensitive_keys = [:email]
   config.strip_whitespace_keys = [:email]
 
-  config.skip_session_storage = [:http_auth]
+  # No sign-in is written to the session. Revoking or expiring a token does not
+  # reach a cookie. User.serialize_from_session refuses cookies issued before.
+  config.skip_session_storage = %i[http_auth params_auth]
 
   config.stretches = Rails.env.test? ? 1 : 12
 
@@ -18,7 +20,6 @@ Devise.setup do |config|
   config.paranoid = true
 
   config.reconfirmable = true
-  config.expire_all_remember_me_on_sign_out = true
 
   config.password_length = 8..128
   config.email_regexp = /\A[^@\s]+@[^@\s]+\z/
