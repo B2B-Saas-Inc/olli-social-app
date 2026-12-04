@@ -36,7 +36,8 @@ localStorage.setItem(TOKEN_KEY, token)
 return response
 },
 (error: AxiosError) => {
-if (error.response?.status === 401) {
+// A used or expired sign-in code says nothing about the session already stored
+if (error.response?.status === 401 && error.config?.url !== '/auth/exchange') {
 localStorage.removeItem(TOKEN_KEY)
 // Clear Zustand auth state so it stays in sync with localStorage
 useAuthStore.getState().logout()
