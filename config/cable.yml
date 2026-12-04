@@ -4,7 +4,7 @@ development:
   polling_interval: 0.1.seconds
   connects_to:
     database:
-      writing: cable
+      writing: primary
 
 test:
   adapter: test
