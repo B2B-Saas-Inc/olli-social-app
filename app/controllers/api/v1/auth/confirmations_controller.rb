@@ -7,6 +7,8 @@ module Api
   module V1
     module Auth
       class ConfirmationsController < Devise::ConfirmationsController
+        include AccountEmailRequest
+
         respond_to :json
 
         skip_before_action :authenticate_user!
@@ -33,20 +35,12 @@ module Api
         end
 
         # POST /api/v1/auth/confirmation
-        # Resends the confirmation email.
+        # Resends the confirmation email if the address is waiting for one.
+        # The answer is the same when it is not.
         def create
-          self.resource = resource_class.send_confirmation_instructions(resource_params)
-          if successfully_sent?(resource)
-            render json: { message: "Confirmation email sent." }, status: :ok
-          else
-            render json: {
-              error: {
-                code: "unprocessable_entity",
-                message: "Could not send confirmation email.",
-                details: resource.errors.full_messages
-              }
-            }, status: :unprocessable_content
-          end
+          request_account_email :confirmation,
+                                sent: "If this address is waiting for confirmation, we sent it a new link.",
+                                refused: "Could not send confirmation email."
         end
       end
     end

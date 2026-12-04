@@ -40,7 +40,7 @@ export function ResendConfirmation({ email }: { email?: string }) {
   const failure = resend.isError && (
     <p role="alert" className="text-sm text-destructive">
       {isAxiosError(resend.error) && resend.error.response?.status === 429
-        ? 'Too many requests. Wait a few minutes, then try again.'
+        ? 'Too many requests. Please try again in an hour.'
         : "We couldn't send the email. Please try again."}
     </p>
   )

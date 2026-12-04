@@ -37,6 +37,11 @@ RSpec.describe "Rate limiting", type: :request do
     response.status
   end
 
+  def resend_confirmation(email: "ada@example.com", headers: visitor("203.0.113.7"), path: "/v1/auth/confirmation")
+    post path, params: { user: { email: email } }, headers: headers, as: :json
+    response.status
+  end
+
   def reset_password(headers: visitor("203.0.113.7"), path: "/v1/auth/password")
     post path, params: { user: { email: "nobody@example.com" } }, headers: headers, as: :json
     response.status
@@ -113,6 +118,61 @@ RSpec.describe "Rate limiting", type: :request do
     end
 
     it_behaves_like "a per-visitor limit", limit: 5, period: 1.hour
+  end
+
+  describe "confirmation resends by address" do
+    let(:path) { "/v1/auth/confirmation" }
+
+    # A new email each time, so only the address limit is in play.
+    def attempt(number, headers, path: self.path)
+      resend_confirmation(email: "user#{number}@example.com", headers: headers, path: path)
+    end
+
+    it_behaves_like "a per-visitor limit", limit: 5, period: 1.hour
+  end
+
+  describe "confirmation resends by email" do
+    # Every attempt comes from a new address, so only the email limit is in play.
+    def exhaust(email = "ada@example.com")
+      Array.new(3) { |n| resend_confirmation(email: email, headers: another_visitor(n)) }
+    end
+
+    # The limit must not reveal whether anyone has registered the email.
+    %w[registered unregistered].each do |kind|
+      it "stops the fourth resend to an #{kind} email from anywhere" do
+        create(:user, email: "ada@example.com") if kind == "registered"
+        expect(exhaust).to all(eq(200))
+
+        expect(resend_confirmation(headers: another_visitor(3))).to eq(429)
+        expect(response.headers["Retry-After"]).to eq("3600")
+      end
+    end
+
+    it "treats case and surrounding spaces as Devise does" do
+      exhaust(" ADA@Example.com ")
+
+      expect(resend_confirmation(headers: another_visitor(3))).to eq(429)
+    end
+
+    it "counts form posts and query strings along with JSON" do
+      resend_confirmation(headers: another_visitor(0))
+      post "/v1/auth/confirmation", params: { user: { email: "ada@example.com" } }, headers: another_visitor(1)
+      post "/v1/auth/confirmation?user[email]=ada@example.com", headers: another_visitor(2)
+
+      expect(resend_confirmation(headers: another_visitor(3))).to eq(429)
+    end
+
+    it "leaves other emails alone" do
+      exhaust
+
+      expect(resend_confirmation(email: "grace@example.com", headers: another_visitor(3))).to eq(200)
+    end
+
+    it "is separate from the sign-in limit on the same email" do
+      exhaust
+
+      expect(sign_in(headers: another_visitor(3))).to eq(401)
+    end
   end
 
   describe "sign-in attempts by email" do
@@ -199,7 +259,7 @@ RSpec.describe "Rate limiting", type: :request do
       it "reads no email from a body #{description}" do
         env = Rack::MockRequest.env_for("/v1/auth/sign_in", method: "POST", input: body, "CONTENT_TYPE" => content_type)
 
-        expect(Rack::Attack.sign_in_email(Rack::Attack::Request.new(env))).to be_nil
+        expect(Rack::Attack.submitted_email(Rack::Attack::Request.new(env))).to be_nil
       end
     end
 

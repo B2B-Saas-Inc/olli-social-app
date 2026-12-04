@@ -7,6 +7,8 @@ module Api
   module V1
     module Auth
       class PasswordsController < Devise::PasswordsController
+        include AccountEmailRequest
+
         respond_to :json
 
         skip_before_action :authenticate_user!
@@ -16,20 +18,12 @@ module Api
         skip_after_action :verify_policy_scoped, raise: false
 
         # POST /api/v1/auth/password
-        # Sends password reset instructions to the user's email.
+        # Sends password reset instructions if the address has an account.
+        # The answer is the same when it does not.
         def create
-          self.resource = resource_class.send_reset_password_instructions(resource_params)
-          if successfully_sent?(resource)
-            render json: { message: "Password reset instructions have been sent." }, status: :ok
-          else
-            render json: {
-              error: {
-                code: "unprocessable_entity",
-                message: "Unable to send password reset.",
-                details: resource.errors.full_messages
-              }
-            }, status: :unprocessable_content
-          end
+          request_account_email :password_reset,
+                                sent: "If an account exists for this address, we sent password reset instructions.",
+                                refused: "Unable to send password reset."
         end
 
         # PUT /api/v1/auth/password

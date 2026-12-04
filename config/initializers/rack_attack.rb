@@ -13,9 +13,9 @@ class Rack::Attack
     req.post? && req.path.match?(%r{\A#{Regexp.escape(path)}(\.[^/]*)?\z})
   end
 
-  # The email a sign-in attempt names, read the way Devise will read it: from a
+  # The email an auth request names, read the way Devise will read it: from a
   # JSON or form body, or the query string. Rack's req.params never sees JSON.
-  def self.sign_in_email(req)
+  def self.submitted_email(req)
     request = ActionDispatch::Request.new(req.env)
     user = request.request_parameters.merge(request.query_parameters)["user"]
     email = user["email"] if user.is_a?(Hash)
@@ -40,7 +40,7 @@ class Rack::Attack
 
   # Limit login attempts by email (5 per minute)
   throttle("logins/email", limit: 5, period: 60.seconds) do |req|
-    sign_in_email(req) if post_to?(req, "/v1/auth/sign_in")
+    submitted_email(req) if post_to?(req, "/v1/auth/sign_in")
   end
 
   # Limit signup attempts by visitor (3 per hour)
@@ -51,6 +51,17 @@ class Rack::Attack
   # Limit password reset requests by visitor (5 per hour)
   throttle("passwords/ip", limit: 5, period: 1.hour) do |req|
     client_ip(req) if post_to?(req, "/v1/auth/password")
+  end
+
+  # Limit confirmation resends by visitor (5 per hour)
+  throttle("confirmations/ip", limit: 5, period: 1.hour) do |req|
+    client_ip(req) if post_to?(req, "/v1/auth/confirmation")
+  end
+
+  # Limit confirmation resends by email (3 per hour), registered or not. Each
+  # can put another message in that inbox.
+  throttle("confirmations/email", limit: 3, period: 1.hour) do |req|
+    submitted_email(req) if post_to?(req, "/v1/auth/confirmation")
   end
 
   # Limit contact sales inquiries (5 per hour per visitor). The endpoint is
