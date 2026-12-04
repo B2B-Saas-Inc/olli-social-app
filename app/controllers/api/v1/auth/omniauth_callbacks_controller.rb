@@ -5,9 +5,14 @@ module Api
         skip_before_action :authenticate_user!
         skip_before_action :reject_disabled_user!
 
+        # How long the web app has to trade a sign-in code for its JWT.
+        EXCHANGE_CODE_TTL = 60.seconds
+
         # POST /auth/google_oauth2/callback
-        # Processes the Google OAuth2 callback, creates or finds the user,
-        # and issues a JWT token via redirect.
+        # Processes the Google OAuth2 callback, creates or finds the user, and
+        # redirects to the web app with a single-use code for POST /auth/exchange.
+        # The JWT is never part of a URL, where proxies, browser history and
+        # analytics would keep it.
         def google_oauth2
           auth_data = request.env["omniauth.auth"]
 
@@ -36,10 +41,9 @@ module Api
             # Store OAuth tokens for future use
             store_oauth_token(user, auth_data)
 
-            # Generate JWT token
-            token = Warden::JWTAuth::UserEncoder.new.call(user, :user, nil).first
+            code = issue_exchange_code(user)
 
-            redirect_to "#{frontend_url}/auth/callback?token=#{token}", allow_other_host: true
+            redirect_to "#{frontend_url}/auth/callback?code=#{code}", allow_other_host: true
           else
             render json: {
               error: {
@@ -49,6 +53,30 @@ module Api
               }
             }, status: :unprocessable_content
           end
+        end
+
+        # POST /auth/exchange
+        # Trades the code from the sign-in redirect for a JWT. A code works once.
+        def exchange
+          user_id = redeem_exchange_code(params.require(:code).to_s)
+          user = User.find_by(id: user_id) if user_id
+
+          if user.nil?
+            return render json: {
+              error: { code: "unauthorized", message: "Invalid or expired code." }
+            }, status: :unauthorized
+          end
+
+          # The account can be disabled between the redirect and the exchange.
+          if user.disabled_at.present?
+            return render json: {
+              error: { code: "account_suspended", message: "Account suspended" }
+            }, status: :unauthorized
+          end
+
+          token = Warden::JWTAuth::UserEncoder.new.call(user, :user, nil).first
+
+          render json: { data: { token: token } }
         end
 
         # GET /auth/:provider (fallback for unconfigured providers)
@@ -69,6 +97,30 @@ module Api
         end
 
         private
+
+        # @param user [User]
+        # @return [String] a random code that redeems to this user once
+        def issue_exchange_code(user)
+          code = SecureRandom.urlsafe_base64(32)
+          Rails.cache.write(exchange_cache_key(code), user.id, expires_in: EXCHANGE_CODE_TTL)
+          code
+        end
+
+        # Of two requests holding the same code, only the one whose delete
+        # removes the entry gets the user.
+        #
+        # @param code [String]
+        # @return [String, nil] the user id, or nil if unknown, expired or used
+        def redeem_exchange_code(code)
+          key = exchange_cache_key(code)
+          user_id = Rails.cache.read(key)
+          user_id if user_id && Rails.cache.delete(key)
+        end
+
+        # A digest, so reading the cache table does not yield usable codes.
+        def exchange_cache_key(code)
+          "oauth_exchange:#{Digest::SHA256.hexdigest(code)}"
+        end
 
         # Find an existing user by OAuth token or email, or create a new one.
         # @param auth_data [OmniAuth::AuthHash] the OAuth response
