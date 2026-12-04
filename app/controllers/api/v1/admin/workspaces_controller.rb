@@ -247,7 +247,8 @@ module Api
 
           return render_error("Workspace has no owner.", status: :unprocessable_entity) unless target_user
 
-          token = Warden::JWTAuth::UserEncoder.new.call(target_user, :user, nil).first
+          token, claims = impersonation_token_for(target_user)
+          expires_at = Time.at(claims.fetch("exp")).utc.iso8601
 
           AdminAuditLog.create!(
             admin: current_user,
@@ -258,7 +259,9 @@ module Api
               workspace_name: @workspace.name,
               target_user_email: target_user.email,
               target_user_id: target_user.id,
-              impersonated_as_owner: target_user.id == @workspace.owner&.id
+              impersonated_as_owner: target_user.id == @workspace.owner&.id,
+              token_jti: claims.fetch("jti"),
+              token_expires_at: expires_at
             }
           )
 
@@ -271,7 +274,8 @@ module Api
               photo_url: target_user.photo_url
             },
             workspace_id: @workspace.id,
-            expires_at: 1.hour.from_now.iso8601
+            expires_at: expires_at,
+            impersonation: true
           }
         end
 
@@ -328,6 +332,17 @@ module Api
 
         def set_workspace
           @workspace = Workspace.find(params[:id])
+        end
+
+        # A sign-in token for the user that expires in an hour and names the
+        # admin, so ImpersonationGuard can tell it apart. Returns [token, claims].
+        def impersonation_token_for(user)
+          claims = Warden::JWTAuth::PayloadUserHelper.payload_for_user(user, :user).merge(
+            "aud" => nil,
+            "exp" => 1.hour.from_now.to_i,
+            ImpersonationGuard::CLAIM => current_user.id
+          )
+          [Warden::JWTAuth::TokenEncoder.new.call(claims), claims]
         end
 
         def admin_workspace_params

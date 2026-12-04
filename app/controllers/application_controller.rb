@@ -8,6 +8,7 @@ class ApplicationController < ActionController::API
 
   before_action :authenticate_user!
   before_action :reject_disabled_user!
+  include ImpersonationGuard
 
   rescue_from ActiveRecord::RecordNotFound, with: :not_found
   rescue_from ActiveRecord::RecordInvalid, with: :unprocessable_entity_error
