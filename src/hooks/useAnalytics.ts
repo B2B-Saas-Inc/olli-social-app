@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
 import { useWorkspace } from '@/hooks/useWorkspace'
@@ -57,6 +58,8 @@ export function useExtensionToken() {
   const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
 
+  const [issued, setIssued] = useState<{ workspaceId: typeof workspaceId; value: string } | null>(null)
+
   const tokenQuery = useQuery({
     queryKey: ['extension-token', workspaceId],
     queryFn: async () => {
@@ -71,7 +74,8 @@ export function useExtensionToken() {
       const response = await apiClient.post(`/workspaces/${workspaceId}/extension_token`)
       return toExtensionToken(response.data.data)
     },
-    onSuccess: () => {
+    onSuccess: (created) => {
+      setIssued(created?.token ? { workspaceId, value: created.token } : null)
       queryClient.invalidateQueries({ queryKey: ['extension-token', workspaceId] })
     },
   })
@@ -81,12 +85,15 @@ export function useExtensionToken() {
       await apiClient.delete(`/workspaces/${workspaceId}/extension_token`)
     },
     onSuccess: () => {
+      setIssued(null)
       queryClient.invalidateQueries({ queryKey: ['extension-token', workspaceId] })
     },
   })
 
   return {
     token: tokenQuery.data,
+    // The API stores only a digest, so this is the one chance to copy it.
+    issuedToken: issued?.workspaceId === workspaceId ? issued.value : null,
     isLoading: tokenQuery.isLoading,
     generate: generateMutation.mutate,
     isGenerating: generateMutation.isPending,

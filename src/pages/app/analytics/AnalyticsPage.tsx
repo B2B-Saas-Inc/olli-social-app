@@ -161,7 +161,7 @@ function ExtensionMetricsSection() {
             Paste your token in the Chrome extension to start syncing data.
           </p>
           <Button variant="outline" asChild>
-            <a href="/settings?tab=integrations">View Token</a>
+            <a href="/settings?tab=integrations">Open Settings</a>
           </Button>
         </CardContent>
       </Card>

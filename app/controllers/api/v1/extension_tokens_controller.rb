@@ -3,6 +3,7 @@
 # Controller: ExtensionTokensController
 # Manages Chrome extension tokens for the current user.
 # Authorized via workspace membership: a token only ever acts for its own user.
+# The token is returned once, by create.
 module Api
   module V1
     class ExtensionTokensController < BaseController
@@ -42,9 +43,13 @@ module Api
           metadata: { extension_version: params[:extension_version] }
         )
 
+        # The only response that carries the token: just its digest is stored.
+        data = serialize_token(token)
+        data[:attributes][:token] = token.raw_token
+
         render json: {
-          data: serialize_token(token),
-          meta: { raw_token: token.raw_token, warning: "Store this token securely." }
+          data: data,
+          meta: { raw_token: token.raw_token, warning: "Copy this token now. It is not shown again." }
         }, status: :created
       end
 
@@ -67,7 +72,6 @@ module Api
           id: token.id,
           type: "extension_token",
           attributes: {
-            token: token.token,
             active: token.active?,
             expires_at: token.expires_at,
             last_used_at: token.last_used_at,

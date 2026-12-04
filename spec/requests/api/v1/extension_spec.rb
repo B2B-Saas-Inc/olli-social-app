@@ -6,7 +6,7 @@ RSpec.describe "Chrome extension API" do
   let(:workspace) { create(:workspace) }
   let(:member) { member_of(workspace) }
   let(:token) { member.extension_tokens.create!(workspace: workspace) }
-  let(:headers) { { "X-Olli-Extension-Token" => token.token, "Content-Type" => "application/json" } }
+  let(:headers) { { "X-Olli-Extension-Token" => token.raw_token, "Content-Type" => "application/json" } }
   let(:snapshot) do
     { type: "post_impressions", data: { linkedin_post_urn: "urn:li:activity:1", impression_count: 12 },
       collected_at: Time.current.iso8601, page_url: "https://www.linkedin.com/analytics/" }

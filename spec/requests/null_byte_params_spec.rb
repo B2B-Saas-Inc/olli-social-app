@@ -144,7 +144,7 @@ RSpec.describe "A null byte in a request parameter", type: :request do
       snapshot = { type: "post_impressions", data: { posts: [{ title: "a\u0000b" }] } }
 
       post "/v1/extension/analytics", params: { snapshots: [snapshot] },
-                                      headers: { "X-Olli-Extension-Token" => token.token }, as: :json
+                                      headers: { "X-Olli-Extension-Token" => token.raw_token }, as: :json
 
       expect_refusal
       expect(ExtensionAnalyticsSnapshot.count).to eq(0)

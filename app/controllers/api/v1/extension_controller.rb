@@ -89,7 +89,7 @@ module Api
           return render json: { error: { code: "UNAUTHORIZED", message: "Extension token required" } }, status: :unauthorized
         end
 
-        @extension_token = ExtensionToken.active.find_by(token: token_value)
+        @extension_token = ExtensionToken.authenticate(token_value)
 
         return if @extension_token && token_owner_active?(@extension_token)
 

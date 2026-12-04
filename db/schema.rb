@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1014,11 +1014,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_190000) do
     t.string "extension_version"
     t.datetime "last_used_at"
     t.jsonb "metadata", default: {}, null: false
-    t.string "token", null: false
+    t.string "token"
+    t.string "token_digest"
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
     t.uuid "workspace_id", null: false
     t.index ["token"], name: "index_extension_tokens_on_token", unique: true
+    t.index ["token_digest"], name: "index_extension_tokens_on_token_digest", unique: true
     t.index ["user_id", "expires_at"], name: "index_extension_tokens_on_user_id_and_expires_at"
     t.index ["user_id"], name: "index_extension_tokens_on_user_id"
     t.index ["workspace_id"], name: "index_extension_tokens_on_workspace_id"
