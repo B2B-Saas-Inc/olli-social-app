@@ -3,6 +3,7 @@ import { planFeaturesApi } from '@/api/planFeatures'
 import { usePlanStore } from '@/stores/planStore'
 import { useEffect } from 'react'
 import { useWorkspace } from './useWorkspace'
+import { readModuleFlag, routeFlagState, type RouteFlagState } from '@/utils/moduleFlag'
 import type { PlanFeatures, PlanUsage } from '@/types'
 
 export function usePlanFeatures(workspaceSlug: string) {
@@ -30,6 +31,8 @@ export function usePlanFeatures(workspaceSlug: string) {
     plan: query.data?.plan || plan,
     flags: query.data?.flags || flags,
     isLoading: query.isLoading,
+    // Stays false while the query is disabled for want of a workspace slug
+    isFetched: query.isFetched,
     error: query.error,
     refetch: query.refetch,
   }
@@ -110,15 +113,20 @@ export function useModuleFlag(flag: string): boolean {
   const { workspaceSlug } = useWorkspace()
   const { flags, plan, isLoading } = usePlanFeatures(workspaceSlug)
 
-  if (isLoading) {
-    // Fail-open for paid plans, fail-closed for free/unknown
-    return plan != null && plan !== 'free'
-  }
+  return readModuleFlag(flag, { flags, plan, isLoading })
+}
 
-  if (!flags) {
-    // No flags data after loading — same logic: paid plans get access
-    return plan != null && plan !== 'free'
-  }
+// For routes, where reading "off" too early redirects away for good: answers
+// 'loading' until the workspace and its plan features have resolved.
+export function useRouteFlag(flag: string): RouteFlagState {
+  const { workspaceSlug, hasWorkspaces, isLoading: workspacesLoading } = useWorkspace()
+  const { flags, plan, isLoading, isFetched } = usePlanFeatures(workspaceSlug)
 
-  return (flags as Record<string, boolean>)[flag] ?? false
+  return routeFlagState({
+    workspaceSlug,
+    workspacesLoading,
+    hasWorkspaces,
+    featuresFetched: isFetched,
+    enabled: readModuleFlag(flag, { flags, plan, isLoading }),
+  })
 }
