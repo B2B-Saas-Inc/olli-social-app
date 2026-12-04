@@ -49,8 +49,9 @@ export interface PostAnalyticsSummary {
   total_engagement: number
   engagement_rate: number
   emv_usd: number
-  follower_count: number
-  follower_delta: number
+  /** null when no source has reported a count. */
+  follower_count: number | null
+  follower_delta: number | null
   posts: PostAnalyticsEntry[]
 }
 

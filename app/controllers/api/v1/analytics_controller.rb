@@ -367,42 +367,57 @@ module Api
         }
       end
 
-      # Fetch follower count and 30-day delta from extension snapshots or
-      # the FollowerSnapshot model.
+      # Follower count and its change over 30 days, from the Chrome extension's
+      # readings, else from LinkedIn's API. Either figure is nil when unknown, so
+      # that unknown is never taken for zero. The two sources are never compared.
       #
-      # @return [Array(Integer, Integer|nil)] [follower_count, follower_delta]
+      # @return [Array(Integer|nil, Integer|nil)] [follower_count, follower_delta]
       def fetch_follower_data
-        follower_snapshot = latest_follower_snapshot
-        follower_count = follower_snapshot&.dig("data", "count").to_i
+        extension_follower_data || api_follower_data || [nil, nil]
+      end
 
-        # Follower delta: compare with snapshot from 30 days ago
-        older_snapshot = ExtensionAnalyticsSnapshot
-                         .where(workspace_id: current_workspace.id)
-                         .by_type("follower_growth")
-                         .where("data ? 'count'")
-                         .where("collected_at <= ?", 30.days.ago)
-                         .recent
-                         .first
-        older_count = older_snapshot&.dig("data", "count").to_i
-        follower_delta = follower_count > 0 && older_count > 0 ? follower_count - older_count : nil
+      # Each member's extension reads that member's own LinkedIn account, so the
+      # change compares one member's readings only.
+      #
+      # @return [Array, nil] nil when no extension has sent a follower count
+      def extension_follower_data
+        # follower_growth also carries connection counts, which are not followers,
+        # and its data is free-form: only a whole number is a count.
+        readings = ExtensionAnalyticsSnapshot
+                   .where(workspace_id: current_workspace.id)
+                   .by_type("follower_growth")
+                   .where("data->>'count' ~ '^[0-9]+$'")
+                   .recent
+        latest = readings.first
+        return unless latest
 
-        # Also check FollowerSnapshot model for follower data
-        if follower_count == 0
-          latest_fs = FollowerSnapshot
-                      .where(workspace_id: current_workspace.id, platform: "linkedin")
-                      .order(snapshot_date: :desc)
-                      .first
-          follower_count = latest_fs&.follower_count.to_i if latest_fs
+        older = readings.where(user_id: latest.user_id, collected_at: ..30.days.ago).first
+        follower_figures(latest, older) { |reading| reading.data["count"].to_i }
+      end
 
-          older_fs = FollowerSnapshot
-                     .where(workspace_id: current_workspace.id, platform: "linkedin")
-                     .where("snapshot_date <= ?", 30.days.ago)
-                     .order(snapshot_date: :desc)
-                     .first
-          follower_delta = latest_fs.follower_count.to_i - older_fs.follower_count.to_i if latest_fs && older_fs
-        end
+      # Counts read from LinkedIn's API, for the primary connection only: another
+      # connection is another account.
+      #
+      # @return [Array, nil] nil when that connection has no reading
+      def api_follower_data
+        integration = current_workspace.integrations.primary_linkedin
+        return unless integration
 
-        [follower_count, follower_delta]
+        readings = integration.follower_snapshots.by_platform("linkedin").recent
+        latest = readings.first
+        return unless latest
+
+        older = readings.where(snapshot_date: ..30.days.ago.to_date).first
+        follower_figures(latest, older, &:follower_count)
+      end
+
+      # The change is unknown without a reading from 30 days ago, and when the
+      # latest reading is itself that old: it would be compared with itself.
+      def follower_figures(latest, older)
+        count = yield(latest)
+        change = count - yield(older) if older && older != latest
+
+        [count, change]
       end
 
       # Trigger an async LinkedIn metrics sync if the integration is stale.
@@ -457,17 +472,6 @@ module Api
         end
 
         0
-      end
-
-      # Returns the latest follower_growth snapshot for this workspace.
-      def latest_follower_snapshot
-        # follower_growth also carries connection counts, which are not followers.
-        ExtensionAnalyticsSnapshot
-          .where(workspace_id: current_workspace.id)
-          .by_type("follower_growth")
-          .where("data ? 'count'")
-          .recent
-          .first
       end
 
       # Resolve a human-readable period name into a start/end date pair.
