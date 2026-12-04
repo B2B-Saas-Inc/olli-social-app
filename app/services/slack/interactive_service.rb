@@ -90,12 +90,12 @@ module Slack
     end
 
     def handle_approve_post(payload, action)
-      team_id = payload.dig("team", "id")
-      integration = find_integration(team_id)
-      return unless integration
+      connection = find_connection(payload)
+      return unless connection
+      return reply(payload, connection.refusal) if connection.refusal
 
       draft_id = action.dig("value")
-      draft = integration.workspace.drafts.find_by(id: draft_id)
+      draft = connection.integration.workspace.drafts.find_by(id: draft_id)
 
       if draft
         draft.update!(status: :approved) if draft.respond_to?(:status)
@@ -106,12 +106,12 @@ module Slack
     end
 
     def handle_reject_post(payload, action)
-      team_id = payload.dig("team", "id")
-      integration = find_integration(team_id)
-      return unless integration
+      connection = find_connection(payload)
+      return unless connection
+      return reply(payload, connection.refusal) if connection.refusal
 
       draft_id = action.dig("value")
-      draft = integration.workspace.drafts.find_by(id: draft_id)
+      draft = connection.integration.workspace.drafts.find_by(id: draft_id)
 
       if draft
         draft.update!(status: :rejected) if draft.respond_to?(:status)
@@ -122,12 +122,13 @@ module Slack
     end
 
     def open_create_draft_modal(payload)
-      team_id = payload.dig("team", "id")
-      integration = find_integration(team_id)
-      return {} unless integration
+      connection = find_connection(payload)
+      return {} unless connection
 
       trigger_id = payload["trigger_id"]
-      client = ApiClient.new(integration)
+      return open_notice(connection.integration, trigger_id, connection.refusal) if connection.refusal
+
+      client = ApiClient.new(connection.integration)
 
       client.post("views.open", body: {
                     trigger_id: trigger_id,
@@ -169,9 +170,12 @@ module Slack
     end
 
     def handle_schedule_post_submission(payload)
-      team_id = payload.dig("team", "id")
-      integration = find_integration(team_id)
-      return {} unless integration
+      connection = find_connection(payload)
+      return {} unless connection
+      # Slack shows this under the field and keeps the modal, and the text, open.
+      return { response_action: "errors", errors: { content_block: connection.refusal } } if connection.refusal
+
+      integration = connection.integration
 
       values = payload.dig("view", "state", "values") || {}
       content = values.dig("content_block", "content", "value")
@@ -187,9 +191,11 @@ module Slack
     end
 
     def save_message_as_draft(payload)
-      team_id = payload.dig("team", "id")
-      integration = find_integration(team_id)
-      return {} unless integration
+      connection = find_connection(payload)
+      return {} unless connection
+      return reply(payload, connection.refusal) if connection.refusal
+
+      integration = connection.integration
 
       message_text = payload.dig("message", "text")
 
@@ -199,21 +205,45 @@ module Slack
         platform: "linkedin"
       )
 
-      # Respond to the user
+      reply(payload, "Message saved as a draft in olli!")
+    end
+
+    # Tells only the person who acted, leaving the message they acted on alone.
+    # A reply that cannot be delivered does not fail the request.
+    def reply(payload, text)
       response_url = payload["response_url"]
-      if response_url
-        Faraday.post(response_url) do |req|
-          req.headers["Content-Type"] = "application/json"
-          req.body = { text: "Message saved as a draft in olli!", response_type: "ephemeral" }.to_json
-        end
+      return {} unless response_url
+
+      Faraday.post(response_url) do |req|
+        req.headers["Content-Type"] = "application/json"
+        req.body = { response_type: "ephemeral", replace_original: false, text: text }.to_json
       end
 
       {}
+    rescue Faraday::Error => e
+      Rails.logger.warn("[SlackInteractive] Could not reply: #{e.class}: #{e.message}")
+      {}
     end
 
-    def find_integration(team_id)
-      Integration.where(platform: "slack", status: :active)
-                 .find { |i| i.platform_settings&.dig("team_id") == team_id }
+    # A global shortcut has no response URL, so the text goes in a modal.
+    def open_notice(integration, trigger_id, text)
+      ApiClient.new(integration).post("views.open", body: {
+                                        trigger_id: trigger_id,
+                                        view: {
+                                          type: "modal",
+                                          title: { type: "plain_text", text: "olli" },
+                                          close: { type: "plain_text", text: "Close" },
+                                          blocks: [{ type: "section", text: { type: "mrkdwn", text: text } }]
+                                        }
+                                      })
+      {}
+    rescue ApiClient::SlackApiError, Faraday::Error, JSON::ParserError => e
+      Rails.logger.warn("[SlackInteractive] Could not open a notice: #{e.class}: #{e.message}")
+      {}
+    end
+
+    def find_connection(payload)
+      Connection.for_team(payload.dig("team", "id"))
     end
   end
 end
