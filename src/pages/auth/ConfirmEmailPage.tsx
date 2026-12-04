@@ -1,23 +1,22 @@
-import { useEffect, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { authApi } from '@/api/auth'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { CheckCircle, XCircle, Loader2 } from 'lucide-react'
 
 export default function ConfirmEmailPage() {
 const [searchParams] = useSearchParams()
-const token = searchParams.get('confirmation_token') || ''
-const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading')
+const token = searchParams.get('token') || ''
 
-useEffect(() => {
-if (!token) {
-setStatus('error')
-return
-}
-authApi.confirmEmail(token)
-.then(() => setStatus('success'))
-.catch(() => setStatus('error'))
-}, [token])
+// A query, not an effect: the token works once, and StrictMode runs effects twice
+const confirmation = useQuery({
+queryKey: ['confirm-email', token],
+queryFn: () => authApi.confirmEmail(token).then(() => true),
+enabled: !!token,
+retry: false,
+staleTime: Infinity,
+})
+const status = !token || confirmation.isError ? 'error' : confirmation.isSuccess ? 'success' : 'loading'
 
 return (
 <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -48,7 +47,7 @@ return (
 </div>
 <CardTitle>Confirmation failed</CardTitle>
 <CardDescription>
-The confirmation link is invalid or has expired. Please request a new one.
+This link is invalid or has already been used. If you already confirmed your email, sign in.
 </CardDescription>
 </>
 )}

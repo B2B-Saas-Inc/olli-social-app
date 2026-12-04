@@ -44,7 +44,9 @@ useAuthStore.getState().logout()
 if (!window.location.pathname.startsWith('/login') &&
 !window.location.pathname.startsWith('/signup') &&
 !window.location.pathname.startsWith('/forgot-password') &&
-!window.location.pathname.startsWith('/reset-password')) {
+!window.location.pathname.startsWith('/reset-password') &&
+!window.location.pathname.startsWith('/auth/reset-password') &&
+!window.location.pathname.startsWith('/auth/confirm')) {
 window.location.href = '/login'
 }
 }

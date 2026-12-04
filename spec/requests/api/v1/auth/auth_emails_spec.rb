@@ -22,6 +22,11 @@ RSpec.describe "Devise auth emails", type: :request do
     mail.text_part.decoded[/token=([\w-]+)/, 1]
   end
 
+  def sign_in_status(email, password)
+    post "/v1/auth/sign_in", params: { user: { email: email, password: password } }, as: :json
+    response.status
+  end
+
   describe "POST /v1/auth/sign_up" do
     let(:params) do
       { user: { email: "new@example.com", password: "password123!", password_confirmation: "password123!" } }
@@ -33,8 +38,33 @@ RSpec.describe "Devise auth emails", type: :request do
       expect(response).to have_http_status(:created)
       expect(deliveries.map(&:to)).to eq([["new@example.com"]])
 
-      get "/v1/auth/confirmation", params: { confirmation_token: token_from(deliveries.last) }
+      token = token_from(deliveries.last)
+      expect(sign_in_status("new@example.com", "password123!")).to eq(401)
+
+      get "/v1/auth/confirmation", params: { confirmation_token: token }
       expect(User.find_by!(email: "new@example.com")).to be_confirmed
+      expect(sign_in_status("new@example.com", "password123!")).to eq(200)
+    end
+  end
+
+  # The web app calls this with XHR, which would follow a redirect and report
+  # its result instead of the confirmation's.
+  describe "GET /v1/auth/confirmation" do
+    let(:user) { unconfirmed_user }
+    let(:json) { { "Accept" => "application/json" } }
+
+    it "confirms the account and answers with JSON, not a redirect" do
+      get "/v1/auth/confirmation", params: { confirmation_token: user.confirmation_token }, headers: json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq("message" => "Email confirmed.")
+      expect(user.reload).to be_confirmed
+    end
+
+    it "rejects an unknown token" do
+      get "/v1/auth/confirmation", params: { confirmation_token: "unknown" }, headers: json
+
+      expect(response).to have_http_status(:unprocessable_content)
     end
   end
 

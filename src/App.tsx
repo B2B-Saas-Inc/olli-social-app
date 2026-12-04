@@ -12,6 +12,7 @@ const LoginPage = lazy(() => import('@/pages/auth/LoginPage'))
 const SignupPage = lazy(() => import('@/pages/auth/SignupPage'))
 const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'))
 const ResetPasswordPage = lazy(() => import('@/pages/auth/ResetPasswordPage'))
+const ConfirmEmailPage = lazy(() => import('@/pages/auth/ConfirmEmailPage'))
 const AuthCallbackPage = lazy(() => import('@/pages/auth/AuthCallbackPage'))
 const OnboardingPage = lazy(() => import('@/pages/onboarding/OnboardingPage'))
 const DashboardPage = lazy(() => import('@/pages/app/dashboard/DashboardPage'))
@@ -69,6 +70,9 @@ export default function App() {
           <Route path="/signup" element={<AppSuspense><SignupPage /></AppSuspense>} />
           <Route path="/forgot-password" element={<AppSuspense><ForgotPasswordPage /></AppSuspense>} />
           <Route path="/reset-password" element={<AppSuspense><ResetPasswordPage /></AppSuspense>} />
+          {/* Linked from AuthMailer; emails already sent carry these paths */}
+          <Route path="/auth/confirm" element={<AppSuspense><ConfirmEmailPage /></AppSuspense>} />
+          <Route path="/auth/reset-password" element={<AppSuspense><ResetPasswordPage /></AppSuspense>} />
           <Route path="/auth/callback" element={<AppSuspense><AuthCallbackPage /></AppSuspense>} />
 
           {/* Invitation acceptance */}
