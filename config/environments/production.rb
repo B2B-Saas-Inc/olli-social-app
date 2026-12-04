@@ -22,7 +22,8 @@ Rails.application.configure do
   config.log_level = %w[info warn error fatal unknown].include?(requested_level) ? requested_level.to_sym : :info
 
   config.action_mailer.perform_caching = false
-  config.action_mailer.delivery_method = ENV["POSTHOG_SECRET_KEY"].present? ? :posthog : :resend
+  # PostHog is the only outbound path. Without POSTHOG_SECRET_KEY a send raises.
+  config.action_mailer.delivery_method = :posthog
   config.action_mailer.default_url_options = { host: "api.ollisocial.com", protocol: "https" }
 
   config.i18n.fallbacks = true

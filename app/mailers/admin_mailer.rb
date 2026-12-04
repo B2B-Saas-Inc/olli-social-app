@@ -1,7 +1,11 @@
 # frozen_string_literal: true
 
 class AdminMailer < ApplicationMailer
-  default to: ENV.fetch("ADMIN_EMAIL", "admin@ollisocial.com")
+  # Sales inquiries go to the PostHog support inbox once SUPPORT_EMAIL holds its
+  # address. ADMIN_EMAIL receives them until then, so no inquiry is lost.
+  def self.sales_inbox
+    ENV["SUPPORT_EMAIL"].presence || ENV["ADMIN_EMAIL"].presence || "admin@ollisocial.com"
+  end
 
   def contact_sales_inquiry(name:, company:, email:, user_count:, message:)
     @name = name
@@ -11,8 +15,8 @@ class AdminMailer < ApplicationMailer
     @message = message
 
     mail(
+      to: self.class.sales_inbox,
       subject: "New Contact Sales Inquiry from #{name} (#{company})",
-      from: ENV.fetch("RESEND_FROM_EMAIL", "noreply@ollisocial.com"),
       reply_to: email
     )
   end

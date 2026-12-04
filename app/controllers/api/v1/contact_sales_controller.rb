@@ -19,7 +19,7 @@ module Api
       skip_after_action :verify_policy_scoped
 
       # POST /v1/contact_sales
-      # Sends a contact sales inquiry email to the admin team.
+      # Emails a contact sales inquiry to AdminMailer.sales_inbox.
       def create
         inquiry = ContactSalesInquiry.new(params.permit(*ContactSalesInquiry::FIELDS))
 

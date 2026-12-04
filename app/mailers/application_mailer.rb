@@ -1,7 +1,15 @@
 # frozen_string_literal: true
 
 class ApplicationMailer < ActionMailer::Base
-  default from: ENV.fetch("RESEND_FROM_EMAIL", "noreply@ollisocial.com")
+  # The domain must be a verified sender in PostHog, or every send is refused.
+  DEFAULT_SENDER = "no-reply@tx.ollisocial.com"
+
+  # RESEND_FROM_EMAIL is the variable's old name, read until deployments set EMAIL_FROM.
+  def self.sender_address
+    ENV["EMAIL_FROM"].presence || ENV["RESEND_FROM_EMAIL"].presence || DEFAULT_SENDER
+  end
+
+  default from: -> { ApplicationMailer.sender_address }
   layout false
 
   after_action :label_for_posthog

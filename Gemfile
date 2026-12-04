@@ -41,7 +41,7 @@ gem "ruby-vips", ">= 2.2.1", require: false
 # Stripe Billing
 gem "stripe", "~> 13.3"
 
-# Email. PostHog's transactional API sends when POSTHOG_SECRET_KEY is set; Resend until then.
+# Email is sent through PostHog's transactional API (app/services/posthog_email_delivery.rb)
 gem "posthog-ruby", ">= 3.43.0", require: "posthog"
 # Error tracking and log forwarding to PostHog (config/initializers/posthog.rb)
 gem "posthog-rails", ">= 3.28.0"
@@ -49,11 +49,13 @@ gem "posthog-rails", ">= 3.28.0"
 gem "opentelemetry-exporter-otlp-logs", require: false
 gem "opentelemetry-logs-sdk", ">= 0.6.0", require: false
 gem "opentelemetry-sdk", require: false
-gem "resend", "~> 0.17"
 
 # HTTP Client
 gem "faraday", ">= 2.12"
 gem "faraday-retry", ">= 2.2"
+
+# CSV import (a bundled gem since Ruby 3.4)
+gem "csv"
 
 # RSS feed parsing
 gem "feedjira", "~> 3.2"

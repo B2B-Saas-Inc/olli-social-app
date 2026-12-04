@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 class AmplificationMailer < ApplicationMailer
-  default from: ENV.fetch("RESEND_FROM_EMAIL", "noreply@ollisocial.com")
-
   def amplification_request(user, post, workspace)
     @user = user
     @post = post
