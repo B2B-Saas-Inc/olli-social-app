@@ -171,7 +171,9 @@ export default function BillingPage() {
       setContactSubmitted(true)
       setContactForm({ name: '', company: '', email: '', user_count: '', message: '' })
     },
-    onError: () => toast.error('Failed to send message. Please try again.'),
+    // The API says which field is wrong, or that the visitor has sent too many.
+    onError: (error: any) =>
+      toast.error(error?.response?.data?.error?.message || 'Failed to send message. Please try again.'),
   })
 
   const billing = billingQuery.data
