@@ -288,7 +288,8 @@ module Ai
 
     def connection
       @connection ||= Faraday.new(url: API_BASE) do |f|
-        f.params["key"] = @api_key
+        # A header, not ?key=: URLs end up in proxy and error logs.
+        f.headers["x-goog-api-key"] = @api_key
         f.options.timeout = 60
         f.options.open_timeout = 10
         f.adapter Faraday.default_adapter
