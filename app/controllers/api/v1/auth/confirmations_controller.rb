@@ -20,8 +20,7 @@ module Api
         def show
           self.resource = resource_class.confirm_by_token(params[:confirmation_token])
           if resource.errors.empty?
-            frontend_url = ENV.fetch("FRONTEND_URL", "http://localhost:3001")
-            redirect_to "#{frontend_url}/auth/confirmed", allow_other_host: true
+            render json: { message: "Email confirmed." }, status: :ok
           else
             render json: {
               error: {

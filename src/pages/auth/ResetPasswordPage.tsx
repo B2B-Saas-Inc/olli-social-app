@@ -22,7 +22,7 @@ type FormData = z.infer<typeof schema>
 
 export default function ResetPasswordPage() {
 const [searchParams] = useSearchParams()
-const token = searchParams.get('reset_password_token') || ''
+const token = searchParams.get('token') || ''
 const navigate = useNavigate()
 const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
 resolver: zodResolver(schema),
