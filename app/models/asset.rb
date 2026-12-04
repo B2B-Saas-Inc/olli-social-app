@@ -13,7 +13,9 @@ class Asset < ApplicationRecord
   before_destroy :keep_while_posts_are_waiting, prepend: true
 
   # Enums
-  enum :asset_type, { image: 0, video: 1, link: 2, quote: 3, document: 4 }, prefix: true
+  # An unknown type is a validation error rather than an ArgumentError on
+  # assignment. A missing one is the presence validation's to report.
+  enum :asset_type, { image: 0, video: 1, link: 2, quote: 3, document: 4 }, prefix: true, validate: { allow_nil: true }
 
   # Validations
   validates :name, presence: true, length: { maximum: 255 }
