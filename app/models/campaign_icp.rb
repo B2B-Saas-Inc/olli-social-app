@@ -1,6 +1,7 @@
 class CampaignICP < ApplicationRecord
-  belongs_to :campaign
-  belongs_to :icp
+  include CampaignLinkInWorkspace
+
+  links_campaign_with :icp
 
   # Validations
   validates :icp_id, uniqueness: { scope: :campaign_id }

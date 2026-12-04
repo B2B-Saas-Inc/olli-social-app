@@ -31,6 +31,9 @@ class CalendarEvent < ApplicationRecord
 
   before_validation :follow_social_account
   validate :social_post_is_valid, if: :social_post_changed?
+  # Checked only while the assignee is being set, so that an event whose
+  # assignee has since left can still be edited and published.
+  validate :assignee_must_be_active_member, if: :setting_assignee?
 
   # Scopes
   scope :upcoming, -> { where("scheduled_for > ?", Time.current).order(scheduled_for: :asc) }
@@ -49,7 +52,28 @@ class CalendarEvent < ApplicationRecord
     auto_publish? && (status_publishing? || status_published?)
   end
 
+  # Whether the assignee can be given work in this workspace.
+  def assignee_active_member?
+    assigned_to.present? && assigned_to.member_of?(workspace)
+  end
+
   private
+
+  def setting_assignee?
+    assigned_to_id_changed? || workspace_id_changed? || unreadable_assigned_to_id?
+  end
+
+  # Text that is not a UUID is read as no assignee at all.
+  def unreadable_assigned_to_id?
+    assigned_to_id.nil? && assigned_to_id_before_type_cast.present?
+  end
+
+  def assignee_must_be_active_member
+    return if assigned_to_id.nil? && !unreadable_assigned_to_id?
+    return if assignee_active_member?
+
+    errors.add(:assigned_to, "is not an active member of this workspace")
+  end
 
   def follow_social_account
     return unless social_account

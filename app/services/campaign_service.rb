@@ -31,12 +31,7 @@ class CampaignService
       # Notify assigned users
       begin
         notification_svc = NotificationService.new(workspace: workspace)
-        assigned_user_ids.each do |uid|
-          next if uid == user.id
-
-          assigned_user = User.find_by(id: uid)
-          next unless assigned_user
-
+        User.where(id: assigned_user_ids).where.not(id: user.id).find_each do |assigned_user|
           notification_svc.campaign_assigned(campaign: campaign, user: assigned_user, assigned_by: user)
         end
       rescue StandardError => e
@@ -83,29 +78,20 @@ class CampaignService
   private
 
   def sync_associations(campaign, assigned_user_ids, team_ids, product_ids, icp_ids, industry_ids)
-    if assigned_user_ids
-      campaign.campaign_assignments.delete_all
-      assigned_user_ids.each { |uid| campaign.campaign_assignments.create!(user_id: uid) }
-    end
+    replace_links(campaign.campaign_assignments, :user_id, assigned_user_ids)
+    replace_links(campaign.campaign_teams, :team_id, team_ids)
+    replace_links(campaign.campaign_products, :product_id, product_ids)
+    replace_links(campaign.campaign_icps, :icp_id, icp_ids)
+    replace_links(campaign.campaign_industries, :industry_id, industry_ids)
+  end
 
-    if team_ids
-      campaign.campaign_teams.delete_all
-      team_ids.each { |tid| campaign.campaign_teams.create!(team_id: tid) }
-    end
+  # Makes the links match the list, or leaves them alone without one. Links that
+  # stay are not rewritten, so someone assigned before leaving the workspace
+  # survives a save of the whole list. New links are validated.
+  def replace_links(links, key, ids)
+    return unless ids
 
-    if product_ids
-      campaign.campaign_products.delete_all
-      product_ids.each { |pid| campaign.campaign_products.create!(product_id: pid) }
-    end
-
-    if icp_ids
-      CampaignICP.where(campaign_id: campaign.id).delete_all
-      icp_ids.each { |iid| CampaignICP.create!(campaign_id: campaign.id, icp_id: iid) }
-    end
-
-    return unless industry_ids
-
-    CampaignIndustry.where(campaign_id: campaign.id).delete_all
-    industry_ids.each { |iid| CampaignIndustry.create!(campaign_id: campaign.id, industry_id: iid) }
+    links.where.not(key => ids).delete_all
+    ids.each { |id| links.exists?(key => id) || links.create!(key => id) }
   end
 end

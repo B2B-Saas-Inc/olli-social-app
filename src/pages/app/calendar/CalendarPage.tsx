@@ -233,7 +233,10 @@ export default function CalendarPage() {
   })
 
   const events = query.data?.events || []
-  const members = membersQuery.data || []
+  // Only an active member can be given an event. The current assignee stays listed.
+  const members = (membersQuery.data || []).filter(
+    (m) => m.status === 'active' || (m.user && m.user.id === selectedEvent?.assigned_to?.id)
+  )
 
   // Keep an open event in step with the list, e.g. when publishing finishes.
   useEffect(() => {
