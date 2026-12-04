@@ -41,7 +41,8 @@ gem "ruby-vips", ">= 2.2.1", require: false
 # Stripe Billing
 gem "stripe", "~> 13.3"
 
-# Email
+# Email. PostHog's transactional API sends when POSTHOG_SECRET_KEY is set; Resend until then.
+gem "posthog-ruby", ">= 3.33.0", require: "posthog"
 gem "resend", "~> 0.17"
 
 # HTTP Client

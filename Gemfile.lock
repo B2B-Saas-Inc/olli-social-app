@@ -288,6 +288,8 @@ GEM
       racc
     pg (1.6.3)
     pg (1.6.3-arm64-darwin)
+    posthog-ruby (3.43.0)
+      concurrent-ruby (~> 1)
     pp (0.6.3)
       prettyprint
     prettyprint (0.2.0)
@@ -509,6 +511,7 @@ DEPENDENCIES
   omniauth-rails_csrf_protection (~> 1.0)
   pagy (~> 9.3)
   pg (>= 1.5)
+  posthog-ruby (>= 3.33.0)
   puma (~> 7.2.3)
   pundit (~> 2.4)
   pundit-matchers (>= 3.1)
