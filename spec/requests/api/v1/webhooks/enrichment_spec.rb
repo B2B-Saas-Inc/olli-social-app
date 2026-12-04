@@ -125,6 +125,51 @@ RSpec.describe "Enrichment webhook", type: :request do
     expect(ours.reload.enriched_at).to be_nil
   end
 
+  # Postgres cannot store a null byte, so the job could only fail after the
+  # provider had been told 200.
+  describe "a signed payload with a null byte" do
+    let!(:ours) { session_in(workspace, email: "ada@example.com") }
+    let(:payload) { { email: "ada@example.com", company: "Analytical Engines" } }
+
+    def expect_refused
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body["error"]).to eq("code" => "bad_request", "message" => "Payload contains a null byte")
+      expect(enqueued_jobs).to be_empty
+      expect(performed_jobs).to be_empty
+      expect(ours.reload).to have_attributes(email: "ada@example.com", company: nil, enrichment_data: {}, enriched_at: nil)
+    end
+
+    {
+      "in the email it matches on" => { email: "ada@example.com\u0000" },
+      "in the visitor_id it matches on" => { email: nil, visitor_id: "v_shared\u0000" },
+      "in the company" => { company: "Analytical\u0000Engines" },
+      "in the linkedin_url" => { linkedin_url: "https://linkedin.com/in/ada\u0000" },
+      "in the job_title" => { job_title: "Analyst\u0000" },
+      "in a field kept in enrichment_data" => { note: "a\u0000b" },
+      "nested in a field" => { history: [{ note: "a\u0000b" }] },
+      "in a key" => { "a\u0000b" => "note" },
+      "in the pixel_id" => { pixel_id: "px_\u0000" }
+    }.each do |where, fields|
+      it "is refused when it is #{where}" do
+        deliver(payload.merge(fields), query: { pixel_id: pixel.pixel_id })
+
+        expect_refused
+      end
+    end
+
+    it "is refused when it is in the pixel_id named in the URL" do
+      deliver(payload, query: { pixel_id: "#{pixel.pixel_id}\u0000" })
+
+      expect_refused
+    end
+
+    it "is answered as unsigned when the signature is wrong" do
+      deliver(payload.merge(note: "a\u0000b"), query: { pixel_id: pixel.pixel_id }, signed_with: "wrong")
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
+
   it "rejects a payload that is not a JSON object" do
     deliver([{ visitor_id: "v_shared" }], query: { pixel_id: pixel.pixel_id })
 
