@@ -10,8 +10,8 @@ export function workspaceRefFromUrl(url: string | undefined): string | null {
   return url?.match(/\/workspaces\/([^/?#]+)\//)?.[1] ?? null
 }
 
-// Mirrors the statuses Billable lets through, to tell when a checkout has taken
-// effect. The API's 402 is what decides that a workspace is refused.
+// Whether a checkout has taken effect. The API's 402, not this, is what decides
+// that a workspace is refused.
 export function isSubscriptionCurrent(
   billing: { subscription_status: string | null; trial_ends_at: string | null } | undefined
 ): boolean {
@@ -19,6 +19,13 @@ export function isSubscriptionCurrent(
   const { subscription_status: status, trial_ends_at: trialEndsAt } = billing
   if (status === null || status === 'active') return true
   return status === 'trialing' && !!trialEndsAt && new Date(trialEndsAt).getTime() > Date.now()
+}
+
+// Stripe is still owed an invoice on these, so the billing portal fixes them and
+// a new checkout would leave two subscriptions. The API refuses `unpaid`, where
+// retries are over, and lets `past_due` through while they run.
+export function needsPaymentUpdate(status: string | null | undefined): boolean {
+  return status === 'past_due' || status === 'unpaid'
 }
 
 // Stripe cannot revive these, so the workspace has to check out again.
@@ -29,6 +36,7 @@ export function needsNewSubscription(status: string | null | undefined): boolean
 export function subscriptionProblem(status: string | null | undefined): { title: string; adminHelp: string } {
   switch (status) {
     case 'past_due':
+    case 'unpaid':
       return {
         title: 'Your last payment failed',
         adminHelp: 'Update your payment method in the Stripe billing portal to restore access.',

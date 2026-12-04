@@ -5,7 +5,7 @@ import { useRole } from '@/hooks/useRole'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { Button } from '@/components/ui/button'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
-import { subscriptionProblem } from '@/utils/subscription'
+import { needsPaymentUpdate, subscriptionProblem } from '@/utils/subscription'
 
 interface SubscriptionNoticeProps {
   // 'page' stands in for a page that cannot load; 'banner' sits above one that can.
@@ -30,7 +30,7 @@ export function SubscriptionNotice({ variant, status, isLoadingStatus }: Subscri
 
   const actions = isAdmin && (
     <div className="flex flex-wrap justify-center gap-2">
-      {status === 'past_due' && (
+      {needsPaymentUpdate(status) && (
         <Button size="sm" onClick={() => portal.mutate()} disabled={portal.isPending}>
           <CreditCard className="mr-2 h-4 w-4" />
           Update payment method
@@ -38,7 +38,7 @@ export function SubscriptionNotice({ variant, status, isLoadingStatus }: Subscri
         </Button>
       )}
       {pathname !== '/billing' && (
-        <Button asChild size="sm" variant={status === 'past_due' ? 'outline' : 'default'}>
+        <Button asChild size="sm" variant={needsPaymentUpdate(status) ? 'outline' : 'default'}>
           <Link to="/billing">Go to Billing</Link>
         </Button>
       )}

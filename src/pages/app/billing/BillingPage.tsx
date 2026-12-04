@@ -8,7 +8,7 @@ import {
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { useRole } from '@/hooks/useRole'
 import { useIsSubscriptionBlocked } from '@/hooks/useSubscriptionBlock'
-import { isSubscriptionCurrent, needsNewSubscription } from '@/utils/subscription'
+import { isSubscriptionCurrent, needsNewSubscription, needsPaymentUpdate } from '@/utils/subscription'
 import { billingApi } from '@/api/billing'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -200,8 +200,8 @@ export default function BillingPage() {
   const status = billing?.subscription_status
   const canResubscribe = isBlocked && isAdmin && needsNewSubscription(status)
   // Checking out again after a failed payment would leave two subscriptions; the portal fixes this one.
-  const isPastDue = status === 'past_due'
-  const showTrialButton = isFreePlan && !hasHadTrial && !isCurrentlyTrialing && !isBlocked && !isPastDue
+  const awaitsPayment = needsPaymentUpdate(status)
+  const showTrialButton = isFreePlan && !hasHadTrial && !isCurrentlyTrialing && !isBlocked && !awaitsPayment
 
   // Find the first non-free, non-custom plan with a stripe_price_id for the trial
   const trialPlan = plans.find(p => !p.free && p.slug !== 'custom' && p.stripe_price_id)
@@ -328,7 +328,7 @@ export default function BillingPage() {
                 {/* Upgrade / Subscribe options */}
                 {(!isCustom || canResubscribe) && (
                   <div className="border-t pt-4 space-y-2">
-                    {!isPastDue && plans.filter(p => !p.free && p.slug !== 'custom').map(plan => {
+                    {!awaitsPayment && plans.filter(p => !p.free && p.slug !== 'custom').map(plan => {
                       const isCurrent = plan.slug === currentPlanSlug
                       const hasStripeSubscription = !!billing?.stripe_customer_id && !!billing?.current_period_end
                       if (isCurrent && hasStripeSubscription && !canResubscribe) return null
