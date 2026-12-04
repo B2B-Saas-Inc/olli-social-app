@@ -7,12 +7,7 @@ class WorkspaceSerializer
              :created_at, :updated_at
 
   attribute :logo_url do |workspace|
-    if workspace.logo_attachment.attached?
-      # The mailer options hold the API's public host; the controller ones are not set anywhere.
-      Rails.application.routes.url_helpers.rails_blob_url(
-        workspace.logo_attachment, **Rails.application.config.action_mailer.default_url_options
-      )
-    end
+    PublicBlobUrl.for(workspace.logo_attachment)
   end
 
   attribute :suspended do |workspace|
