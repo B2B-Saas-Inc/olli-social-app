@@ -8,7 +8,11 @@ class Team < ApplicationRecord
 
   has_many :team_memberships, dependent: :destroy
   has_many :members, through: :team_memberships, source: :user
-  has_many :campaigns, dependent: :nullify
+
+  # Campaigns link to teams through campaign_teams. Deleting a team removes the
+  # links and keeps the campaigns.
+  has_many :campaign_teams, dependent: :destroy
+  has_many :campaigns, through: :campaign_teams
 
   # Validations
   validates :name, presence: true, length: { maximum: 100 }
