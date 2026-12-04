@@ -10,7 +10,7 @@ module Api
         # reads another string adds its path here.
         FIELDS_READ = [
           ["id"], ["customer"], ["status"], ["subscription"], ["hosted_invoice_url"],
-          %w[metadata workspace_id],
+          %w[metadata workspace_id], %w[parent subscription_details subscription],
           ["items", "data", 0, "price", "id"], ["items", "data", 0, "plan", "id"]
         ].freeze
 

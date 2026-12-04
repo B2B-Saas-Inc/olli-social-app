@@ -88,9 +88,7 @@ module StripeIntegration
 
       invoice.save!
 
-      # Issue #36 — Only mark past_due if subscription is in a state that can transition
-      subscription = workspace.workspace_subscription
-      subscription.update!(status: :past_due) if subscription && %w[active trialing].include?(subscription.status)
+      mark_past_due(workspace.workspace_subscription, invoice_subscription_id(data))
 
       log_billing_event(workspace, "invoice.payment_failed", {
                           stripe_invoice_id: data["id"],
@@ -107,6 +105,27 @@ module StripeIntegration
         body: "Your recent payment of $#{(data["amount_due"] || 0) / 100.0} failed. Please update your payment method.",
         metadata: { stripe_invoice_id: data["id"], invoice_url: data["hosted_invoice_url"] }
       )
+    end
+
+    # Only the subscription the record is linked to can make it past due. A
+    # one-off invoice, or one for another subscription of the same customer (a
+    # first payment that failed, a replaced subscription), says nothing about it.
+    # And since past due grants access, it would give an expired trial back.
+    def mark_past_due(subscription, invoiced_subscription_id)
+      return unless subscription && invoiced_subscription_id.present?
+      return unless invoiced_subscription_id == subscription.stripe_subscription_id
+
+      # Issue #36 — Only mark past_due if subscription is in a state that can transition
+      subscription.update!(status: :past_due) if %w[active trialing].include?(subscription.status)
+    end
+
+    # The payload follows the webhook endpoint's API version, not the one in
+    # config/initializers/stripe.rb. Invoices name their subscription in
+    # `subscription` before 2025-03-31.basil and under `parent` from then on.
+    # One-off and quote invoices name none.
+    # https://docs.stripe.com/changelog/basil/2025-03-31/adds-new-parent-field-to-invoicing-objects
+    def invoice_subscription_id(data)
+      data["subscription"] || data.dig("parent", "subscription_details", "subscription")
     end
 
     def handle_trial_will_end(data)

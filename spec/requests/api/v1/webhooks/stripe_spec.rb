@@ -84,6 +84,18 @@ RSpec.describe "Stripe webhook", type: :request do
     end
 
     {
+      "subscription" => { subscription: "sub_\u0000" },
+      "parent's subscription" => { parent: { subscription_details: { subscription: "sub_\u0000" } } }
+    }.each do |name, change|
+      it "refuses one in the invoice's #{name}" do
+        deliver("invoice.payment_failed", invoice_object(**change))
+
+        expect_refused
+        expect(subscription.reload).to be_active
+      end
+    end
+
+    {
       "workspace id" => ->(id) { { metadata: { workspace_id: "#{id}\u0000" } } },
       "subscription" => ->(id) { { subscription: "sub_\u0000", metadata: { workspace_id: id } } }
     }.each do |name, change|
