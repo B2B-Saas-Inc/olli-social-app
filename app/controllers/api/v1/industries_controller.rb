@@ -3,6 +3,8 @@
 module Api
   module V1
     class IndustriesController < BaseController
+      include CriteriaCsvImport
+
       before_action :set_industry, only: %i[show update destroy]
 
       # Skip policy_scope — industries are scoped by workspace, not policy_scope
@@ -82,34 +84,6 @@ module Api
 
       def industry_params
         params.require(:industry).permit(:name, :description, criteria: {})
-      end
-
-      def import_csv(file)
-        require "csv"
-        imported = 0
-        errors = []
-        rows = CSV.parse(file.read, headers: true)
-        groups = rows.group_by { |r| r["name"]&.strip.presence }
-        groups.delete(nil)
-
-        groups.each do |name, group_rows|
-          description = group_rows.first["description"]&.strip.presence
-          criteria = {}
-          group_rows.each do |row|
-            key = row["key"]&.strip
-            value = row["value"]&.strip
-            criteria[key] = value if key.present? && value.present?
-          end
-
-          record = yield(name, description, criteria)
-          if record.persisted?
-            imported += 1
-          else
-            errors << { name: name, message: record.errors.full_messages.join(", ") }
-          end
-        end
-
-        [imported, errors]
       end
     end
   end
