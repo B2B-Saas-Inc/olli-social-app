@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -75,6 +75,18 @@ export default function LibraryPage() {
 
   const form = useForm<AssetForm>({ resolver: zodResolver(assetSchema) })
 
+  // A narrower list can end before the current page, so a new filter starts at page 1.
+  const changeType = (value: string) => {
+    setTypeFilter(value)
+    goToPage(1)
+  }
+  // Stable: SearchInput calls this again whenever it changes.
+  const changeSearch = useCallback((value: string) => {
+    setSearch(value)
+    goToPage(1)
+  }, [goToPage])
+  const filtered = typeFilter !== 'all' || search !== ''
+
   const createMutation = useMutation({
     mutationFn: (data: AssetForm) => assetsApi.create(workspaceId, data as CreateAssetInput),
     onSuccess: () => {
@@ -146,8 +158,8 @@ export default function LibraryPage() {
       />
 
       <div className="flex flex-wrap items-center gap-4 mb-6">
-        <SearchInput onSearch={setSearch} placeholder="Search assets..." className="w-64" />
-        <Tabs value={typeFilter} onValueChange={setTypeFilter}>
+        <SearchInput onSearch={changeSearch} placeholder="Search assets..." className="w-64" />
+        <Tabs value={typeFilter} onValueChange={changeType}>
           <TabsList>
             {typeFilters.map((t) => (
               <TabsTrigger key={t} value={t} className="capitalize">{t}</TabsTrigger>
@@ -161,8 +173,8 @@ export default function LibraryPage() {
       ) : assets.length === 0 ? (
         <EmptyState
           icon={FolderOpen}
-          title="No assets yet"
-          description="Upload images, videos, links, and other content to your library."
+          title={filtered ? 'No matching assets' : 'No assets yet'}
+          description={filtered ? 'Try another search or type.' : 'Upload images, videos, links, and other content to your library.'}
           actionLabel="Upload Asset"
           onAction={() => setUploadOpen(true)}
         />
