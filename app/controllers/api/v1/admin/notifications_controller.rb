@@ -52,13 +52,13 @@ module Api
 
           return render_error("Title and message are required.", status: :unprocessable_entity) unless title.present? && message.present?
 
+          # The memberships an announcement may be filed under.
+          filing_memberships = WorkspaceMembership.active_members
           target_users = if target == "all"
                            User.confirmed.where(disabled_at: nil)
                          elsif target.is_a?(Array)
-                           workspace_ids = target
-                           User.joins(:workspace_memberships)
-                               .where(workspace_memberships: { workspace_id: workspace_ids, status: :active })
-                               .distinct
+                           filing_memberships = filing_memberships.where(workspace_id: target)
+                           User.joins(:workspace_memberships).merge(filing_memberships).distinct
                          else
                            return render_error("Target must be 'all' or an array of workspace IDs.", status: :unprocessable_entity)
                          end
@@ -66,7 +66,9 @@ module Api
           created_count = 0
           unbroadcast_ids = []
           target_users.find_each do |user|
-            workspace_id = user.workspace_memberships.where(status: :active).first&.workspace_id
+            # One announcement each, even to someone in several targeted
+            # workspaces: it goes to the one they have been a member of longest.
+            workspace_id = user.workspace_memberships.merge(filing_memberships).first&.workspace_id
             next unless workspace_id
 
             notification = Notification.create!(
