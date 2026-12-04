@@ -308,6 +308,17 @@ RSpec.describe "Api::V1::VisitorSessions", type: :request do
                      last_seen_at: Time.zone.parse("2026-03-15T12:00:00Z"))
     end
 
+    let(:invalid_since) do
+      [
+        "yesterday", "03/01/2026", "1772323200", "2026-03", "26-03-01", "2026-13-01", "2026-02-30",
+        "2026-02-30T10:00:00Z", "2026-03-01T99:00:00Z", "2026-03-01T", "2026-03-01junk", "2026-03-01\u0000",
+        "999999-01-01", "-4800-01-01", "2026-03-01T#{"0" * 200}",
+        # A "+" left unencoded in a query string arrives as a space, so the offset can't be trusted.
+        "2026-03-01T00:00:00 02:00",
+        ["2026-03-01"], { "from" => "2026-03-01" }
+      ]
+    end
+
     def listed_ids(params)
       get base_path, params: params, headers: headers
 
@@ -362,17 +373,6 @@ RSpec.describe "Api::V1::VisitorSessions", type: :request do
       get "#{base_path}/stats", headers: headers
 
       expect(response.parsed_body).to include("total_visitors" => 3, "social_visitors" => 2, "enriched_count" => 2)
-    end
-
-    let(:invalid_since) do
-      [
-        "yesterday", "03/01/2026", "1772323200", "2026-03", "26-03-01", "2026-13-01", "2026-02-30",
-        "2026-02-30T10:00:00Z", "2026-03-01T99:00:00Z", "2026-03-01T", "2026-03-01junk", "2026-03-01\u0000",
-        "999999-01-01", "-4800-01-01", "2026-03-01T#{"0" * 200}",
-        # A "+" left unencoded in a query string arrives as a space, so the offset can't be trusted.
-        "2026-03-01T00:00:00 02:00",
-        ["2026-03-01"], { "from" => "2026-03-01" }
-      ]
     end
 
     ["", "/stats"].each do |suffix|
