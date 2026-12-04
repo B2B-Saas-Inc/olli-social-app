@@ -143,24 +143,24 @@ module Api
 
         # POST /api/v1/admin/users/:id/disable
         #
-        # Disable a user account and revoke all their API keys so that
-        # existing tokens cannot be used to bypass the suspension (MEDIUM-9).
+        # Disable a user account and revoke their API keys. Revoking deletes the
+        # key, as when its owner does it, so enabling the account again does not
+        # bring it back. The audit log keeps which keys they were.
         def disable
           return render_error("Cannot disable your own account.", status: :forbidden) if @user == current_user
 
-          @user.update!(disabled_at: Time.current)
+          User.transaction do
+            @user.update!(disabled_at: Time.current)
+            revoked = @user.api_keys.destroy_all.map { |key| key.slice(:id, :name, :token_prefix) }
 
-          # Revoke all API keys so disabled users cannot authenticate via
-          # pre-existing tokens (see MEDIUM-9).
-          @user.api_keys.where(revoked_at: nil).update_all(revoked_at: Time.current)
-
-          AdminAuditLog.create!(
-            admin: current_user,
-            action: "disable_user",
-            resource_type: "User",
-            resource_id: @user.id,
-            metadata: { email: @user.email }
-          )
+            AdminAuditLog.create!(
+              admin: current_user,
+              action: "disable_user",
+              resource_type: "User",
+              resource_id: @user.id,
+              metadata: { email: @user.email, revoked_api_keys: revoked }
+            )
+          end
 
           render json: {
             message: "User account disabled.",
