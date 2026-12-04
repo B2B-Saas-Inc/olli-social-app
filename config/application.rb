@@ -5,11 +5,17 @@ require "rails/all"
 
 Bundler.require(*Rails.groups)
 
+require_relative "../lib/middleware/fly_client_ip"
+
 module Olli
   class Application < Rails::Application
     config.load_defaults 8.0
-    config.autoload_lib(ignore: %w[assets tasks])
+    config.autoload_lib(ignore: %w[assets middleware tasks])
     config.api_only = true
+
+    # Behind Fly, only Fly-Client-IP holds the visitor's address. Set before
+    # Rails::Rack::Logger so the "Started ..." line names the visitor too.
+    config.middleware.insert_after ActionDispatch::RemoteIp, FlyClientIp
 
     # Session middleware required by OmniAuth (API-only mode strips it by default)
     config.middleware.use ActionDispatch::Cookies
