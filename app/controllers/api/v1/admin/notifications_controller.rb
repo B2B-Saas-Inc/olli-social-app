@@ -2,6 +2,10 @@ module Api
   module V1
     module Admin
       class NotificationsController < BaseController
+        # Announcements per broadcast job, so a send to everyone is not one
+        # enqueue per user, nor one job that holds a worker for all of them.
+        BROADCAST_BATCH_SIZE = 500
+
         # GET /api/v1/admin/notifications
         def index
           notifications = Notification
@@ -60,11 +64,12 @@ module Api
                          end
 
           created_count = 0
+          unbroadcast_ids = []
           target_users.find_each do |user|
             workspace_id = user.workspace_memberships.where(status: :active).first&.workspace_id
             next unless workspace_id
 
-            Notification.create!(
+            notification = Notification.create!(
               user: user,
               workspace_id: workspace_id,
               notification_type: "system_announcement",
@@ -77,7 +82,11 @@ module Api
               }
             )
             created_count += 1
+
+            unbroadcast_ids << notification.id
+            broadcast_later(unbroadcast_ids.slice!(0..)) if unbroadcast_ids.size >= BROADCAST_BATCH_SIZE
           end
+          broadcast_later(unbroadcast_ids) if unbroadcast_ids.any?
 
           AdminAuditLog.create!(
             admin: current_user,
@@ -128,6 +137,16 @@ module Api
                                    .map { |type, count| { type: type, count: count } }
             }
           }
+        end
+
+        private
+
+        # The announcements are saved by now, and open apps also poll for them.
+        # Failing the request here would invite a resend, and so duplicates.
+        def broadcast_later(notification_ids)
+          AnnouncementBroadcastJob.perform_later(notification_ids)
+        rescue StandardError => e
+          Rails.logger.error("[Admin::Notifications] Announcement broadcast scheduling failed: #{e.message}")
         end
       end
     end
