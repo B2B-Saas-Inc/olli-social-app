@@ -1,5 +1,6 @@
 import { Navigate } from 'react-router-dom'
-import { useModuleFlag } from '@/hooks/usePlanFeatures'
+import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
+import { useRouteFlag } from '@/hooks/usePlanFeatures'
 
 interface FlaggedRouteProps {
   flag: string
@@ -7,9 +8,13 @@ interface FlaggedRouteProps {
 }
 
 export function FlaggedRoute({ flag, children }: FlaggedRouteProps) {
-  const enabled = useModuleFlag(flag)
+  const state = useRouteFlag(flag)
 
-  if (!enabled) {
+  if (state === 'loading') {
+    return <LoadingSpinner />
+  }
+
+  if (state === 'off') {
     return <Navigate to="/" replace />
   }
 
