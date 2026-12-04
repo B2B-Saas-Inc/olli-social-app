@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { authApi } from '@/api/auth'
+import { ResendConfirmation } from '@/components/auth/ResendConfirmation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -17,7 +18,7 @@ password: z.string().min(1, 'Password is required'),
 type LoginForm = z.infer<typeof loginSchema>
 
 export default function LoginPage() {
-const { login, loginLoading } = useAuth()
+const { login, loginLoading, unconfirmedEmail } = useAuth()
 const { register, handleSubmit, formState: { errors } } = useForm<LoginForm>({
 resolver: zodResolver(loginSchema),
 })
@@ -38,6 +39,17 @@ return (
 <CardDescription>Sign in to your account</CardDescription>
 </CardHeader>
 <CardContent>
+{unconfirmedEmail && (
+<div className="mb-6 space-y-3 rounded-md border border-border bg-muted p-4">
+<div role="alert" className="space-y-1">
+<p className="text-sm font-medium">Confirm your email to sign in</p>
+<p className="break-words text-sm text-secondary-foreground">
+{unconfirmedEmail} isn&apos;t confirmed yet. Open the link we emailed you, or send a new one.
+</p>
+</div>
+<ResendConfirmation key={unconfirmedEmail} email={unconfirmedEmail} />
+</div>
+)}
 <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
 <div className="space-y-2">
 <Label htmlFor="email">Email</Label>

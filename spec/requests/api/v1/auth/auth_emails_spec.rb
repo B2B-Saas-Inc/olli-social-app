@@ -27,6 +27,10 @@ RSpec.describe "Devise auth emails", type: :request do
     response.status
   end
 
+  def resend_confirmation(email)
+    post "/v1/auth/confirmation", params: { user: { email: email } }, as: :json
+  end
+
   describe "POST /v1/auth/sign_up" do
     let(:params) do
       { user: { email: "new@example.com", password: "password123!", password_confirmation: "password123!" } }
@@ -68,15 +72,48 @@ RSpec.describe "Devise auth emails", type: :request do
     end
   end
 
+  # src/api/auth.ts matches this exact message to offer a new confirmation email.
+  describe "POST /v1/auth/sign_in before confirming" do
+    let(:user) { unconfirmed_user }
+
+    it "says to confirm the address when the password is right" do
+      expect(sign_in_status(user.email, "password123!")).to eq(401)
+      expect(response.parsed_body).to eq("error" => "You have to confirm your email address before continuing.")
+    end
+
+    it "does not reveal an unconfirmed account to a wrong password" do
+      expect(sign_in_status(user.email, "wrong-password")).to eq(401)
+      expect(response.parsed_body).to eq("error" => "Invalid email or password.")
+    end
+  end
+
+  # The web app treats 200 and 422 alike, so these statuses must not change unnoticed.
   describe "POST /v1/auth/confirmation" do
     let(:user) { unconfirmed_user }
 
     it "resends the confirmation email" do
-      post "/v1/auth/confirmation", params: { user: { email: user.email } }, as: :json
+      resend_confirmation(user.email)
 
       expect(response).to have_http_status(:ok)
       expect(deliveries.map(&:to)).to eq([[user.email]])
       expect(deliveries.last.subject).to eq("Confirm your olli account")
+    end
+
+    it "answers 422 and sends nothing for an unknown address" do
+      resend_confirmation("nobody@example.com")
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(deliveries).to be_empty
+    end
+
+    it "answers 422 and sends nothing for a confirmed address" do
+      confirmed = create(:user)
+      deliveries.clear
+
+      resend_confirmation(confirmed.email)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(deliveries).to be_empty
     end
   end
 
