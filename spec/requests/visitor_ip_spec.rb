@@ -33,10 +33,20 @@ RSpec.describe "Visitor address", type: :request do
       expect(recorded_address).to eq("203.0.113.0")
     end
 
-    it "records an IPv6 visitor's network" do
-      track(behind_fly("2001:db8:1:2:3:4:5:6"))
+    # The /48 is all that is kept of an IPv6 address. IPv4 written as IPv6 is
+    # truncated as the IPv4 address it is, since its /48 is all zeros.
+    {
+      "2001:db8:1:2:3:4:5:6" => "2001:0db8:0001:0000:0000:0000:0000:0000",
+      "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff" => "2001:0db8:ffff:0000:0000:0000:0000:0000",
+      "::ffff:203.0.113.7" => "203.0.113.0",
+      "::ffff:cb00:7107" => "203.0.113.0"
+    }.each do |address, network|
+      it "records #{address} as #{network}" do
+        track(behind_fly(address))
 
-      expect(recorded_address).to start_with("2001:0db8:0001:0002:")
+        expect(response).to have_http_status(:ok)
+        expect(recorded_address).to eq(network)
+      end
     end
 
     it "stores it with the page view" do
@@ -46,6 +56,14 @@ RSpec.describe "Visitor address", type: :request do
       perform_enqueued_jobs { track(behind_fly) }
 
       expect(PageView.sole.ip_address).to eq("203.0.113.0")
+    end
+
+    it "stores only an IPv6 visitor's /48 with the page view" do
+      PixelConfig.create!(workspace: create(:workspace), domain: "example.com", pixel_id: "px_test")
+
+      perform_enqueued_jobs { track(behind_fly("2001:db8:1:2:3:4:5:6")) }
+
+      expect(PageView.sole.ip_address).to eq("2001:0db8:0001:0000:0000:0000:0000:0000")
     end
 
     it "uses the connecting address away from Fly" do
