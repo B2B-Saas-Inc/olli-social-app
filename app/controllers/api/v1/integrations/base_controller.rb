@@ -7,7 +7,8 @@ module Api
       # Provides shared OAuth state encoding/decoding and integration lookup helpers.
       #
       # SECURITY: Pundit is skipped here, so every action requires an active
-      # membership: set_current_workspace alone accepts any membership row.
+      # membership, from superadmins too: set_current_workspace lets them in
+      # without one.
       #
       # SECURITY: OAuth state handling uses server-side session storage keyed by a
       # random nonce to prevent IDOR attacks. The state parameter sent to the OAuth
@@ -46,8 +47,10 @@ module Api
           forbidden
         end
 
-        # A member can be deactivated while the sign-in is open at the provider.
+        # A member can be deactivated, or their account suspended, while the
+        # sign-in is open at the provider.
         def ensure_active_member!(user, workspace)
+          raise ::Social::PublishError, "Your account is suspended." if user.disabled_at.present?
           return if user.member_of?(workspace)
 
           raise ::Social::PublishError, "Your membership in this workspace is not active."
