@@ -53,13 +53,17 @@ module Linkedin
 
     def fetch_organizations_batch(org_ids)
       # REST batch GET: GET /rest/organizations?ids=List(id1,id2,...)
-      # Requires X-Restli-Protocol-Version: 2.0.0 header (already set by ApiClient)
+      # https://learn.microsoft.com/en-us/linkedin/marketing/community-management/organizations/organization-lookup-api
+      # Requires X-Restli-Protocol-Version: 2.0.0 header (already set by ApiClient).
+      # The parentheses and commas are Rest.li syntax, so they are sent unescaped.
       # Returns { "results": { "id1": { org data }, ... }, "errors": { ... }, "statuses": { ... } }
-      ids_param = "List(#{org_ids.join(",")})"
-      data = @client.get(ORGANIZATIONS_ENDPOINT, params: { ids: ids_param })
+      ids_param = "List(#{org_ids.map { |org_id| ERB::Util.url_encode(org_id) }.join(",")})"
+      data = @client.get(ORGANIZATIONS_ENDPOINT, params: { ids: ids_param }, restli: true)
 
+      log_batch_errors(data["errors"])
       results = data["results"] || {}
-      results.filter_map do |org_id, org_data|
+      org_ids.filter_map do |org_id|
+        org_data = results[org_id]
         next nil unless org_data.is_a?(Hash)
 
         {
@@ -77,6 +81,13 @@ module Linkedin
     rescue StandardError => e
       Rails.logger.error("[OrganizationService] Unexpected error in batch fetch: #{e.class}: #{e.message}")
       []
+    end
+
+    # A batch answers 200 even when it refuses some of its pages.
+    def log_batch_errors(errors)
+      errors.to_h.each do |org_id, error|
+        Rails.logger.error("[OrganizationService] Error fetching org #{org_id}: #{error["status"]} #{error["message"]}")
+      end
     end
 
     def fetch_organizations_individually(org_ids)
