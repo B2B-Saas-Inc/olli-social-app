@@ -88,6 +88,8 @@ RSpec.describe "Billing open checkout pages", type: :request do
     return stripe_error(400, "This Checkout Session is #{page[:status]}") unless page[:status] == "open"
 
     page[:status] = "expired"
+    # A subscription still waiting on the page's payment ends with it.
+    subscriptions.find { |sub| sub[:id] == page[:subscription] }&.store(:status, "incomplete_expired")
     { body: page.to_json }
   end
 
@@ -190,6 +192,46 @@ RSpec.describe "Billing open checkout pages", type: :request do
       expect(response).to have_http_status(:created)
       expect(open_when_started).to eq([])
       expect(pages.pluck(:status)).to eq(["expired"])
+    end
+  end
+
+  # A payment waiting on 3-D Secure leaves its page open, and the page already
+  # has a subscription, which is incomplete.
+  describe "a trial after a payment was left unfinished" do
+    before do
+      link_customer
+      pages << stripe_page("cs_3ds").merge(subscription: add_subscription("incomplete")[:id])
+    end
+
+    def expect_trial
+      expect(response).to have_http_status(:created)
+      expect(pages.pluck(:status)).to eq(["expired"])
+      expect(subscriptions.pluck(:status)).to eq(%w[incomplete_expired trialing])
+      expect(workspace.reload.workspace_subscription).to have_attributes(status: "trialing",
+                                                                         stripe_subscription_id: "sub_2")
+    end
+
+    it "gives up that payment and starts" do
+      request_billing(:trial)
+
+      expect_trial
+    end
+
+    it "starts when a webhook has linked the record to that subscription" do
+      workspace.workspace_subscription.update!(status: :incomplete, stripe_subscription_id: "sub_1")
+
+      request_billing(:trial)
+
+      expect_trial
+    end
+
+    it "leaves the page alone when the record is linked to a subscription that has run" do
+      workspace.workspace_subscription.update!(status: :canceled, stripe_subscription_id: "sub_ran")
+
+      request_billing(:trial)
+
+      expect_refusal("already has or has had")
+      expect(open_pages).to eq(["cs_3ds"])
     end
   end
 
