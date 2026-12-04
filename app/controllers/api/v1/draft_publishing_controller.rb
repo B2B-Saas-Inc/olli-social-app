@@ -65,7 +65,7 @@ module Api
           content: @draft.content,
           scheduled_for: scheduled_for,
           media_asset: params[:media_asset_id].presence && current_workspace.assets.find(params[:media_asset_id]),
-          campaign: @draft.campaign
+          campaign: @draft.workspace_campaign
         ).first
       rescue ::Social::Composer::Invalid => e
         render_error(e.message, code: "invalid_post", details: e.details)
