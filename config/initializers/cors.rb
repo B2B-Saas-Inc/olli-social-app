@@ -1,3 +1,15 @@
+# The origins the web app is served from.
+app_origins = [
+  ENV.fetch("FRONTEND_URL", "http://localhost:3001"),
+  "https://app.ollisocial.com",
+  "https://ollisocial.com"
+].uniq
+
+# Action Cable checks a WebSocket's Origin against its own list, not CORS, and
+# on its own allows only the API's own host. Development keeps the Rails default
+# of any localhost port.
+Rails.application.config.action_cable.allowed_request_origins = app_origins unless Rails.env.development?
+
 Rails.application.config.middleware.insert_before 0, Rack::Cors do
   # Cross-origin pixel tracking (sendBeacon POST triggers CORS preflight)
   allow do
@@ -11,11 +23,7 @@ Rails.application.config.middleware.insert_before 0, Rack::Cors do
 
   # Main app CORS
   allow do
-    origins(
-      ENV.fetch("FRONTEND_URL", "http://localhost:3001"),
-      "https://app.ollisocial.com",
-      "https://ollisocial.com"
-    )
+    origins(*app_origins)
 
     resource "*",
              headers: :any,

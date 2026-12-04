@@ -1,25 +1,6 @@
 import { useEffect, useRef, useCallback, useState } from 'react'
+import { createConsumer, type Consumer, type Subscription } from '@rails/actioncable'
 import { getToken } from '@/api/client'
-
-interface Subscription {
-  unsubscribe: () => void
-  perform: (action: string, data?: Record<string, unknown>) => void
-}
-
-interface Cable {
-  subscriptions: {
-    create: (
-      channelParams: Record<string, string>,
-      handlers: {
-        received?: (data: unknown) => void
-        connected?: () => void
-        disconnected?: () => void
-        rejected?: () => void
-      }
-    ) => Subscription
-  }
-  disconnect: () => void
-}
 
 interface UseActionCableOptions {
   channel: string
@@ -30,39 +11,36 @@ interface UseActionCableOptions {
   enabled?: boolean
 }
 
-// Module-level cable connection singleton
-let cableInstance: Cable | null = null
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/v1'
+
+// Called on every connection attempt, so a reconnect sends the current token.
+// The server reads it from the query: a browser cannot set headers on a WebSocket.
+function cableUrl() {
+  const baseUrl = API_URL.replace(/\/v1\/?$/, '')
+  return `${baseUrl}/cable?token=${encodeURIComponent(getToken() ?? '')}`
+}
+
+// One connection shared by every subscription
+let cable: Consumer | null = null
 let cableRefCount = 0
 
-function getOrCreateCable(): Cable | null {
-  const token = getToken()
-  if (!token) return null
-
-  if (cableInstance) {
-    cableRefCount++
-    return cableInstance
-  }
-
-  // Determine WebSocket URL
-  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000/v1'
-  const baseUrl = apiUrl.replace(/\/v1$/, '').replace(/^http/, 'ws')
-  const cableUrl = `${baseUrl}/cable?token=${encodeURIComponent(token)}`
-
-  // Use ActionCable consumer from @rails/actioncable
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const ActionCable = (window as any).ActionCable || require('@rails/actioncable')
-  cableInstance = ActionCable.createConsumer(cableUrl) as Cable
-  cableRefCount = 1
-  return cableInstance
+function acquireCable(): Consumer {
+  cable ??= createConsumer(cableUrl)
+  cableRefCount++
+  return cable
 }
 
 function releaseCable() {
   cableRefCount--
-  if (cableRefCount <= 0 && cableInstance) {
-    cableInstance.disconnect()
-    cableInstance = null
-    cableRefCount = 0
-  }
+  // Closed a tick later, so a remount (React StrictMode, or one page replacing
+  // another) reuses the connection. Action Cable leaves a socket open if it is
+  // disconnected while still connecting.
+  setTimeout(() => {
+    if (cableRefCount === 0 && cable) {
+      cable.disconnect()
+      cable = null
+    }
+  })
 }
 
 export function useActionCable({
@@ -74,8 +52,6 @@ export function useActionCable({
   enabled = true,
 }: UseActionCableOptions) {
   const subscriptionRef = useRef<Subscription | null>(null)
-  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const reconnectAttemptRef = useRef(0)
   const [isConnected, setIsConnected] = useState(false)
 
   // Stable callback refs
@@ -86,65 +62,41 @@ export function useActionCable({
   const onDisconnectedRef = useRef(onDisconnected)
   onDisconnectedRef.current = onDisconnected
 
-  const subscribe = useCallback(() => {
-    const cable = getOrCreateCable()
-    if (!cable) return
-
-    // Unsubscribe existing
-    if (subscriptionRef.current) {
-      subscriptionRef.current.unsubscribe()
-      subscriptionRef.current = null
-    }
-
-    const channelParams = { channel, ...params }
-
-    subscriptionRef.current = cable.subscriptions.create(channelParams, {
-      received(data: unknown) {
-        onReceivedRef.current(data)
-      },
-      connected() {
-        setIsConnected(true)
-        reconnectAttemptRef.current = 0
-        onConnectedRef.current?.()
-      },
-      disconnected() {
-        setIsConnected(false)
-        onDisconnectedRef.current?.()
-
-        // Auto-reconnect with exponential backoff
-        const attempt = reconnectAttemptRef.current
-        if (attempt < 5) {
-          const delay = Math.min(1000 * Math.pow(2, attempt), 30000)
-          reconnectTimerRef.current = setTimeout(() => {
-            reconnectAttemptRef.current++
-            subscribe()
-          }, delay)
-        }
-      },
-      rejected() {
-        setIsConnected(false)
-      },
-    })
-  }, [channel, params])
+  // Callers pass a new params object on every render, so compare its contents
+  const paramsKey = JSON.stringify(params)
 
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled || !getToken()) return
 
-    subscribe()
+    // Action Cable reconnects and resubscribes by itself after a dropped connection
+    const subscription = acquireCable().subscriptions.create(
+      { ...(JSON.parse(paramsKey) as Record<string, string>), channel },
+      {
+        received(data: unknown) {
+          onReceivedRef.current(data)
+        },
+        connected() {
+          setIsConnected(true)
+          onConnectedRef.current?.()
+        },
+        disconnected() {
+          setIsConnected(false)
+          onDisconnectedRef.current?.()
+        },
+        rejected() {
+          setIsConnected(false)
+        },
+      }
+    )
+    subscriptionRef.current = subscription
 
     return () => {
-      if (reconnectTimerRef.current) {
-        clearTimeout(reconnectTimerRef.current)
-        reconnectTimerRef.current = null
-      }
-      if (subscriptionRef.current) {
-        subscriptionRef.current.unsubscribe()
-        subscriptionRef.current = null
-      }
+      subscription.unsubscribe()
+      subscriptionRef.current = null
       releaseCable()
       setIsConnected(false)
     }
-  }, [enabled, subscribe])
+  }, [enabled, channel, paramsKey])
 
   const perform = useCallback((action: string, data?: Record<string, unknown>) => {
     subscriptionRef.current?.perform(action, data)
