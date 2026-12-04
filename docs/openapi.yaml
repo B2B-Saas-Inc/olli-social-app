@@ -2052,6 +2052,7 @@ paths:
       operationId: slackDisconnect
       tags: [Slack]
       summary: Disconnect Slack integration
+      description: Members disconnect their own connection. Workspace admins may disconnect a teammate's.
       parameters:
         - $ref: "#/components/parameters/WorkspaceId"
       responses:
