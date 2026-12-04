@@ -1,7 +1,7 @@
 import { Gift, Copy, Users, DollarSign } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useWorkspace } from '@/hooks/useWorkspace'
-import { useAuthStore } from '@/stores/authStore'
+import { buildReferralLink } from '@/utils/referralLink'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -9,8 +9,7 @@ import { Input } from '@/components/ui/input'
 
 export default function ReferralsPage() {
 const { workspace } = useWorkspace()
-const user = useAuthStore((s) => s.user)
-const referralLink = `https://ollisocial.com/ref/${workspace?.slug || 'workspace'}?by=${user?.id || ''}`
+const referralLink = buildReferralLink(workspace)
 const copyLink = () => {
 navigator.clipboard.writeText(referralLink)
 toast.success('Referral link copied!')
