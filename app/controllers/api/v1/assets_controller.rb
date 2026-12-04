@@ -46,22 +46,15 @@ module Api
         asset = current_workspace.assets.build(uploaded_by_id: current_user.id)
         authorize asset
 
-        if (uploaded_file = params.dig(:asset, :file)).present? && !ALLOWED_FILE_CONTENT_TYPES.include?(uploaded_file.content_type)
-          return render json: {
-            error: { code: "unprocessable_entity", message: "File type #{uploaded_file.content_type} is not allowed." }
-          }, status: :unprocessable_content
+        if (refusal = file_refusal)
+          return render_file_refusal(refusal)
         end
 
         asset.assign_attributes(asset_params.except(:file))
-        asset.file.attach(params.dig(:asset, :file)) if params.dig(:asset, :file).present?
+        asset.file.attach(asset_params[:file]) if asset_params[:file].present?
 
         if asset.save
-          if asset.file.attached?
-            asset.update_columns(
-              file_size_bytes: asset.file.blob.byte_size,
-              file_format: asset.file.blob.content_type
-            )
-          end
+          record_file_details(asset) if asset.file.attached?
           render_resource(asset, AssetSerializer, status: :created)
         else
           render json: {
@@ -78,7 +71,13 @@ module Api
       def update
         authorize @asset
 
+        if (refusal = file_refusal)
+          return render_file_refusal(refusal)
+        end
+
         if @asset.update(asset_params)
+          # A file key, even a blank one, replaces or removes the attachment.
+          record_file_details(@asset) if asset_params.key?(:file)
           render_resource(@asset, AssetSerializer)
         else
           render json: {
@@ -107,8 +106,41 @@ module Api
         @asset = current_workspace.assets.find(params[:id])
       end
 
+      # The request's asset object. A string or a list in its place is refused as
+      # a missing one is.
+      def asset_object
+        object = params.require(:asset)
+        return object if object.is_a?(ActionController::Parameters)
+
+        raise ActionController::ParameterMissing, :asset
+      end
+
       def asset_params
-        params.require(:asset).permit(:name, :asset_type, :url, :thumbnail_url, :file, tags: [])
+        asset_object.permit(:name, :asset_type, :url, :thumbnail_url, :file, tags: [])
+      end
+
+      # Why asset[file] is refused, or nil. Only an upload of an allowed content
+      # type gets through: Active Storage would take a string as the signed ID of
+      # a stored file, which nothing here has checked. A blank value is no upload
+      # and is left to the action.
+      def file_refusal
+        file = asset_object[:file]
+        return if file.nil? || file == ""
+        return "asset[file] must be an uploaded file." unless file.is_a?(ActionDispatch::Http::UploadedFile)
+        return if ALLOWED_FILE_CONTENT_TYPES.include?(file.content_type)
+
+        "File type #{file.content_type} is not allowed."
+      end
+
+      def render_file_refusal(message)
+        render json: { error: { code: "unprocessable_entity", message: message } }, status: :unprocessable_content
+      end
+
+      # file_size_bytes and file_format describe the attached file, and are empty
+      # without one.
+      def record_file_details(asset)
+        blob = asset.file.blob if asset.file.attached?
+        asset.update_columns(file_size_bytes: blob&.byte_size, file_format: blob&.content_type)
       end
     end
   end
