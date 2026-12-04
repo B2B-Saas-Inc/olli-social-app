@@ -1,7 +1,10 @@
 import posthog from 'posthog-js'
+import { keepSupportSession, maskReplayRequest } from '@/lib/support'
 
 const POSTHOG_KEY = import.meta.env.VITE_POSTHOG_KEY as string | undefined
 const POSTHOG_HOST = (import.meta.env.VITE_POSTHOG_HOST as string) || 'https://api.ollisocial.com/ingest'
+
+export const isPostHogEnabled = Boolean(POSTHOG_KEY)
 
 // Requests to these hosts carry the PostHog session and distinct IDs, so server
 // errors, logs and events link back to the session replay.
@@ -23,6 +26,7 @@ export function initPostHog() {
     session_recording: {
       maskAllInputs: false,
       maskInputOptions: { password: true },
+      maskCapturedNetworkRequestFn: maskReplayRequest,
     },
     // Loads the Support API behind the /support page
     disable_conversations: false,
@@ -85,9 +89,10 @@ export function captureError(error: unknown, properties?: Record<string, unknown
   posthog.captureException(error, properties)
 }
 
-export function resetPostHog() {
-  if (!POSTHOG_KEY) return
-  posthog.reset()
+// Answers true when the page must be loaded again. See keepSupportSession.
+export function resetPostHog(): boolean {
+  if (!POSTHOG_KEY) return false
+  return keepSupportSession(POSTHOG_KEY, localStorage, () => posthog.reset())
 }
 
 export { posthog }

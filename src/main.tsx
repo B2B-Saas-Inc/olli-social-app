@@ -6,11 +6,13 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { Toaster } from 'react-hot-toast'
 import { queryClient } from '@/lib/queryClient'
 import { initPostHog } from '@/lib/posthog'
+import { startSupportIdentity } from '@/lib/supportSignIn'
 import App from './App'
 import '@/index.css'
 
 // Initialize PostHog analytics
 initPostHog()
+startSupportIdentity()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

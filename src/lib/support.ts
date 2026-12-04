@@ -58,12 +58,49 @@ export async function loadThread(
   return { messages: [...seen.values()].filter((message) => !message.is_private), unread }
 }
 
+interface ReplayRequest {
+  name?: string
+  requestBody?: string | null
+  responseBody?: string | null
+}
+
+// Session replays record the URLs the app requests, and a support request carries
+// the key to the user's tickets in its URL: the identity hash, or the browser's
+// session ID. Bodies are left out altogether, because giving posthog-js this
+// function replaces its own scrubbing of them.
+export function maskReplayRequest<T extends ReplayRequest>(request: T): T {
+  return {
+    ...request,
+    name: request.name?.replace(/([?&](?:identity_hash\w*|widget_session_id)=)[^&#]*/g, '$1redacted'),
+    requestBody: undefined,
+    responseBody: undefined,
+  }
+}
+
+// Runs posthog.reset(), which deletes the browser's key to its tickets from
+// posthog-js 1.457 on, and puts the key back: someone who signs in again keeps
+// their tickets. Answers true when the page must be loaded again, because
+// PostHog has already started on a new key.
+export function keepSupportSession(
+  projectKey: string,
+  storage: Pick<Storage, 'getItem' | 'setItem'>,
+  reset: () => void
+): boolean {
+  const key = `ph_conv_${projectKey}`
+  const kept = storage.getItem(key)
+  reset()
+  if (kept === null || storage.getItem(key) === kept) return false
+  storage.setItem(key, kept)
+  return true
+}
+
 const OWNER_KEY = 'olli_support_owner'
 
-// PostHog keeps the key to a browser's tickets in local storage, and signing out
-// does not clear it. Records who it belongs to, and answers true when that was
-// someone else, whose tickets must not be shown to this user. The same user
-// signing in again keeps their tickets.
+// PostHog keeps the key to a browser's tickets in local storage, and the app
+// keeps it there through sign-out. Records who it belongs to, and answers true
+// when that was someone else, whose tickets must not be shown to this user. The
+// same user signing in again keeps their tickets. Only needed when support goes
+// by the browser: a verified identity finds tickets by who the user is.
 export function claimSupportSession(
   userId: string,
   storage: Pick<Storage, 'getItem' | 'setItem'>

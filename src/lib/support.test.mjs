@@ -4,7 +4,9 @@ import assert from 'node:assert/strict'
 import {
   claimSupportSession,
   isFromCustomer,
+  keepSupportSession,
   loadThread,
+  maskReplayRequest,
   statusLabel,
   ticketPreview,
 } from './support.ts'
@@ -15,7 +17,11 @@ const message = (id, fields = {}) => ({
 
 function memoryStorage() {
   const items = new Map()
-  return { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value) }
+  return {
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => items.set(key, value),
+    removeItem: (key) => items.delete(key),
+  }
 }
 
 test('a ticket preview reads the last message, which PostHog sends as a string', () => {
@@ -67,4 +73,42 @@ test('a support session is dropped only when a different user takes it over', ()
   assert.equal(claimSupportSession('a', storage), false)
   assert.equal(claimSupportSession('b', storage), true)
   assert.equal(claimSupportSession('b', storage), false)
+})
+
+test('a reset that drops the ticket key has it put back, and asks for a page load', () => {
+  const storage = memoryStorage()
+  storage.setItem('ph_conv_phc_key', 'kept')
+
+  // posthog-js removes the key, then starts a new one at once
+  const reload = keepSupportSession('phc_key', storage, () => storage.setItem('ph_conv_phc_key', 'new'))
+
+  assert.equal(reload, true)
+  assert.equal(storage.getItem('ph_conv_phc_key'), 'kept')
+})
+
+test('a reset that leaves the ticket key alone asks for nothing', () => {
+  const storage = memoryStorage()
+  let resets = 0
+
+  assert.equal(keepSupportSession('phc_key', storage, () => { resets += 1 }), false)
+  storage.setItem('ph_conv_phc_key', 'kept')
+  assert.equal(keepSupportSession('phc_key', storage, () => { resets += 1 }), false)
+  assert.equal(resets, 2)
+})
+
+test('session replays get no key to anyone\'s tickets', () => {
+  const masked = maskReplayRequest({
+    name: 'https://api.ollisocial.com/ingest/api/conversations/v1/widget/tickets?limit=50&identity_distinct_id=u1&identity_hash=abc123&identity_hash_email=def456&widget_session_id=s1#x',
+    requestBody: '{"identity_hash":"abc123"}',
+    responseBody: '{"data":{"identity_hash":"abc123"}}',
+    status: 200,
+  })
+
+  assert.equal(
+    masked.name,
+    'https://api.ollisocial.com/ingest/api/conversations/v1/widget/tickets?limit=50&identity_distinct_id=u1&identity_hash=redacted&identity_hash_email=redacted&widget_session_id=redacted#x'
+  )
+  assert.equal(masked.requestBody, undefined)
+  assert.equal(masked.responseBody, undefined)
+  assert.equal(masked.status, 200)
 })

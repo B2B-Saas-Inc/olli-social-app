@@ -5,6 +5,7 @@ import { z } from 'zod'
 import toast from 'react-hot-toast'
 import { HelpCircle, Send, Plus, ArrowLeft, Loader2, MessageSquare, Clock } from 'lucide-react'
 import { posthog } from '@/lib/posthog'
+import { supportIdentity } from '@/lib/supportSignIn'
 import {
   claimSupportSession,
   isFromCustomer,
@@ -72,12 +73,14 @@ export default function SupportPage() {
   // Wait for Conversations API
   useEffect(() => {
     if (!user?.id) return
+    let closed = false
     let timeout: ReturnType<typeof setTimeout> | undefined
-    const check = setInterval(() => {
-      if (!posthog.conversations?.isAvailable?.()) return
-      clearInterval(check)
-      clearTimeout(timeout)
-      if (claimSupportSession(user.id, localStorage)) {
+
+    const start = async () => {
+      // Settled before the first request, which goes by the identity set then
+      const verified = await supportIdentity.verify(user.id)
+      if (closed) return
+      if (!verified && claimSupportSession(user.id, localStorage)) {
         // Someone else used support in this browser. Start a new session; the
         // SDK only sets one up again on a fresh page load.
         posthog.conversations.reset()
@@ -86,9 +89,16 @@ export default function SupportPage() {
       }
       setAvailable(true)
       loadTickets()
+    }
+
+    const check = setInterval(() => {
+      if (!posthog.conversations?.isAvailable?.()) return
+      clearInterval(check)
+      clearTimeout(timeout)
+      start()
     }, 500)
     timeout = setTimeout(() => { clearInterval(check); setLoading(false) }, 10000)
-    return () => { clearInterval(check); clearTimeout(timeout) }
+    return () => { closed = true; clearInterval(check); clearTimeout(timeout) }
   }, [user?.id, loadTickets])
 
   const openThread = useCallback((ticketId: string) => {
