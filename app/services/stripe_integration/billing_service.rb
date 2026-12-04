@@ -7,6 +7,12 @@ module StripeIntegration
     # How long a trial lasts. The web app's trial button promises this.
     TRIAL_DAYS = 14
 
+    # Stripe subscription statuses that bill, or are still owed an invoice. The
+    # others (canceled, incomplete, incomplete_expired, paused) can be replaced
+    # by a new checkout.
+    # https://docs.stripe.com/api/subscriptions/object
+    RUNNING_STATUSES = %w[trialing active past_due unpaid].freeze
+
     def initialize(workspace)
       @workspace = workspace
     end
@@ -44,9 +50,15 @@ module StripeIntegration
       customer.id
     end
 
-    # Create a Stripe Checkout Session for upgrading
+    # Create a Stripe Checkout Session for a new subscription
     def create_checkout_session(price_id:, success_url:, cancel_url:)
       customer_id = ensure_customer
+
+      # Checkout only adds a subscription: one still running would be billed
+      # beside the new one. Changing plan or paying what is owed is the portal's.
+      if running_subscription_in_stripe?(customer_id)
+        raise BillingError, "This workspace already has a subscription. Use the billing portal to change it."
+      end
 
       # Issue #34 — Build success_url with proper URI handling instead of string concatenation
       uri = URI.parse(success_url)
@@ -254,6 +266,14 @@ module StripeIntegration
     # Stripe: a lost response, a failed save, or a webhook that has not arrived.
     def subscribed_in_stripe?(customer_id)
       ::Stripe::Subscription.list(customer: customer_id, status: "all", limit: 1).data.any?
+    end
+
+    # Asks Stripe, as the local record can lag it either way. The list leaves out
+    # canceled subscriptions, and is read to the end.
+    def running_subscription_in_stripe?(customer_id)
+      ::Stripe::Subscription.list(customer: customer_id, limit: 100)
+                            .auto_paging_each
+                            .any? { |subscription| RUNNING_STATUSES.include?(subscription.status) }
     end
 
     # Push an admin subscription change to Stripe.

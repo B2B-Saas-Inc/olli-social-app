@@ -38,24 +38,23 @@ module Api
       end
 
       # POST /api/v1/workspaces/:workspace_id/billing/checkout
+      # Creates a Stripe Checkout Session for a new subscription.
       def checkout
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
-        # Validate price_id against known active plans before sending to Stripe
-        # Issue #5 — Validate price_id against known active plans before sending to Stripe
-        plan = SubscriptionPlan.active.find_by(stripe_price_id: params[:price_id])
-        return render_error("Invalid or unavailable plan", status: :unprocessable_entity, code: "INVALID_PLAN") unless plan
-
-        PosthogService.capture(
-          distinct_id: current_user.id,
-          event: "checkout_started",
-          properties: { workspace_id: current_workspace.id, price_id: plan.stripe_price_id }
-        )
+        plan = plan_on_sale
+        return render_invalid_plan unless plan
 
         service = ::StripeIntegration::BillingService.new(current_workspace)
         session = service.create_checkout_session(
           price_id: plan.stripe_price_id,
           success_url: "#{frontend_url}/billing?status=success",
           cancel_url: "#{frontend_url}/billing"
+        )
+
+        PosthogService.capture(
+          distinct_id: current_user.id,
+          event: "checkout_started",
+          properties: { workspace_id: current_workspace.id, price_id: plan.stripe_price_id }
         )
 
         render json: { data: { checkout_url: session.url } }
@@ -82,9 +81,8 @@ module Api
       # Starts the workspace's one trial of a paid plan. The server sets its length.
       def trial
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
-        # Only a paid plan we sell: Stripe would subscribe to any price in the account.
-        plan = SubscriptionPlan.active.paid.find_by(stripe_price_id: params.require(:price_id))
-        return render_error("Invalid or unavailable plan", status: :unprocessable_content, code: "INVALID_PLAN") unless plan
+        plan = plan_on_sale
+        return render_invalid_plan unless plan
 
         service = ::StripeIntegration::BillingService.new(current_workspace)
         subscription = service.start_trial(plan: plan)
@@ -112,6 +110,17 @@ module Api
       end
 
       private
+
+      # The plan named by `price_id`, if it is a paid one we sell: Stripe would
+      # subscribe to any price in the account. Requiring the parameter keeps a
+      # missing one from matching a plan that has no price.
+      def plan_on_sale
+        SubscriptionPlan.active.paid.find_by(stripe_price_id: params.require(:price_id))
+      end
+
+      def render_invalid_plan
+        render_error("Invalid or unavailable plan", status: :unprocessable_content, code: "INVALID_PLAN")
+      end
 
       def plan_data(plan)
         {
