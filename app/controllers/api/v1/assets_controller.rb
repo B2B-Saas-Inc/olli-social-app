@@ -41,15 +41,18 @@ module Api
 
       # POST /api/v1/workspaces/:workspace_id/assets
       def create
+        # Authorize before reading any params: verify_authorized rejects an early
+        # return, and a malformed param must not raise ahead of the policy.
+        asset = current_workspace.assets.build(uploaded_by_id: current_user.id)
+        authorize asset
+
         if (uploaded_file = params.dig(:asset, :file)).present? && !ALLOWED_FILE_CONTENT_TYPES.include?(uploaded_file.content_type)
           return render json: {
             error: { code: "unprocessable_entity", message: "File type #{uploaded_file.content_type} is not allowed." }
           }, status: :unprocessable_content
         end
 
-        asset = current_workspace.assets.build(asset_params.except(:file))
-        asset.uploaded_by_id = current_user.id
-        authorize asset
+        asset.assign_attributes(asset_params.except(:file))
         asset.file.attach(params.dig(:asset, :file)) if params.dig(:asset, :file).present?
 
         if asset.save
