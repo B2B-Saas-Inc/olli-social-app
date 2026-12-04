@@ -20,7 +20,6 @@ module Api
         # Required for the SSE chat_stream endpoint.
         include ActionController::Live
 
-        before_action :set_current_workspace
         before_action :check_avatar_access!
 
         # Skip policy_scope — avatar actions are not standard resource listings

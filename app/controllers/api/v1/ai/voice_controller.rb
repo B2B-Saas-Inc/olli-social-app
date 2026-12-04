@@ -7,8 +7,6 @@ module Api
   module V1
     module Ai
       class VoiceController < BaseController
-        before_action :set_current_workspace
-
         # Skip policy_scope - voice actions are not standard resource listings
         skip_after_action :verify_policy_scoped
 

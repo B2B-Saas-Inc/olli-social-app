@@ -3,7 +3,6 @@
 module Api
   module V1
     class AiController < BaseController
-      before_action :set_current_workspace
       before_action :rate_limit_ai!
       before_action :check_ai_quota!, only: %i[generate improve variations hashtags analyze]
 

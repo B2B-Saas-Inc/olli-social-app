@@ -10,7 +10,6 @@ module Api
   module V1
     module Ai
       class WorkspacesController < BaseController
-        before_action :set_current_workspace
         before_action :rate_limit_ai!
 
         # Rescue known AI / provider / quota / config errors.

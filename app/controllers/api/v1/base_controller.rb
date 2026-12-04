@@ -14,6 +14,9 @@ module Api
       include Pagy::Backend
       include Billable
 
+      # Order matters: the plan check reads current_workspace. Subclasses inherit
+      # both and must not redeclare set_current_workspace, because that moves it
+      # behind the check, which then refuses every API key.
       before_action :set_current_workspace, if: :workspace_scoped?
       before_action :enforce_api_key_plan!, if: :workspace_scoped?
 
