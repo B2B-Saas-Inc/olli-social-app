@@ -61,7 +61,6 @@ RSpec.describe "Account deletion", type: :request do
         "none" => {},
         "an empty one" => { current_password: "" },
         "a wrong one" => { current_password: "not-the-password" },
-        "one with a null byte" => { current_password: "password123!\u0000" },
         "a list" => { current_password: ["password123!"] },
         "an object" => { current_password: { value: "password123!" } },
         "a number" => { current_password: 12_345_678 }
@@ -73,6 +72,14 @@ RSpec.describe "Account deletion", type: :request do
           expect(response).to have_http_status(:unprocessable_content)
           expect(error["code"]).to eq("INVALID_CURRENT_PASSWORD")
         end
+      end
+
+      # RejectNullBytes answers this one before the controller does.
+      it "keeps the account when given one with a null byte" do
+        expect { delete_account(params: { current_password: "password123!\u0000" }) }.not_to change(User, :count)
+
+        expect(response).to have_http_status(:bad_request)
+        expect(error["code"]).to eq("BAD_REQUEST")
       end
     end
 

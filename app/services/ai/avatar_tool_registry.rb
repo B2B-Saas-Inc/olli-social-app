@@ -648,9 +648,11 @@ module Ai
             limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
         ) do |args|
-          sessions = @workspace.visitor_sessions
-          sessions = sessions.where("created_at >= ?", args[:since] || 7.days.ago)
-          sessions = sessions.limit(args[:limit] || 20).order(created_at: :desc)
+          since = args[:since].blank? ? 7.days.ago : VisitorSession.parse_since(args[:since])
+          # ruby-pi reports a raise to the model as a failed tool result.
+          raise ArgumentError, VisitorSession::UNREADABLE_SINCE unless since
+
+          sessions = @workspace.visitor_sessions.seen_since(since).recent.limit(args[:limit] || 20)
 
           {
             sessions: sessions.map do |s|

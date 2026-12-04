@@ -193,7 +193,8 @@ RSpec.describe "A null byte in a request parameter", type: :request do
 
     it "accepts a signed JSON body with an escaped null byte" do
       stub_secret("ENRICHMENT_WEBHOOK_SECRET", nil)
-      payload = '{"vector_id":"v1","note":"a\u0000b"}'
+      pixel = PixelConfig.create!(workspace: workspace, domain: "example.com")
+      payload = %({"pixel_id":"#{pixel.pixel_id}","vector_id":"v1","note":"a\\u0000b"})
 
       expect do
         post "/v1/webhooks/enrichment", params: payload,
