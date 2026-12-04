@@ -79,7 +79,7 @@ class AmplificationService
   end
 
   def notify_submitter_of_join(post)
-    return if post.submitted_by_id == @user.id
+    return if post.submitted_by.nil? || post.submitted_by_id == @user.id
 
     notification_service = NotificationService.new(workspace: @workspace)
     notification_service.notify(

@@ -4,7 +4,9 @@ class TrackedProfile < ApplicationRecord
   include WorkspaceScoped
 
   belongs_to :workspace
-  belongs_to :added_by, class_name: "User"
+  # The author's account may since have been deleted.
+  belongs_to :added_by, class_name: "User", optional: true
+  validates :added_by, presence: true, on: :create
   belongs_to :campaign, optional: true
   belongs_to :user, optional: true # linked if they\'ve connected OAuth
 

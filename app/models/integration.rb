@@ -4,6 +4,9 @@ class Integration < ApplicationRecord
 
   belongs_to :user
   has_many :social_accounts, dependent: :destroy
+  # Another member's calendar entries and the workspace's follower history stay.
+  has_many :calendar_events, dependent: :nullify
+  has_many :follower_snapshots, dependent: :nullify
 
   ENCRYPTION_KEY = ENV.fetch("ENCRYPTION_KEY", "0" * 32)
 

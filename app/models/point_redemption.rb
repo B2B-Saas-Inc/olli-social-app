@@ -3,7 +3,9 @@
 class PointRedemption < ApplicationRecord
   include WorkspaceScoped
 
-  belongs_to :user
+  # The author's account may since have been deleted.
+  belongs_to :user, optional: true
+  validates :user, presence: true, on: :create
   belongs_to :workspace
   belongs_to :incentive_reward
   belongs_to :approved_by, class_name: "User", optional: true
