@@ -23,8 +23,9 @@ module Api
         sessions = sessions.unenriched if params[:enriched] == "false"
         sessions = sessions.by_company(params[:company]) if params[:company].present?
         sessions = sessions.by_source(params[:source]) if params[:source].present?
+        sessions = sessions.matching(search_term) if search_term.present?
 
-        pagy_obj, records = pagy(sessions)
+        pagy_obj, records = pagy(sessions, limit: page_size)
         render json: {
           data: serialize_sessions(records),
           meta: pagination_meta(pagy_obj)
@@ -34,13 +35,20 @@ module Api
       # GET /api/v1/workspaces/:workspace_id/visitor_sessions/:id
       def show
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
-        render_resource(@visitor_session, VisitorSessionSerializer)
+        render_resource(@visitor_session, VisitorSessionSerializer, params: { include_recent_page_views: true })
       end
 
       # GET /api/v1/workspaces/:workspace_id/visitor_sessions/stats
+      # The web app reads these keys from the top level of the body (VisitorStats).
       def stats
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
-        render json: { data: { total: current_workspace.visitor_sessions.count } }
+        sessions = current_workspace.visitor_sessions
+        render json: {
+          total_visitors: sessions.count,
+          social_visitors: sessions.from_social.count,
+          enriched_count: sessions.enriched.count,
+          by_source: sessions.where.not(referrer_source: nil).group(:referrer_source).count
+        }
       end
 
       # POST /api/v1/workspaces/:workspace_id/visitor_sessions/:id/enrich
@@ -54,6 +62,15 @@ module Api
 
       def set_visitor_session
         @visitor_session = current_workspace.visitor_sessions.find(params[:id])
+      end
+
+      def search_term
+        params[:search].to_s.strip
+      end
+
+      def page_size
+        requested = params[:per_page].to_s.to_i
+        requested.positive? ? [requested, Pagy::DEFAULT[:max_limit]].min : Pagy::DEFAULT[:limit]
       end
 
       def serialize_sessions(records)
