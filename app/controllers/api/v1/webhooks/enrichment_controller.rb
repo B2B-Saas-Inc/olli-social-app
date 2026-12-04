@@ -6,7 +6,12 @@ module Api
       class EnrichmentController < ApplicationController
         skip_before_action :authenticate_user!
 
-        # POST /api/v1/webhooks/enrichment
+        # POST /api/v1/webhooks/enrichment?pixel_id=px_...
+        #
+        # The pixel names the workspace the enrichment belongs to, either in the
+        # URL configured at the provider or as "pixel_id" in the payload. The
+        # shared secret says nothing about that, so a webhook naming no active
+        # pixel is refused.
         def receive
           payload = request.body.read
           signature = request.headers["X-Webhook-Signature"]
@@ -18,11 +23,24 @@ module Api
           end
 
           data = JSON.parse(payload)
-          provider = detect_provider(request.headers, data)
+          unless data.is_a?(Hash)
+            render json: { error: { code: "bad_request", message: "Payload must be a JSON object" } },
+                   status: :bad_request
+            return
+          end
+
+          pixel = find_pixel(data)
+          unless pixel
+            Rails.logger.warn("[EnrichmentWebhook] Refused: no single active pixel_id in the URL or payload")
+            render json: { error: { code: "unknown_pixel", message: "pixel_id must name one active pixel" } },
+                   status: :unprocessable_content
+            return
+          end
 
           EnrichmentWebhookJob.perform_later(
             payload: data,
-            provider: provider
+            provider: detect_provider(request.headers, data),
+            pixel_id: pixel.pixel_id
           )
 
           head :ok
@@ -37,6 +55,14 @@ module Api
 
           expected = OpenSSL::HMAC.hexdigest("SHA256", secret, payload)
           ActiveSupport::SecurityUtils.secure_compare(expected, signature)
+        end
+
+        # The URL and the payload may both name the pixel, but must agree.
+        def find_pixel(data)
+          named = [request.query_parameters["pixel_id"], data["pixel_id"]].compact_blank.uniq
+          return unless named.one? && named.first.is_a?(String)
+
+          PixelConfig.active.find_by(pixel_id: named.first)
         end
 
         def detect_provider(headers, data)
