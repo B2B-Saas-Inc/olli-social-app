@@ -24,6 +24,8 @@ module Api
 
       # POST /api/v1/workspaces
       def create
+        authorize Workspace
+
         result = WorkspaceService.new(current_user).create_workspace(workspace_params)
 
         if result[:success]
