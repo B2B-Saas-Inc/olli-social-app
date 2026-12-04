@@ -7,6 +7,11 @@ module Linkedin
     SHARE_STATISTICS_ENDPOINT = "/rest/organizationalEntityShareStatistics"
     ORG_PAGE_STATISTICS_ENDPOINT = "/rest/organizationPageStatistics"
 
+    # LinkedIn lists a member's own posts only for apps holding this permission,
+    # which is closed to new requests. Add it to OAuthService::SCOPES only once
+    # LinkedIn has granted it to the app.
+    MEMBER_READ_SCOPE = "r_member_social"
+
     # LinkedIn's "little text" format reserves these in commentary. A "#" that
     # starts a word is left alone so hashtags keep working.
     RESERVED_CHARACTERS = /[|{}@\[\]()<>\\*_~]|#(?![[:word:]])/
@@ -76,10 +81,17 @@ module Linkedin
       (data["elements"] || []).map { |post| normalize_post(post) }
     end
 
-    # Fetch user's own posts
+    # Fetch user's own posts. Empty, without asking LinkedIn, for a connection
+    # that was not granted MEMBER_READ_SCOPE.
     def fetch_user_posts(count: 50, start: 0)
       linkedin_user_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
       return [] if linkedin_user_id.blank?
+
+      unless Array(@integration.scopes).include?(MEMBER_READ_SCOPE)
+        Rails.logger.info("[Linkedin::PostService] Not fetching member posts for integration " \
+                          "#{@integration.id}: #{MEMBER_READ_SCOPE} not granted")
+        return []
+      end
 
       author_urn = "urn:li:person:#{linkedin_user_id}"
       data = @client.get(POSTS_ENDPOINT, params: {
