@@ -72,7 +72,10 @@ RSpec.describe "Registration routes", type: :request do
     end
 
     it "deletes the account" do
-      expect { delete "/v1/profile", headers: auth_headers_for(user) }.to change(User, :count).by(-1)
+      confirmation = { current_password: "password123!" }
+
+      expect { delete "/v1/profile", params: confirmation, headers: auth_headers_for(user), as: :json }
+        .to change(User, :count).by(-1)
 
       expect(response).to have_http_status(:ok)
     end
