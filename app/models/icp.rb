@@ -2,7 +2,9 @@ class ICP < ApplicationRecord
   include WorkspaceScoped
   include Auditable
 
-  belongs_to :creator, class_name: "User", foreign_key: :created_by_id, inverse_of: false
+  # The author's account may since have been deleted.
+  belongs_to :creator, class_name: "User", foreign_key: :created_by_id, inverse_of: false, optional: true
+  validates :creator, presence: true, on: :create
 
   has_many :campaign_icps, dependent: :destroy
   has_many :campaigns, through: :campaign_icps

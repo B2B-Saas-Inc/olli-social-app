@@ -15,7 +15,8 @@ info:
     ```
 
     Alternatively, workspace-scoped endpoints accept an **API Key** via
-    `X-API-Key` header (requires Team plan or higher).
+    `X-API-Key` header (requires Team plan or higher). A key may also read any
+    workspace its user belongs to, whatever the plan, and can never delete one.
 
     ## Pagination
     List endpoints return paginated results using [Pagy](https://github.com/ddnexus/pagy).
@@ -913,6 +914,7 @@ paths:
       operationId: getWorkspace
       tags: [Workspaces]
       summary: Get workspace details
+      description: Open to an API key whatever the workspace's plan or subscription.
       parameters:
         - $ref: "#/components/parameters/WorkspaceId"
       responses:
@@ -937,6 +939,9 @@ paths:
       operationId: updateWorkspace
       tags: [Workspaces]
       summary: Update workspace settings
+      description: >-
+        Admins only. An API key also needs a current subscription and a plan with
+        API access. A signed-in user does not.
       parameters:
         - $ref: "#/components/parameters/WorkspaceId"
       requestBody:
@@ -988,12 +993,15 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/WorkspaceResource"
+        "402":
+          description: API key on a workspace without API access or with a lapsed subscription
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
     delete:
       operationId: deleteWorkspace
       tags: [Workspaces]
       summary: Delete a workspace
+      description: Owner only, signed in. API keys are refused on every plan.
       parameters:
         - $ref: "#/components/parameters/WorkspaceId"
       responses:
@@ -1005,6 +1013,8 @@ paths:
                 $ref: "#/components/schemas/MessageResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: API key, or a caller who may not delete the workspace
         "404":
           $ref: "#/components/responses/NotFound"
 

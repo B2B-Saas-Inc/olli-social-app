@@ -120,18 +120,24 @@ module Api
         end
 
         # DELETE /api/v1/admin/users/:id
+        #
+        # Refused for workspace owners and for anyone with admin audit records.
         def destroy
           return render_error("Cannot delete your own account via admin.", status: :forbidden) if @user == current_user
+          return refuse_deletion_of_workspace_owner if @user.owned_workspaces.exists?
+          return refuse_deletion_with_audit_records if @user.admin_audit_logs.exists?
 
-          AdminAuditLog.create!(
-            admin: current_user,
-            action: "destroy_user",
-            resource_type: "User",
-            resource_id: @user.id,
-            metadata: { email: @user.email, display_name: @user.display_name }
-          )
+          User.transaction do
+            AdminAuditLog.create!(
+              admin: current_user,
+              action: "destroy_user",
+              resource_type: "User",
+              resource_id: @user.id,
+              metadata: { email: @user.email, display_name: @user.display_name }
+            )
 
-          @user.destroy!
+            @user.destroy!
+          end
           render json: { message: "User deleted by admin." }, status: :ok
         end
 
@@ -307,6 +313,17 @@ module Api
         end
 
         private
+
+        def refuse_deletion_of_workspace_owner
+          render_error("This user owns workspaces. Delete them before deleting the user.",
+                       status: :unprocessable_content, code: "owns_workspaces",
+                       details: { owned_workspaces: @user.owned_workspaces.order(:name).pluck(:name) })
+        end
+
+        def refuse_deletion_with_audit_records
+          render_error("This user has admin audit records, which are kept. Disable the account instead.",
+                       status: :unprocessable_content, code: "has_admin_audit_records")
+        end
 
         # Build AI usage summary for the last 30 days.
         #

@@ -3,7 +3,9 @@
 class RssFeed < ApplicationRecord
   include WorkspaceScoped
 
-  belongs_to :creator, class_name: "User", inverse_of: :rss_feeds_created
+  # The author's account may since have been deleted.
+  belongs_to :creator, class_name: "User", inverse_of: :rss_feeds_created, optional: true
+  validates :creator, presence: true, on: :create
 
   has_many :rss_feed_items, dependent: :destroy
   has_many :campaign_rss_feeds, dependent: :destroy

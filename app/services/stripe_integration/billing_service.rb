@@ -133,8 +133,8 @@ module StripeIntegration
       customer_id = stripe_subscription_data["customer"]
       status = stripe_subscription_data["status"]
 
-      subscription = WorkspaceSubscription.find_by(stripe_subscription_id: stripe_sub_id) ||
-                     WorkspaceSubscription.find_by(stripe_customer_id: customer_id)
+      linked = WorkspaceSubscription.find_by(stripe_subscription_id: stripe_sub_id)
+      subscription = linked || WorkspaceSubscription.find_by(stripe_customer_id: customer_id)
 
       unless subscription
         Rails.logger.warn("[StripeBilling] No workspace subscription found for #{stripe_sub_id} / #{customer_id}")
@@ -144,6 +144,14 @@ module StripeIntegration
       # Issue #7 — Skip sync when workspace has a manual billing override
       return if subscription.manual_override?
 
+      new_status = map_stripe_status(status)
+
+      if linked.nil? && would_revoke_access?(subscription, new_status)
+        Rails.logger.warn("[StripeBilling] Ignoring #{stripe_sub_id} (#{status}): workspace " \
+                          "#{subscription.workspace_id} has access that this subscription did not give it")
+        return nil
+      end
+
       price_id = stripe_subscription_data.dig("items", "data", 0, "price", "id") ||
                  stripe_subscription_data.dig("items", "data", 0, "plan", "id")
 
@@ -151,7 +159,7 @@ module StripeIntegration
 
       attrs = {
         stripe_subscription_id: stripe_sub_id,
-        status: map_stripe_status(status),
+        status: new_status,
         current_period_start: safe_time(stripe_subscription_data["current_period_start"]),
         current_period_end: safe_time(stripe_subscription_data["current_period_end"]),
         cancel_at_period_end: stripe_subscription_data["cancel_at_period_end"] || false
@@ -312,15 +320,38 @@ module StripeIntegration
       end
     end
 
+    # A subscription the workspace is not linked to, matched only by customer
+    # id, may take over the record when it grants access or there is none to
+    # lose. Otherwise an abandoned checkout, or the deletion of a replaced
+    # subscription, would lock out a working workspace.
+    def would_revoke_access?(subscription, new_status)
+      return false if %i[active trialing].include?(new_status)
+
+      subscription.active? || subscription.trialing?
+    end
+
+    # Only :active and :trialing grant access (see Billable). Stripe says to
+    # revoke access on `unpaid`, where retries are over; it is :past_due here
+    # because the invoices are still owed and the subscription can recover.
+    # `paused` bills nothing until resumed, so it waits as :incomplete.
+    # https://docs.stripe.com/billing/subscriptions/overview#subscription-statuses
     def map_stripe_status(status)
       case status
       when "active" then :active
-      when "past_due" then :past_due
-      when "canceled" then :canceled
       when "trialing" then :trialing
-      when "incomplete", "incomplete_expired" then :incomplete
-      else :active
+      when "past_due", "unpaid" then :past_due
+      when "canceled" then :canceled
+      when "incomplete", "incomplete_expired", "paused" then :incomplete
+      else
+        report_unknown_status(status)
+        :incomplete
       end
+    end
+
+    def report_unknown_status(status)
+      error = BillingError.new("Unknown Stripe subscription status: #{status.inspect}")
+      Rails.logger.error("[StripeBilling] #{error.message}")
+      Rails.error.report(error, handled: true, context: { workspace_id: @workspace.id })
     end
 
     def safe_time(timestamp)

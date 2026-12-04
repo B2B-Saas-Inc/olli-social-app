@@ -7,7 +7,16 @@ class User < ApplicationRecord
          :confirmable, :trackable,
          :jwt_authenticatable, jwt_revocation_strategy: ::JwtDenylist
 
+  REMOVED_ACCOUNT_POST_ERROR = "The connected account for this post was removed. " \
+                               "Choose another account and schedule it again.".freeze
+  DELETED_REDEEMER_NOTE = "The account that asked for this was deleted.".freeze
+
   # Associations
+  #
+  # Deleting an account removes what is only about the person, and keeps what the
+  # workspace or other people rely on without saying who it was. Admin audit logs
+  # and owned workspaces refuse the deletion. A new foreign key to users needs one
+  # of these here, or on_delete in the schema.
   has_many :workspace_memberships, dependent: :destroy
   has_many :workspaces, through: :workspace_memberships
   has_many :owned_workspaces, class_name: "Workspace", foreign_key: :owner_id, dependent: :restrict_with_error, inverse_of: :owner
@@ -42,6 +51,37 @@ class User < ApplicationRecord
   has_many :amplification_participants, dependent: :destroy
 
   has_many :extension_tokens, dependent: :destroy
+  has_many :extension_analytics_snapshots, dependent: :delete_all
+
+  has_many :user_streaks, dependent: :delete_all
+  has_many :user_point_balances, dependent: :delete_all
+  has_many :user_achievements, dependent: :delete_all
+  has_many :writing_samples, dependent: :delete_all
+  has_many :notification_preferences, dependent: :delete_all
+  has_many :product_memberships, dependent: :delete_all
+
+  # Shared records that outlive their author.
+  with_options dependent: :nullify, inverse_of: false do
+    has_many :teams_created, class_name: "Team", foreign_key: :created_by_id
+    has_many :products_created, class_name: "Product", foreign_key: :created_by_id
+    has_many :icps_created, class_name: "ICP", foreign_key: :created_by_id
+    has_many :industries_created, class_name: "Industry", foreign_key: :created_by_id
+    has_many :compose_prompts_created, class_name: "ComposePrompt", foreign_key: :created_by_id
+    has_many :amplification_posts_submitted, class_name: "AmplificationPost", foreign_key: :submitted_by_id
+    has_many :tracked_profiles
+    has_many :tracked_profiles_added, class_name: "TrackedProfile", foreign_key: :added_by_id
+    has_many :workspace_invitations_sent, class_name: "WorkspaceInvitation", foreign_key: :invited_by_id
+    has_many :calendar_events_assigned, class_name: "CalendarEvent", foreign_key: :assigned_to_id
+    has_many :support_ticket_messages
+    has_many :point_redemptions
+    has_many :point_redemptions_approved, class_name: "PointRedemption", foreign_key: :approved_by_id
+    has_many :feature_usages
+  end
+
+  has_many :admin_audit_logs, foreign_key: :admin_id, dependent: :restrict_with_error, inverse_of: :admin
+
+  # Ahead of the associations above, while the user's rows can still be found.
+  before_destroy :fail_posts_waiting_on_my_accounts, :reject_my_pending_redemptions, prepend: true
 
   belongs_to :referrer, class_name: "User", foreign_key: :referred_by_id, optional: true, inverse_of: :referrals_made
 
@@ -93,6 +133,21 @@ class User < ApplicationRecord
   end
 
   private
+
+  # Other people's posts scheduled to an account that goes with this user. Without
+  # the account they would stay "scheduled" and never go out.
+  def fail_posts_waiting_on_my_accounts
+    accounts = SocialAccount.where(user_id: id).or(SocialAccount.where(integration_id: integrations.select(:id)))
+    CalendarEvent.status_scheduled
+                 .where(social_account_id: accounts.select(:id))
+                 .where.not(user_id: id)
+                 .update_all(status: :failed, publish_error: REMOVED_ACCOUNT_POST_ERROR, updated_at: Time.current)
+  end
+
+  def reject_my_pending_redemptions
+    point_redemptions.pending.update_all(status: "rejected", admin_notes: DELETED_REDEEMER_NOTE,
+                                         updated_at: Time.current)
+  end
 
   # bcrypt raises on a null byte. A random string in such a password's place
   # costs the same to hash, and leaves a digest that no password matches.

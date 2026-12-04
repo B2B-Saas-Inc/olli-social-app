@@ -46,6 +46,7 @@ module Api
         return refuse_deletion_by_api_key if api_key_request?
         return refuse_deletion_without_password unless current_password_given?
         return refuse_deletion_of_workspace_owner if current_user.owned_workspaces.exists?
+        return refuse_deletion_with_audit_records if current_user.admin_audit_logs.exists?
 
         current_user.destroy!
         render json: { message: "Account deleted successfully." }, status: :ok
@@ -74,6 +75,11 @@ module Api
         render_error("Delete the workspaces you own before deleting your account.",
                      status: :unprocessable_content, code: "owns_workspaces",
                      details: { owned_workspaces: current_user.owned_workspaces.order(:name).pluck(:name) })
+      end
+
+      def refuse_deletion_with_audit_records
+        render_error("This account has admin audit records, which are kept, so it cannot be deleted.",
+                     status: :unprocessable_content, code: "has_admin_audit_records")
       end
 
       # Permitted parameters for profile updates.

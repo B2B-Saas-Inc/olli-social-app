@@ -85,7 +85,7 @@ module Api
           status: redemption.status,
           points_spent: redemption.points_spent,
           reward: { id: redemption.incentive_reward.id, name: redemption.incentive_reward.name },
-          user: { id: redemption.user.id, name: redemption.user.display_name },
+          user: redemption.user && { id: redemption.user.id, name: redemption.user.display_name },
           created_at: redemption.created_at,
           approved_at: redemption.approved_at,
           fulfilled_at: redemption.fulfilled_at,

@@ -2,9 +2,15 @@
 
 module Api
   module V1
+    # Signed-in users can manage a workspace whose subscription lapsed. An API key
+    # may read any workspace its user belongs to, update one only while its
+    # subscription is current and its plan includes API access, and delete none.
     class WorkspacesController < BaseController
-      before_action :set_workspace, only: %i[show update destroy]
-      skip_before_action :set_current_workspace
+      # Actions that BaseController's subscription and plan checks do not cover
+      # here: any key may read, and every key is refused deletion below.
+      ACTIONS_WITHOUT_PLAN_CHECK = %w[show destroy].freeze
+
+      before_action :refuse_deletion_by_api_key, only: :destroy, if: :api_key_request?
 
       # GET /api/v1/workspaces
       def index
@@ -18,8 +24,8 @@ module Api
 
       # GET /api/v1/workspaces/:id
       def show
-        authorize @workspace
-        render_resource(@workspace, WorkspaceSerializer, include: [:owner])
+        authorize current_workspace
+        render_resource(current_workspace, WorkspaceSerializer, include: [:owner])
       end
 
       # POST /api/v1/workspaces
@@ -40,16 +46,16 @@ module Api
 
       # PATCH /api/v1/workspaces/:id
       def update
-        authorize @workspace
+        authorize current_workspace
 
-        if @workspace.update(workspace_update_params)
-          render_resource(@workspace, WorkspaceSerializer)
+        if current_workspace.update(workspace_update_params)
+          render_resource(current_workspace, WorkspaceSerializer)
         else
           render json: {
             error: {
               code: "unprocessable_entity",
               message: "Update failed.",
-              details: @workspace.errors.full_messages
+              details: current_workspace.errors.full_messages
             }
           }, status: :unprocessable_content
         end
@@ -57,15 +63,30 @@ module Api
 
       # DELETE /api/v1/workspaces/:id
       def destroy
-        authorize @workspace
-        @workspace.destroy!
+        authorize current_workspace
+        current_workspace.destroy!
         render json: { message: "Workspace deleted successfully." }, status: :ok
       end
 
       private
 
-      def set_workspace
-        @workspace = current_user.workspaces.find(params[:id])
+      # The member routes name the workspace in the path's :id. List and create
+      # name none, whatever parameters they are sent.
+      def workspace_identifier
+        request.path_parameters[:id]
+      end
+
+      def enforce_active_subscription
+        super if api_key_request? && ACTIONS_WITHOUT_PLAN_CHECK.exclude?(action_name)
+      end
+
+      def enforce_api_key_plan!
+        super unless ACTIONS_WITHOUT_PLAN_CHECK.include?(action_name)
+      end
+
+      def refuse_deletion_by_api_key
+        render_error("An API key cannot delete a workspace. Sign in to delete it.",
+                     status: :forbidden, code: "api_key_not_allowed")
       end
 
       def workspace_params

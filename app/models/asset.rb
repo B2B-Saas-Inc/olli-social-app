@@ -2,7 +2,8 @@ class Asset < ApplicationRecord
   include WorkspaceScoped
   include Auditable
 
-  belongs_to :uploader, class_name: "User", foreign_key: :uploaded_by_id, inverse_of: :assets_uploaded
+  # Empty when the uploader's account, or that of the feed's creator, is gone.
+  belongs_to :uploader, class_name: "User", foreign_key: :uploaded_by_id, optional: true, inverse_of: :assets_uploaded
 
   # Active Storage
   has_one_attached :file
