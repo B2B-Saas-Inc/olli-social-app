@@ -73,15 +73,18 @@ module Api
         return ip if ip.blank?
 
         addr = IPAddr.new(ip)
+        # ::ffff:a.b.c.d is an IPv4 address, and all of its /48 is zeros.
+        addr = addr.native if addr.ipv4_mapped?
+
         if addr.ipv4?
           # Zero out last octet
-          parts = ip.split(".")
+          parts = addr.to_s.split(".")
           parts[3] = "0"
           parts.join(".")
         elsif addr.ipv6?
-          # Zero out last 80 bits
+          # Zero out last 80 bits, leaving the /48
           parts = addr.to_string.split(":")
-          parts[5..7] = %w[0000 0000 0000]
+          parts[3..7] = %w[0000 0000 0000 0000 0000]
           parts.join(":")
         else
           ip
