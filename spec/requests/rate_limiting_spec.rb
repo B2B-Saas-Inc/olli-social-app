@@ -89,6 +89,37 @@ RSpec.describe "Rate limiting", type: :request do
     end
   end
 
+  describe "invitation lookups by address" do
+    let(:path) { "/v1/invitations/no-such-token" }
+
+    def attempt(_number, headers, path: self.path)
+      get path, headers: headers
+      response.status
+    end
+
+    # A format suffix names a token to the router here, so only the bare path
+    # and its slash spellings are the same lookup.
+    it "stops a visitor after 10 attempts" do
+      statuses = Array.new(10) { |n| attempt(n, visitor("203.0.113.7")) }
+      expect(statuses).to all(eq(404))
+
+      expect(attempt(10, visitor("203.0.113.7"))).to eq(429)
+      expect(attempt(11, visitor("203.0.113.7"), path: "/v1/invitations/another-token.json")).to eq(429)
+      expect(attempt(12, visitor("203.0.113.8"))).to eq(404)
+    end
+  end
+
+  describe "Google sign-in callbacks by address" do
+    let(:path) { "/v1/auth/google_oauth2/callback" }
+
+    def attempt(_number, headers, path: self.path)
+      get path, headers: headers
+      response.status
+    end
+
+    it_behaves_like "a per-visitor limit", limit: 5, period: 1.minute
+  end
+
   describe "sign-in attempts by address" do
     let(:path) { "/v1/auth/sign_in" }
 

@@ -1,0 +1,9 @@
+# This host is an API with no pages to index.
+User-agent: *
+Disallow: /admin/
+Disallow: /api/
+Disallow: /v1/
+Disallow: /health
+Disallow: /up
+Disallow: /ingest/
+Disallow: /rails/
