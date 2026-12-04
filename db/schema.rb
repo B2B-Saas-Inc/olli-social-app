@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -621,6 +621,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_200000) do
     t.index ["creator_id"], name: "index_rss_feeds_on_creator_id"
     t.index ["workspace_id", "url"], name: "index_rss_feeds_on_workspace_id_and_url", unique: true
     t.index ["workspace_id"], name: "index_rss_feeds_on_workspace_id"
+  end
+
+  create_table "slack_channel_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "team_id", null: false
+    t.string "channel_id", null: false
+    t.uuid "workspace_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["team_id", "channel_id"], name: "index_slack_channel_links_on_team_id_and_channel_id", unique: true
+    t.index ["workspace_id"], name: "index_slack_channel_links_on_workspace_id"
   end
 
   create_table "social_accounts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1282,6 +1292,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_200000) do
   add_foreign_key "rss_feed_items", "workspaces"
   add_foreign_key "rss_feeds", "users", column: "creator_id"
   add_foreign_key "rss_feeds", "workspaces"
+  add_foreign_key "slack_channel_links", "workspaces", on_delete: :cascade
   add_foreign_key "support_ticket_messages", "support_tickets"
   add_foreign_key "support_ticket_messages", "users"
   add_foreign_key "support_tickets", "users"
