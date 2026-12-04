@@ -29,3 +29,10 @@ test('is the link the referrals page shows', () => {
   const page = read('../pages/app/referrals/ReferralsPage.tsx')
   assert.match(page, /referralLink = buildReferralLink\(workspace\)/)
 })
+
+// Nothing credits a referral, so the page must not say one is.
+test('promises no reward and shows no referral counts', () => {
+  const page = read('../pages/app/referrals/ReferralsPage.tsx')
+  assert.doesNotMatch(page, /earn|discount|Signed Up|Referrals Sent/i)
+  assert.match(page, /aren&apos;t tracked or rewarded yet/)
+})
