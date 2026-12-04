@@ -312,15 +312,28 @@ module StripeIntegration
       end
     end
 
+    # Only :active and :trialing grant access (see Billable). Stripe says to
+    # revoke access on `unpaid`, where retries are over; it is :past_due here
+    # because the invoices are still owed and the subscription can recover.
+    # `paused` bills nothing until resumed, so it waits as :incomplete.
+    # https://docs.stripe.com/billing/subscriptions/overview#subscription-statuses
     def map_stripe_status(status)
       case status
       when "active" then :active
-      when "past_due" then :past_due
-      when "canceled" then :canceled
       when "trialing" then :trialing
-      when "incomplete", "incomplete_expired" then :incomplete
-      else :active
+      when "past_due", "unpaid" then :past_due
+      when "canceled" then :canceled
+      when "incomplete", "incomplete_expired", "paused" then :incomplete
+      else
+        report_unknown_status(status)
+        :incomplete
       end
+    end
+
+    def report_unknown_status(status)
+      error = BillingError.new("Unknown Stripe subscription status: #{status.inspect}")
+      Rails.logger.error("[StripeBilling] #{error.message}")
+      Rails.error.report(error, handled: true, context: { workspace_id: @workspace.id })
     end
 
     def safe_time(timestamp)
