@@ -24,7 +24,7 @@ export function ResendConfirmation({ email }: { email?: string }) {
   // Worded the same whether or not the address is registered
   if (resend.isSuccess) {
     return (
-      <div className="space-y-2 text-center">
+      <div className="space-y-2">
         <p role="status" className="break-words text-sm">
           If {resend.variables} has an account waiting for confirmation, we sent it a new link. Check your inbox and spam folder.
         </p>
