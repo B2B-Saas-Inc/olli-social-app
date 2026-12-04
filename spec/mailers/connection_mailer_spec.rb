@@ -11,7 +11,7 @@ RSpec.describe ConnectionMailer do
   before { stub_linkedin_env }
 
   it "asks the person who connected LinkedIn to reconnect it" do
-    mail = described_class.linkedin_reconnect(member, integration)
+    mail = described_class.reconnect(member, integration)
 
     expect(mail.to).to eq([member.email])
     expect(mail.subject).to eq("Reconnect LinkedIn to Olli Social")
@@ -20,7 +20,7 @@ RSpec.describe ConnectionMailer do
   end
 
   it "asks an admin to have the owner reconnect it" do
-    mail = described_class.linkedin_reconnect(workspace.owner, integration)
+    mail = described_class.reconnect(workspace.owner, integration)
 
     expect(mail.text_part.decoded).to include("#{member.display_name}'s LinkedIn connection", "Ask them to reconnect")
   end

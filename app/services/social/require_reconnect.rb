@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-module Linkedin
-  # Marks a connection LinkedIn has stopped accepting and tells the people who
-  # can fix it. Only the call that moves it out of active does the telling, so
-  # later runs and jobs racing this one stay quiet.
+module Social
+  # Marks a connection its network has stopped accepting and tells the people
+  # who can fix it. Only the call that moves it out of active does the telling,
+  # so later runs and jobs racing this one stay quiet.
   class RequireReconnect
     # credentials: the [access_token, refresh_token] that were refused. A
     # connection renewed since then is left alone.
@@ -23,10 +23,7 @@ module Linkedin
       return false unless current&.status_error?
 
       @integration.reload
-      if newly_marked
-        list_accounts(current)
-        ReconnectNotice.new(current).deliver
-      end
+      ReconnectNotice.for(current).deliver if newly_marked
       true
     end
 
@@ -44,16 +41,6 @@ module Linkedin
 
     def unchanged?(current)
       @credentials == [current.access_token, current.refresh_token]
-    end
-
-    # Connections made before social accounts existed are only filled in while
-    # active, and without accounts there is nothing to show the badge on.
-    def list_accounts(integration)
-      return if integration.social_accounts.exists?
-
-      ::Social::AccountSync.new(integration).linkedin_from_settings
-    rescue StandardError => e
-      Rails.error.report(e, handled: true, context: { user_id: integration.user_id, feature: "linkedin_reconnect" })
     end
   end
 end

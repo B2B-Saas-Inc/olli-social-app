@@ -30,8 +30,8 @@ module Api
       after_action :verify_authorized
       after_action :verify_policy_scoped, only: :index
 
-      # Not a 401: it is the LinkedIn sign-in that lapsed, not this session.
-      rescue_from ::Linkedin::ReconnectRequiredError do |error|
+      # Not a 401: it is the network sign-in that lapsed, not this session.
+      rescue_from ::Social::ReconnectRequiredError do |error|
         render_error(error.message, code: "reconnect_required")
       end
 

@@ -6,6 +6,10 @@ module Twitter
     TOKEN_URL = "https://api.x.com/2/oauth2/token"
     SCOPES = "tweet.read tweet.write users.read media.write offline.access"
 
+    # X answers a dead refresh token with invalid_request, which it also uses
+    # for a missing parameter, so the description has to be read.
+    DEAD_REFRESH_TOKEN = /value passed for the token was invalid/i
+
     def initialize
       @client_id = ENV.fetch("TWITTER_CLIENT_ID")
       @client_secret = ENV.fetch("TWITTER_CLIENT_SECRET")
@@ -68,7 +72,12 @@ module Twitter
       }
     end
 
+    # Raises ReconnectRequiredError when only a new sign-in can fix it; marking
+    # the connection is left to the caller, which holds a lock on it here. Any
+    # other failure is reported and raised as it is.
     def refresh_token(integration)
+      raise ReconnectRequiredError if integration.refresh_token.blank?
+
       response = token_connection.post(TOKEN_URL) do |req|
         req.headers["Content-Type"] = "application/x-www-form-urlencoded"
         req.headers["Authorization"] = "Basic #{Base64.strict_encode64("#{@client_id}:#{@client_secret}")}"
@@ -88,9 +97,48 @@ module Twitter
       )
 
       data["access_token"]
+    rescue Faraday::Error => e
+      handle_refresh_failure(integration, e)
     end
 
     private
+
+    def handle_refresh_failure(integration, error)
+      answer = x_answer(error)
+      Rails.logger.warn("[Twitter::OAuthService] Token refresh failed for integration #{integration.id}: #{answer}")
+
+      raise ReconnectRequiredError if dead_refresh_token?(answer)
+
+      Rails.error.report(error, handled: true, context: answer.merge(
+        user_id: integration.user_id, workspace_id: integration.workspace_id,
+        integration_id: integration.id, feature: "x_token_refresh"
+      ))
+      raise error
+    end
+
+    # What X said, without anything that was sent to it. Its OAuth faults carry
+    # error and error_description, its other ones title and detail.
+    def x_answer(error)
+      body = JSON.parse(error.response_body.to_s)
+      body = {} unless body.is_a?(Hash)
+
+      { x_status: error.response_status, x_error: (body["error"] || body["title"]).to_s.truncate(100),
+        x_error_description: (body["error_description"] || body["detail"]).to_s.truncate(200) }
+    rescue JSON::ParserError
+      { x_status: error.response_status, x_error: "", x_error_description: "" }
+    end
+
+    # Anything else, wrong app credentials included, says nothing about this
+    # connection and must not send customers off to reconnect.
+    def dead_refresh_token?(answer)
+      return false unless answer[:x_status] == 400
+
+      case answer[:x_error]
+      when "invalid_grant" then true
+      when "invalid_request" then answer[:x_error_description].match?(DEAD_REFRESH_TOKEN)
+      else false
+      end
+    end
 
     def fetch_user_info(access_token)
       response = token_connection.get("https://api.x.com/2/users/me", "user.fields" => "profile_image_url") do |req|

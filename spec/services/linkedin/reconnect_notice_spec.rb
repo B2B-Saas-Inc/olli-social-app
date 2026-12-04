@@ -11,11 +11,11 @@ RSpec.describe Linkedin::ReconnectNotice do
   let(:integration) { linkedin_connection(workspace, user: member) }
 
   def refuse(connection)
-    Linkedin::RequireReconnect.call(connection, credentials: [connection.access_token, connection.refresh_token])
+    Social::RequireReconnect.call(connection, credentials: [connection.access_token, connection.refresh_token])
   end
 
   def told
-    Notification.where(title: described_class::TITLE).map(&:user)
+    Notification.where(title: "Reconnect LinkedIn").map(&:user)
   end
 
   def emailed
@@ -57,8 +57,8 @@ RSpec.describe Linkedin::ReconnectNotice do
   it "words the admin's copy so they ask the owner" do
     refuse(with_company_page(integration))
 
-    owner_copy = Notification.find_by!(user: member, title: described_class::TITLE).body
-    admin_copy = Notification.find_by!(user: admin, title: described_class::TITLE).body
+    owner_copy = Notification.find_by!(user: member, title: "Reconnect LinkedIn").body
+    admin_copy = Notification.find_by!(user: admin, title: "Reconnect LinkedIn").body
     expect(owner_copy).to start_with("LinkedIn stopped accepting your connection in #{workspace.name}")
     expect(admin_copy).to include("#{member.display_name}'s LinkedIn connection", "Ask them to reconnect it")
   end
@@ -66,7 +66,7 @@ RSpec.describe Linkedin::ReconnectNotice do
   it "links to the integration settings" do
     refuse(integration)
 
-    expect(Notification.find_by!(title: described_class::TITLE).data["link"])
+    expect(Notification.find_by!(title: "Reconnect LinkedIn").data["link"])
       .to eq("/app/#{workspace.slug}/settings?tab=integrations")
   end
 
@@ -84,13 +84,13 @@ RSpec.describe Linkedin::ReconnectNotice do
   it "emails even when the owner has system emails off" do
     expect(NotificationPreference.for(member, workspace).channel_enabled?("system_announcement", :email)).to be(false)
 
-    expect { refuse(integration) }.to have_enqueued_mail(ConnectionMailer, :linkedin_reconnect)
+    expect { refuse(integration) }.to have_enqueued_mail(ConnectionMailer, :reconnect)
   end
 
   it "still emails when the in-app notification fails" do
     allow(NotificationService).to receive(:new).and_raise(ActiveRecord::ConnectionTimeoutError)
 
-    expect { refuse(integration) }.to have_enqueued_mail(ConnectionMailer, :linkedin_reconnect)
+    expect { refuse(integration) }.to have_enqueued_mail(ConnectionMailer, :reconnect)
   end
 
   it "gives an older connection an account to show the badge on" do

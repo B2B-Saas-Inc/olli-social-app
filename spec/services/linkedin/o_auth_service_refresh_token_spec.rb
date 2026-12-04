@@ -19,14 +19,14 @@ RSpec.describe Linkedin::OAuthService, "#refresh_token" do
   end
 
   def reconnect_notices
-    Notification.where(title: Linkedin::ReconnectNotice::TITLE)
+    Notification.where(title: "Reconnect LinkedIn")
   end
 
   shared_examples "a connection that must be reconnected" do
     it "marks it, tells the owner by notification and email, and says why the call failed" do
       expect { call_linkedin }
         .to raise_error(Linkedin::ReconnectRequiredError, /Reconnect LinkedIn in Settings/)
-        .and have_enqueued_mail(ConnectionMailer, :linkedin_reconnect).with(workspace.owner, integration)
+        .and have_enqueued_mail(ConnectionMailer, :reconnect).with(workspace.owner, integration)
 
       expect(integration.reload).to be_status_error
       expect(reconnect_notices.pluck(:user_id)).to eq([workspace.owner.id])
@@ -41,7 +41,7 @@ RSpec.describe Linkedin::OAuthService, "#refresh_token" do
     it "asks LinkedIn once and tells the owner once, however often it is called" do
       expect do
         3.times { expect { call_linkedin }.to raise_error(Linkedin::ReconnectRequiredError) }
-      end.to have_enqueued_mail(ConnectionMailer, :linkedin_reconnect).once
+      end.to have_enqueued_mail(ConnectionMailer, :reconnect).once
 
       expect(a_request(:post, LinkedinHelpers::LINKEDIN_TOKEN_URL)).to have_been_made.once
       expect(reconnect_notices.count).to eq(1)
@@ -52,7 +52,7 @@ RSpec.describe Linkedin::OAuthService, "#refresh_token" do
 
       expect do
         copies.each { |copy| expect { call_linkedin(copy) }.to raise_error(Linkedin::ReconnectRequiredError) }
-      end.to have_enqueued_mail(ConnectionMailer, :linkedin_reconnect).once
+      end.to have_enqueued_mail(ConnectionMailer, :reconnect).once
 
       expect(reconnect_notices.count).to eq(1)
     end

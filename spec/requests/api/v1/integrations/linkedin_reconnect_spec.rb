@@ -140,7 +140,7 @@ RSpec.describe "A LinkedIn connection that needs reconnecting" do
       allow(Linkedin::PostService).to receive(:new).and_call_original
 
       expect { LinkedinSyncJob.perform_now(workspace.id) }
-        .to have_enqueued_mail(ConnectionMailer, :linkedin_reconnect).twice
+        .to have_enqueued_mail(ConnectionMailer, :reconnect).twice
 
       expect(integration.reload).to be_status_error
       # One for each import stage, none for post metrics.
@@ -156,7 +156,7 @@ RSpec.describe "A LinkedIn connection that needs reconnecting" do
       2.times { FollowerSnapshotJob.perform_now }
 
       expect([integration.reload, other.reload]).to all(be_status_error)
-      expect(Notification.where(title: Linkedin::ReconnectNotice::TITLE, user: other.user).count).to eq(1)
+      expect(Notification.where(title: "Reconnect LinkedIn", user: other.user).count).to eq(1)
     end
   end
 end

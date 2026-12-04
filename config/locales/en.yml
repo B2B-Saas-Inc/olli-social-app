@@ -1,7 +1,7 @@
 en:
   connection_mailer:
-    linkedin_reconnect:
-      subject: "Reconnect LinkedIn to Olli Social"
+    reconnect:
+      subject: "Reconnect %{network} to Olli Social"
   api:
     errors:
       unauthorized: "You must be signed in to perform this action."

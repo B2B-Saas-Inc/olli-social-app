@@ -69,7 +69,7 @@ module Linkedin
       credentials = [integration.access_token, integration.refresh_token]
 
       if integration.refresh_token.blank?
-        RequireReconnect.call(integration, credentials: credentials)
+        ::Social::RequireReconnect.call(integration, credentials: credentials)
         raise ReconnectRequiredError
       end
 
@@ -103,7 +103,7 @@ module Linkedin
       Rails.logger.warn("[Linkedin::OAuthService] Token refresh failed for integration #{integration.id}: #{answer}")
 
       raise ReconnectRequiredError if dead_refresh_token?(answer) &&
-                                      RequireReconnect.call(integration, credentials: credentials)
+                                      ::Social::RequireReconnect.call(integration, credentials: credentials)
 
       Rails.error.report(error, handled: true, context: answer.merge(
         user_id: integration.user_id, workspace_id: integration.workspace_id,

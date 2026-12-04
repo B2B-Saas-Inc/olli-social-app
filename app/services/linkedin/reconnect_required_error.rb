@@ -2,7 +2,7 @@
 
 module Linkedin
   # LinkedIn will not accept this connection until its owner signs in again.
-  class ReconnectRequiredError < ::Social::PublishError
+  class ReconnectRequiredError < ::Social::ReconnectRequiredError
     def initialize(message = "LinkedIn stopped accepting this connection. Reconnect LinkedIn in Settings, then try again.")
       super
     end
