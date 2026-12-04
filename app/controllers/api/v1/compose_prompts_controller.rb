@@ -18,11 +18,9 @@ module Api
         prompts = ComposePrompt.system_prompts
                                .or(ComposePrompt.for_workspace(current_workspace.id))
 
-        prompts = if params[:campaign_id].present?
-                    prompts.or(ComposePrompt.for_campaign(params[:campaign_id]))
-                  else
-                    prompts.general
-                  end
+        # The list above already holds the workspace's campaign prompts. A
+        # campaign_id must not widen it: it may name another workspace's.
+        prompts = prompts.general if params[:campaign_id].blank?
 
         prompts = prompts.by_position
 

@@ -43,5 +43,5 @@ class CalendarEventSerializer
     { id: event.assigned_to.id, email: event.assigned_to.email, display_name: event.assigned_to.display_name, photo_url: event.assigned_to.photo_url }
   end
 
-  belongs_to :campaign, serializer: CampaignSerializer
+  belongs_to :campaign, serializer: CampaignSerializer, &:workspace_campaign
 end

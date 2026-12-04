@@ -42,7 +42,7 @@ module Ai
       platform = draft.platform.presence
       return failure("This draft is written for #{platform.titleize}, which cannot be published to.") unless publishable?(platform)
 
-      result = publish(input, platform: platform, content: draft.content, campaign: draft.campaign)
+      result = publish(input, platform: platform, content: draft.content, campaign: draft.workspace_campaign)
       result[:draft_id] = draft.id if result[:success]
       result
     end
