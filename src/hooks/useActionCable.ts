@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback, useState } from 'react'
-import { createConsumer, type Consumer, type Subscription } from '@rails/actioncable'
+import { createConsumer } from '@rails/actioncable'
 import { getToken } from '@/api/client'
+import { createCableSubscriptions } from '@/lib/cableSubscriptions'
 
 interface UseActionCableOptions {
   channel: string
@@ -20,28 +21,7 @@ function cableUrl() {
   return `${baseUrl}/cable?token=${encodeURIComponent(getToken() ?? '')}`
 }
 
-// One connection shared by every subscription
-let cable: Consumer | null = null
-let cableRefCount = 0
-
-function acquireCable(): Consumer {
-  cable ??= createConsumer(cableUrl)
-  cableRefCount++
-  return cable
-}
-
-function releaseCable() {
-  cableRefCount--
-  // Closed a tick later, so a remount (React StrictMode, or one page replacing
-  // another) reuses the connection. Action Cable leaves a socket open if it is
-  // disconnected while still connecting.
-  setTimeout(() => {
-    if (cableRefCount === 0 && cable) {
-      cable.disconnect()
-      cable = null
-    }
-  })
-}
+const subscribe = createCableSubscriptions(() => createConsumer(cableUrl))
 
 export function useActionCable({
   channel,
@@ -51,7 +31,7 @@ export function useActionCable({
   onDisconnected,
   enabled = true,
 }: UseActionCableOptions) {
-  const subscriptionRef = useRef<Subscription | null>(null)
+  const subscriptionRef = useRef<ReturnType<typeof subscribe> | null>(null)
   const [isConnected, setIsConnected] = useState(false)
 
   // Stable callback refs
@@ -68,8 +48,7 @@ export function useActionCable({
   useEffect(() => {
     if (!enabled || !getToken()) return
 
-    // Action Cable reconnects and resubscribes by itself after a dropped connection
-    const subscription = acquireCable().subscriptions.create(
+    const subscription = subscribe(
       { ...(JSON.parse(paramsKey) as Record<string, string>), channel },
       {
         received(data: unknown) {
@@ -83,9 +62,6 @@ export function useActionCable({
           setIsConnected(false)
           onDisconnectedRef.current?.()
         },
-        rejected() {
-          setIsConnected(false)
-        },
       }
     )
     subscriptionRef.current = subscription
@@ -93,7 +69,6 @@ export function useActionCable({
     return () => {
       subscription.unsubscribe()
       subscriptionRef.current = null
-      releaseCable()
       setIsConnected(false)
     }
   }, [enabled, channel, paramsKey])

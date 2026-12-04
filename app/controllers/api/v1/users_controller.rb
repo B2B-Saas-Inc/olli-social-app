@@ -16,7 +16,7 @@ module Api
       # Returns the current user's profile.
       def show
         authorize current_user, :show?, policy_class: UserPolicy
-        render_resource(current_user, UserSerializer)
+        render_own_profile
       end
 
       # PATCH /api/v1/profile
@@ -24,7 +24,7 @@ module Api
       def update
         authorize current_user, :update?, policy_class: UserPolicy
         if current_user.update(user_params)
-          render_resource(current_user, UserSerializer)
+          render_own_profile
         else
           render json: {
             error: {
@@ -53,6 +53,10 @@ module Api
       end
 
       private
+
+      def render_own_profile
+        render_resource(current_user, UserSerializer, params: { own_profile: true })
+      end
 
       def current_password_given?
         password = params[:current_password]
@@ -84,7 +88,7 @@ module Api
 
       # Permitted parameters for profile updates.
       def user_params
-        params.require(:user).permit(:display_name, :photo_url)
+        params.require(:user).permit(:display_name, :photo_url, :job_title, :ai_instructions)
       end
     end
   end

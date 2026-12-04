@@ -18,10 +18,12 @@ RSpec.describe "Access checks on signed Slack requests", type: :request do
 
   let(:member_refusal) do
     "The person who connected olli to Slack no longer has access to this olli workspace, so olli can't do that. " \
-      "A workspace admin can disconnect Slack and connect it again: https://app.test/settings?tab=integrations"
+      "A workspace admin can disconnect Slack and connect it again: " \
+      "https://app.test/settings?tab=integrations&workspace=#{workspace.id}"
   end
   let(:billing_refusal) do
-    "This olli workspace needs an active subscription, so olli can't do that. Update billing: https://app.test/billing"
+    "This olli workspace needs an active subscription, so olli can't do that. " \
+      "Update billing: https://app.test/billing?workspace=#{workspace.id}"
   end
 
   before do

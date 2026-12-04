@@ -6,9 +6,11 @@ import { Topbar } from './Topbar'
 import { TrialBanner } from '@/components/shared/TrialBanner'
 import { ImpersonationBanner } from '@/components/shared/ImpersonationBanner'
 import { FeatureGate } from '@/components/shared/FeatureGate'
+import { RouteErrorBoundary } from '@/components/shared/ErrorBoundary'
 import { AvatarChat } from '@/components/ai/AvatarChat'
 import { ConversationList } from '@/components/ai/ConversationList'
 import { useAvatarChat } from '@/hooks/useAvatarChat'
+import { useRealtimeNotifications } from '@/hooks/useRealtimeNotifications'
 import { useSubscriptionBlock } from '@/hooks/useSubscriptionBlock'
 import { SubscriptionNotice } from '@/components/billing/SubscriptionNotice'
 import { Bot, X, MessageSquare } from 'lucide-react'
@@ -99,6 +101,7 @@ export function AppLayout() {
   const subscription = useSubscriptionBlock()
   const { pathname } = useLocation()
   const isPageOpen = PAGES_OPEN_WHEN_BLOCKED.includes(pathname.replace(/\/+$/, ''))
+  useRealtimeNotifications()
 
   // Still resolving workspaces — show nothing until we know for sure.
   if (isLoading) {
@@ -120,11 +123,13 @@ export function AppLayout() {
         <Topbar />
         {subscription.isBlocked && isPageOpen && <SubscriptionNotice variant="banner" {...subscription} />}
         <main className="flex-1 overflow-y-auto bg-background p-6">
-          {subscription.isBlocked && !isPageOpen ? (
-            <SubscriptionNotice variant="page" {...subscription} />
-          ) : (
-            <Outlet />
-          )}
+          <RouteErrorBoundary>
+            {subscription.isBlocked && !isPageOpen ? (
+              <SubscriptionNotice variant="page" {...subscription} />
+            ) : (
+              <Outlet />
+            )}
+          </RouteErrorBoundary>
         </main>
       </div>
 

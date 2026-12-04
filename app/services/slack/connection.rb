@@ -44,12 +44,12 @@ module Slack
     def member_refusal
       "The person who connected olli to Slack no longer has access to this olli workspace, so olli can't do that. " \
         "A workspace admin can disconnect Slack and connect it again: " \
-        "#{ENV.fetch("FRONTEND_URL")}/settings?tab=integrations"
+        "#{WebAppLink.to("/settings?tab=integrations", workspace_id: integration.workspace_id)}"
     end
 
     def billing_refusal
       "This olli workspace needs an active subscription, so olli can't do that. " \
-        "Update billing: #{ENV.fetch("FRONTEND_URL")}/billing"
+        "Update billing: #{WebAppLink.to("/billing", workspace_id: integration.workspace_id)}"
     end
   end
 end

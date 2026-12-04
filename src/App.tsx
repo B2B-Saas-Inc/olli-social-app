@@ -5,7 +5,9 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
 import { SuperadminRoute } from '@/components/auth/SuperadminRoute'
 import { FlaggedRoute } from '@/components/auth/FlaggedRoute'
+import { LinkedWorkspace } from '@/components/layout/LinkedWorkspace'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
+import { RouteErrorBoundary } from '@/components/shared/ErrorBoundary'
 
 // Lazy-loaded pages
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'))
@@ -64,6 +66,8 @@ export default function App() {
   return (
     <>
       <PostHogIdentifier />
+      {/* Catches what the layout boundaries cannot: pages without a layout, and the layouts themselves */}
+      <RouteErrorBoundary>
     <Routes>
           {/* Auth routes */}
           <Route path="/login" element={<AppSuspense><LoginPage /></AppSuspense>} />
@@ -85,7 +89,7 @@ export default function App() {
 
           {/* App routes — workspace resolved from store, not URL */}
           <Route path="/" element={
-            <ProtectedRoute><AppLayout /></ProtectedRoute>
+            <ProtectedRoute><LinkedWorkspace><AppLayout /></LinkedWorkspace></ProtectedRoute>
           }>
             <Route index element={<AppSuspense><DashboardPage /></AppSuspense>} />
             <Route path="dashboard" element={<AppSuspense><DashboardPage /></AppSuspense>} />
@@ -94,11 +98,16 @@ export default function App() {
             <Route path="compose" element={<AppSuspense><ComposePage /></AppSuspense>} />
             <Route path="drafts" element={<AppSuspense><DraftsPage /></AppSuspense>} />
             <Route path="calendar" element={<AppSuspense><CalendarPage /></AppSuspense>} />
+            {/* Notification links (Slack, email, the bell) name one event or post */}
+            <Route path="calendar/:eventId" element={<AppSuspense><CalendarPage /></AppSuspense>} />
             <Route path="library" element={<AppSuspense><LibraryPage /></AppSuspense>} />
             <Route path="analytics" element={
               <FlaggedRoute flag="analytics"><AppSuspense><AnalyticsPage /></AppSuspense></FlaggedRoute>
             } />
             <Route path="amplification" element={
+              <FlaggedRoute flag="amplify"><AppSuspense><AmplificationPage /></AppSuspense></FlaggedRoute>
+            } />
+            <Route path="amplification/:postId" element={
               <FlaggedRoute flag="amplify"><AppSuspense><AmplificationPage /></AppSuspense></FlaggedRoute>
             } />
             <Route path="leaderboard" element={
@@ -153,6 +162,7 @@ export default function App() {
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+      </RouteErrorBoundary>
     </>
   )
 }

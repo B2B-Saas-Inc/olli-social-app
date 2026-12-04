@@ -22,6 +22,10 @@ RSpec.describe "Creating drafts from Slack", type: :request do
     expect(Draft.count).to eq(0)
   end
 
+  def draft_link(draft)
+    "https://app.test/compose?draft=#{draft.id}&workspace=#{workspace.id}"
+  end
+
   describe "/olli schedule" do
     it "creates a draft for the connection's workspace and member" do
       command("schedule Shipping on Friday")
@@ -31,7 +35,7 @@ RSpec.describe "Creating drafts from Slack", type: :request do
                                        content: "Shipping on Friday", platform: "linkedin")
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body.dig("blocks", 0, "text", "text")).to start_with("Draft created!")
-      expect(response.parsed_body.dig("blocks", 2, "elements", 0, "url")).to eq("https://app.test/drafts/#{draft.id}")
+      expect(response.parsed_body.dig("blocks", 2, "elements", 0, "url")).to eq(draft_link(draft))
     end
 
     it "refuses a null byte in the text" do
@@ -60,6 +64,23 @@ RSpec.describe "Creating drafts from Slack", type: :request do
       expect(response).to have_http_status(:unauthorized)
       expect(Draft.count).to eq(0)
     end
+  end
+
+  describe "/olli drafts" do
+    it "links each draft to the page that opens it, in its workspace" do
+      drafts = create_list(:draft, 2, workspace: workspace, user: workspace.owner)
+
+      command("drafts")
+
+      urls = response.parsed_body["blocks"].filter_map { |block| block.dig("accessory", "url") }
+      expect(urls).to match_array(drafts.map { |draft| draft_link(draft) })
+    end
+  end
+
+  it "points a Slack workspace with no connection at the integrations settings" do
+    signed_post("/v1/integrations/slack/commands", { command: "/olli", text: "drafts", team_id: "T2", user_id: "U1" })
+
+    expect(response.parsed_body["text"]).to end_with("Please set it up at https://app.test/settings?tab=integrations")
   end
 
   describe "the create-draft modal" do

@@ -39,7 +39,7 @@ RSpec.describe PosthogEmailDelivery do
 
     it "sends the rendered content under a template key" do
       expect(sent.first[:body]).to include(
-        "to" => user.email, "subject" => "Reset your olli password", "from" => "noreply@ollisocial.com",
+        "to" => user.email, "subject" => "Reset your olli password", "from" => ApplicationMailer.sender_address,
         "template_key" => "auth-reset_password_instructions"
       )
       expect(sent.first[:body].values_at("html", "text")).to all(include("token=abc123", "José"))

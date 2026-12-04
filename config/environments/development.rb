@@ -22,7 +22,8 @@ Rails.application.configure do
 
   config.action_mailer.raise_delivery_errors = true
   config.action_mailer.perform_caching = false
-  config.action_mailer.delivery_method = ENV["POSTHOG_SECRET_KEY"].present? ? :posthog : :resend
+  # Without POSTHOG_SECRET_KEY nothing is sent; messages are written to tmp/mails.
+  config.action_mailer.delivery_method = ENV["POSTHOG_SECRET_KEY"].present? ? :posthog : :file
   config.action_mailer.default_url_options = { host: "localhost", port: 3000 }
 
   config.active_support.deprecation = :log

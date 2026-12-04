@@ -1,4 +1,7 @@
 en:
+  connection_mailer:
+    reconnect:
+      subject: "Reconnect %{network} to Olli Social"
   api:
     errors:
       unauthorized: "You must be signed in to perform this action."

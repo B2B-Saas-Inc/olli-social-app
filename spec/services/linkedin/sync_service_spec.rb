@@ -30,7 +30,7 @@ RSpec.describe Linkedin::SyncService do
     ).once
   end
 
-  context "when LinkedIn answers 400 to the token refresh" do
+  context "when LinkedIn answers 400 invalid_grant to the token refresh" do
     let(:integration) do
       create(:integration, platform_settings: settings, token_expires_at: 1.minute.ago,
                            access_token: "stale", refresh_token: "revoked")
@@ -45,7 +45,7 @@ RSpec.describe Linkedin::SyncService do
         described_class.new(integration).sync!
 
         expect(Rails.error).to have_received(:report).once
-        expect_one_report(Faraday::BadRequestError, sync_stage: "profile")
+        expect_one_report(Linkedin::ReconnectRequiredError, sync_stage: "profile")
       end
     end
 
@@ -56,7 +56,7 @@ RSpec.describe Linkedin::SyncService do
         described_class.new(integration).sync!
 
         expect(Rails.error).to have_received(:report).once
-        expect_one_report(Faraday::BadRequestError, sync_stage: "organization", organization_id: "org456")
+        expect_one_report(Linkedin::ReconnectRequiredError, sync_stage: "organization", organization_id: "org456")
       end
     end
 
@@ -67,8 +67,8 @@ RSpec.describe Linkedin::SyncService do
         described_class.new(integration).sync!
 
         expect(Rails.error).to have_received(:report).twice
-        expect_one_report(Faraday::BadRequestError, sync_stage: "profile")
-        expect_one_report(Faraday::BadRequestError, sync_stage: "organization")
+        expect_one_report(Linkedin::ReconnectRequiredError, sync_stage: "profile")
+        expect_one_report(Linkedin::ReconnectRequiredError, sync_stage: "organization")
         expect(integration.reload.last_sync_at).to be_present
       end
     end

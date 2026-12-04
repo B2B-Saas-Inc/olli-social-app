@@ -24,7 +24,7 @@ RSpec.describe "Billing trial", type: :request do
     stub_request(:post, "https://api.stripe.com/v1/customers")
       .to_return(body: { id: "cus_trial", object: "customer" }.to_json)
     stub_request(:get, subscriptions_url).with(query: hash_including({}))
-                                         .to_return { { body: { object: "list", data: held }.to_json } }
+                                         .to_return { { body: { object: "list", has_more: false, data: held }.to_json } }
     stub_request(:get, "https://api.stripe.com/v1/checkout/sessions").with(query: hash_including({}))
                                                                      .to_return(body: { object: "list", has_more: false, data: [] }.to_json)
     stub_request(:post, subscriptions_url).to_return do |request|
@@ -44,6 +44,10 @@ RSpec.describe "Billing trial", type: :request do
   def stripe_subscription(id, trial_end:)
     { id: id, object: "subscription", customer: "cus_trial", status: "trialing", trial_end: trial_end,
       current_period_start: Time.current.to_i, current_period_end: trial_end }
+  end
+
+  def hold(id, status)
+    held << stripe_subscription(id, trial_end: 1.day.from_now.to_i).merge(status: status)
   end
 
   def request_trial(body = { price_id: "price_team" }, as: headers)
@@ -131,9 +135,9 @@ RSpec.describe "Billing trial", type: :request do
 
     # The local record can lag Stripe: a lost response, a failed save, or a
     # checkout whose webhook has not arrived.
-    %w[trialing active canceled].each do |status|
+    %w[trialing active past_due unpaid paused canceled incomplete a_status_added_later].each do |status|
       it "is refused when Stripe already holds a #{status} subscription the workspace is not linked to" do
-        held << stripe_subscription("sub_unlinked", trial_end: 1.day.from_now.to_i).merge(status: status)
+        hold("sub_unlinked", status)
 
         request_trial
 
@@ -150,6 +154,107 @@ RSpec.describe "Billing trial", type: :request do
       request_trial
 
       expect_refusal("billing_error")
+    end
+  end
+
+  # A first payment that never succeeds, such as a 3-D Secure payment left
+  # unfinished in Checkout, ends the subscription as incomplete_expired: its
+  # invoice is voided and the customer is never billed.
+  # https://docs.stripe.com/billing/subscriptions/overview#subscription-statuses
+  describe "a subscription whose first payment never succeeded" do
+    # Stripe's list, one array of subscriptions for each request.
+    def hold_in_pages(*pages)
+      stub_request(:get, subscriptions_url).with(query: hash_including({})).to_return do |request|
+        after = request.uri.query_values["starting_after"]
+        index = after ? pages.index { |page| page.last[:id] == after } + 1 : 0
+        { body: { object: "list", url: "/v1/subscriptions", has_more: index + 1 < pages.size,
+                  data: pages[index] }.to_json }
+      end
+    end
+
+    def given_up(id)
+      stripe_subscription(id, trial_end: nil).merge(status: "incomplete_expired")
+    end
+
+    it "does not count as the workspace's one subscription" do
+      hold("sub_given_up", "incomplete_expired")
+
+      request_trial
+
+      expect(response).to have_http_status(:created)
+      expect(workspace.reload.workspace_subscription).to have_attributes(status: "trialing",
+                                                                         stripe_subscription_id: "sub_1")
+    end
+
+    it "does not hide an earlier subscription further down Stripe's list" do
+      hold_in_pages([given_up("sub_a")], [given_up("sub_b")],
+                    [stripe_subscription("sub_c", trial_end: 1.day.ago.to_i).merge(status: "canceled")])
+
+      request_trial
+
+      expect_refusal("billing_error")
+    end
+
+    it "does not count however many there are" do
+      hold_in_pages([given_up("sub_a")], [given_up("sub_b")])
+
+      request_trial
+
+      expect(response).to have_http_status(:created)
+      expect(a_request(:get, subscriptions_url)
+        .with(query: hash_including("starting_after" => "sub_a"))).to have_been_made
+    end
+
+    # A webhook links a record that gives no access to a new subscription before
+    # it is paid, and leaves it linked when the payment never succeeds.
+    context "when the record is linked to it" do
+      let!(:record) do
+        WorkspaceSubscription.create!(workspace: workspace, subscription_plan: team, status: :incomplete,
+                                      stripe_customer_id: "cus_trial", stripe_subscription_id: "sub_linked",
+                                      user_count: 1, price_per_user_cents: 9900)
+      end
+
+      def expect_record_kept
+        expect_refusal("billing_error")
+        expect(record.reload).to have_attributes(status: "incomplete", stripe_subscription_id: "sub_linked")
+      end
+
+      it "starts the trial" do
+        hold("sub_linked", "incomplete_expired")
+
+        request_trial
+
+        expect(response).to have_http_status(:created)
+        expect(record.reload).to have_attributes(status: "trialing", stripe_subscription_id: "sub_1")
+      end
+
+      # The record stores each of these as incomplete too.
+      %w[incomplete paused].each do |status|
+        it "is refused when Stripe says it is #{status}" do
+          hold("sub_linked", status)
+
+          request_trial
+
+          expect_record_kept
+        end
+      end
+
+      it "is refused when the customer has used another" do
+        hold("sub_linked", "incomplete_expired")
+        hold("sub_old", "canceled")
+
+        request_trial
+
+        expect_record_kept
+      end
+
+      it "is refused when Stripe does not list it for the customer" do
+        hold("sub_elsewhere", "incomplete_expired")
+
+        request_trial
+
+        expect_record_kept
+      end
     end
   end
 
