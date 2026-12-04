@@ -20,7 +20,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Auth: Devise + devise-jwt (Bearer token, 24h, denylist revocation)
 - OAuth: OmniAuth Google SSO + LinkedIn + Twitter + Slack
 - Authorization: Pundit (roles: admin, member, influencer, vip)
-- Feature Flags: Flipper (NOT PostHog — `FeatureFlagService.enabled?("flag", workspace: ws)`)
+- Feature Flags: PostHog (`FeatureFlagService.enabled?("flag", workspace: ws)`)
+- Observability: PostHog product events, error tracking, logs and AI observability (`config/initializers/posthog.rb`)
 - Billing: Stripe
 - Serialization: jsonapi-serializer
 - Pagination: Pagy (default 25, max 100)
@@ -103,12 +104,13 @@ Business logic in `app/services/`. Controllers delegate, never contain business 
 - `CampaignService` — campaign creation with assignments, ICPs, industries
 - `TeamService` — team CRUD with auto-membership
 - `NotificationService` — notifications + ActionCable broadcast
-- `FeatureFlagService` — Flipper wrapper (workspace-scoped flags)
+- `FeatureFlagService` — PostHog flag evaluation with local overrides (workspace-scoped)
 - `UsageTrackingService` / `UsageEnforcementService` — quota checking
 - `RssFeedService` / `RssFeedSyncService` — RSS ingestion with SSRF guard
 
 **AI services (`app/services/ai/`):**
-- `BaseService` — provider config, fallback routing, usage logging, PostHog `$ai_generation` event capture
+- `BaseService` — provider config, fallback routing, usage logging, and `observe_generation` around every provider call
+- `Observability` — builds PostHog `$ai_generation`, `$ai_span` and `$ai_trace` events; `ObservedRubyPiProvider` does the same for the avatar agent
 - `AnthropicService` / `GeminiService` / `OpenaiService` — LLM providers (return `{ content:, input_tokens:, output_tokens:, input_messages:, output_content: }`). `OpenaiService` calls the Responses API and has no `generate_with_tools`
 - `ModelCatalog` — allowlist of provider/model ids; the first id per provider is its default. A provider needs an entry here, in `BaseService::PROVIDER_CONFIGS` and in `BaseService#service_for`
 - `ContentGenerationService` — post generation, improvement, variations, hashtags, analysis
@@ -126,7 +128,7 @@ Business logic in `app/services/`. Controllers delegate, never contain business 
 - `OrganizationService` — fetch managed LinkedIn pages
 
 **PostHog services:**
-- `PosthogService` — fire-and-forget event capture via `PosthogEventJob`
+- `PosthogService` — product events through the posthog-ruby client
 - `PosthogPromptsService` — fetches AI prompts from PostHog prompt management
 
 **Avatar ruby-pi integration:** `Ai::AvatarService` uses ruby-pi `~> 0.1.5`. Construct agents
@@ -162,7 +164,7 @@ Queues: `integrations`, `analytics`, `billing`, `mailers`, `enrichment`, `defaul
 
 Key jobs:
 - `LinkedinSyncJob` — imports LinkedIn posts + syncs per-post metrics
-- `PosthogEventJob` — sends events to PostHog capture API
+- `PosthogEventJob` — sends AI observability events, which are too large for the SDK (32 KB limit)
 - `NightlyAggregationJob` — workspace analytics rollup
 - `StripeWebhookJob` — processes billing events
 - `RssFeedSyncAllJob` — hourly RSS feed sync (recurring)
@@ -177,7 +179,7 @@ Key jobs:
 The analytics controller (`AnalyticsController#linkedin_stats`) reads `linkedin_metrics` from `calendar_events` first, then falls back to `extension_analytics_snapshots` for impressions when API data is zero.
 
 **PostHog LLM Analytics:**
-AI services send `$ai_generation` events with `$ai_input`, `$ai_output_choices`, `$ai_model`, `$ai_provider`, `$ai_input_tokens`, `$ai_output_tokens`, `$ai_latency` (in SECONDS, not ms), and `$ai_trace_id` (conversation ID for Avatar, random UUID for standalone). Events go directly to PostHog capture API from `BaseService#log_usage`.
+Every provider call sends `$ai_generation` (model, provider, tokens, latency in SECONDS, errors; PostHog derives price) through `Ai::Observability`. A new provider must wrap its request in `observe_generation` and implement `describe`. Public service methods call `Ai::Observability.start_trace` first. `$ai_session_id` is the conversation ID for the avatar.
 
 ### Chrome Extension Architecture
 
@@ -198,7 +200,7 @@ Extension tokens are managed via `ExtensionToken` model. Users generate a token 
 - **Pages** (`src/pages/`): Lazy-loaded route components organized by feature area
 - **Components** (`src/components/`): Shared UI (`shared/`), feature-specific, layout, auth
 - **State**: Zustand stores for auth (`useAuthStore`) and workspace (`useWorkspace`)
-- **Feature flags**: `FlaggedRoute` component wraps routes requiring specific Flipper flags (`analytics`, `leaderboard`, `amplify`, etc.)
+- **Feature flags**: `FlaggedRoute` component wraps routes requiring specific PostHog flags (`analytics`, `leaderboard`, `amplify`, etc.)
 
 Key pages:
 - `AnalyticsPage` — post metrics, impressions (extension fallback), EMV
@@ -305,18 +307,18 @@ After `db:seed`:
 
 ## Known Architectural Decisions
 
-1. **Flipper for feature flags, NOT PostHog** — PostHog is for analytics/events only. Feature flags use Flipper with `FeatureFlagService` wrapper.
+1. **PostHog feature flags** — `FeatureFlagService` evaluates them server-side with the workspace ID as distinct ID. Local `FeatureFlagOverride` rows win. The Flipper tables are unused.
 2. **Chrome extension for LinkedIn impressions** — LinkedIn's `r_member_postAnalytics` requires partner approval. The extension intercepts Voyager API calls as a workaround.
 3. **PostHog reverse proxy** — `/ingest/*` routes through Rails to bypass ad blockers. Ingest traffic goes to `us.i.posthog.com`, API traffic to `us.posthog.com`.
 4. **AI provider fallback** — Avatar chat uses ruby-pi fallback (Gemini primary, Claude fallback) and emits `provider_fallback` during streaming so clients clear partial primary output. Legacy content services use app-level service fallback/circuit breakers, and fall back to the provider chosen in Super Admin (or `BaseService::DEFAULT_FALLBACKS` when that choice is missing or is the provider that failed).
 5. **Gemini API key resolution** — `GeminiService` reads `GOOGLE_GEMINI_API_KEY` (canonical). If absent, it falls back to `GEMINI_API_KEY` with a deprecation warning. Missing or blank keys raise `ProviderError` at initialization.
 6. **Extension auth is separate from JWT** — Chrome extension uses a custom `extension_token` (not Devise JWT). Validated in `ExtensionController` via `X-Olli-Extension-Token` header.
-7. **`$ai_latency` in SECONDS** — PostHog expects seconds, not milliseconds. The `log_usage` method converts from ms.
+7. **`$ai_latency` in SECONDS** — PostHog expects seconds, not milliseconds. `Ai::Observability` takes seconds.
 8. **Workspace resolved by slug or UUID** — `current_workspace` in `BaseController` accepts both. Frontend always passes workspace slug in API calls.
 
 ## Common Pitfalls
 
-- **Don't use `perform_now` for PostHog/analytics** — always `perform_later` to avoid blocking requests
+- **Don't block requests on PostHog** — capture through `PosthogService` or `Ai::Observability`; never `perform_now`
 - **Don't assume LinkedIn API returns impressions** — personal post impressions require restricted scope; fall back to `extension_analytics_snapshots`
 - **Don't forget workspace scoping** — every query must go through `current_workspace`
 - **Don't mix up PostHog hosts** — ingest (`us.i.posthog.com`) is for event capture; app host (`us.posthog.com`) is for API/feature management
@@ -327,7 +329,8 @@ After `db:seed`:
 - **Campaign generation uses `CampaignGenerationService`, not `ContentGenerationService`** — the `campaign_generate` action calls `CampaignGenerationService#generate_for_campaign`, not a method on the content service
 - **AI controller error handling rescues only operational errors** — `rescue_from` handles `QuotaExceededError` (429), `RateLimitError` (429), `ProviderError` (503), `Faraday::Error` (503), and `JSON::ParserError` (422). Programmer errors (`NoMethodError`, `NameError`, etc.) are never rescued
 - **Extension token != JWT** — ExtensionController skips Devise auth and validates `X-Olli-Extension-Token` directly
-- **`$ai_latency` must be in seconds** — divide ms by 1000.0 before sending to PostHog
+- **`$ai_latency` must be in seconds**
+- **Report errors you handle yourself** with `Rails.error.report(e, handled: true)`; only unhandled ones are captured automatically
 
 ## Recent Fixes (Production Error Resolution)
 

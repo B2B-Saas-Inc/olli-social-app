@@ -24,6 +24,7 @@ class LinkedinTokenRefreshJob < ApplicationJob
     Rails.logger.info("[LinkedinTokenRefresh] Token refreshed successfully for integration #{integration.id}")
   rescue StandardError => e
     Rails.logger.error("[LinkedinTokenRefresh] Failed to refresh token for integration #{integration.id}: #{e.message}")
+    Rails.error.report(e, handled: true)
 
     integration.update!(status: :error) if integration.token_expired?
 

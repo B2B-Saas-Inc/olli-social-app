@@ -26,5 +26,6 @@ class NightlyStreakUpdateJob < ApplicationJob
     end
   rescue StandardError => e
     Rails.logger.error("[NightlyStreakUpdateJob] Error: #{e.class}: #{e.message}")
+    Rails.error.report(e, handled: true)
   end
 end

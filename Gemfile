@@ -42,7 +42,13 @@ gem "ruby-vips", ">= 2.2.1", require: false
 gem "stripe", "~> 13.3"
 
 # Email. PostHog's transactional API sends when POSTHOG_SECRET_KEY is set; Resend until then.
-gem "posthog-ruby", ">= 3.33.0", require: "posthog"
+gem "posthog-ruby", ">= 3.43.0", require: "posthog"
+# Error tracking and log forwarding to PostHog (config/initializers/posthog.rb)
+gem "posthog-rails", ">= 3.28.0"
+# Loaded by posthog-rails only when log forwarding is on
+gem "opentelemetry-exporter-otlp-logs", require: false
+gem "opentelemetry-logs-sdk", ">= 0.6.0", require: false
+gem "opentelemetry-sdk", require: false
 gem "resend", "~> 0.17"
 
 # HTTP Client

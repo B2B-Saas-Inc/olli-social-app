@@ -208,7 +208,7 @@ module StripeIntegration
       )
     rescue StandardError => e
       Rails.logger.error("[StripeWebhook] Failed to log billing event: #{e.message}")
-      Sentry.capture_exception(e) if defined?(Sentry)
+      Rails.error.report(e, handled: true)
     end
 
     # Handles case where workspace cannot be found from customer ID

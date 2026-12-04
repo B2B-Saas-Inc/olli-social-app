@@ -115,6 +115,7 @@ module Api
         rescue StandardError => e
           # Unexpected error — log and attempt to send an error event to the client
           Rails.logger.error("[AvatarController] Stream error: #{e.message}")
+          Rails.error.report(e, handled: true, context: { user_id: current_user&.id, feature: "avatar_chat" })
           begin
             response.stream.write("data: #{JSON.generate({ type: "error", message: e.message })}\n\n")
           rescue IOError

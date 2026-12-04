@@ -30,6 +30,7 @@ class PublishLinkedinPostJob < ApplicationJob
     LinkedinSyncJob.set(wait: 5.minutes).perform_later(event.workspace_id)
   rescue StandardError => e
     Rails.logger.error("[PublishLinkedinPostJob] Failed for CalendarEvent #{calendar_event_id}: #{e.message}")
+    Rails.error.report(e, handled: true, context: { user_id: event&.user_id })
 
     event&.update(status: :failed)
 

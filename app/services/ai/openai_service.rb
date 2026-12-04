@@ -25,13 +25,16 @@ module Ai
     # temperature is accepted so callers can treat every provider alike, but
     # it is not sent: OpenAI's docs do not say its reasoning models take it.
     def generate_text(prompt:, system_prompt: nil, max_tokens: 1024, temperature: nil) # rubocop:disable Lint/UnusedMethodArgument
-      response = request_with_backoff(body: request_body(prompt: prompt, system_prompt: system_prompt, max_tokens: max_tokens))
+      input_messages = [{ role: "user", content: prompt }]
+      input_messages.unshift({ role: "system", content: system_prompt }) if system_prompt.present?
+
+      body = request_body(prompt: prompt, system_prompt: system_prompt, max_tokens: max_tokens)
+      response = observe_generation(input: input_messages, max_tokens: body[:max_output_tokens]) do
+        request_with_backoff(body: body)
+      end
       text = extract_text(response)
       ensure_reply!(response, text)
       usage = response["usage"] || {}
-
-      input_messages = [{ role: "user", content: prompt }]
-      input_messages.unshift({ role: "system", content: system_prompt }) if system_prompt.present?
 
       {
         content: text,
@@ -60,6 +63,19 @@ module Ai
     end
 
     private
+
+    # input_tokens includes cached input and output_tokens includes reasoning.
+    def describe(response)
+      usage = response["usage"] || {}
+      {
+        model: response["model"],
+        output: [{ role: "assistant", content: extract_text(response) }],
+        input_tokens: usage["input_tokens"],
+        output_tokens: usage["output_tokens"],
+        cache_read_tokens: usage.dig("input_tokens_details", "cached_tokens"),
+        stop_reason: response.dig("incomplete_details", "reason") || response["status"]
+      }
+    end
 
     def request_body(prompt:, system_prompt:, max_tokens:)
       body = {

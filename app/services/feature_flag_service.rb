@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Feature flag service backed by PostHog.
-# Uses the PostHog Decide API for flag evaluation and the Feature Flags API for management.
+# Uses PostHog's /flags endpoint for evaluation and the Feature Flags API for management.
 #
 # Local overrides (FeatureFlagOverride) take precedence over PostHog flags.
 # PostHog failures are handled gracefully: last-known-good cache is used as
@@ -11,9 +11,9 @@ class FeatureFlagService
   PERSONAL_API_KEY = ENV["POSTHOG_PERSONAL_API_KEY"].freeze
   PROJECT_ID = ENV["POSTHOG_PROJECT_ID"].freeze
   APP_HOST = ENV.fetch("POSTHOG_APP_HOST", "https://us.posthog.com").freeze
-  DECIDE_HOST = ENV.fetch("POSTHOG_HOST", "https://us.i.posthog.com").freeze
 
   CACHE_TTL = 1.minute
+  EXPOSURE_TTL = 24.hours
   FALLBACK_CACHE_TTL = 24.hours
 
   class << self
@@ -29,10 +29,11 @@ class FeatureFlagService
       end
 
       cache_key = "posthog_ff:#{flag_name}:#{distinct_id}"
-      Rails.cache.fetch(cache_key, expires_in: CACHE_TTL) do
-        result = decide(distinct_id, groups: workspace_group(workspace))
-        !!result.dig("featureFlags", flag_name.to_s)
+      value = Rails.cache.fetch(cache_key, expires_in: CACHE_TTL) do
+        evaluate(distinct_id, groups: workspace_group(workspace))[flag_name.to_s].present?
       end
+      record_exposure(distinct_id, flag_name.to_s, value, workspace)
+      value
     rescue StandardError => e
       Rails.logger.warn("[FeatureFlagService] Check failed for '#{flag_name}': #{e.message}")
       false
@@ -44,6 +45,7 @@ class FeatureFlagService
       return {} if distinct_id.blank?
 
       posthog_flags = fetch_flags(workspace, distinct_id)
+      posthog_flags.each { |key, value| record_exposure(distinct_id, key, value, workspace) }
 
       # Merge local overrides (takes precedence over PostHog)
       if workspace
@@ -118,8 +120,7 @@ class FeatureFlagService
       fallback_key = "posthog_flags_fallback_#{workspace&.id}"
 
       Rails.cache.fetch(cache_key, expires_in: CACHE_TTL) do
-        result = decide(distinct_id, groups: workspace_group(workspace))
-        flags = (result["featureFlags"] || {}).transform_values { |v| !!v }
+        flags = evaluate(distinct_id, groups: workspace_group(workspace)).transform_values(&:present?)
         Rails.cache.write(fallback_key, flags, expires_in: FALLBACK_CACHE_TTL)
         flags
       end
@@ -147,21 +148,46 @@ class FeatureFlagService
       %w[amplify analytics api_access incentives influencers leaderboard prospecting referrals social_inbox].index_with(true)
     end
 
-    # Call PostHog's /decide endpoint to evaluate all flags at once
-    def decide(distinct_id, groups: {})
-      conn = build_connection(DECIDE_HOST)
-      response = conn.post("/decide/?v=3") do |req|
+    # Evaluates every flag for the context. Returns { key => true, false or
+    # variant name }. Raises when PostHog could not answer, so callers use the
+    # last known values instead of reading every flag as off.
+    def evaluate(distinct_id, groups: {})
+      conn = build_connection(PosthogService.ingest_host)
+      response = conn.post("/flags?v=2") do |req|
         req.headers["Content-Type"] = "application/json"
-        req.body = {
-          api_key: API_KEY,
-          distinct_id: distinct_id,
-          groups: groups
-        }.to_json
+        req.body = { api_key: API_KEY, distinct_id: distinct_id, groups: groups }.to_json
       end
 
-      raise "PostHog Decide returned #{response.status}" unless response.success?
+      raise "PostHog flags returned #{response.status}" unless response.success?
 
-      JSON.parse(response.body)
+      body = JSON.parse(response.body)
+      raise "PostHog flags quota limited" if Array(body["quotaLimited"]).include?("feature_flags")
+
+      flags = body["flags"] || {}
+      raise "PostHog could not compute flags" if body["errorsWhileComputingFlags"] && flags.empty?
+
+      flags.reject { |_, detail| detail["failed"] }
+           .transform_values { |detail| detail["variant"] || detail["enabled"] }
+    end
+
+    # Tells PostHog a flag was read, once a day per context and value. Without
+    # this, server-side flags show as never called.
+    def record_exposure(distinct_id, flag_name, value, workspace)
+      key = "posthog_ff_called:#{distinct_id}:#{flag_name}:#{value}"
+      return if Rails.cache.read(key)
+
+      Rails.cache.write(key, true, expires_in: EXPOSURE_TTL)
+      PosthogService.capture(
+        distinct_id: distinct_id,
+        event: "$feature_flag_called",
+        groups: workspace_group(workspace),
+        properties: {
+          "$feature_flag" => flag_name,
+          "$feature_flag_response" => value,
+          "$feature/#{flag_name}" => value,
+          "$process_person_profile" => false
+        }
+      )
     end
 
     # --- HTTP helpers for management API ---

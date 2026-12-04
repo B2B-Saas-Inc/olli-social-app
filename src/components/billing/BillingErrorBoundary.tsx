@@ -1,4 +1,5 @@
 import React from 'react'
+import { captureError } from '@/lib/posthog'
 
 interface State { hasError: boolean; error?: Error }
 
@@ -10,6 +11,10 @@ export class BillingErrorBoundary extends React.Component<
 
   static getDerivedStateFromError(error: Error): State {
     return { hasError: true, error }
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    captureError(error, { component_stack: errorInfo.componentStack, area: 'billing' })
   }
 
   render() {

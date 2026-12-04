@@ -64,6 +64,8 @@ class LinkedinSyncJob < ApplicationJob
   rescue StandardError => e
     Rails.logger.error("[LinkedinSyncJob] Failed to sync workspace #{workspace_id}: #{e.message}")
     raise if retries_remaining?
+
+    Rails.error.report(e, handled: true)
   end
 
   private
@@ -104,6 +106,7 @@ class LinkedinSyncJob < ApplicationJob
     true
   rescue StandardError => e
     Rails.logger.error("[LinkedinSyncJob] Failed to sync metrics for event #{event.id}: #{e.message}")
+    Rails.error.report(e, handled: true)
     false
   end
 
@@ -183,6 +186,7 @@ class LinkedinSyncJob < ApplicationJob
     Rails.logger.info("[LinkedinSyncJob] Distributed #{total_org_impressions} impressions across #{org_posts.count} org posts")
   rescue StandardError => e
     Rails.logger.error("[LinkedinSyncJob] Failed to distribute org impressions: #{e.message}")
+    Rails.error.report(e, handled: true)
   end
 
   def retries_remaining?

@@ -1,69 +1,36 @@
 # frozen_string_literal: true
 
+# Delivers one event straight to PostHog's capture endpoint. Used for AI
+# observability events: they carry prompts and replies, and posthog-ruby drops
+# any event over 32 KB, while the endpoint accepts up to 1 MB.
 class PosthogEventJob < ApplicationJob
   queue_as :low_priority
 
-  # Retry up to 3 times with exponential backoff
+  # Arguments hold prompt and reply text, which must not reach the logs.
+  self.log_arguments = false
+
   retry_on StandardError, wait: :polynomially_longer, attempts: 3
 
-  # Discard if PostHog is unreachable after retries
-  discard_on Faraday::ConnectionFailed
+  def perform(distinct_id:, event:, properties: {}, timestamp: nil)
+    api_key = ENV["POSTHOG_API_KEY"].presence
+    return unless api_key
 
-  def perform(distinct_id: nil, event: nil, properties: {}, timestamp: nil, **payload)
-    api_key = PosthogService::API_KEY
-    host = PosthogService::HOST
-
-    return if api_key.blank?
-
-    # Support legacy hash-based invocation
-    if distinct_id.nil? && payload[:api_key].present?
-      send_raw_event(payload, host)
-      return
-    end
-
-    body = {
-      api_key: api_key,
-      event: event,
-      distinct_id: distinct_id,
-      properties: (properties || {}).merge("$lib" => "olli-rails"),
-      timestamp: timestamp || Time.current.iso8601
-    }
-
-    conn = Faraday.new(url: host) do |f|
-      f.request :json
+    conn = Faraday.new(url: PosthogService.ingest_host) do |f|
       f.response :raise_error
-      f.adapter Faraday.default_adapter
       f.options.timeout = 10
       f.options.open_timeout = 5
-    end
-
-    conn.post("/capture/") do |req|
-      req.headers["Content-Type"] = "application/json"
-      req.body = body.to_json
-    end
-  rescue Faraday::Error => e
-    Rails.logger.warn("[PosthogEventJob] Failed to send event '#{event}': #{e.message}")
-    raise unless e.is_a?(Faraday::ConnectionFailed)
-  end
-
-  private
-
-  def send_raw_event(payload, host)
-    conn = Faraday.new(url: host) do |f|
-      f.request :json
-      f.response :raise_error
       f.adapter Faraday.default_adapter
-      f.options.timeout = 10
-      f.options.open_timeout = 5
     end
 
-    body = payload.merge("$lib" => "olli-rails")
-
-    conn.post("/capture/") do |req|
+    conn.post("/i/v0/e/") do |req|
       req.headers["Content-Type"] = "application/json"
-      req.body = body.to_json
+      req.body = {
+        api_key: api_key,
+        event: event,
+        distinct_id: distinct_id,
+        properties: (properties || {}).merge("$lib" => "olli-rails", "environment" => Rails.env.to_s),
+        timestamp: timestamp || Time.current.iso8601(3)
+      }.to_json
     end
-  rescue Faraday::Error => e
-    Rails.logger.warn("[PosthogEventJob] Failed to send raw event: #{e.message}")
   end
 end

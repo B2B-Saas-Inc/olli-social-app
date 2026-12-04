@@ -34,11 +34,11 @@ module Ai
       }.merge(generation_params(max_tokens: max_tokens, temperature: temperature))
       body[:system] = system_prompt if system_prompt.present?
 
-      response = request_with_backoff(body: body)
-      text = extract_text(response)
-
       input_messages = messages.dup
       input_messages.unshift({ role: "system", content: system_prompt }) if system_prompt.present?
+
+      response = observed_request(body, input: input_messages)
+      text = extract_text(response)
 
       {
         content: text,
@@ -64,7 +64,7 @@ module Ai
       }.merge(generation_params(max_tokens: 4096, temperature: 0.7))
       body[:system] = system_prompt if system_prompt.present?
 
-      response = request_with_backoff(body: body)
+      response = observed_request(body, input: messages)
       result = parse_tool_response(response)
       result[:input_messages] = messages
       result[:output_content] = result[:content]
@@ -98,6 +98,25 @@ module Ai
     end
 
     private
+
+    def observed_request(body, input:)
+      observe_generation(input: input, max_tokens: body[:max_tokens], temperature: body[:temperature],
+                         tools: body[:tools]) { request_with_backoff(body: body) }
+    end
+
+    # Anthropic reports cached input separately from input_tokens.
+    def describe(response)
+      usage = response["usage"] || {}
+      {
+        model: response["model"],
+        output: [{ role: "assistant", content: response["content"] }],
+        input_tokens: usage["input_tokens"],
+        output_tokens: usage["output_tokens"],
+        cache_read_tokens: usage["cache_read_input_tokens"],
+        cache_creation_tokens: usage["cache_creation_input_tokens"],
+        stop_reason: response["stop_reason"]
+      }
+    end
 
     # Output-limit and sampling parameters in the shape the configured model
     # accepts. See SAMPLING_MODELS and THINKING_HEADROOM_TOKENS.

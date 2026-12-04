@@ -3,6 +3,13 @@ import posthog from 'posthog-js'
 const POSTHOG_KEY = import.meta.env.VITE_POSTHOG_KEY as string | undefined
 const POSTHOG_HOST = (import.meta.env.VITE_POSTHOG_HOST as string) || 'https://api.ollisocial.com/ingest'
 
+// Requests to these hosts carry the PostHog session and distinct IDs, so server
+// errors, logs and events link back to the session replay.
+function apiHosts(): string[] {
+  const apiUrl = (import.meta.env.VITE_API_URL as string) || 'http://localhost:3000/v1'
+  return [new URL(apiUrl, window.location.origin).hostname]
+}
+
 export function initPostHog() {
   if (!POSTHOG_KEY) return
 
@@ -11,6 +18,8 @@ export function initPostHog() {
     ui_host: 'https://us.posthog.com',
     capture_pageview: true,
     capture_pageleave: true,
+    capture_exceptions: true,
+    __add_tracing_headers: apiHosts(),
     session_recording: {
       maskAllInputs: false,
       maskInputOptions: { password: true },
@@ -55,6 +64,12 @@ export function setWorkspaceGroup(
 export function trackEvent(event: string, properties?: Record<string, unknown>) {
   if (!POSTHOG_KEY) return
   posthog.capture(event, properties)
+}
+
+// For errors a React boundary catches, which exception autocapture cannot see.
+export function captureError(error: unknown, properties?: Record<string, unknown>) {
+  if (!POSTHOG_KEY) return
+  posthog.captureException(error, properties)
 }
 
 export function resetPostHog() {

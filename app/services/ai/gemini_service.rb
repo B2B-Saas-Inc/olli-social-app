@@ -21,13 +21,13 @@ module Ai
         }
       }
 
-      response = request_with_backoff(body: body)
-      text = extract_text(response)
-      usage = response.dig("usageMetadata") || {}
-
       input_messages = []
       input_messages << { role: "system", content: system_prompt } if system_prompt.present?
       input_messages << { role: "user", content: prompt }
+
+      response = observed_request(body, input: input_messages)
+      text = extract_text(response)
+      usage = response.dig("usageMetadata") || {}
 
       {
         content: text,
@@ -53,7 +53,7 @@ module Ai
       # Gemini uses systemInstruction for system prompts
       body[:systemInstruction] = { parts: [{ text: system_prompt }] } if system_prompt.present?
 
-      response = request_with_backoff(body: body)
+      response = observed_request(body, input: messages)
       result = parse_tool_response(response)
       result[:input_messages] = messages
       result[:output_content] = result[:content]
@@ -87,6 +87,27 @@ module Ai
     end
 
     private
+
+    def observed_request(body, input:)
+      observe_generation(input: input, max_tokens: body.dig(:generationConfig, :maxOutputTokens),
+                         temperature: body.dig(:generationConfig, :temperature),
+                         tools: body[:tools]) { request_with_backoff(body: body) }
+    end
+
+    # Thinking tokens are billed as output but reported apart from the reply.
+    def describe(response)
+      usage = response["usageMetadata"] || {}
+      candidate = Array(response["candidates"]).first || {}
+      output = [usage["candidatesTokenCount"], usage["thoughtsTokenCount"]].compact
+      {
+        model: response["modelVersion"],
+        output: [{ role: "assistant", content: candidate.dig("content", "parts") }],
+        input_tokens: usage["promptTokenCount"],
+        output_tokens: (output.sum if output.any?),
+        cache_read_tokens: usage["cachedContentTokenCount"],
+        stop_reason: candidate["finishReason"]
+      }
+    end
 
     # Resolve the Gemini API key from environment variables.
     #

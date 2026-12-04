@@ -27,6 +27,7 @@ module Social
       message = ErrorMessage.from(e)
       message += " Check the account before retrying, the post may already be live." if e.is_a?(Faraday::TimeoutError)
       Rails.logger.error("[Social::Publisher] CalendarEvent #{@event.id}: #{e.class}: #{message}")
+      Rails.error.report(e, handled: true, context: { user_id: @event.user_id, feature: "social_publish" })
       fail!(message, from: :publishing)
     end
 

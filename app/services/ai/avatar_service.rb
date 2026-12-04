@@ -99,11 +99,13 @@ module Ai
       # Auto-generate a title from the first user message in the conversation
       generate_title_if_needed(conversation)
 
+      start_trace(conversation)
+
       # Construct the ruby-pi agent with streaming event subscriptions
       agent = build_agent(messages: messages, conversation: conversation, &)
 
       # Execute the agent loop — events fire via subscriptions above
-      result = agent.run(message)
+      result = run_traced(agent, message)
 
       # Persist the final assistant response
       assistant_message = save_assistant_response(conversation, result)
@@ -123,6 +125,7 @@ module Ai
       end
     rescue StandardError => e
       Rails.logger.error("[AvatarService] Streaming error: #{e.class}: #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}")
+      Rails.error.report(e, handled: true, context: { user_id: @user.id, feature: "avatar_chat" })
       yield sse_event("error", { message: user_facing_error_message(e) }) if block_given?
     end
 
@@ -149,11 +152,13 @@ module Ai
       # Auto-generate a title from the first user message
       generate_title_if_needed(conversation)
 
+      start_trace(conversation)
+
       # Build the agent (no streaming subscriptions)
       agent = build_agent(messages: messages, conversation: conversation)
 
       # Execute the agent loop synchronously
-      result = agent.run(message)
+      result = run_traced(agent, message)
 
       # Persist and return the assistant response
       assistant_message = save_assistant_response(conversation, result)
@@ -168,6 +173,28 @@ module Ai
     end
 
     private
+
+    # One trace per user turn, grouped into a session per conversation. Held on
+    # the instance because tools can run on their own threads.
+    def start_trace(conversation)
+      @trace = Ai::Observability.start_trace(user: @user, workspace: @workspace, feature: "avatar_chat",
+                                             session_id: conversation.id)
+      @tool_started_at = Concurrent::Map.new
+    end
+
+    def run_traced(agent, message)
+      started = monotonic
+      result = agent.run(message)
+      error = result.error if result.respond_to?(:error)
+      Ai::Observability.trace_event(trace: @trace, latency: monotonic - started, input: message,
+                                    output: (result.content if result.respond_to?(:content)), error: error)
+      Rails.error.report(error, handled: true, context: { user_id: @user.id, feature: "avatar_chat" }) if error
+      result
+    end
+
+    def monotonic
+      Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    end
 
     # Finds an existing conversation by ID or creates a new one scoped to the
     # current workspace and user.
@@ -332,8 +359,9 @@ module Ai
     # Builds a RubyPi provider with the avatar-specific configuration threaded
     # directly into the provider. Ruby-pi v0.1.5 resolves provider settings at
     # model construction time, so passing config here is the important bit.
-    def avatar_model(provider, name, config: ruby_pi_config)
-      ::RubyPi::LLM.model(provider, name, config: config)
+    def avatar_model(provider, name, config: ruby_pi_config, span_name: "avatar_chat")
+      model = ::RubyPi::LLM.model(provider, name, config: config)
+      Ai::ObservedRubyPiProvider.wrap(model, trace: @trace, span_name: span_name)
     end
 
     # Returns the configuration used by all avatar RubyPi providers.
@@ -490,12 +518,14 @@ module Ai
         primary: avatar_model(
           :gemini,
           ENV.fetch("AVATAR_GEMINI_MODEL", ModelCatalog.default_model(:gemini)),
-          config: config
+          config: config,
+          span_name: "avatar_compaction"
         ),
         fallback: avatar_model(
           :anthropic,
           ENV.fetch("AVATAR_ANTHROPIC_MODEL", ModelCatalog.default_model(:anthropic)),
-          config: config
+          config: config,
+          span_name: "avatar_compaction"
         ),
         config: config
       )
@@ -534,6 +564,25 @@ module Ai
     # @param tool_call [Object] the tool call descriptor
     def log_tool_call_start(tool_call)
       Rails.logger.info("[Avatar] Calling tool: #{tool_call.name}")
+      @tool_started_at&.[]=(tool_call_key(tool_call), monotonic)
+    end
+
+    def tool_call_key(tool_call)
+      (tool_call.respond_to?(:id) && tool_call.id) || tool_call.name
+    end
+
+    def trace_tool_call(tool_call, result, success)
+      started = @tool_started_at&.delete(tool_call_key(tool_call))
+      output = result.respond_to?(:to_h) ? result.to_h : result
+      failure = StandardError.new((result.respond_to?(:error) && result.error).to_s) unless success
+      Ai::Observability.span(
+        trace: @trace,
+        name: tool_call.name,
+        latency: started && (monotonic - started),
+        input: (tool_call.arguments if tool_call.respond_to?(:arguments)),
+        output: output,
+        error: failure
+      )
     end
 
     # Callback fired after each tool call — logs success/failure and persists
@@ -545,6 +594,7 @@ module Ai
     def handle_tool_call_end(tool_call, result, conversation)
       success = result.respond_to?(:success?) ? result.success? : true
       Rails.logger.info("[Avatar] Tool #{tool_call.name}: #{success ? "ok" : "error"}")
+      trace_tool_call(tool_call, result, success)
 
       # Persist the tool execution as a message in the conversation
       conversation.ai_messages.create!(
@@ -594,7 +644,7 @@ module Ai
       )
 
       # Log token usage for billing and observability
-      log_usage(result, conversation)
+      log_usage(result)
 
       assistant_message
     end
@@ -754,8 +804,7 @@ module Ai
     # analytics dashboards.
     #
     # @param result [Object] the agent result containing token counts
-    # @param conversation [AiConversation] the active conversation
-    def log_usage(result, conversation)
+    def log_usage(result)
       input_tokens = result_usage_value(result, :input_tokens)
       output_tokens = result_usage_value(result, :output_tokens)
 
@@ -766,8 +815,7 @@ module Ai
         workspace: @workspace,
         feature: "avatar_chat",
         input_tokens: input_tokens || 0,
-        output_tokens: output_tokens || 0,
-        trace_id: conversation.id.to_s
+        output_tokens: output_tokens || 0
       )
     rescue StandardError => e
       Rails.logger.error("[AvatarService] Failed to log usage: #{e.message}")
