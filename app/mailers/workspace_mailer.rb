@@ -12,14 +12,4 @@ class WorkspaceMailer < ApplicationMailer
       subject: "You've been invited to join #{@workspace.name} on olli"
     )
   end
-
-  def member_removed(user, workspace)
-    @user = user
-    @workspace = workspace
-
-    mail(
-      to: @user.email,
-      subject: "You've been removed from #{@workspace.name}"
-    )
-  end
 end
