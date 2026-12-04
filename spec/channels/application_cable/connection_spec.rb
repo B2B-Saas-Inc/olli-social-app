@@ -29,6 +29,20 @@ RSpec.describe ApplicationCable::Connection, type: :channel do
     expect(connection.current_user).to eq(user)
   end
 
+  it "accepts an admin's impersonation token until it expires" do
+    claims = Warden::JWTAuth::PayloadUserHelper.payload_for_user(user, :user).merge(
+      "aud" => nil, "exp" => 1.hour.from_now.to_i, ImpersonationGuard::CLAIM => create(:user, :superadmin).id
+    )
+    issued = Warden::JWTAuth::TokenEncoder.new.call(claims)
+
+    connect_with(issued)
+    expect(connection.current_user).to eq(user)
+
+    travel_to(61.minutes.from_now) do
+      expect { connect_with(issued) }.to have_rejected_connection
+    end
+  end
+
   it "rejects a connection with no token" do
     expect { connect "/cable" }.to have_rejected_connection
   end
