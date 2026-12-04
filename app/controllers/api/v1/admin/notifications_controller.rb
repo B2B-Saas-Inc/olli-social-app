@@ -52,13 +52,15 @@ module Api
 
           return render_error("Title and message are required.", status: :unprocessable_entity) unless title.present? && message.present?
 
+          # Disabled and unconfirmed accounts get none, however it is targeted.
+          eligible_users = User.confirmed.where(disabled_at: nil)
           # The memberships an announcement may be filed under.
           filing_memberships = WorkspaceMembership.active_members
           target_users = if target == "all"
-                           User.confirmed.where(disabled_at: nil)
+                           eligible_users
                          elsif target.is_a?(Array)
                            filing_memberships = filing_memberships.where(workspace_id: target)
-                           User.joins(:workspace_memberships).merge(filing_memberships).distinct
+                           eligible_users.joins(:workspace_memberships).merge(filing_memberships).distinct
                          else
                            return render_error("Target must be 'all' or an array of workspace IDs.", status: :unprocessable_entity)
                          end
