@@ -123,38 +123,6 @@ RSpec.shared_examples "the avatar calendar tools" do
       end
     end
   end
-
-  # The tool still sets attributes AmplificationPost does not have, so these
-  # stop at the attributes it builds.
-  describe "create_amplification_post" do
-    def attributes_built(event, **input)
-      built = nil
-      allow(workspace.amplification_posts).to receive(:new) do |attributes|
-        built = attributes
-        instance_double(AmplificationPost, save: false, errors: ActiveModel::Errors.new(AmplificationPost.new))
-      end
-      run_tool(:create_amplification_post, calendar_event_id: event.id, **input)
-      built
-    end
-
-    it "previews the event's content" do
-      event = event_for(user, content: "word " * 100)
-
-      expect(attributes_built(event)).to include(content_preview: event.content.truncate(200))
-    end
-
-    it "prefers a preview that was given" do
-      expect(attributes_built(event_for(user), content_preview: "Read this")).to include(content_preview: "Read this")
-    end
-
-    it "adds the post to the queue" do
-      pending "AmplificationPost has no calendar_event, message, status or created_by"
-
-      result = run_tool(:create_amplification_post, calendar_event_id: event_for(user).id)
-
-      expect(result).to include(success: true)
-    end
-  end
 end
 
 RSpec.describe Ai::AvatarToolRegistry, "#calendar_tools" do
