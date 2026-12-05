@@ -276,6 +276,9 @@ export interface SocialAccount {
   integration_id: string
   platform: SocialPlatform
   account_type: 'personal' | 'organization'
+  external_id: string
+  /** Whether a new post may go here: false for a company page the workspace has not chosen. */
+  destination: boolean
   name: string
   handle: string | null
   avatar_url: string | null

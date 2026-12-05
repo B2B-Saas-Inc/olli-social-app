@@ -61,9 +61,15 @@ module Social
 
       blocked = [@event&.social_account, target].compact.find { |account| !account.usable_by?(@user) }
       return "You cannot change posts for #{blocked.name}." if blocked
-      return unless target && @event && !target.usable_by?(@event.user)
+      return "The person who created this event cannot post as #{target.name}." if target && @event && !target.usable_by?(@event.user)
 
-      "The person who created this event cannot post as #{target.name}."
+      CompanyPages.refusal(target) if newly_addressed?(target) && !CompanyPages.new(@workspace).destination?(target)
+    end
+
+    # An event keeps the account it already has, even after the workspace
+    # changes its company page.
+    def newly_addressed?(target)
+      target.present? && target.id != @event&.social_account_id
     end
 
     def schedule_problem(account_id)

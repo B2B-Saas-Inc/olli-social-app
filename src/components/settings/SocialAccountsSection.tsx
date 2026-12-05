@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Facebook, Instagram, Linkedin, RefreshCw, Twitter, type LucideIcon } from 'lucide-react'
 import { socialAccountsApi } from '@/api/socialAccounts'
+import { CompanyPagePicker } from '@/components/settings/CompanyPagePicker'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -81,9 +82,10 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Its own key: Settings lists every page, the pickers only where posts can go.
   const query = useQuery({
-    queryKey: ['social-accounts', workspaceId],
-    queryFn: () => socialAccountsApi.list(workspaceId),
+    queryKey: ['social-accounts', workspaceId, 'all'],
+    queryFn: () => socialAccountsApi.list(workspaceId, { includeAll: true }),
     enabled: !!workspaceId,
   })
 
@@ -126,7 +128,8 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
       <div>
         <h2 id="social-accounts-heading" className="text-lg font-semibold">Social accounts</h2>
         <p className="text-sm text-muted-foreground">
-          Only you can post to your personal accounts. Company accounts can also be used by workspace admins.
+          Only you can post to your personal accounts. Workspace admins can also post as the company page chosen for
+          each network.
         </p>
       </div>
 
@@ -173,6 +176,20 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
                 </div>
               </div>
 
+              <CompanyPagePicker
+                platform={platform.key}
+                accounts={accounts}
+                needed={query.data?.companyPagesNeeded.includes(platform.key) ?? false}
+                disabled={busy}
+                onChange={(accountId) =>
+                  run(
+                    () => socialAccountsApi.setCompanyPage(workspaceId, platform.key, accountId),
+                    'The company page did not change.',
+                    `${name} company page updated.`
+                  )
+                }
+              />
+
               {connections.map((group) => {
                 const first = group[0]!
                 return (
@@ -193,6 +210,7 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
                             </p>
                           </div>
                           {account.needs_reconnect && <Badge variant="destructive">Reconnect needed</Badge>}
+                          {!account.destination && <Badge variant="outline">Not used here</Badge>}
                           {account.mine && (platform.key === 'twitter' || platform.key === 'instagram') ? (
                             <Select
                               value={account.account_type}
