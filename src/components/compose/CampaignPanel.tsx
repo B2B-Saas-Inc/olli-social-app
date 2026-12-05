@@ -1,11 +1,11 @@
 import { useState, useCallback, useMemo } from 'react'
-import { useQuery, useMutation } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { ChevronLeft } from 'lucide-react'
 import { campaignsApi } from '@/api/campaigns'
 import { draftsApi } from '@/api/drafts'
-import { aiApi } from '@/api/ai'
-import type { CampaignGenerateInput, CampaignRecommendation } from '@/api/ai'
+import { useGenerateCampaign } from '@/hooks/useAI'
+import type { CampaignRecommendation } from '@/api/ai'
 import type { Campaign, MessagingSnippet } from '@/types'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { apiErrorMessage } from '@/utils/apiError'
@@ -167,10 +167,7 @@ function GenerationForm({
 
   const allVarsFilled = variables.length === 0 || variables.every((v) => varValues[v]?.trim())
 
-  const generateMutation = useMutation({
-    mutationFn: (input: CampaignGenerateInput) =>
-      aiApi.campaignGenerate(workspaceId, input),
-  })
+  const generateMutation = useGenerateCampaign()
 
   const handleGenerate = useCallback(() => {
     generateMutation.mutate({
