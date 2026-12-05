@@ -6,6 +6,41 @@ require "rails_helper"
 # in the older AvatarTools dispatcher. Both must behave the same.
 RSpec.shared_examples "the avatar publish tools" do
   include ActiveJob::TestHelper
+  include ActiveSupport::Testing::TimeHelpers
+
+  let(:conversation) { create(:ai_conversation, workspace: workspace, user: user) }
+
+  let(:turns) { [] }
+
+  # The user's next message, which the tools then answer.
+  def say(text)
+    turns.push(conversation.ai_messages.create!(role: "user", content: text, created_at: next_instant)).last
+  end
+
+  def next_instant
+    last = conversation.ai_messages.maximum(:created_at)
+    last ? [Time.current, last + 0.001].max : Time.current
+  end
+
+  def turn
+    turns.last || say("Please publish this")
+  end
+
+  def publishing
+    Ai::SocialPublishing.new(workspace: workspace, user: user, conversation: conversation, turn: turn)
+  end
+
+  # What AvatarService does when it saves the reply.
+  def show_preview
+    notice = publishing.preview_notice
+    publishing.preview_shown!
+    notice
+  end
+
+  def confirm(reply = "publish")
+    say(reply)
+    run_tool(:confirm_publish)
+  end
 
   let(:workspace) { create(:workspace) }
   let(:user) { member_of(workspace) }
@@ -35,6 +70,15 @@ RSpec.shared_examples "the avatar publish tools" do
       let!(:account) { account_for(user, platform: platform, name: "Ada") }
       let(:media) { platform == "instagram" ? { media_asset_id: image.id } : {} }
 
+      def expect_prepared(result, account)
+        expect(result).to include(success: true, published: false, confirmation_required: true)
+        expect(result[:account]).to include(social_account_id: account.id, name: "Ada", platform: account.platform)
+        expect(workspace.calendar_events.count).to eq(0)
+        expect(PublishSocialPostJob).not_to have_been_enqueued
+        expect(show_preview).to include("Ada (#{Social::PostRules::NAMES.fetch(account.platform)} personal profile)",
+                                        content)
+      end
+
       def expect_queued(result, account)
         event = workspace.calendar_events.sole
         expect(result).to include(success: true, calendar_event: { id: event.id, status: "publishing" })
@@ -44,19 +88,24 @@ RSpec.shared_examples "the avatar publish tools" do
         expect(PublishSocialPostJob).to have_been_enqueued.with(event.id)
       end
 
-      it "publishes a draft to it" do
+      it "publishes a draft to it once the user confirms" do
         draft = draft_for(platform)
 
-        result = run_tool(:publish_draft, draft_id: draft.id, **media)
+        prepared = run_tool(:publish_draft, draft_id: draft.id, **media)
+
+        expect(prepared[:draft_id]).to eq(draft.id)
+        expect_prepared(prepared, account)
+
+        result = confirm
 
         expect_queued(result, account)
         expect(result[:draft_id]).to eq(draft.id)
       end
 
-      it "writes and publishes a post to it" do
-        result = run_tool(:linkedin_direct_post, content: content, platform: platform, **media)
+      it "writes a post and publishes it once the user confirms" do
+        expect_prepared(run_tool(:linkedin_direct_post, content: content, platform: platform, **media), account)
 
-        expect_queued(result, account)
+        expect_queued(confirm("Yes, publish it."), account)
       end
     end
   end
@@ -121,8 +170,12 @@ RSpec.shared_examples "the avatar publish tools" do
     end
 
     it "publishes to the chosen one and names it" do
-      result = run_tool(:publish_draft, draft_id: draft_for("linkedin").id, social_account_id: page.id)
+      prepared = run_tool(:publish_draft, draft_id: draft_for("linkedin").id, social_account_id: page.id)
+      show_preview
 
+      result = confirm
+
+      expect(prepared[:message]).to include("Analytical Engines (LinkedIn company account)")
       expect(result[:message]).to include("Analytical Engines (LinkedIn company account)")
       expect(workspace.calendar_events.sole.social_account).to eq(page)
     end
@@ -198,13 +251,149 @@ RSpec.shared_examples "the avatar publish tools" do
     results.each { |result| expect_nothing_published(result) }
   end
 
+  describe "confirmation" do
+    let!(:account) { account_for(user, name: "Ada") }
+
+    def prepare(text = content, **)
+      run_tool(:linkedin_direct_post, content: text, **)
+    end
+
+    def expect_refused(result, reason)
+      expect(result[:error]).to include(reason)
+      expect_nothing_published(result)
+    end
+
+    it "does not publish in the turn that prepared the post" do
+      prepare
+      show_preview
+
+      expect_refused(run_tool(:confirm_publish), "has not seen this post")
+    end
+
+    it "keeps the post waiting after an early attempt" do
+      prepare
+      run_tool(:confirm_publish)
+      show_preview
+
+      expect(confirm).to include(success: true)
+    end
+
+    it "does not publish a post the user was never shown" do
+      prepare
+
+      expect_refused(confirm, "no longer current")
+    end
+
+    it "does not publish when the reply is not a confirmation, and drops the post" do
+      prepare
+      show_preview
+
+      expect_refused(confirm("No, don't publish it yet"), "not a confirmation")
+      expect_refused(confirm, "nothing waiting")
+    end
+
+    it "only accepts the very next message" do
+      prepare
+      show_preview
+      say("How did last week go?")
+
+      expect_refused(confirm, "no longer current")
+    end
+
+    it "expires" do
+      prepare
+      show_preview
+
+      travel(31.minutes) { expect_refused(confirm, "expired") }
+    end
+
+    it "publishes once" do
+      prepare
+      show_preview
+      confirm
+
+      expect(run_tool(:confirm_publish)[:error]).to include("nothing waiting")
+      expect(workspace.calendar_events.count).to eq(1)
+    end
+
+    it "does not publish when there is nothing prepared" do
+      expect_refused(confirm, "nothing waiting")
+    end
+
+    it "does not carry over to another conversation" do
+      prepare
+      show_preview
+      other = create(:ai_conversation, workspace: workspace, user: user)
+      reply = other.ai_messages.create!(role: "user", content: "publish")
+
+      result = Ai::SocialPublishing.new(workspace: workspace, user: user, conversation: other, turn: reply)
+                                   .confirm_publish
+
+      expect_refused(result, "nothing waiting")
+    end
+
+    it "sends exactly the text that was shown, even after the draft changes" do
+      draft = draft_for("linkedin")
+      run_tool(:publish_draft, draft_id: draft.id)
+      show_preview
+      draft.update!(content: "Rewritten since")
+
+      confirm
+
+      expect(workspace.calendar_events.sole.content).to eq(content)
+    end
+
+    it "shows text containing backticks literally" do
+      prepare("Run ```make``` today")
+
+      expect(show_preview).to include("````text\nRun ```make``` today\n````")
+    end
+
+    it "checks the account again when sending" do
+      prepare
+      show_preview
+      account.integration.update!(status: :error)
+
+      expect_refused(confirm, "is disconnected")
+    end
+
+    it "sends every post prepared in the same turn" do
+      account_for(user, platform: "twitter", name: "Ada on X")
+      prepare
+      prepare(content, platform: "twitter")
+
+      expect(show_preview).to include("LinkedIn personal profile", "X personal profile", "publish** to send them all")
+      expect(confirm("publish them")).to include(success: true)
+      expect(workspace.calendar_events.pluck(:platform)).to contain_exactly("linkedin", "twitter")
+    end
+
+    it "refuses to prepare the same text for two X accounts" do
+      first = account_for(user, platform: "twitter", name: "Ada on X")
+      second = account_for(user, platform: "twitter", name: "Engines on X")
+      prepare(content, platform: "twitter", social_account_id: first.id)
+
+      result = prepare(content.upcase, platform: "twitter", social_account_id: second.id)
+
+      expect(result[:error]).to include("more than one account")
+    end
+
+    it "refuses to reschedule or rewrite a publishing event" do
+      event = create(:calendar_event, workspace: workspace, user: user, social_account: account, content: content)
+
+      result = run_tool(:update_calendar_event, event_id: event.id, scheduled_for: 1.minute.ago.iso8601)
+
+      expect(result[:error]).to include("publishes automatically")
+      expect(event.reload.scheduled_for).to be > Time.current
+    end
+  end
+
   it "finds a LinkedIn connection made before social accounts existed" do
     create(:integration, workspace: workspace, user: user, platform: "linkedin", access_token: "token",
                          platform_settings: { "linkedin_user_id" => "abc", "display_name" => "Ada" })
 
     result = run_tool(:linkedin_direct_post, content: content)
 
-    expect(result).to include(success: true)
+    expect(result).to include(success: true, confirmation_required: true)
     expect(result[:account]).to include(name: "Ada", account_type: "personal")
   end
 end
@@ -212,8 +401,21 @@ end
 RSpec.describe Ai::AvatarToolRegistry do
   it_behaves_like "the avatar publish tools" do
     def run_tool(name, **args)
-      described_class.registry_for(user: user, workspace: workspace).find(name).call(args)
+      described_class.registry_for(user: user, workspace: workspace, conversation: conversation, turn: turn)
+                     .find(name).call(args)
     end
+  end
+
+  it "prepares nothing without a conversation to confirm in" do
+    workspace = create(:workspace)
+    user = member_of(workspace)
+    create(:social_account, workspace: workspace, user: user)
+    registry = described_class.registry_for(user: user, workspace: workspace)
+
+    results = [registry.find(:linkedin_direct_post).call({ content: "Hello" }), registry.find(:confirm_publish).call({})]
+
+    expect(results.pluck(:error)).to all(include("needs a chat conversation"))
+    expect(workspace.calendar_events.count).to eq(0)
   end
 
   it "advertises the account parameter and every network" do
@@ -226,7 +428,8 @@ RSpec.describe Ai::AvatarToolRegistry do
   describe Ai::AvatarTools do
     it_behaves_like "the avatar publish tools" do
       def run_tool(name, **args)
-        described_class.new(user: user, workspace: workspace).execute(name.to_s, args.stringify_keys)
+        described_class.new(user: user, workspace: workspace, conversation: conversation, turn: turn)
+                       .execute(name.to_s, args.stringify_keys)
       end
     end
   end

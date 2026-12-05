@@ -278,4 +278,36 @@ RSpec.describe Ai::AvatarService do
       expect(service.send(:classify_api_error, err)).to eq(:other)
     end
   end
+
+  describe "posts prepared during a turn" do
+    let(:account) { create(:social_account, workspace: workspace, user: user, name: "Ada") }
+
+    before do
+      create(:workspace_membership, user: user, workspace: workspace, role: :admin, status: :active) unless
+        user.member_of?(workspace)
+    end
+
+    it "puts the exact text under the reply and lets the next message confirm it" do
+      turn = conversation.ai_messages.create!(role: "user", content: "Post our news")
+      service.instance_variable_set(:@turn, turn)
+      Ai::SocialPublishing.new(workspace: workspace, user: user, conversation: conversation, turn: turn)
+                          .direct_post({ content: "We shipped today", social_account_id: account.id })
+
+      reply = service.send(:save_assistant_response, conversation, "Here it is.")
+
+      expect(reply.content).to start_with("Here it is.")
+      expect(reply.content).to include("Not published yet", "Ada (LinkedIn personal profile)", "We shipped today")
+
+      answer = conversation.ai_messages.create!(role: "user", content: "publish", created_at: reply.created_at + 1)
+      result = Ai::SocialPublishing.new(workspace: workspace, user: user, conversation: conversation, turn: answer)
+                                   .confirm_publish
+      expect(result).to include(success: true)
+    end
+
+    it "leaves other replies alone" do
+      service.instance_variable_set(:@turn, conversation.ai_messages.create!(role: "user", content: "Hi"))
+
+      expect(service.send(:save_assistant_response, conversation, "Hello").content).to eq("Hello")
+    end
+  end
 end

@@ -11,7 +11,7 @@ module Ai
   # calling workspace tools (campaigns, drafts, analytics, etc.) as needed to
   # fulfill user requests.
   #
-  # Tools are loaded from Ai::AvatarToolRegistry, which defines all 34 tools
+  # Tools are loaded from Ai::AvatarToolRegistry, which defines all 35 tools
   # using the ruby-pi Tool.define DSL with proper ::RubyPi::Tools::Definition objects.
   #
   # Models: Gemini primary with Anthropic fallback (configurable via ENV).
@@ -49,6 +49,9 @@ module Ai
 
       When the user asks you to create or modify resources (campaigns, ICPs, drafts, calendar events),
       use the appropriate creation/update tool and confirm the result.
+
+      Publishing takes two turns. First prepare the post and end your reply: the user is shown the
+      exact text under it. Call confirm_publish only after their next message confirms it.
 
       Provide specific, data-driven insights when discussing analytics or performance.
     PROMPT
@@ -94,7 +97,7 @@ module Ai
       messages = build_messages(conversation)
 
       # Persist the incoming user message
-      conversation.ai_messages.create!(role: "user", content: message)
+      @turn = conversation.ai_messages.create!(role: "user", content: message)
 
       # Auto-generate a title from the first user message in the conversation
       generate_title_if_needed(conversation)
@@ -147,7 +150,7 @@ module Ai
       messages = build_messages(conversation)
 
       # Persist the incoming user message
-      conversation.ai_messages.create!(role: "user", content: message)
+      @turn = conversation.ai_messages.create!(role: "user", content: message)
 
       # Auto-generate a title from the first user message
       generate_title_if_needed(conversation)
@@ -314,7 +317,7 @@ module Ai
       agent = ::RubyPi::Agent.new(
         system_prompt: build_system_prompt,
         model: primary_model,
-        tools: build_tool_registry,
+        tools: build_tool_registry(conversation),
         max_iterations: MAX_TOOL_ITERATIONS,
         transform_context: build_transform(context_data),
         messages: messages,
@@ -538,12 +541,24 @@ module Ai
     end
 
     # Builds the tool registry using AvatarToolRegistry (Phase 2).
-    # Returns a ::RubyPi::Tools::Registry loaded with all 34 tools defined
+    # Returns a ::RubyPi::Tools::Registry loaded with all 35 tools defined
     # via the ruby-pi Tool.define DSL, scoped to the current user/workspace.
     #
     # @return [::RubyPi::Tools::Registry]
-    def build_tool_registry
-      Ai::AvatarToolRegistry.registry_for(user: @user, workspace: @workspace)
+    def build_tool_registry(conversation)
+      Ai::AvatarToolRegistry.registry_for(user: @user, workspace: @workspace,
+                                          conversation: conversation, turn: @turn)
+    end
+
+    # Puts the exact text of any post prepared in this turn under the reply, so
+    # the person confirms what they can read, not the model's account of it.
+    def with_publish_preview(content, conversation)
+      publishing = Ai::SocialPublishing.new(workspace: @workspace, user: @user,
+                                            conversation: conversation, turn: @turn)
+      notice = publishing.preview_notice
+      return [content, nil] unless notice
+
+      ["#{content}\n\n#{notice}", publishing]
     end
 
     # Normalizes ruby-pi tool execution result payloads for JSON serialization.
@@ -633,6 +648,7 @@ module Ai
 
       content = result.respond_to?(:content) ? result.content : result.to_s
       content = content.presence || generate_fallback_message(result)
+      content, publishing = with_publish_preview(content, conversation)
       input_tokens = result_usage_value(result, :input_tokens)
       output_tokens = result_usage_value(result, :output_tokens)
 
@@ -642,6 +658,7 @@ module Ai
         input_tokens: input_tokens,
         output_tokens: output_tokens
       )
+      publishing&.preview_shown!
 
       # Log token usage for billing and observability
       log_usage(result)

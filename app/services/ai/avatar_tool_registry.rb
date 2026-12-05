@@ -2,7 +2,7 @@
 
 require "ruby_pi"
 
-# AvatarToolRegistry — Registers all 34 avatar AI tools using the ruby-pi DSL.
+# AvatarToolRegistry — Registers all 35 avatar AI tools using the ruby-pi DSL.
 #
 # Tools are organized by domain category and can be subsetted by intent.
 # All tool implementations delegate to ActiveRecord models directly (in-process),
@@ -20,7 +20,7 @@ require "ruby_pi"
 #
 # Usage:
 #   registry = AvatarToolRegistry.registry_for(user: user, workspace: workspace)
-#   # => ::RubyPi::Tools::Registry pre-loaded with all 34 tools scoped to user/workspace
+#   # => ::RubyPi::Tools::Registry pre-loaded with all 35 tools scoped to user/workspace
 #
 #   # Filter by category:
 #   registry.by_category(:campaigns)  # => [Definition, ...]
@@ -32,7 +32,7 @@ module Ai
   class AvatarToolRegistry
     # Schema version — bump when tool definitions change.
     # The MCP server uses this to detect schema staleness.
-    SCHEMA_VERSION = "2.0.0"
+    SCHEMA_VERSION = "3.0.0"
 
     # Returns tool schemas in OpenAI function format for MCP consumption.
     # Does not require user/workspace context — schema only, no implementations.
@@ -46,26 +46,31 @@ module Ai
       new(user: nil, workspace: nil).all_tools.map(&:to_openai_format)
     end
 
-    # Builds and returns a ::RubyPi::Tools::Registry containing all 34 avatar tools,
+    # Builds and returns a ::RubyPi::Tools::Registry containing all 35 avatar tools,
     # each bound to the given user and workspace context.
     #
     # @param user [User] The current authenticated user.
     # @param workspace [Workspace] The user's active workspace.
     # @return [::RubyPi::Tools::Registry] A fully-loaded registry instance.
-    def self.registry_for(user:, workspace:)
+    def self.registry_for(user:, workspace:, conversation: nil, turn: nil)
       registry = ::RubyPi::Tools::Registry.new
-      new(user: user, workspace: workspace).all_tools.each { |tool| registry.register(tool) }
+      new(user: user, workspace: workspace, conversation: conversation, turn: turn)
+        .all_tools.each { |tool| registry.register(tool) }
       registry
     end
 
     # @param user [User] The current authenticated user.
     # @param workspace [Workspace] The user's active workspace.
-    def initialize(user:, workspace:)
+    # conversation and turn: the chat and the user message being answered. The
+    # publish tools need both.
+    def initialize(user:, workspace:, conversation: nil, turn: nil)
       @user = user
       @workspace = workspace
+      @conversation = conversation
+      @turn = turn
     end
 
-    # Returns all 34 tool definitions as a flat array.
+    # Returns all 35 tool definitions as a flat array.
     #
     # @return [Array<::RubyPi::Tools::Definition>] All tool definitions.
     def all_tools
@@ -82,7 +87,7 @@ module Ai
     private
 
     def social_publishing
-      SocialPublishing.new(workspace: @workspace, user: @user)
+      SocialPublishing.new(workspace: @workspace, user: @user, conversation: @conversation, turn: @turn)
     end
 
     # ============================================================================
@@ -233,7 +238,7 @@ module Ai
     end
 
     # ============================================================================
-    # DRAFTS — 6 tools
+    # DRAFTS — 7 tools
     # List, get, create, update, delete, and publish content drafts.
     # ============================================================================
 
@@ -404,6 +409,18 @@ module Ai
           )
         ) do |args|
           social_publishing.publish_draft(args)
+        end,
+
+        # ── confirm_publish ──
+        # Sends what publish_draft or linkedin_direct_post prepared, once the
+        # user has confirmed it. See PendingPublication.
+        ::RubyPi::Tool.define(
+          name: "confirm_publish",
+          description: SocialPublishing::CONFIRM_DESCRIPTION,
+          category: :drafts,
+          parameters: ::RubyPi::Schema.object
+        ) do |args|
+          social_publishing.confirm_publish(args)
         end
       ]
     end
@@ -519,6 +536,8 @@ module Ai
           )
         ) do |args|
           event = @workspace.calendar_events.find(args[:event_id])
+          blocked = SocialPublishing.calendar_change_refusal(event, args.keys)
+          next blocked if blocked
 
           attrs = {}
           attrs[:title] = args[:title] if args[:title].present?
@@ -866,8 +885,8 @@ module Ai
     def linkedin_tools
       [
         # ── linkedin_direct_post ──
-        # Writes and publishes a post in one step. The name predates the other
-        # networks; platform selects them. See SocialPublishing.
+        # Writes a post and prepares it for publishing. The name predates the
+        # other networks; platform selects them. See SocialPublishing.
         ::RubyPi::Tool.define(
           name: "linkedin_direct_post",
           description: SocialPublishing::DIRECT_POST_DESCRIPTION,

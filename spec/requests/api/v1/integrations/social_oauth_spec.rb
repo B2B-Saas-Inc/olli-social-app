@@ -44,6 +44,16 @@ RSpec.describe "Social OAuth connections" do
     expect(SocialAccount.last).to have_attributes(platform: "twitter", account_type: "organization", handle: "olli")
   end
 
+  it "asks Facebook for permissions by name unless a login configuration is set" do
+    expect(authorize_params("facebook")).to include("scope" => "pages_show_list,pages_read_engagement,pages_manage_posts")
+
+    ENV["FACEBOOK_LOGIN_CONFIG_ID"] = "cfg-1"
+    query = authorize_params("facebook")
+
+    expect(query).to include("config_id" => "cfg-1", "response_type" => "code")
+    expect(query).not_to have_key("scope")
+  end
+
   it "connects every Facebook Page the person can post to" do
     query = authorize_params("facebook")
     stub_request(:get, %r{graph\.facebook\.com/v27\.0/oauth/access_token})
