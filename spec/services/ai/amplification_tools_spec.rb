@@ -279,6 +279,25 @@ RSpec.shared_examples "the avatar amplification tools" do
     end
   end
 
+  context "without an active membership" do
+    let(:user) do
+      create(:user).tap do |person|
+        create(:workspace_membership, workspace: workspace, user: person, status: :inactive)
+      end
+    end
+
+    it "refuses every tool, as AmplificationPostPolicy does for the REST endpoints" do
+      post = amplification(colleague)
+
+      expect_refused(run_tool(:get_amplification_posts), "permission")
+      expect_refused(run_tool(:join_amplification_post, amplification_post_id: post.id), "permission")
+      expect_refused(create_from(published_event(colleague)), "membership")
+      expect(AmplificationPost.sole).to eq(post)
+      expect(AmplificationParticipant.count).to eq(0)
+      expect(amplification_mail).to be_empty
+    end
+  end
+
   describe "tool parameters" do
     it "filters the queue by platform and submitter, which it can, and not by a status posts do not have" do
       expect(definition(:get_amplification_posts)[:parameters][:properties].keys.map(&:to_s))
