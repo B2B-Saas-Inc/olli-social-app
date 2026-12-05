@@ -8,6 +8,10 @@ module Linkedin
   class ApiClient
     BASE_URL = "https://api.linkedin.com"
 
+    # LinkedIn retires a version about a year after publishing it. 202611 stops
+    # working on November 16, 2027.
+    API_VERSION = "202611"
+
     # Default timeouts (seconds).
     CONNECT_TIMEOUT = 5
     READ_TIMEOUT    = 10
@@ -137,7 +141,7 @@ module Linkedin
         conn.headers["Authorization"] = "Bearer #{@integration.access_token}"
         conn.headers["Content-Type"] = "application/json"
         conn.headers["X-Restli-Protocol-Version"] = "2.0.0"
-        conn.headers["LinkedIn-Version"] = "202603"
+        conn.headers["LinkedIn-Version"] = API_VERSION
         conn.options.timeout = READ_TIMEOUT
         conn.options.open_timeout = CONNECT_TIMEOUT
         conn.adapter Faraday.default_adapter

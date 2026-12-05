@@ -7,7 +7,9 @@ module Social
   class ReconnectNotice
     NOTICES = {
       "linkedin" => "::Linkedin::ReconnectNotice",
-      "twitter" => "::Twitter::ReconnectNotice"
+      "twitter" => "::Twitter::ReconnectNotice",
+      "facebook" => "::Meta::ReconnectNotice",
+      "instagram" => "::Instagram::ReconnectNotice"
     }.freeze
 
     def self.for(integration)

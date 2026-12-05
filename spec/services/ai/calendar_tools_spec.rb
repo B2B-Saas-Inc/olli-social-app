@@ -5,6 +5,10 @@ require "rails_helper"
 # The avatar's calendar tools are defined twice, in the registry the chat uses
 # and in the older AvatarTools dispatcher. Both must behave the same.
 RSpec.shared_examples "the avatar calendar tools" do
+  include ActiveSupport::Testing::TimeHelpers
+
+  include_context "with an assistant chat"
+
   let(:workspace) { create(:workspace) }
   let(:user) { member_of(workspace) }
   let(:colleague) { member_of(workspace) }
@@ -80,11 +84,94 @@ RSpec.shared_examples "the avatar calendar tools" do
     end
 
     context "with an event that publishes to a social account" do
-      it "changes the content of a scheduled post to the user's own profile" do
+      it "changes the content of a scheduled post to the user's own profile once confirmed" do
+        event = event_for(user, social_account: account_for(user, name: "Ada"))
+
+        prepared = update_content(event)
+
+        expect(prepared).to include(success: true, saved: false, confirmation_required: true)
+        expect(event.reload.content).to eq("First version")
+        expect(show_preview).to include("Not saved yet", "New text for the scheduled post to Ada",
+                                        "Second version", "Reply **confirm** to save it")
+
+        expect(confirm("confirm")).to include(success: true, saved: true)
+        expect(event.reload).to have_attributes(content: "Second version", status: "scheduled",
+                                                scheduled_for: later)
+      end
+
+      it "saves a new title together with the confirmed text, not before" do
         event = event_for(user, social_account: account_for(user))
 
-        expect(update_content(event)).to include(success: true)
-        expect(event.reload.content).to eq("Second version")
+        update_content(event, title: "Renamed")
+
+        expect(event.reload.title).to eq("Launch")
+        expect(show_preview).to include("New calendar title: Renamed")
+        confirm("confirm")
+        expect(event.reload).to have_attributes(title: "Renamed", content: "Second version")
+      end
+
+      it "keeps only the latest new text for an event" do
+        event = event_for(user, social_account: account_for(user))
+        update_content(event)
+        update_content(event, "Third version")
+
+        expect(show_preview).to include("Third version")
+        expect(show_preview).not_to include("Second version")
+        confirm("confirm")
+        expect(event.reload.content).to eq("Third version")
+      end
+
+      it "leaves the text alone when the reply is not a confirmation" do
+        event = event_for(user, social_account: account_for(user))
+        update_content(event)
+        show_preview
+
+        expect(confirm("Actually, leave it")[:error]).to include("not a confirmation")
+        expect(event.reload.content).to eq("First version")
+      end
+
+      it "does not save in the turn that wrote the text" do
+        event = event_for(user, social_account: account_for(user))
+        update_content(event)
+
+        expect(run_tool(:confirm_publish)[:error]).to include("has not seen")
+        expect(event.reload.content).to eq("First version")
+      end
+
+      it "does not overwrite text edited after the preview" do
+        event = event_for(user, social_account: account_for(user))
+        update_content(event)
+        show_preview
+        event.update!(content: "Edited in the calendar")
+
+        expect(confirm("confirm")[:error]).to include("changed after you saw")
+        expect(event.reload.content).to eq("Edited in the calendar")
+      end
+
+      it "does not save once the post has started sending" do
+        event = event_for(user, social_account: account_for(user))
+        update_content(event)
+        show_preview
+        event.update_columns(status: CalendarEvent.statuses[:publishing])
+
+        expect(confirm("confirm")[:error]).to include("being published")
+        expect(event.reload.content).to eq("First version")
+      end
+
+      it "reports a post removed after the preview" do
+        event = event_for(user, social_account: account_for(user))
+        update_content(event)
+        show_preview
+        event.destroy!
+
+        expect(confirm("confirm")[:error]).to include("was removed")
+      end
+
+      it "changes only the title at once" do
+        event = event_for(user, social_account: account_for(user))
+
+        expect(update_content(event, "First version", title: "Renamed")).to include(success: true)
+        expect(event.reload.title).to eq("Renamed")
       end
 
       it "refuses once the post is live" do
@@ -128,14 +215,16 @@ end
 RSpec.describe Ai::AvatarToolRegistry, "#calendar_tools" do
   it_behaves_like "the avatar calendar tools" do
     def run_tool(name, **args)
-      described_class.registry_for(user: user, workspace: workspace).find(name).call(args)
+      described_class.registry_for(user: user, workspace: workspace, conversation: conversation, turn: turn)
+                     .find(name).call(args)
     end
   end
 
   describe Ai::AvatarTools do
     it_behaves_like "the avatar calendar tools" do
       def run_tool(name, **args)
-        described_class.new(user: user, workspace: workspace).execute(name.to_s, args.stringify_keys)
+        described_class.new(user: user, workspace: workspace, conversation: conversation, turn: turn)
+                       .execute(name.to_s, args.stringify_keys)
       end
     end
   end
