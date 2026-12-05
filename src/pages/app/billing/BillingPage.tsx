@@ -214,7 +214,7 @@ export default function BillingPage() {
 
   return (
     <BillingErrorBoundary>
-    <div className="space-y-6 p-6">
+    <div className="space-y-6">
       {/* Task 4: Optimistic checkout success banner */}
       {showSuccessBanner && (
         <div className="rounded-lg bg-green-50 border border-green-200 p-4 mb-6">
@@ -235,9 +235,9 @@ export default function BillingPage() {
       )}
 
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Billing & Subscription</h1>
+          <h2 className="text-xl font-semibold">Billing & Subscription</h2>
           <p className="text-sm text-muted-foreground mt-1">
             Manage your subscription and view usage details
           </p>

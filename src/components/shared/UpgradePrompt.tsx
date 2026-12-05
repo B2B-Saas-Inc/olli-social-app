@@ -1,3 +1,4 @@
+import { BILLING_PATH } from '@/utils/subscription'
 import { useNavigate } from 'react-router-dom'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { Button } from '@/components/ui/button'
@@ -139,7 +140,7 @@ function InlineUpgradePrompt({
       <Button
         className="mt-4"
         size="sm"
-        onClick={() => navigate('/billing')}
+        onClick={() => navigate(BILLING_PATH)}
       >
         <Sparkles className="h-4 w-4 mr-1" />
         Upgrade Now
@@ -171,7 +172,7 @@ function ModalUpgradePrompt({
 
   const handleUpgrade = () => {
     onOpenChange(false)
-    navigate('/billing')
+    navigate(BILLING_PATH)
   }
 
   const plans = ['free', 'team', 'custom']

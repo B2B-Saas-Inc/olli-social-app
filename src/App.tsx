@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
@@ -50,7 +50,6 @@ const InboxPage = lazy(() => import('@/pages/app/inbox/InboxPage'))
 const IncentivesPage = lazy(() => import('@/pages/app/incentives/IncentivesPage'))
 const TrackedProfilesPage = lazy(() => import('@/pages/app/influencer/TrackedProfilesPage'))
 const HelpPage = lazy(() => import('@/pages/app/help/HelpPage'))
-const BillingPage = lazy(() => import('@/pages/app/billing/BillingPage'))
 
 function AppSuspense({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<LoadingSpinner />}>{children}</Suspense>
@@ -136,7 +135,8 @@ export default function App() {
             {/* Legacy /influencer redirect to /partnerships */}
             <Route path="influencer" element={<Navigate to="/partnerships" replace />} />
             <Route path="help" element={<AppSuspense><HelpPage /></AppSuspense>} />
-            <Route path="billing" element={<AppSuspense><BillingPage /></AppSuspense>} />
+            {/* Stripe returns, emails and Slack messages link here */}
+            <Route path="billing" element={<BillingRedirect />} />
           </Route>
 
           {/* Legacy redirects — preserve bookmarks */}
@@ -165,6 +165,13 @@ export default function App() {
       </RouteErrorBoundary>
     </>
   )
+}
+
+// Keeps the query, such as Stripe's ?status=success.
+function BillingRedirect() {
+  const params = new URLSearchParams(useLocation().search)
+  params.set('tab', 'billing')
+  return <Navigate to={`/settings?${params}`} replace />
 }
 
 // Redirects /app/:workspaceSlug/campaigns -> /campaigns etc.

@@ -629,8 +629,8 @@ export default function CampaignDetailPage() {
                             <p className="text-sm line-clamp-1">{draft.content}</p>
                             <p className="text-xs text-muted-foreground">{formatDate(draft.scheduled_for)}</p>
                           </div>
-                          <Badge variant="secondary" className={platformColor(draft.platform)}>
-                            {draft.platform}
+                          <Badge variant="secondary" className={platformColor(draft.platform ?? '')}>
+                            {draft.platform ?? 'All networks'}
                           </Badge>
                         </div>
                       ))}

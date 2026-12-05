@@ -2,10 +2,11 @@ import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, Megaphone, FolderOpen, BarChart3, Calendar,
   PenSquare, FileText, Trophy, Search, Gift, Settings,
-  HelpCircle, Zap, Inbox, UserCheck, CreditCard, Share2, Handshake,
+  HelpCircle, Zap, Inbox, UserCheck, Share2, Handshake,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
+import { McpSetupTile } from './McpSetupTile'
 import { useModuleFlag } from '@/hooks/usePlanFeatures'
 import { useRole } from '@/hooks/useRole'
 
@@ -34,7 +35,6 @@ const navItems: NavItem[] = [
 ]
 
 const bottomItems: NavItem[] = [
-  { label: 'Billing',      icon: CreditCard, path: 'billing',   adminOnly: true },
   { label: 'Settings',     icon: Settings,   path: 'settings',  adminOnly: true },
   { label: 'Refer + Earn', icon: Share2,     path: 'referrals', flag: 'referrals' },
   { label: 'Help',         icon: HelpCircle, path: 'help' },
@@ -92,6 +92,7 @@ export function Sidebar() {
 
       {/* Bottom nav */}
       <div className="border-t border-white/10 px-3 py-2">
+        <McpSetupTile />
         <ul className="space-y-1">
           {bottomItems.map((item) => (
             <NavItemLink key={item.path} item={item} />

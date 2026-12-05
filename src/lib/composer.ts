@@ -1,0 +1,359 @@
+// One original post, copied to every network until a network gets a version of
+// its own. Editing a version never changes the original or another network.
+import type { SocialPlatform } from '@/types'
+import { PLATFORM_NAMES, PLATFORM_TEXT_LIMITS, graphemes, postLength } from './social.ts'
+
+export const COMPOSER_PLATFORMS: SocialPlatform[] = ['linkedin', 'twitter', 'facebook', 'instagram']
+export const MAX_THREAD_REPLIES = 24
+
+export interface ComposerMedia {
+  id: string
+  name: string
+  /** MIME type. Unknown when only the file's id is to hand. */
+  type?: string
+  bytes?: number
+  url?: string
+  width?: number
+  height?: number
+  /** Seconds, for a video. */
+  duration?: number
+}
+
+/** What one network changes. A field that is absent follows the original. */
+export interface Version {
+  text?: string
+  /** X only: the posts replying under the first, in order. Set with text. */
+  replies?: string[]
+  media?: ComposerMedia | null
+}
+
+export interface ComposerState {
+  text: string
+  media: ComposerMedia | null
+  versions: Partial<Record<SocialPlatform, Version>>
+}
+
+export const emptyComposer = (): ComposerState => ({ text: '', media: null, versions: {} })
+
+export interface ResolvedPost {
+  /** One post, or the posts of an X thread. */
+  posts: string[]
+  media: ComposerMedia | null
+  customText: boolean
+  customMedia: boolean
+}
+
+/** What this network would receive. */
+export function resolvePost(state: ComposerState, platform: SocialPlatform): ResolvedPost {
+  const own = state.versions[platform] ?? {}
+  const customText = own.text !== undefined
+  const customMedia = own.media !== undefined
+  const posts = customText
+    ? [own.text as string, ...(own.replies ?? [])]
+    : platform === 'twitter' ? splitThread(state.text) : [state.text]
+  return { posts, media: customMedia ? (own.media ?? null) : state.media, customText, customMedia }
+}
+
+export function isCustomized(state: ComposerState, platform: SocialPlatform): boolean {
+  const own = state.versions[platform]
+  return !!own && (own.text !== undefined || own.media !== undefined)
+}
+
+export function setPlatformPosts(state: ComposerState, platform: SocialPlatform, posts: string[]): ComposerState {
+  const [text = '', ...replies] = posts
+  return {
+    ...state,
+    versions: { ...state.versions, [platform]: { ...state.versions[platform], text, replies } },
+  }
+}
+
+export function setPlatformMedia(state: ComposerState, platform: SocialPlatform, media: ComposerMedia | null): ComposerState {
+  return { ...state, versions: { ...state.versions, [platform]: { ...state.versions[platform], media } } }
+}
+
+export function followOriginal(state: ComposerState, platform: SocialPlatform): ComposerState {
+  const versions = { ...state.versions }
+  delete versions[platform]
+  return { ...state, versions }
+}
+
+/** Whether there is any writing worth saving as a draft. */
+export function hasText(state: ComposerState): boolean {
+  return !!state.text.trim() || Object.values(state.versions).some((own) => !!own?.text?.trim())
+}
+
+// ── X threads ──
+
+const fits = (text: string, limit: number) => postLength('twitter', text.trimEnd()) <= limit
+
+/** The last place matched by pattern that leaves a first post within the limit. */
+function lastBreak(text: string, pattern: RegExp, limit: number, atLeast: number): number {
+  let found = 0
+  for (const match of text.matchAll(pattern)) {
+    const end = match.index + match[0].length
+    if (!fits(text.slice(0, end), limit)) break
+    if (postLength('twitter', text.slice(0, end).trimEnd()) >= atLeast) found = end
+  }
+  return found
+}
+
+function hardBreak(text: string, limit: number): number {
+  let end = 0
+  for (const cluster of graphemes(text)) {
+    if (end > 0 && !fits(text.slice(0, end + cluster.length), limit)) break
+    end += cluster.length
+  }
+  return end
+}
+
+/**
+ * Cuts long text into the posts of a thread, preferring the end of a paragraph,
+ * then of a sentence, then of a word. Text that already fits is left as it is.
+ */
+export function splitThread(text: string, limit = PLATFORM_TEXT_LIMITS.twitter): string[] {
+  if (postLength('twitter', text) <= limit) return [text]
+
+  const posts: string[] = []
+  let rest = text.trim()
+  while (postLength('twitter', rest) > limit) {
+    const cut =
+      lastBreak(rest, /\n[^\S\n]*\n\s*/g, limit, limit / 2) ||
+      lastBreak(rest, /[.!?…]["'”’)\]]*\s+/g, limit, limit / 3) ||
+      lastBreak(rest, /\s+/g, limit, 1) ||
+      hardBreak(rest, limit)
+    posts.push(rest.slice(0, cut).trimEnd())
+    rest = rest.slice(cut).trimStart()
+  }
+  if (rest) posts.push(rest)
+  return posts
+}
+
+// ── What each network accepts ──
+// The API enforces the text, file type and file size rules again
+// (app/services/social/post_rules.rb). Length and shape of a picture or video
+// are only checked here, where the file can be read.
+
+const MB = 1024 * 1024
+
+interface ImageRule { types: string[]; maxBytes: number; aspect?: [number, number] }
+interface VideoRule {
+  types: string[]
+  maxBytes: number
+  minBytes?: number
+  duration?: [number, number]
+  aspect?: [number, number]
+  maxWidth?: number
+}
+
+const COMMON_IMAGES = ['image/jpeg', 'image/png', 'image/gif']
+const MP4_OR_MOV = ['video/mp4', 'video/quicktime']
+
+export const MEDIA_RULES: Record<SocialPlatform, { image: ImageRule; video: VideoRule }> = {
+  linkedin: {
+    image: { types: COMMON_IMAGES, maxBytes: 10 * MB },
+    video: { types: ['video/mp4'], maxBytes: 500 * MB, minBytes: 75 * 1024, duration: [3, 30 * 60] },
+  },
+  twitter: {
+    image: { types: [...COMMON_IMAGES, 'image/webp'], maxBytes: 5 * MB },
+    video: { types: MP4_OR_MOV, maxBytes: 500 * MB, duration: [0.5, 20 * 60], aspect: [1 / 3, 3] },
+  },
+  facebook: {
+    image: { types: COMMON_IMAGES, maxBytes: 10 * MB },
+    video: { types: MP4_OR_MOV, maxBytes: 500 * MB },
+  },
+  instagram: {
+    image: { types: ['image/jpeg'], maxBytes: 8 * MB, aspect: [4 / 5, 1.91] },
+    video: { types: MP4_OR_MOV, maxBytes: 300 * MB, duration: [3, 15 * 60], aspect: [0.01, 10], maxWidth: 1920 },
+  },
+}
+
+export const MAX_UPLOAD_BYTES = 500 * MB
+
+export interface Requirement {
+  label: 'Text' | 'Thread' | 'Image' | 'Video' | 'Media'
+  status: 'ok' | 'problem' | 'note'
+  detail: string
+}
+
+export function formatType(type: string): string {
+  return type === 'video/quicktime' ? 'MOV' : (type.split('/')[1] ?? type).toUpperCase()
+}
+
+export function formatBytes(bytes: number): string {
+  return bytes >= MB ? `${(bytes / MB).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
+}
+
+export function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${Number(seconds.toFixed(1))} s`
+  const whole = Math.round(seconds)
+  return whole % 60 ? `${Math.floor(whole / 60)} min ${whole % 60} s` : `${whole / 60} min`
+}
+
+function textProblems(platform: SocialPlatform, posts: string[]): string[] {
+  const name = PLATFORM_NAMES[platform]
+  const limit = PLATFORM_TEXT_LIMITS[platform]
+  const [first = '', ...replies] = posts
+  const problems: string[] = []
+
+  if (platform !== 'instagram' && !first.trim()) problems.push(`${name} posts need some text.`)
+  const length = postLength(platform, first)
+  if (length > limit) problems.push(`${name} allows ${limit} characters; this post has ${length}.`)
+
+  if (platform === 'instagram') {
+    const hashtags = first.match(/(?<![\p{L}\p{N}_])#[\p{L}\p{N}_]+/gu)?.length ?? 0
+    const mentions = first.match(/(?<![\p{L}\p{N}_])@[\p{L}\p{N}_.]+/gu)?.length ?? 0
+    if (hashtags > 30) problems.push(`Instagram allows 30 hashtags; this post has ${hashtags}.`)
+    if (mentions > 20) problems.push(`Instagram allows 20 mentions; this post has ${mentions}.`)
+  }
+
+  if (replies.length > 0 && platform !== 'twitter') problems.push(`${name} does not support reply threads.`)
+  if (replies.length > MAX_THREAD_REPLIES) problems.push(`A thread holds at most ${MAX_THREAD_REPLIES} replies.`)
+  replies.forEach((reply, index) => {
+    if (!reply.trim()) problems.push(`${name} reply ${index + 1} is empty.`)
+    const size = postLength(platform, reply)
+    if (size > limit) problems.push(`${name} reply ${index + 1} allows ${limit} characters; it has ${size}.`)
+  })
+  return problems
+}
+
+function textRequirements(platform: SocialPlatform, posts: string[]): Requirement[] {
+  const thread = posts.length > 1
+  const label = thread ? 'Thread' : 'Text'
+  const problems = textProblems(platform, posts)
+  if (problems.length) return problems.map((detail) => ({ label, status: 'problem', detail }))
+
+  const limit = PLATFORM_TEXT_LIMITS[platform].toLocaleString('en-US')
+  const detail = thread
+    ? `${posts.length} posts, sent as a post and ${posts.length - 1} ${posts.length === 2 ? 'reply' : 'replies'}.`
+    : `${postLength(platform, posts[0] ?? '').toLocaleString('en-US')} of ${limit} characters.`
+  return [{ label, status: 'ok', detail }]
+}
+
+const outside = (value: number, [low, high]: [number, number]) => value < low - 0.005 || value > high + 0.005
+
+const ratio = (value: number) => (value >= 1 ? `${Number(value.toFixed(2))}:1` : `1:${Number((1 / value).toFixed(2))}`)
+
+function mediaRequirements(platform: SocialPlatform, media: ComposerMedia | null): Requirement[] {
+  const name = PLATFORM_NAMES[platform]
+  if (!media) {
+    return platform === 'instagram'
+      ? [{ label: 'Media', status: 'problem', detail: 'Instagram posts need a JPEG image or a video.' }]
+      : [{ label: 'Media', status: 'ok', detail: 'Optional. Nothing attached.' }]
+  }
+  if (!media.type) return [{ label: 'Media', status: 'note', detail: 'Attached. It is checked when you publish.' }]
+
+  const video = media.type.startsWith('video/')
+  if (!video && !media.type.startsWith('image/')) {
+    return [{ label: 'Media', status: 'problem', detail: `${name} takes an image or a video.` }]
+  }
+
+  const label = video ? 'Video' : 'Image'
+  const noun = video ? 'videos' : 'images'
+  const rule: ImageRule & Partial<VideoRule> = MEDIA_RULES[platform][video ? 'video' : 'image']
+  const problems: string[] = []
+
+  if (!rule.types.includes(media.type)) problems.push(`${name} accepts ${rule.types.map(formatType).join(', ')} ${noun} only.`)
+  if (media.bytes !== undefined) {
+    if (media.bytes > rule.maxBytes) problems.push(`${name} ${noun} must be under ${rule.maxBytes / MB} MB.`)
+    if (rule.minBytes && media.bytes < rule.minBytes) problems.push(`${name} ${noun} must be at least ${rule.minBytes / 1024} KB.`)
+  }
+  if (rule.duration && media.duration !== undefined && outside(media.duration, rule.duration)) {
+    const [low, high] = rule.duration
+    problems.push(`${name} videos run ${formatDuration(low)} to ${formatDuration(high)}; this one is ${formatDuration(media.duration)}.`)
+  }
+  if (rule.aspect && media.width && media.height && outside(media.width / media.height, rule.aspect)) {
+    const [low, high] = rule.aspect
+    problems.push(`${name} ${noun} must be between ${ratio(low)} and ${ratio(high)}; this one is ${ratio(media.width / media.height)}.`)
+  }
+  if (rule.maxWidth && media.width && media.width > rule.maxWidth) {
+    problems.push(`${name} videos can be ${rule.maxWidth} pixels wide at most; this one is ${media.width}.`)
+  }
+  if (problems.length) return problems.map((detail) => ({ label, status: 'problem', detail }))
+
+  const facts = [
+    formatType(media.type),
+    media.bytes !== undefined && formatBytes(media.bytes),
+    media.width && media.height && `${media.width}×${media.height}`,
+    media.duration !== undefined && formatDuration(media.duration),
+  ].filter(Boolean).join(', ')
+
+  const unread = video && (media.duration === undefined || !media.width)
+  return [{
+    label,
+    status: unread ? 'note' : 'ok',
+    detail: unread ? `${facts}. This browser could not read its length or shape.` : `${facts}.`,
+  }]
+}
+
+export function requirementsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null): Requirement[] {
+  return [...textRequirements(platform, posts), ...mediaRequirements(platform, media)]
+}
+
+export function problemsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null): string[] {
+  return requirementsFor(platform, posts, media).filter((r) => r.status === 'problem').map((r) => r.detail)
+}
+
+// ── Saving and sending ──
+
+export interface StoredVersion {
+  content?: string
+  replies?: string[]
+  media_asset_id?: string | null
+}
+
+export type StoredVersions = Partial<Record<SocialPlatform, StoredVersion>>
+
+export function toDraftFields(state: ComposerState): { content: string; media_asset_id: string | null; variants: StoredVersions } {
+  const variants: StoredVersions = {}
+  for (const platform of COMPOSER_PLATFORMS) {
+    const own = state.versions[platform]
+    if (!own || !isCustomized(state, platform)) continue
+    variants[platform] = {
+      ...(own.text !== undefined && { content: own.text, replies: own.replies ?? [] }),
+      ...(own.media !== undefined && { media_asset_id: own.media?.id ?? null }),
+    }
+  }
+  return { content: state.text, media_asset_id: state.media?.id ?? null, variants }
+}
+
+/** media holds the files the draft names that still exist, by id. */
+export function fromDraftFields(
+  draft: { content: string | null; media_asset_id?: string | null; variants?: StoredVersions | null },
+  media: Map<string, ComposerMedia>
+): ComposerState {
+  const versions: ComposerState['versions'] = {}
+  for (const platform of COMPOSER_PLATFORMS) {
+    const stored = draft.variants?.[platform]
+    if (!stored) continue
+    const own: Version = {}
+    if (stored.content !== undefined) Object.assign(own, { text: stored.content, replies: stored.replies ?? [] })
+    if (stored.media_asset_id !== undefined) {
+      const file = stored.media_asset_id ? media.get(stored.media_asset_id) : null
+      // A file removed since leaves the network following the original again.
+      if (file !== undefined) own.media = file
+    }
+    versions[platform] = own
+  }
+  return {
+    text: draft.content ?? '',
+    media: (draft.media_asset_id && media.get(draft.media_asset_id)) || null,
+    versions,
+  }
+}
+
+export function fileIdsIn(draft: { media_asset_id?: string | null; variants?: StoredVersions | null }): string[] {
+  const ids = [draft.media_asset_id, ...Object.values(draft.variants ?? {}).map((v) => v?.media_asset_id)]
+  return [...new Set(ids.filter((id): id is string => !!id))]
+}
+
+export interface SentVersion { content: string; replies: string[]; media_asset_id: string | null }
+
+export function toSentVersions(state: ComposerState, platforms: SocialPlatform[]): Partial<Record<SocialPlatform, SentVersion>> {
+  const sent: Partial<Record<SocialPlatform, SentVersion>> = {}
+  for (const platform of platforms) {
+    const { posts, media } = resolvePost(state, platform)
+    const [content = '', ...replies] = posts
+    sent[platform] = { content, replies, media_asset_id: media?.id ?? null }
+  }
+  return sent
+}

@@ -21,9 +21,10 @@ return unwrapResource(response.data.data)
 },
 
 // Without this header the client's JSON default makes axios send the form as JSON, which drops the file.
-async createWithFile(workspaceId: string, formData: FormData): Promise<Asset> {
+async createWithFile(workspaceId: string, formData: FormData, onProgress?: (fraction: number) => void): Promise<Asset> {
 const response = await apiClient.post(`/workspaces/${workspaceId}/assets`, formData, {
 headers: { 'Content-Type': 'multipart/form-data' },
+onUploadProgress: (event) => onProgress?.(event.progress ?? 0),
 })
 return unwrapResource(response.data.data)
 },

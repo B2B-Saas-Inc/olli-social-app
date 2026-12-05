@@ -5,7 +5,7 @@ import { useRole } from '@/hooks/useRole'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { Button } from '@/components/ui/button'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
-import { needsPaymentUpdate, subscriptionProblem } from '@/utils/subscription'
+import { BILLING_PATH, needsPaymentUpdate, subscriptionProblem } from '@/utils/subscription'
 
 interface SubscriptionNoticeProps {
   // 'page' stands in for a page that cannot load; 'banner' sits above one that can.
@@ -17,7 +17,8 @@ interface SubscriptionNoticeProps {
 export function SubscriptionNotice({ variant, status, isLoadingStatus }: SubscriptionNoticeProps) {
   const { workspace, workspaceId } = useWorkspace()
   const { isAdmin, isLoading: isLoadingRole } = useRole()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const onBilling = pathname === '/settings' && new URLSearchParams(search).get('tab') === 'billing'
   const portal = useBillingPortal(workspaceId)
 
   if (isLoadingStatus || isLoadingRole) {
@@ -37,9 +38,9 @@ export function SubscriptionNotice({ variant, status, isLoadingStatus }: Subscri
           <ExternalLink className="ml-2 h-3 w-3" />
         </Button>
       )}
-      {pathname !== '/billing' && (
+      {!onBilling && (
         <Button asChild size="sm" variant={needsPaymentUpdate(status) ? 'outline' : 'default'}>
-          <Link to="/billing">Go to Billing</Link>
+          <Link to={BILLING_PATH}>Go to Billing</Link>
         </Button>
       )}
     </div>

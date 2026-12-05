@@ -1,8 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import {
-  Sparkles, Copy, RotateCcw,
-} from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Sparkles } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { usePostHog } from '@/hooks/usePostHog'
@@ -12,95 +11,154 @@ import { ArticleGallery } from '@/components/compose/ArticleGallery'
 import { CampaignPanel } from '@/components/compose/CampaignPanel'
 import { PromptsPanel } from '@/components/compose/PromptsPanel'
 import { FreeFormPanel } from '@/components/compose/FreeFormPanel'
+import { PostEditor, type DraftStatus, type EditorTab } from '@/components/compose/PostEditor'
 import { PublishPanel } from '@/components/compose/PublishPanel'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
 import { Progress } from '@/components/ui/progress'
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
+import { assetsApi } from '@/api/assets'
 import { draftsApi } from '@/api/drafts'
-import type { RssFeedItem } from '@/types'
-
-const PLATFORMS = [
-  { value: 'linkedin', label: 'LinkedIn' },
-  { value: 'twitter', label: 'Twitter/X' },
-  { value: 'facebook', label: 'Facebook' },
-  { value: 'instagram', label: 'Instagram' },
-  { value: 'slack', label: 'Slack' },
-]
-
-const PLATFORM_LIMITS: Record<string, number> = {
-  linkedin: 3000,
-  twitter: 280,
-  facebook: 5000,
-  instagram: 2200,
-  slack: 4000,
-}
+import { socialAccountsApi } from '@/api/socialAccounts'
+import {
+  COMPOSER_PLATFORMS, emptyComposer, fileIdsIn, fromDraftFields, hasText, resolvePost,
+  setPlatformPosts, splitThread, toDraftFields, type ComposerState,
+} from '@/lib/composer'
+import { assetMedia, measureMedia } from '@/lib/mediaInfo'
+import { apiErrorMessage } from '@/utils/apiError'
+import type { RssFeedItem, SocialPlatform } from '@/types'
 
 export default function ComposePage() {
   const { workspace } = useWorkspace()
   const { track } = usePostHog()
   const { data: aiUsage } = useAIUsage()
 
-  const [content, setContent] = useState('')
-  const [platform, setPlatform] = useState('linkedin')
+  const [state, setState] = useState<ComposerState>(emptyComposer)
+  const [selectedTab, setTab] = useState<EditorTab>('original')
   const [isAIPanelOpen, setIsAIPanelOpen] = useState(false)
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null)
   const [activeCampaignId, setActiveCampaignId] = useState<string | null>(null)
+  const [draftStatus, setDraftStatus] = useState<DraftStatus>('unsaved')
 
   const [searchParams] = useSearchParams()
+
+  const accountsQuery = useQuery({
+    queryKey: ['social-accounts', workspace?.id],
+    queryFn: () => socialAccountsApi.list(workspace!.id),
+    enabled: !!workspace?.id,
+  })
+  // Only networks with a connection that works get a tab.
+  const working = (accountsQuery.data?.accounts ?? []).filter((a) => !a.needs_reconnect)
+  const platforms = COMPOSER_PLATFORMS.filter((p) => working.some((a) => a.platform === p))
+  const tab: EditorTab = selectedTab !== 'original' && platforms.includes(selectedTab) ? selectedTab : 'original'
+  // What AI tools write for when the original is open.
+  const platform: SocialPlatform = tab === 'original' ? (platforms[0] ?? 'linkedin') : tab
+  const currentContent = tab === 'original' ? state.text : resolvePost(state, tab).posts.join('\n\n')
 
   // Load draft from query param (?draft=<id>) when navigating from Drafts page
   const draftParam = searchParams.get('draft')
   useEffect(() => {
     if (!draftParam || !workspace?.id) return
-    draftsApi.get(workspace.id, draftParam).then((draft) => {
-      setContent(draft.content || '')
-      if (draft.platform) setPlatform(draft.platform)
+    let stale = false
+    const load = async () => {
+      const draft = await draftsApi.get(workspace.id, draftParam)
+      const files = await Promise.all(fileIdsIn(draft).map(async (id) => {
+        try {
+          const media = assetMedia(await assetsApi.get(workspace.id, id))
+          const measured = media.url && media.type ? await measureMedia(media.url, media.type) : {}
+          return [id, { ...media, ...measured }] as const
+        } catch (error) {
+          // Only a file that is gone is dropped. Any other failure stops the load,
+          // so that saving cannot detach a file that is still there.
+          if ((error as { response?: { status?: number } }).response?.status === 404) return null
+          throw error
+        }
+      }))
+      if (stale) return
+      setState(fromDraftFields(draft, new Map(files.filter((file) => file !== null))))
+      setTab('original')
       setActiveDraftId(draft.id)
-      if ((draft as any).campaign_id) setActiveCampaignId((draft as any).campaign_id)
-    }).catch(() => {
-      toast.error('Failed to load draft')
+      setDraftStatus('saved')
+      setActiveCampaignId(draft.campaign?.id ?? (draft as { campaign_id?: string }).campaign_id ?? null)
+    }
+    load().catch(() => {
+      if (!stale) toast.error('Failed to load draft')
     })
+    return () => {
+      stale = true
+    }
   }, [draftParam, workspace?.id])
 
-  // Debounced draft auto-save when content changes and a draft is active
+  // Debounced draft auto-save while a draft is active
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => {
-    if (!activeDraftId || !workspace?.id || !content.trim()) return
+    if (!activeDraftId || !workspace?.id || !hasText(state)) return
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => {
-      draftsApi.update(workspace.id, activeDraftId, { content }).catch(() => {
-        // Silent fail -- draft update is best-effort
-      })
+      setDraftStatus('saving')
+      draftsApi.update(workspace.id, activeDraftId, toDraftFields(state))
+        .then(() => setDraftStatus('saved'))
+        .catch(() => setDraftStatus('failed'))
     }, 800)
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current)
     }
-  }, [content, activeDraftId, workspace?.id])
+  }, [state, activeDraftId, workspace?.id])
+
+  const saveDraft = async () => {
+    if (!workspace?.id) return
+    setDraftStatus('saving')
+    try {
+      const fields = toDraftFields(state)
+      if (activeDraftId) {
+        await draftsApi.update(workspace.id, activeDraftId, fields)
+      } else {
+        const draft = await draftsApi.create(workspace.id, { ...fields, campaign_id: activeCampaignId ?? undefined })
+        setActiveDraftId(draft.id)
+      }
+      setDraftStatus('saved')
+    } catch (error) {
+      setDraftStatus('failed')
+      toast.error(apiErrorMessage(error, 'The draft was not saved.'))
+    }
+  }
+
+  // New text lands on whichever tab is open.
+  const writeToTab = useCallback(
+    (update: (current: string) => string) => {
+      setState((current) => {
+        if (tab === 'original') return { ...current, text: update(current.text) }
+        const { posts } = resolvePost(current, tab)
+        const text = update(posts.join('\n\n'))
+        return setPlatformPosts(current, tab, tab === 'twitter' ? splitThread(text) : [text])
+      })
+    },
+    [tab]
+  )
 
   const handleInsertContent = useCallback(
     (newContent: string, draftId?: string, campaignId?: string) => {
-      setContent(newContent)
-      if (draftId) setActiveDraftId(draftId)
+      writeToTab(() => newContent)
+      // A draft made for one network's tab is not the one holding the original.
+      if (draftId && tab === 'original') {
+        setActiveDraftId(draftId)
+        setDraftStatus('saved')
+      }
       if (campaignId) setActiveCampaignId(campaignId)
       track('ai_feature_used', { feature: 'generate_post', platform })
     },
-    [track, platform]
+    [writeToTab, tab, track, platform]
   )
 
   const handleAppendContent = useCallback(
     (appendText: string) => {
-      setContent((prev) => prev + appendText)
+      writeToTab((current) => current + appendText)
       track('ai_feature_used', { feature: 'append_content', platform })
     },
-    [track, platform]
+    [writeToTab, track, platform]
   )
 
   const usagePercent = aiUsage
@@ -112,20 +170,18 @@ export default function ComposePage() {
       )
     : 0
 
-  const characterCount = content.length
-  const charLimit = PLATFORM_LIMITS[platform] || 3000
-  const isOverLimit = characterCount > charLimit
-
   const handleCopy = () => {
-    navigator.clipboard.writeText(content)
+    navigator.clipboard.writeText(currentContent)
     toast.success('Copied to clipboard')
-    track('compose_copied', { platform, length: content.length })
+    track('compose_copied', { platform: tab, length: currentContent.length })
   }
 
   const handleClear = () => {
-    setContent('')
+    setState(emptyComposer())
+    setTab('original')
     setActiveDraftId(null)
     setActiveCampaignId(null)
+    setDraftStatus('unsaved')
   }
 
   return (
@@ -148,7 +204,7 @@ export default function ComposePage() {
       <ArticleGallery
         activeCampaignId={activeCampaignId}
         onArticleSelect={(item: RssFeedItem) => {
-          setContent((prev) => prev ? `${prev}\n\n${item.url}` : item.url)
+          writeToTab((current) => (current ? `${current}\n\n${item.url}` : item.url))
           track('compose_article_selected', { feed_item_id: item.id })
         }}
       />
@@ -181,70 +237,32 @@ export default function ComposePage() {
 
         {/* Shared Editor */}
         <div className="space-y-4">
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base">Content Editor</CardTitle>
-                <Select value={platform} onValueChange={setPlatform}>
-                  <SelectTrigger className="w-36">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PLATFORMS.map((p) => (
-                      <SelectItem key={p.value} value={p.value}>
-                        {p.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Textarea
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder={`Write your ${platform} post here...`}
-                className="min-h-[250px] resize-none"
-              />
-              <div className="flex items-center justify-between text-xs">
-                <span className={cn(isOverLimit ? 'text-destructive font-medium' : 'text-muted-foreground')}>
-                  {characterCount} / {charLimit} characters
-                </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleClear}
-                    disabled={!content}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                    Clear
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleCopy}
-                    disabled={!content}
-                  >
-                    <Copy className="h-3.5 w-3.5 mr-1" />
-                    Copy
-                  </Button>
-                </div>
-              </div>
-
-            </CardContent>
-          </Card>
-
           {workspace && (
-            <PublishPanel
-              workspaceId={workspace.id}
-              content={content}
-              campaignId={activeCampaignId}
-              onPublished={(scheduled, platforms) => {
-                track(scheduled ? 'post_scheduled' : 'post_published', { platforms, method: scheduled ? 'schedule' : 'post_now' })
-                handleClear()
-              }}
-            />
+            <>
+              <PostEditor
+                workspaceId={workspace.id}
+                state={state}
+                onChange={setState}
+                platforms={platforms}
+                accountsLoaded={accountsQuery.isSuccess}
+                tab={tab}
+                onTabChange={setTab}
+                draftStatus={draftStatus}
+                onSaveDraft={saveDraft}
+                onCopy={handleCopy}
+                onClear={handleClear}
+              />
+              <PublishPanel
+                workspaceId={workspace.id}
+                state={state}
+                accountsQuery={accountsQuery}
+                campaignId={activeCampaignId}
+                onPublished={(scheduled, published) => {
+                  track(scheduled ? 'post_scheduled' : 'post_published', { platforms: published, method: scheduled ? 'schedule' : 'post_now' })
+                  handleClear()
+                }}
+              />
+            </>
           )}
 
           {/* AI Usage */}
@@ -273,7 +291,7 @@ export default function ComposePage() {
         <AIAssistPanel
           isOpen={isAIPanelOpen}
           onClose={() => setIsAIPanelOpen(false)}
-          currentContent={content}
+          currentContent={currentContent}
           platform={platform}
           onInsertContent={handleInsertContent}
           onAppendContent={handleAppendContent}

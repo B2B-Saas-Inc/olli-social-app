@@ -164,7 +164,10 @@ export interface CampaignAssignment {
 export interface Draft {
   id: string
   content: string
-  platform: 'linkedin' | 'twitter' | 'slack'
+  platform: string | null
+  /** What differs for one network; see lib/composer.ts. */
+  variants?: import('@/lib/composer').StoredVersions
+  media_asset_id?: string | null
   scheduled_for: string | null
   user?: User
   campaign?: Campaign
@@ -208,6 +211,10 @@ export interface CalendarEvent {
   social_account_id: string | null
   social_account: Pick<SocialAccount, 'id' | 'platform' | 'account_type' | 'name' | 'handle'> & { owner_id: string } | null
   media_asset_id: string | null
+  /** X only: the posts replying under content, in order. */
+  thread_replies?: string[]
+  /** How many posts of the thread X has accepted. */
+  thread_posted_count?: number
   external_post_url: string | null
   publish_error: string | null
   published_at: string | null
@@ -718,7 +725,9 @@ export interface UpdateCampaignInput extends Partial<CreateCampaignInput> {}
 
 export interface CreateDraftInput {
   content: string
-  platform: string
+  platform?: string
+  variants?: import('@/lib/composer').StoredVersions
+  media_asset_id?: string | null
   scheduled_for?: string
   campaign_id?: string
 }
@@ -746,6 +755,7 @@ export interface CreateCalendarEventInput {
   /** Set to publish at scheduled_for. An empty string makes it a planning entry again. */
   social_account_id?: string
   media_asset_id?: string
+  thread_replies?: string[]
 }
 
 export interface UpdateCalendarEventInput extends Partial<CreateCalendarEventInput> {}
