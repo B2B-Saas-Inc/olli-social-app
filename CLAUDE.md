@@ -154,6 +154,7 @@ behavior instead of these service-level circuit-breaker wrappers.
 ### Social Publishing
 
 - `SocialAccount` is one destination: a personal profile or a company page on LinkedIn, X, Facebook (Pages only) or Instagram (professional accounts only). One `Integration` (OAuth grant) can own several.
+- New posts go only to `SocialAccount.destinations_for`: the member's personal accounts and the one company page per network the workspace chose (`Social::CompanyPages`). `available_to` lists every account for Settings. Events keep the account they already have.
 - A `CalendarEvent` with a `social_account_id` is published at `scheduled_for`; without one it is a planning entry and is never sent.
 - `Social::Dispatcher` (recurring, every minute) claims due events exactly once; `Social::Publisher` sends them through `Social::Publishers::*`. Failed or interrupted sends are never retried automatically.
 - Personal accounts are usable only by their owner; company accounts by their connector and workspace admins (`SocialAccount#usable_by?`).

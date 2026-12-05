@@ -36,6 +36,16 @@ class SocialAccount < ApplicationRecord
     membership.role_admin? ? own.or(scope.where(account_type: "organization")) : own
   end
 
+  # Where a member may address a new post: what is available to them, less the
+  # company pages the workspace does not publish as.
+  def self.destinations_for(user, workspace)
+    available = available_to(user, workspace)
+
+    Social::CompanyPages.new(workspace).chosen.reduce(available.where(account_type: "personal")) do |scope, (platform, id)|
+      scope.or(available.where(account_type: "organization", platform: platform, external_id: id))
+    end
+  end
+
   def usable_by?(someone)
     membership = someone.workspace_memberships.find_by(workspace_id: workspace_id, status: :active)
     return false unless membership

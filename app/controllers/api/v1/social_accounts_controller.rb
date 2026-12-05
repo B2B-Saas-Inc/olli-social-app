@@ -5,20 +5,41 @@ module Api
     # The personal profiles and company pages a member can publish to.
     class SocialAccountsController < BaseController
       skip_after_action :verify_policy_scoped, only: :index
+      before_action :require_workspace_admin!, only: :company_page
 
       # GET /api/v1/workspaces/:workspace_id/social_accounts
+      # Lists where a new post can go. include_all=true adds the company pages
+      # this workspace does not publish as, for Settings.
       def index
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         ::Social::AccountSync.backfill_linkedin(current_workspace)
 
-        accounts = ::SocialAccount.available_to(current_user, current_workspace)
+        scope = include_all? ? :available_to : :destinations_for
+        accounts = ::SocialAccount.public_send(scope, current_user, current_workspace)
                                   .includes(:integration, :user)
                                   .order(:platform, :account_type, :name)
 
         render json: {
           data: accounts.map { |account| serialize(account) },
-          meta: { configured: ::Social::Providers.status }
+          meta: { configured: ::Social::Providers.status, company_pages_needed: company_pages.undecided }
         }
+      end
+
+      # PUT /api/v1/workspaces/:workspace_id/social_accounts/company_page
+      # platform, and social_account_id: the page to publish as, or blank for
+      # no company page on that network.
+      def company_page
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+        platform = params[:platform].to_s
+        return render_error("Unknown platform.") unless ::SocialAccount::PLATFORMS.include?(platform)
+
+        page = params[:social_account_id].presence &&
+               current_workspace.social_accounts.status_active
+                                .where(platform: platform, account_type: "organization")
+                                .find(params[:social_account_id])
+        company_pages.choose!(platform, page)
+
+        render json: { data: { platform: platform, social_account_id: page&.id } }
       end
 
       # PATCH /api/v1/workspaces/:workspace_id/social_accounts/:id
@@ -39,12 +60,22 @@ module Api
 
       private
 
+      def include_all?
+        ActiveModel::Type::Boolean.new.cast(params[:include_all])
+      end
+
+      def company_pages
+        @company_pages ||= ::Social::CompanyPages.new(current_workspace)
+      end
+
       def serialize(account)
         {
           id: account.id,
           integration_id: account.integration_id,
           platform: account.platform,
           account_type: account.account_type,
+          external_id: account.external_id,
+          destination: company_pages.destination?(account),
           name: account.name,
           handle: account.handle,
           avatar_url: account.avatar_url,

@@ -34,6 +34,7 @@ export function PublishPanel({ workspaceId, content, campaignId, onPublished }: 
     enabled: !!workspaceId,
   })
   const accounts = query.data?.accounts ?? []
+  const needed = (query.data?.companyPagesNeeded ?? []).map((platform) => PLATFORM_NAMES[platform])
   const chosen = accounts.filter((a) => selected.includes(a.id))
   const problems = [selectionProblem(chosen), ...chosen.map((a) => postProblem(a, content, !!image))]
     .filter((problem): problem is string => problem !== null)
@@ -79,7 +80,7 @@ export function PublishPanel({ workspaceId, content, campaignId, onPublished }: 
             <p className="text-sm text-destructive">Your accounts did not load.</p>
             <Button variant="outline" size="sm" onClick={() => query.refetch()}>Retry</Button>
           </div>
-        ) : accounts.length === 0 ? (
+        ) : accounts.length === 0 && needed.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No accounts connected yet.{' '}
             <Link to="/settings?tab=integrations" className="text-primary underline">Connect one in Settings.</Link>
@@ -105,6 +106,13 @@ export function PublishPanel({ workspaceId, content, campaignId, onPublished }: 
               </li>
             ))}
           </ul>
+        )}
+
+        {needed.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            No {needed.join(' or ')} company page is chosen for this workspace.{' '}
+            <Link to="/settings?tab=integrations" className="text-primary underline">Choose one in Settings.</Link>
+          </p>
         )}
 
         <ImageAttachment workspaceId={workspaceId} value={image} onChange={setImage} />

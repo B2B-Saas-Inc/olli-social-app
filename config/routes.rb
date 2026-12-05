@@ -143,7 +143,9 @@ Rails.application.routes.draw do
       end
 
       # Personal profiles and company pages, and publishing to them
-      resources :social_accounts, only: %i[index update]
+      resources :social_accounts, only: %i[index update] do
+        put :company_page, on: :collection
+      end
       resources :social_connections, only: [:destroy] do
         post :refresh, on: :member
       end

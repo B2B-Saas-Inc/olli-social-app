@@ -43,14 +43,14 @@ module Ai
     end
 
     # Every integration's status, but account details only from
-    # SocialAccount.available_to.
+    # SocialAccount.destinations_for.
     def integrations(input)
       Social::AccountSync.backfill_linkedin(@workspace)
 
       scope = @workspace.integrations.order(:platform, :created_at)
       scope = scope.by_platform(input[:platform]) if input[:platform].present?
       integrations = scope.to_a
-      accounts = SocialAccount.available_to(@user, @workspace).includes(:integration, :user)
+      accounts = SocialAccount.destinations_for(@user, @workspace).includes(:integration, :user)
                               .order(:account_type, :name).group_by(&:integration_id)
 
       {

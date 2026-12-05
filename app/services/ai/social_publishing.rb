@@ -207,7 +207,7 @@ module Ai
     # Returns [account, nil] or [nil, failure].
     def choose_account(id, platform)
       Social::AccountSync.backfill_linkedin(@workspace)
-      available = SocialAccount.available_to(@user, @workspace).includes(:integration, :user)
+      available = SocialAccount.destinations_for(@user, @workspace).includes(:integration, :user)
                                .order(:platform, :account_type, :name).to_a
       candidates = platform ? available.select { |account| account.platform == platform } : available
       network = platform ? "#{network_name(platform)} " : ""
@@ -218,14 +218,17 @@ module Ai
                   candidates.first
                 end
 
-      return [nil, unchosen(id, network, candidates)] unless account
+      return [nil, unchosen(id, platform, network, candidates)] unless account
       return [nil, failure("#{describe(account)} is disconnected. Reconnect it in Settings, then try again.")] unless account.connected?
 
       [account, nil]
     end
 
-    def unchosen(id, network, candidates)
-      message = if candidates.empty?
+    def unchosen(id, platform, network, candidates)
+      message = if candidates.empty? && company_page_undecided?(platform)
+                  "A workspace admin has to choose this workspace's #{network}company page in " \
+                    "Settings > Integrations before anyone can publish to it."
+                elsif candidates.empty?
                   "You have no #{network}account to publish to. Connect one in Settings > Integrations."
                 elsif id.present?
                   "That account is not one of the #{network}accounts you can publish to."
@@ -235,6 +238,11 @@ module Ai
                 end
 
       failure(message, available_accounts: candidates.map { |account| summary(account) })
+    end
+
+    def company_page_undecided?(platform)
+      undecided = Social::CompanyPages.new(@workspace).undecided
+      platform ? undecided.include?(platform) : undecided.any?
     end
 
     def success(event, account)

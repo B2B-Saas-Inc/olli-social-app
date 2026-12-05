@@ -69,10 +69,16 @@ module Social
       ids = Array(ids).compact_blank.uniq
       raise Invalid, ["Choose at least one account to post to"] if ids.empty?
 
-      accounts = SocialAccount.available_to(@user, @workspace).where(id: ids).includes(:integration).to_a
-      raise Invalid, ["One of the chosen accounts is not available to you"] if accounts.size != ids.size
+      accounts = SocialAccount.destinations_for(@user, @workspace).where(id: ids).includes(:integration).to_a
+      raise Invalid, [refusal(ids - accounts.map(&:id))] if accounts.size != ids.size
 
       accounts
+    end
+
+    # Names a page only to someone who could otherwise post to it.
+    def refusal(ids)
+      page = SocialAccount.available_to(@user, @workspace).find_by(id: ids)
+      page ? CompanyPages.refusal(page) : "One of the chosen accounts is not available to you"
     end
 
     # Not built through the workspace's association: an event that is only being

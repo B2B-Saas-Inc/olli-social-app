@@ -91,6 +91,7 @@ module Api
 
           current_integration.update!(platform_settings: settings)
           ::Social::AccountSync.new(current_integration).linkedin_from_settings
+          publish_as_selected_page
 
           render json: {
             data: { updated: true, organization_id: params[:organization_id] },
@@ -127,6 +128,13 @@ module Api
         end
 
         private
+
+        # The page picked here is also the workspace's company page for posts.
+        def publish_as_selected_page
+          page = current_integration.social_accounts.status_active
+                                    .find_by(account_type: "organization", external_id: params[:organization_id].to_s)
+          ::Social::CompanyPages.new(current_workspace).choose!("linkedin", page) if page
+        end
 
         # A selected page is read through the connection that selected it, as
         # LinkedinSyncJob does.

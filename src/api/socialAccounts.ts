@@ -4,6 +4,8 @@ import type { CalendarEvent, SocialAccount, SocialPlatform } from '@/types'
 export interface SocialAccountsResponse {
   accounts: SocialAccount[]
   configured: Record<SocialPlatform, boolean>
+  /** Networks with several company pages connected and none chosen yet. */
+  companyPagesNeeded: SocialPlatform[]
 }
 
 export interface CreateSocialPostInput {
@@ -16,9 +18,24 @@ export interface CreateSocialPostInput {
 }
 
 export const socialAccountsApi = {
-  async list(workspaceId: string): Promise<SocialAccountsResponse> {
-    const response = await apiClient.get(`/workspaces/${workspaceId}/social_accounts`)
-    return { accounts: response.data.data, configured: response.data.meta.configured }
+  /** Where a new post can go. includeAll adds the company pages not chosen, for Settings. */
+  async list(workspaceId: string, { includeAll = false } = {}): Promise<SocialAccountsResponse> {
+    const response = await apiClient.get(`/workspaces/${workspaceId}/social_accounts`, {
+      params: includeAll ? { include_all: true } : undefined,
+    })
+    return {
+      accounts: response.data.data,
+      configured: response.data.meta.configured,
+      companyPagesNeeded: response.data.meta.company_pages_needed ?? [],
+    }
+  },
+
+  /** accountId null means this workspace publishes as no company page on that network. */
+  async setCompanyPage(workspaceId: string, platform: SocialPlatform, accountId: string | null): Promise<void> {
+    await apiClient.put(`/workspaces/${workspaceId}/social_accounts/company_page`, {
+      platform,
+      social_account_id: accountId,
+    })
   },
 
   async setAccountType(workspaceId: string, accountId: string, accountType: SocialAccount['account_type']): Promise<void> {
