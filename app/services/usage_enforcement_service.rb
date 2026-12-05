@@ -11,43 +11,35 @@ class UsageEnforcementService
     @plan_service = PlanFeatureService.new(workspace)
   end
 
-  # Raises QuotaExceededError if workspace has exceeded monthly AI token limit
-  def check_ai_token_quota!
-    limit = @plan_service.features[:max_ai_tokens_per_month]
-    return if limit.nil? # unlimited
-
-    current_usage = @plan_service.usage_summary[:ai_tokens_this_month]
-
-    return unless current_usage >= limit
+  # Raises QuotaExceededError if the month's AI requests are used up
+  def check_ai_request_quota!
+    limit = @plan_service.features[:max_ai_requests_per_month]
+    return if limit.nil? || @plan_service.ai_requests_this_month < limit
 
     raise QuotaExceededError,
-          "AI token quota exceeded. You have used #{current_usage.to_fs(:delimited)} of #{limit.to_fs(:delimited)} tokens this month. Please upgrade your plan for more capacity."
+          "You have used all #{limit.to_fs(:delimited)} AI requests your plan includes this month. " \
+          "Upgrade your plan for more."
   end
 
-  # Raises MemberLimitError if workspace is at member capacity
-  def check_member_limit!
+  # Raises MemberLimitError if no seat is free. +held+ counts seats already
+  # promised, such as pending invitations.
+  def check_member_limit!(held: 0)
     limit = @plan_service.features[:max_members]
-    return if limit.nil? # unlimited
-
-    current_count = @plan_service.usage_summary[:members]
-
-    return unless current_count >= limit
+    return if limit.nil? || @plan_service.active_members_count + held < limit
 
     raise MemberLimitError,
-          "Member limit reached. Your #{@plan_service.current_plan_slug} plan allows #{limit} members. Please upgrade to add more team members."
+          "Every seat is taken: this workspace has #{limit} #{"seat".pluralize(limit)}, counting " \
+          "pending invitations. Add seats or upgrade the plan in Billing."
   end
 
-  # Raises CampaignLimitError if workspace is at campaign capacity
+  # Raises CampaignLimitError if no further campaign can be active
   def check_campaign_limit!
     limit = @plan_service.features[:max_campaigns]
-    return if limit.nil? # unlimited
-
-    current_count = @plan_service.usage_summary[:campaigns]
-
-    return unless current_count >= limit
+    return if limit.nil? || @plan_service.active_campaigns_count < limit
 
     raise CampaignLimitError,
-          "Campaign limit reached. Your #{@plan_service.current_plan_slug} plan allows #{limit} active campaigns. Please upgrade or archive existing campaigns."
+          "Your plan allows #{limit} active #{"campaign".pluralize(limit)}. " \
+          "Complete or archive one, or upgrade your plan."
   end
 
   # Raises FeatureNotAvailableError if the feature is not included in the plan

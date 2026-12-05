@@ -130,7 +130,7 @@ module Ai
 
     def generate_for_campaign(campaign:, snippet_body:, is_dm:, platform:, user:, workspace:, optional_prompt: nil, prompt_instructions: nil)
       feature = "campaign_generate"
-      check_quota!(workspace: workspace, feature: feature)
+      check_quota!(workspace: workspace)
       Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
 
       membership  = user.workspace_memberships.find_by(workspace: workspace, status: :active)

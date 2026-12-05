@@ -45,9 +45,15 @@ class WorkspaceInvitation < ApplicationRecord
 
   # Returns false if the invitation has expired or was already used. The row
   # lock re-reads it, so two simultaneous requests cannot both accept it.
+  # Raises UsageEnforcementService::MemberLimitError if the seats have filled
+  # since it was sent; the invitation then stays pending.
   def accept!(user)
     with_lock do
       next false if expired? || accepted?
+
+      # Locked so two invitations cannot both take the last seat.
+      Workspace.where(id: workspace_id).lock("FOR NO KEY UPDATE").pick(:id)
+      UsageEnforcementService.new(workspace).check_member_limit!
 
       update!(accepted_at: Time.current)
       WorkspaceMembership.create!(

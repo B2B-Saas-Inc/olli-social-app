@@ -9,18 +9,18 @@ free_plan.assign_attributes(
   price_per_user_cents: 0,
   features: %w[basic_campaigns basic_drafts basic_calendar asset_library],
   limits: {
-    "members" => 3,
-    "campaigns" => 5,
+    "members" => 1,
+    "campaigns" => 1,
     "drafts" => 50,
     "assets" => 100,
-    "ai_generations" => 50,
-    "storage_mb" => 500
+    "ai_generations" => 100,
+    "storage_mb" => 1000
   },
   active: true
 )
 free_plan.save!
 
-# Team: $99/month base (includes 3 users), +$29/user for users 4-10 (max 10 seats)
+# Team: $99/month base (includes 3 users), +$29/month for each additional user
 team_plan = SubscriptionPlan.find_or_initialize_by(slug: "team")
 team_plan.assign_attributes(
   name: "Team",
@@ -34,19 +34,19 @@ team_plan.assign_attributes(
     compose social_inbox incentives influencers
   ],
   limits: {
-    "members" => 10,
-    "campaigns" => 50,
+    "members" => 3,
+    "campaigns" => 5,
     "drafts" => 500,
     "assets" => 1000,
-    "ai_generations" => 2000,
-    "storage_mb" => 5000,
+    "ai_generations" => 5000,
+    "storage_mb" => 25_000,
     "integrations" => 5
   },
   active: true
 )
 team_plan.save!
 
-# Custom: contact sales for 10+ users
+# Custom: contact sales
 custom_plan = SubscriptionPlan.find_or_initialize_by(slug: "custom")
 custom_plan.assign_attributes(
   name: "Custom",
@@ -62,11 +62,11 @@ custom_plan.assign_attributes(
     incentives influencers
   ],
   limits: {
-    "members" => 999,
-    "campaigns" => 999,
+    "members" => -1,
+    "campaigns" => -1,
     "drafts" => 9999,
     "assets" => 9999,
-    "ai_generations" => 999,
+    "ai_generations" => -1,
     "storage_mb" => 50_000,
     "integrations" => 99
   },

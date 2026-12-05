@@ -82,13 +82,12 @@ module Ai
       { input_tokens: input_tokens, output_tokens: output_tokens, cost_cents: cost_cents }
     end
 
-    def check_quota!(workspace:, feature:)
-      quota = workspace.usage_quota
-      return unless quota
-
-      return unless quota.quota_exceeded?(feature)
-
-      raise QuotaExceededError, "AI usage quota exceeded for feature: #{feature}. Please upgrade your plan."
+    # Every AI request counts against the plan's monthly allowance, whatever
+    # feature makes it.
+    def check_quota!(workspace:)
+      UsageEnforcementService.new(workspace).check_ai_request_quota!
+    rescue UsageEnforcementService::QuotaExceededError => e
+      raise QuotaExceededError, e.message
     end
 
     protected

@@ -19,19 +19,20 @@ interface UpgradePromptProps {
 
 const PLAN_FEATURES: Record<string, string[]> = {
   free: [
-    'Up to 3 team members',
+    '1 user',
     'Basic content creation',
-    '5 campaigns',
+    '1 active campaign',
+    '100 AI requests per month',
     'Community support',
   ],
   team: [
-    'Unlimited team members',
-    'AI content generation',
+    '3 users included, +$29/month each',
+    '5,000 AI requests per month',
     'Avatar chat assistant',
     'LinkedIn messaging',
     'Advanced analytics',
     'Priority support',
-    'Unlimited campaigns',
+    '5 active campaigns',
   ],
   custom: [
     'Everything in Team',

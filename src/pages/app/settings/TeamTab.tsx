@@ -24,6 +24,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { formatDate, getInitials } from '@/lib/utils'
 import type { Team, CreateTeamInput } from '@/types'
 import { RequireAdmin } from '@/components/shared/RequireAdmin'
+import { apiErrorMessage } from '@/utils/apiError'
 
 const inviteSchema = z.object({
   email: z.string().email('Please enter a valid email'),
@@ -95,7 +96,8 @@ export function TeamTab() {
       setInviteOpen(false)
       form.reset()
     },
-    onError: () => toast.error('Failed to send invitation'),
+    // The API says why, such as every seat being taken.
+    onError: (error) => toast.error(apiErrorMessage(error, 'Failed to send invitation')),
   })
 
   const removeMutation = useMutation({

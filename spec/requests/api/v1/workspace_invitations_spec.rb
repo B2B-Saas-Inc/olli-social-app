@@ -12,7 +12,11 @@ RSpec.describe "Api::V1::WorkspaceInvitations", type: :request do
     workspace.workspace_invitations.create!(email: "pending@example.com", inviter: workspace.owner)
   end
 
-  before { deliveries.clear }
+  before do
+    # A workspace without a plan has the Free plan's single seat.
+    put_on_plan(workspace, "team")
+    deliveries.clear
+  end
 
   def accept_path_for(invitation)
     "/invitations/#{invitation.token}/accept"

@@ -22,6 +22,10 @@ module Api
 
         before_action :check_avatar_access!
 
+        rescue_from UsageEnforcementService::QuotaExceededError do |e|
+          render json: { error: "ai_quota_exceeded", message: e.message }, status: :too_many_requests
+        end
+
         # Skip policy_scope — avatar actions are not standard resource listings
         skip_after_action :verify_policy_scoped
 

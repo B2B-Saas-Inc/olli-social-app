@@ -33,10 +33,11 @@ module Api
       end
 
       # DELETE /api/v1/workspaces/:workspace_id/amplification_posts/:amplification_post_id/participants/:id
-      # Removes the current user from the amplification post.
+      # Removes a participant: yourself, or anyone if you are a workspace admin.
+      # :id is a participation id or the participating user's id.
       def destroy
         authorize @post, :show?, policy_class: AmplificationPostPolicy
-        participant = @post.amplification_participants.find(params[:id])
+        participant = find_participant
 
         if participant.user == current_user || current_membership&.role_admin?
           participant.destroy!
@@ -50,6 +51,14 @@ module Api
 
       def set_post
         @post = current_workspace.amplification_posts.find(params[:amplification_post_id])
+      end
+
+      # The post serializer lists participants by user id, while the show response's
+      # `included` block and the join response give the participation id. A user has
+      # at most one participation per post, so either one names a single row.
+      def find_participant
+        participations = @post.amplification_participants
+        participations.find_by(id: params[:id]) || participations.find_by!(user_id: params[:id])
       end
     end
   end

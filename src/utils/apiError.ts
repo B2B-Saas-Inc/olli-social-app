@@ -40,3 +40,15 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
 
   return fallback
 }
+
+/**
+ * Like apiErrorMessage, but prefers the field-level reasons of a failed
+ * validation, whose message only says that the save failed.
+ */
+export function apiValidationMessage(error: unknown, fallback: string): string {
+  const details = (error as { response?: { data?: { error?: { details?: unknown } } } })?.response?.data?.error
+    ?.details
+  if (Array.isArray(details) && details.length > 0) return details.join('. ')
+
+  return apiErrorMessage(error, fallback)
+}
