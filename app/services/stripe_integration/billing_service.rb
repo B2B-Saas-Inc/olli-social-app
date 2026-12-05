@@ -384,6 +384,10 @@ module StripeIntegration
             enabled: true,
             default_allowed_updates: %w[price quantity],
             proration_behavior: "create_prorations",
+            # Stripe's default ends a trial, and charges at once, on any change
+            # made during it, such as adding a seat. Trials start without a card.
+            # https://docs.stripe.com/customer-management
+            trial_update_behavior: "continue_trial",
             products: products
           },
           subscription_cancel: { enabled: true },
