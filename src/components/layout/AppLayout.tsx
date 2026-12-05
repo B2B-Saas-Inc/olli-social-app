@@ -124,7 +124,7 @@ export function AppLayout() {
         {!subscription.isBlocked && <TrialBanner />}
         <Topbar />
         {subscription.isBlocked && isPageOpen && <SubscriptionNotice variant="banner" {...subscription} />}
-        <main className="flex-1 overflow-y-auto bg-background p-6">
+        <main className="relative flex-1 overflow-y-auto overscroll-y-contain bg-background p-6">
           <RouteErrorBoundary>
             {subscription.isBlocked && !isPageOpen ? (
               <SubscriptionNotice variant="page" {...subscription} />

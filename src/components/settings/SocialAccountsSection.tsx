@@ -148,7 +148,7 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
           <Card key={platform.key}>
             <CardContent className="space-y-4 p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex min-w-0 items-start gap-4">
+                <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-4">
                   <div className={`flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-muted ${platform.color}`}>
                     <platform.icon className="h-6 w-6" />
                   </div>
