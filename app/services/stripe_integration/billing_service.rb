@@ -87,7 +87,7 @@ module StripeIntegration
     end
 
     # Start the workspace's one trial of a paid plan
-    def start_trial(plan:)
+    def start_trial(plan:, price_id: plan.stripe_price_id)
       ensure_customer
 
       # Locked so two requests at once cannot both find that there has been no
@@ -109,7 +109,7 @@ module StripeIntegration
         stripe_sub = ::Stripe::Subscription.create(
           customer: customer_id,
           items: [
-            { price: plan.stripe_price_id, quantity: [@workspace.active_member_count, 1].max }
+            { price: price_id, quantity: [@workspace.active_member_count, 1].max }
           ],
           trial_period_days: TRIAL_DAYS,
           # No card is asked for, so a trial that ends without one is canceled
@@ -124,6 +124,7 @@ module StripeIntegration
 
         subscription.update!(
           subscription_plan: plan,
+          billing_interval: plan.interval_for(price_id),
           stripe_subscription_id: stripe_sub.id,
           status: :trialing,
           trial_ends_at: Time.at(stripe_sub.trial_end),
@@ -177,6 +178,9 @@ module StripeIntegration
       }
 
       attrs[:subscription_plan] = plan if plan
+      interval = stripe_subscription_data.dig("items", "data", 0, "price", "recurring", "interval") ||
+                 plan&.interval_for(price_id)
+      attrs[:billing_interval] = interval if interval
       attrs[:trial_ends_at] = safe_time(stripe_subscription_data["trial_end"]) if stripe_subscription_data["trial_end"]
 
       quantity = stripe_subscription_data.dig("items", "data", 0, "quantity")
@@ -346,11 +350,12 @@ module StripeIntegration
           { cancel_at_period_end: true }
         )
         subscription.update!(billing_type: :manual)
-      elsif plan.stripe_price_id.present?
+      elsif plan.price_id_for(subscription.billing_interval).present?
         # Update Stripe subscription to the new price with prorations
         stripe_sub = ::Stripe::Subscription.retrieve(subscription.stripe_subscription_id)
         ::Stripe::Subscription.update(subscription.stripe_subscription_id, {
-                                        items: [{ id: stripe_sub.items.data.first.id, price: plan.stripe_price_id }],
+                                        items: [{ id: stripe_sub.items.data.first.id,
+                                                  price: plan.price_id_for(subscription.billing_interval) }],
                                         proration_behavior: "create_prorations"
                                       })
       end
@@ -364,14 +369,13 @@ module StripeIntegration
     end
 
     def create_portal_configuration
-      # Collect active price IDs for plans that have Stripe prices
-      products = SubscriptionPlan.active.where.not(stripe_price_id: [nil, ""])
-                                 .reject { |p| p.stripe_price_id&.start_with?("price_custom") }
-                                 .map do |p|
-        {
-          product: price_to_product(p.stripe_price_id), prices: [p.stripe_price_id]
-        }
-      end
+      # Every price on sale, monthly and yearly, listed under the product Stripe
+      # says it belongs to, so a customer can switch between a product's prices.
+      # The custom plan's placeholder is not a price.
+      price_ids = SubscriptionPlan.active.order(:price_per_user_cents).flat_map(&:price_ids)
+                                  .reject { |id| id.start_with?("price_custom") }
+      products = price_ids.group_by { |id| price_to_product(id) }.except(nil)
+                          .map { |product, prices| { product: product, prices: prices } }
 
       return nil if products.empty?
 
@@ -414,7 +418,7 @@ module StripeIntegration
       when ENV.fetch("STRIPE_TEAM_PRICE_ID", nil)
         SubscriptionPlan.find_by(slug: "team")
       else
-        SubscriptionPlan.find_by(stripe_price_id: price_id) if SubscriptionPlan.column_names.include?("stripe_price_id")
+        SubscriptionPlan.sold_at(price_id).first
       end
     end
 

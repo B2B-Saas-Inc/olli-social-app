@@ -24,6 +24,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge'
 import { BillingErrorBoundary } from '@/components/billing/BillingErrorBoundary'
 import { apiClient } from '@/api/client'
 import type { SubscriptionPlan } from '@/types'
+import { hasYearlyPrice, planPrice, planSubtitle, priceIdFor, type BillingInterval } from '@/utils/planPricing'
 
 const FEATURE_LABELS: Record<string, string> = {
   basic_campaigns: 'Campaigns',
@@ -51,20 +52,6 @@ const FEATURE_LABELS: Record<string, string> = {
   influencers: 'Influencers',
 }
 
-function planPrice(plan: SubscriptionPlan): string {
-  if (plan.free) return 'Free'
-  if (plan.slug === 'custom') return 'Custom pricing'
-  return `$${plan.price_per_user_dollars}/month`
-}
-
-function planSubtitle(plan: SubscriptionPlan): string {
-  // The custom plan costs nothing in the plan table, so it is matched first.
-  if (plan.slug === 'custom') return 'Unlimited team members'
-  if (plan.free) return '1 user'
-  if (plan.slug === 'team') return 'Includes 3 users · +$29/month for each additional user'
-  return ''
-}
-
 // A missing, null or negative limit means unlimited.
 function isUnlimited(limit: number | null | undefined): limit is null | undefined {
   return limit == null || limit < 0
@@ -80,6 +67,8 @@ export default function BillingPage() {
   const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
   const [activeTab, setActiveTab] = useState('overview')
+  // Null until chosen, so a yearly subscriber starts on the yearly prices.
+  const [chosenInterval, setChosenInterval] = useState<BillingInterval | null>(null)
 
   // --- Task 4: Detect checkout success from URL ---
   const searchParams = new URLSearchParams(window.location.search)
@@ -192,6 +181,8 @@ export default function BillingPage() {
   const teamUsage = billing?.team_usage || []
 
   const currentPlanSlug = billing?.current_plan?.slug || 'free'
+  const offersYearly = plans.some(hasYearlyPrice)
+  const interval: BillingInterval = chosenInterval ?? billing?.billing_interval ?? 'month'
   const isCustom = currentPlanSlug === 'custom'
   const healthPct = healthScore(usage?.ai_requests_used || 0, usage?.ai_requests_limit)
 
@@ -294,10 +285,10 @@ export default function BillingPage() {
               <CardContent className="space-y-4">
                 <div>
                   <p className="text-3xl font-bold">
-                    {billing?.current_plan ? planPrice(billing.current_plan) : 'Free'}
+                    {billing?.current_plan ? planPrice(billing.current_plan, billing.billing_interval) : 'Free'}
                   </p>
                   <p className="text-sm text-muted-foreground mt-1">
-                    {billing?.current_plan ? planSubtitle(billing.current_plan) : '1 user'}
+                    {billing?.current_plan ? planSubtitle(billing.current_plan, billing.billing_interval) : '1 user'}
                   </p>
                 </div>
 
@@ -313,12 +304,37 @@ export default function BillingPage() {
                   </div>
                 </div>
 
+                {offersYearly && !awaitsPayment && (showTrialButton || !isCustom || canResubscribe) && (
+                  <div className="border-t pt-4 space-y-2">
+                    <div className="flex gap-2" role="group" aria-label="Billing period">
+                      {(['month', 'year'] as const).map(option => (
+                        <Button
+                          key={option}
+                          type="button"
+                          size="sm"
+                          className="flex-1"
+                          variant={interval === option ? 'default' : 'outline'}
+                          aria-pressed={interval === option}
+                          onClick={() => setChosenInterval(option)}
+                        >
+                          {option === 'month' ? 'Monthly' : 'Yearly'}
+                        </Button>
+                      ))}
+                    </div>
+                    {trialPlan && (
+                      <p className="text-xs text-muted-foreground text-center">
+                        {planPrice(trialPlan, interval)} · {planSubtitle(trialPlan, interval)}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {/* Task 1: Trial Button */}
                 {showTrialButton && trialPlan && (
                   <div className="border-t pt-4">
                     <Button
                       className="w-full"
-                      onClick={() => trialMutation.mutate(trialPlan.stripe_price_id)}
+                      onClick={() => trialMutation.mutate(priceIdFor(trialPlan, interval))}
                       disabled={trialMutation.isPending}
                     >
                       {trialMutation.isPending ? (
@@ -345,12 +361,12 @@ export default function BillingPage() {
                         <Button
                           key={plan.id}
                           className="w-full"
-                          onClick={() => plan.stripe_price_id && checkoutMutation.mutate(plan.stripe_price_id)}
+                          onClick={() => plan.stripe_price_id && checkoutMutation.mutate(priceIdFor(plan, interval))}
                           disabled={checkoutMutation.isPending || !plan.stripe_price_id}
                         >
                           {isCurrent || canResubscribe
-                            ? `Subscribe to ${plan.name} -- ${planPrice(plan)}`
-                            : `Upgrade to ${plan.name} -- ${planPrice(plan)}`}
+                            ? `Subscribe to ${plan.name} -- ${planPrice(plan, interval)}`
+                            : `Upgrade to ${plan.name} -- ${planPrice(plan, interval)}`}
                         </Button>
                       )
                     })}

@@ -11,7 +11,8 @@ module Api
         FIELDS_READ = [
           ["id"], ["customer"], ["status"], ["subscription"], ["hosted_invoice_url"],
           %w[metadata workspace_id], %w[parent subscription_details subscription],
-          ["items", "data", 0, "price", "id"], ["items", "data", 0, "plan", "id"]
+          ["items", "data", 0, "price", "id"], ["items", "data", 0, "plan", "id"],
+          ["items", "data", 0, "price", "recurring", "interval"]
         ].freeze
 
         # POST /api/v1/webhooks/stripe
