@@ -54,6 +54,8 @@ Select all or none changes publishing destinations only; disconnected accounts s
 
 One message and one Amplification card cover the whole submission. The minute scheduler waits for every remaining destination to publish or fail, then includes only confirmed live links. No links means no message or card. Slack failures do not undo publication or the card, and ambiguous sends are not automatically repeated. Run the Rails migration before releasing the API, web client, and worker.
 
+Campaign drafting reads up to three distinct public article URLs from the selected snippet, per-request prompt, and campaign description, in that order. Each submitted link contributes at most 4,000 characters of page text and has a three-second budget. The drafter receives the source URL and excerpt as evidence; inaccessible sources or missing facts should be noted in the explanation, not filled with placeholders. This does not run a web search, follow links found in articles, use a signed-in browser, or change the draft’s attachments.
+
 ## One-off engagements in Compose
 
 Choose the publishing account(s), then **Schedule**. Under each destination, select the acting account's **Auto-like**, **Auto-comment**, or **Auto-repost**. Enter the comment or optional repost text and a delay of 0–1440 minutes. These actions apply only to that post. The calendar shows each action's status separately from the post.
