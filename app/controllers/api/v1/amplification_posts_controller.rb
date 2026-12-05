@@ -26,6 +26,7 @@ module Api
 
         posts = posts.by_platform(params[:platform]) if params[:platform].present?
         posts = posts.submitted_by_user(params[:user_id]) if params[:user_id].present?
+        posts = filter_for_current_user(posts)
 
         render_paginated(posts, AmplificationPostSerializer, params: { current_user: current_user })
       end
@@ -135,6 +136,18 @@ module Api
 
       def set_post
         @post = current_workspace.amplification_posts.find(params[:id])
+      end
+
+      # ?filter=mine|joined, the page's tabs. Anything else lists every post.
+      def filter_for_current_user(posts)
+        case params[:filter]
+        when "mine" then posts.submitted_by_user(current_user.id)
+        when "joined"
+          # A subquery: joining here as well as preloading the participants would
+          # load only the caller's row for each post.
+          posts.where(id: AmplificationPost.participated_by(current_user.id).select(:id))
+        else posts
+        end
       end
 
       def post_params
