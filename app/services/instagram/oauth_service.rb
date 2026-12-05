@@ -1,53 +1,80 @@
 # frozen_string_literal: true
 
 module Instagram
-  # Instagram API with Instagram Login. Works for professional accounts
-  # (business or creator) and needs no Facebook Page.
+  # Instagram API with Unified Login, which is built on Facebook Login for
+  # Business. The member picks a business portfolio and the professional
+  # accounts to share, and one business token covers all of them. No Facebook
+  # Page is needed.
   class OAuthService
-    AUTHORIZATION_URL = "https://www.instagram.com/oauth/authorize"
-    TOKEN_URL = "https://api.instagram.com/oauth/access_token"
-    GRAPH_HOST = "https://graph.instagram.com"
-    SCOPES = %w[instagram_business_basic instagram_business_content_publish].freeze
+    # What the login configuration must request. Meta takes them from the saved
+    # configuration, so they are not sent with the sign-in.
+    SCOPES = %w[instagram_basic instagram_content_publish].freeze
+    MAX_ACCOUNT_REQUESTS = 10
 
     def self.graph_url
-      "#{GRAPH_HOST}/#{Meta::OAuthService.version}"
+      Meta::OAuthService.graph_url
     end
 
+    # The Meta app is the one Facebook Pages use, not an Instagram app id.
     def initialize
-      @client_id = ENV.fetch("INSTAGRAM_APP_ID")
-      @client_secret = ENV.fetch("INSTAGRAM_APP_SECRET")
+      @client_id = ENV.fetch("FACEBOOK_APP_ID")
+      @client_secret = ENV.fetch("FACEBOOK_APP_SECRET")
+      @config_id = ENV.fetch("INSTAGRAM_LOGIN_CONFIG_ID")
       @redirect_uri = ENV.fetch("INSTAGRAM_REDIRECT_URI")
     end
 
     def authorization_url(state:)
-      params = { client_id: @client_id, redirect_uri: @redirect_uri, response_type: "code",
-                 scope: SCOPES.join(","), state: state }
-      "#{AUTHORIZATION_URL}?#{params.to_query}"
+      params = { client_id: @client_id, config_id: @config_id, redirect_uri: @redirect_uri,
+                 response_type: "code", state: state }
+      "https://www.facebook.com/#{Meta::OAuthService.version}/dialog/oauth?#{params.to_query}"
     end
 
-    # Returns a long-lived (60 day) token.
+    # The configuration decides whether the token expires. One that does cannot
+    # be extended here: the member has to connect again.
     def exchange_code(code)
-      short = unwrap(Social::Http.post(TOKEN_URL, client_id: @client_id, client_secret: @client_secret,
-                                                  grant_type: "authorization_code",
-                                                  redirect_uri: @redirect_uri, code: code))
-      long = Social::Http.get("#{GRAPH_HOST}/access_token", grant_type: "ig_exchange_token",
-                                                            client_secret: @client_secret,
-                                                            access_token: short.fetch("access_token"))
+      response = Social::Http.get("#{self.class.graph_url}/oauth/access_token",
+                                  client_id: @client_id, client_secret: @client_secret,
+                                  redirect_uri: @redirect_uri, code: code)
+      expires_in = response["expires_in"].to_i
 
-      { access_token: long.fetch("access_token"), expires_at: Time.current + long["expires_in"].to_i }
+      { access_token: response.fetch("access_token"),
+        expires_at: (Time.current + expires_in if expires_in.positive?) }
     end
 
-    def profile(token)
-      unwrap(Social::Http.get("#{self.class.graph_url}/me",
-                              fields: "user_id,username,name,account_type,profile_picture_url",
-                              access_token: token))
+    # The business portfolio the token acts for.
+    def business_id(token)
+      Social::Http.get("#{self.class.graph_url}/me", fields: "client_business_id",
+                                                     access_token: token)["client_business_id"].to_s
+    end
+
+    # The professional accounts shared with the token.
+    def accounts(token)
+      url = "#{self.class.graph_url}/me/assigned_instagram_accounts"
+      params = { fields: "id,username", limit: 100, access_token: token }
+      accounts = []
+
+      MAX_ACCOUNT_REQUESTS.times do
+        response = Social::Http.get(url, params)
+        accounts.concat(response["data"] || [])
+        url = response.dig("paging", "next")
+        break if url.blank?
+
+        params = {}
+      end
+
+      accounts.map { |account| account.merge(details(account.fetch("id"), token)) }
     end
 
     private
 
-    # These endpoints answer either with the object or with { "data": [object] }.
-    def unwrap(response)
-      response["data"].is_a?(Array) ? response["data"].first.to_h : response
+    # A name and picture are nice to have: the account connects without them.
+    def details(account_id, token)
+      Social::Http.get("#{self.class.graph_url}/#{account_id}",
+                       fields: "username,name,profile_picture_url", access_token: token)
+                  .slice("username", "name", "profile_picture_url")
+    rescue Faraday::Error, JSON::ParserError => e
+      Rails.logger.warn("[Instagram] Profile lookup failed for account #{account_id}: #{e.class}")
+      {}
     end
   end
 end

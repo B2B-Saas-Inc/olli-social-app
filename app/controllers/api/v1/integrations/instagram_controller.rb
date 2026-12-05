@@ -8,8 +8,8 @@ module Api
         before_action :require_configured_provider, only: [:authorize]
 
         # GET /api/v1/workspaces/:workspace_id/integrations/instagram/authorize
-        # account_type: "personal" (a creator) or "organization" (a brand).
-        # Left out, Instagram's own account type decides.
+        # account_type: "personal" (a creator, the default) or "organization"
+        # (a brand). Meta does not say which an account is.
         def authorize
           state = encode_oauth_state(
             user_id: current_user.id,
@@ -26,30 +26,52 @@ module Api
           complete_oauth do |state, user, workspace|
             oauth = ::Instagram::OAuthService.new
             token = oauth.exchange_code(params[:code])
-            profile = oauth.profile(token[:access_token])
-            ig_id = (profile["user_id"] || profile["id"]).to_s
-            raise ::Social::PublishError, "Instagram returned no account id." if ig_id.empty?
+            business_id = oauth.business_id(token[:access_token])
+            if business_id.empty?
+              raise ::Social::PublishError,
+                    "Meta returned no business portfolio. The Instagram login configuration must issue " \
+                    "a business integration system user access token."
+            end
 
-            integration = workspace.integrations.where(platform: "instagram", user: user)
-                                   .find_by("platform_settings->>'user_id' = ?", ig_id) ||
-                          workspace.integrations.build(platform: "instagram", user: user)
-            integration.assign_attributes(
-              access_token: token[:access_token],
-              token_expires_at: token[:expires_at],
-              scopes: ::Instagram::OAuthService::SCOPES,
-              status: :active,
-              connected_at: Time.current,
-              platform_settings: { "user_id" => ig_id, "username" => profile["username"] }
-            )
-            integration.save!
+            accounts = oauth.accounts(token[:access_token])
+            if accounts.empty?
+              raise ::Social::PublishError,
+                    "No Instagram account was shared. Select a business or creator account when connecting."
+            end
 
-            account_type = state[:account_type] ||
-                           (profile["account_type"].to_s.casecmp?("BUSINESS") ? "organization" : "personal")
-            ::Social::AccountSync.new(integration).upsert(
-              [{ external_id: ig_id, account_type: account_type,
-                 name: profile["name"].presence || profile["username"], handle: profile["username"],
-                 avatar_url: profile["profile_picture_url"] }]
-            )
+            integration = save_connection(workspace, user, business_id, token, accounts)
+            # Personal is the narrower default: only its owner can post to it.
+            account_type = state[:account_type] || "personal"
+            ::Social::AccountSync.new(integration).upsert(social_accounts(accounts, account_type), replace: true)
+          end
+        end
+
+        private
+
+        # One connection per business portfolio, so a member can hold several.
+        def save_connection(workspace, user, business_id, token, accounts)
+          integration = workspace.integrations.where(platform: "instagram", user: user)
+                                 .find_by("platform_settings->>'client_business_id' = ?", business_id) ||
+                        workspace.integrations.build(platform: "instagram", user: user)
+          integration.assign_attributes(
+            access_token: token[:access_token],
+            token_expires_at: token[:expires_at],
+            scopes: ::Instagram::OAuthService::SCOPES,
+            status: :active,
+            connected_at: Time.current,
+            # Named only when the connection holds one account.
+            platform_settings: { "client_business_id" => business_id,
+                                 "username" => (accounts.first["username"] if accounts.one?) }
+          )
+          integration.save!
+          integration
+        end
+
+        def social_accounts(accounts, account_type)
+          accounts.map do |account|
+            { external_id: account["id"], account_type: account_type,
+              name: account["name"].presence || account["username"].presence || "Instagram account",
+              handle: account["username"], avatar_url: account["profile_picture_url"] }
           end
         end
       end

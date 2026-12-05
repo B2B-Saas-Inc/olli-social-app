@@ -16,9 +16,29 @@ RSpec.describe "Social OAuth connections" do
                         "TWITTER_REDIRECT_URI" => "https://api.test/v1/integrations/twitter/callback",
                         "FACEBOOK_APP_ID" => "fid", "FACEBOOK_APP_SECRET" => "fsecret",
                         "FACEBOOK_REDIRECT_URI" => "https://api.test/v1/integrations/facebook/callback",
-                        "INSTAGRAM_APP_ID" => "iid", "INSTAGRAM_APP_SECRET" => "isecret",
+                        "INSTAGRAM_LOGIN_CONFIG_ID" => "ig-cfg",
                         "INSTAGRAM_REDIRECT_URI" => "https://api.test/v1/integrations/instagram/callback"
                       ))
+  end
+
+  # Meta's answers to an Instagram sign-in that shared the given accounts.
+  def stub_instagram_sign_in(*usernames, business_id: "biz-1", expires_in: nil)
+    stub_request(:get, %r{graph\.facebook\.com/v27\.0/oauth/access_token})
+      .to_return(body: { access_token: "business-token", expires_in: expires_in }.compact.to_json)
+    stub_request(:get, %r{graph\.facebook\.com/v27\.0/me\?})
+      .to_return(body: { id: "system-user", client_business_id: business_id }.compact.to_json)
+    accounts = usernames.map { |username| { id: "ig-#{username}", username: username } }
+    stub_request(:get, %r{graph\.facebook\.com/v27\.0/me/assigned_instagram_accounts})
+      .to_return(body: { data: accounts }.to_json)
+    accounts.each do |account|
+      stub_request(:get, %r{graph\.facebook\.com/v27\.0/#{account[:id]}\?})
+        .to_return(body: account.merge(name: account[:username].capitalize).to_json)
+    end
+  end
+
+  def sign_in_to_instagram(**params)
+    query = authorize_params("instagram", **params)
+    get "/v1/integrations/instagram/callback", params: { code: "c", state: query["state"] }
   end
 
   def authorize_params(platform, **params)
@@ -70,17 +90,77 @@ RSpec.describe "Social OAuth connections" do
     expect(SocialAccount.last.publishing_token).to eq("pa")
   end
 
-  it "connects an Instagram creator as a personal account" do
+  it "signs in to Instagram through the saved login configuration" do
     query = authorize_params("instagram")
-    stub_request(:post, "https://api.instagram.com/oauth/access_token")
-      .to_return(body: { data: [{ access_token: "s", user_id: "5" }] }.to_json)
-    stub_request(:get, %r{graph\.instagram\.com/access_token}).to_return(body: { access_token: "l", expires_in: 5_000_000 }.to_json)
-    stub_request(:get, %r{graph\.instagram\.com/v27\.0/me})
-      .to_return(body: { user_id: "5", username: "pat", account_type: "MEDIA_CREATOR" }.to_json)
 
-    get "/v1/integrations/instagram/callback", params: { code: "c", state: query["state"] }
+    expect(query).to include("client_id" => "fid", "config_id" => "ig-cfg", "response_type" => "code",
+                             "redirect_uri" => "https://api.test/v1/integrations/instagram/callback")
+    expect(query).not_to have_key("scope")
+  end
 
-    expect(SocialAccount.last).to have_attributes(platform: "instagram", account_type: "personal", handle: "pat")
+  it "connects a shared Instagram account as a personal one unless told otherwise" do
+    stub_instagram_sign_in("pat")
+
+    sign_in_to_instagram
+
+    expect(response.location).to include("status=connected")
+    expect(SocialAccount.last).to have_attributes(platform: "instagram", account_type: "personal",
+                                                  external_id: "ig-pat", handle: "pat", name: "Pat")
+    expect(SocialAccount.last.publishing_token).to eq("business-token")
+    expect(Integration.last).to have_attributes(
+      token_expires_at: nil, scopes: %w[instagram_basic instagram_content_publish],
+      platform_settings: { "client_business_id" => "biz-1", "username" => "pat" }
+    )
+  end
+
+  it "keeps one connection per business portfolio and retires accounts no longer shared" do
+    stub_instagram_sign_in("brand", "shop")
+    sign_in_to_instagram(account_type: "organization")
+    stub_instagram_sign_in("brand", expires_in: 5_184_000)
+    sign_in_to_instagram(account_type: "organization")
+
+    expect(Integration.where(platform: "instagram").count).to eq(1)
+    expect(Integration.last.token_expires_at).to be_within(1.minute).of(60.days.from_now)
+    expect(SocialAccount.order(:handle).pluck(:handle, :account_type, :status))
+      .to eq([%w[brand organization active], %w[shop organization inactive]])
+  end
+
+  it "holds a second connection for a second business portfolio" do
+    stub_instagram_sign_in("brand")
+    sign_in_to_instagram
+    stub_instagram_sign_in("other", business_id: "biz-2")
+    sign_in_to_instagram
+
+    expect(Integration.where(platform: "instagram").count).to eq(2)
+    expect(SocialAccount.status_active.pluck(:handle)).to contain_exactly("brand", "other")
+  end
+
+  it "connects an account whose profile lookup fails" do
+    stub_instagram_sign_in("pat")
+    stub_request(:get, %r{graph\.facebook\.com/v27\.0/ig-pat\?}).to_return(status: 500, body: "oops")
+
+    sign_in_to_instagram
+
+    expect(SocialAccount.last).to have_attributes(name: "pat", handle: "pat")
+  end
+
+  it "says when no Instagram account was shared" do
+    stub_instagram_sign_in
+
+    sign_in_to_instagram
+
+    expect(response.location).to include("status=error", "No+Instagram+account+was+shared")
+    expect(Integration.count).to eq(0)
+  end
+
+  it "says when the login configuration issues the wrong kind of token" do
+    stub_instagram_sign_in("pat", business_id: nil)
+
+    sign_in_to_instagram
+
+    expect(response.location).to include("status=error", "business+integration+system+user")
+    expect(response.location).not_to include("fsecret", "business-token")
+    expect(Integration.count).to eq(0)
   end
 
   it "sends failures back to Settings without the app secret" do
@@ -101,7 +181,7 @@ RSpec.describe "Social OAuth connections" do
   end
 
   it "says when a network is not set up" do
-    stub_const("ENV", ENV.to_h.except("INSTAGRAM_APP_ID"))
+    stub_const("ENV", ENV.to_h.except("INSTAGRAM_LOGIN_CONFIG_ID"))
 
     get "#{base}/instagram/authorize", headers: auth_headers_for(member)
 

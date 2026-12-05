@@ -36,7 +36,7 @@ const PLATFORMS: PlatformSetup[] = [
     key: 'instagram',
     icon: Instagram,
     color: 'text-pink-600',
-    note: 'Needs a creator or business account. Instagram does not let apps post to other accounts.',
+    note: 'Needs a creator or business account and a Meta business portfolio. Instagram does not let apps post to other accounts.',
     buttons: [
       { label: 'Add creator account', accountType: 'personal' },
       { label: 'Add company account', accountType: 'organization' },
