@@ -218,6 +218,9 @@ module Api
 
         # Each occurrence that publishes keeps its own send status.
         bulk_names -= %w[status] if preview.auto_publish?
+        # An assignee who has since left stays where they are. Only an unchanged
+        # one gets this far without being an active member.
+        bulk_names -= %w[assigned_to_id] if preview.assigned_to_id && !preview.assignee_active_member?
         bulk_fields = update_params.slice(*bulk_names)
         single_fields = update_params.except(*bulk_names)
 

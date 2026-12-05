@@ -69,7 +69,30 @@ class Campaign < ApplicationRecord
     text.to_s.scan(SNIPPET_VAR_REGEX).flatten.uniq
   end
 
+  # The linked records of the campaign's own workspace. Links written before
+  # they were checked may point elsewhere, and must not be shown or used.
+  def workspace_teams = in_own_workspace(teams)
+  def workspace_products = in_own_workspace(products)
+  def workspace_icps = in_own_workspace(icps)
+  def workspace_industries = in_own_workspace(industries)
+
+  # Saves a new campaign together with its team, if one is named, or neither.
+  def save_with_team(team_id)
+    self.class.transaction do
+      save!
+      campaign_teams.create!(team_id: team_id) if team_id.present?
+    end
+    true
+  rescue ActiveRecord::RecordInvalid => e
+    errors.merge!(e.record.errors) unless e.record == self
+    false
+  end
+
   private
+
+  def in_own_workspace(records)
+    records.select { |record| record.workspace_id == workspace_id }
+  end
 
   def end_date_after_start_date
     return unless start_date.present? && end_date.present?
