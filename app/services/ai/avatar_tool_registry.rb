@@ -81,12 +81,12 @@ module Ai
 
     private
 
-    def social_publishing
-      SocialPublishing.new(workspace: @workspace, user: @user)
-    end
-
     def permissions
       WritePermissions.new(workspace: @workspace, user: @user)
+    end
+
+    def social_publishing
+      SocialPublishing.new(workspace: @workspace, user: @user)
     end
 
     # ============================================================================
