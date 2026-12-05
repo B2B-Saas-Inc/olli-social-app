@@ -7,6 +7,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { workspacesApi } from '@/api/workspaces'
 import { integrationsApi } from '@/api/integrations'
+import { apiErrorMessage } from '@/utils/apiError'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -65,13 +66,23 @@ setStep(1)
 onError: () => toast.error('Failed to create workspace'),
 })
 
-const handleInvite = (data: InviteForm) => {
+// One at a time, so each invitation sees the seats the last one took. A new
+// workspace is on the Free plan, which has no seat to invite anyone into.
+const handleInvite = async (data: InviteForm) => {
 if (data.emails && createdWorkspace) {
 const emailList = data.emails.split(',').map((e) => e.trim()).filter(Boolean)
-emailList.forEach((email) => {
-workspacesApi.createInvitation(createdWorkspace.id, { email, role: 'member' }).catch(() => {})
-})
-toast.success(`Invitations sent to ${emailList.length} people`)
+let sent = 0
+let failure: string | null = null
+for (const email of emailList) {
+try {
+await workspacesApi.createInvitation(createdWorkspace.id, { email, role: 'member' })
+sent += 1
+} catch (error) {
+failure = apiErrorMessage(error, 'Failed to send invitation')
+}
+}
+if (sent > 0) toast.success(`Invitations sent to ${sent} ${sent === 1 ? 'person' : 'people'}`)
+if (failure) toast.error(failure)
 }
 setStep(2)
 }

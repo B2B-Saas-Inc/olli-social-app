@@ -58,14 +58,20 @@ function planPrice(plan: SubscriptionPlan): string {
 }
 
 function planSubtitle(plan: SubscriptionPlan): string {
-  if (plan.free) return 'Up to 3 team members'
-  if (plan.slug === 'team') return 'Includes 3 users · +$29/user up to 10'
+  // The custom plan costs nothing in the plan table, so it is matched first.
   if (plan.slug === 'custom') return 'Unlimited team members'
+  if (plan.free) return '1 user'
+  if (plan.slug === 'team') return 'Includes 3 users · +$29/month for each additional user'
   return ''
 }
 
-function healthScore(requestsUsed: number, requestsLimit: number): number {
-  if (!requestsLimit) return 100
+// A missing, null or negative limit means unlimited.
+function isUnlimited(limit: number | null | undefined): limit is null | undefined {
+  return limit == null || limit < 0
+}
+
+function healthScore(requestsUsed: number, requestsLimit: number | null | undefined): number {
+  if (isUnlimited(requestsLimit) || !requestsLimit) return 100
   const usage = requestsUsed / requestsLimit
   return Math.max(0, Math.round((1 - usage) * 100))
 }
@@ -187,7 +193,7 @@ export default function BillingPage() {
 
   const currentPlanSlug = billing?.current_plan?.slug || 'free'
   const isCustom = currentPlanSlug === 'custom'
-  const healthPct = healthScore(usage?.ai_requests_used || 0, usage?.ai_requests_limit || 0)
+  const healthPct = healthScore(usage?.ai_requests_used || 0, usage?.ai_requests_limit)
 
   // --- Task 1: Determine if trial button should show ---
   // Show trial button for free-plan workspaces that haven't had a trial before
@@ -291,7 +297,7 @@ export default function BillingPage() {
                     {billing?.current_plan ? planPrice(billing.current_plan) : 'Free'}
                   </p>
                   <p className="text-sm text-muted-foreground mt-1">
-                    {billing?.current_plan ? planSubtitle(billing.current_plan) : 'Up to 3 team members'}
+                    {billing?.current_plan ? planSubtitle(billing.current_plan) : '1 user'}
                   </p>
                 </div>
 
@@ -509,7 +515,7 @@ export default function BillingPage() {
 
                 {isCustom || currentPlanSlug === 'team' ? (
                   <div className="border-t pt-4 text-center space-y-2">
-                    <p className="text-sm text-muted-foreground">Need to add more than 10 teammates?</p>
+                    <p className="text-sm text-muted-foreground">Need more than your plan includes?</p>
                     <Button
                       variant="outline"
                       size="sm"
@@ -545,18 +551,18 @@ export default function BillingPage() {
                   <UsageRow
                     label="AI Generations"
                     used={usage?.ai_requests_used || 0}
-                    limit={usage?.ai_requests_limit || 0}
+                    limit={usage?.ai_requests_limit}
                   />
                   <UsageRow
                     label="Team Members"
                     used={usage?.members_used || 0}
-                    limit={usage?.members_limit || 0}
+                    limit={usage?.members_limit}
                     showBar
                   />
                   <UsageRow
                     label="Integrations"
                     used={usage?.integrations_used || 0}
-                    limit={usage?.integrations_limit || 0}
+                    limit={usage?.integrations_limit}
                   />
                 </div>
               </CardContent>
@@ -613,7 +619,7 @@ export default function BillingPage() {
                 <TableBody>
                   <LimitRow label="AI Requests/Month" field="ai_generations" plans={plans} />
                   <LimitRow label="Team Members" field="members" plans={plans} />
-                  <LimitRow label="Campaigns" field="campaigns" plans={plans} />
+                  <LimitRow label="Active Campaigns" field="campaigns" plans={plans} />
                   <LimitRow label="Drafts/Month" field="drafts" plans={plans} />
                   <LimitRow label="Assets" field="assets" plans={plans} />
                   <LimitRow label="Integrations" field="integrations" plans={plans} />
@@ -769,20 +775,20 @@ function UsageRow({
 }: {
   label: string
   used: number
-  limit: number
+  limit: number | null | undefined
   showBar?: boolean
 }) {
-  const pct = limit > 0 ? Math.min(100, (used / limit) * 100) : 0
+  const pct = limit && limit > 0 ? Math.min(100, (used / limit) * 100) : 0
 
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between text-sm">
         <span className="text-muted-foreground">{label}</span>
         <span className="font-medium tabular-nums">
-          {used.toLocaleString()} / {limit >= 999 ? '\u221e' : limit.toLocaleString()}
+          {used.toLocaleString()} / {isUnlimited(limit) ? '\u221e' : limit.toLocaleString()}
         </span>
       </div>
-      {showBar && limit < 999 && (
+      {showBar && !isUnlimited(limit) && (
         <div className="h-2 bg-muted rounded-full overflow-hidden">
           <div
             className="h-2 bg-primary rounded-full transition-all"
@@ -807,7 +813,7 @@ function LimitRow({
     if (plan.slug === 'custom') return '\u221e'
     const val = plan.limits[field]
     if (val === undefined) return '\u2014'
-    if (val >= 999) return '\u221e'
+    if (isUnlimited(val)) return '\u221e'
     return val.toLocaleString()
   }
 

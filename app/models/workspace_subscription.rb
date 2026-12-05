@@ -46,7 +46,24 @@ class WorkspaceSubscription < ApplicationRecord
     status_trialing? && trial_ends_at.present? && trial_ends_at > Time.current
   end
 
+  # How many active members the workspace may have, given the seats its plan
+  # includes. Nil is unlimited. A count a SysAdmin set by hand replaces the
+  # plan's. On a plan Stripe bills per seat, user_count is the quantity billed,
+  # which adds seats beyond the included ones.
+  def seat_cap(included)
+    return user_count if manual_override? && user_count.positive?
+    return included if included.nil? || !billed_by_stripe?
+
+    [included, user_count].max
+  end
+
   def monthly_revenue_cents
     user_count * price_per_user_cents
+  end
+
+  private
+
+  def billed_by_stripe?
+    stripe_subscription_id.present? && !subscription_plan.free?
   end
 end

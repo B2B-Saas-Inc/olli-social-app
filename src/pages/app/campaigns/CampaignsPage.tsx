@@ -1,3 +1,4 @@
+import { apiValidationMessage } from '@/utils/apiError'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -65,7 +66,7 @@ export default function CampaignsPage() {
       setCreateOpen(false)
       track('campaign_created', { campaign_id: campaign.id, title: campaign.title })
     },
-    onError: () => toast.error('Failed to create campaign'),
+    onError: (error) => toast.error(apiValidationMessage(error, 'Failed to create campaign')),
   })
 
   const deleteMutation = useMutation({

@@ -8,9 +8,9 @@ class PlanFeatureService
       pixel_tracking: false,
       linkedin_messaging: false,
       api_access: false,
-      max_members: 5,
-      max_ai_tokens_per_month: 50_000,
-      max_campaigns: 3,
+      max_members: 1,
+      max_ai_requests_per_month: 100,
+      max_campaigns: 1,
       conversation_retention_days: 7
     },
     "team" => {
@@ -19,9 +19,9 @@ class PlanFeatureService
       pixel_tracking: true,
       linkedin_messaging: true,
       api_access: true,
-      max_members: 25,
-      max_ai_tokens_per_month: 1_000_000,
-      max_campaigns: nil, # unlimited
+      max_members: 3, # plus the seats Stripe bills beyond these
+      max_ai_requests_per_month: 5_000,
+      max_campaigns: 5,
       conversation_retention_days: nil # indefinite
     },
     "custom" => {
@@ -31,30 +31,35 @@ class PlanFeatureService
       linkedin_messaging: true,
       api_access: true,
       max_members: nil, # unlimited
-      max_ai_tokens_per_month: nil, # unlimited
+      max_ai_requests_per_month: nil, # unlimited
       max_campaigns: nil, # unlimited
       conversation_retention_days: nil # indefinite
     }
+  }.freeze
+
+  # The names under which a plan's stored limits override the ones above.
+  STORED_LIMITS = {
+    "members" => :max_members,
+    "campaigns" => :max_campaigns,
+    "ai_generations" => :max_ai_requests_per_month
   }.freeze
 
   def initialize(workspace)
     @workspace = workspace
   end
 
+  # A workspace's gates and limits. A nil limit is unlimited.
   def features
     # Some authenticated paths (e.g. profile API key management) call this
     # service without a workspace context. Fall back to free-plan defaults
     # rather than raising NoMethodError on nil#workspace_subscription.
     return features_for(nil) if @workspace.nil?
 
-    plan = @workspace.workspace_subscription&.subscription_plan
-    plan_features = features_for(plan)
+    subscription = @workspace.workspace_subscription
+    plan_features = features_for(subscription&.subscription_plan)
+    return plan_features unless subscription
 
-    # When manually overridden, user_count on the subscription acts as the enforced member cap
-    sub = @workspace.workspace_subscription
-    plan_features = plan_features.merge(max_members: sub.user_count) if sub&.manual_override? && sub.user_count > 0
-
-    plan_features
+    plan_features.merge(max_members: subscription.seat_cap(plan_features[:max_members]))
   end
 
   def feature_enabled?(feature)
@@ -69,9 +74,22 @@ class PlanFeatureService
   def usage_summary
     {
       members: active_members_count,
+      ai_requests_this_month: ai_requests_this_month,
       ai_tokens_this_month: current_month_tokens,
       campaigns: active_campaigns_count
     }
+  end
+
+  def active_members_count
+    @workspace.workspace_memberships.where(status: :active).count
+  end
+
+  def active_campaigns_count
+    @workspace.campaigns.where(status: :active).count
+  end
+
+  def ai_requests_this_month
+    @workspace.ai_usage_logs.this_month.count
   end
 
   def current_plan_slug
@@ -87,64 +105,32 @@ class PlanFeatureService
     @workspace.workspace_subscription&.subscription_plan&.name || current_plan_slug.titleize
   end
 
-  # Prefer DB-driven features; fall back to hardcoded constant
+  # A plan's gates come from the table above, by slug. Its limits do too, unless
+  # the stored plan sets them. The stored feature list is not read: it names the
+  # billing page's bullets, not these gates.
   def features_for(plan)
-    db_features = plan.respond_to?(:features) ? plan.features : nil
-    db_limits = plan.respond_to?(:limits) ? plan.limits : nil
-
-    if db_features.present? || db_limits.present?
-      {
-        features: (db_features || {}).with_indifferent_access,
-        limits: (db_limits || {}).with_indifferent_access
-      }.then { |data| merge_db_features(data) }
-    else
-      PLAN_FEATURES[plan&.slug&.downcase] || PLAN_FEATURES["free"]
-    end
-  rescue NoMethodError
-    # plan is nil or doesn't respond to expected methods
-    PLAN_FEATURES[current_plan_slug] || PLAN_FEATURES["free"]
+    defaults = PLAN_FEATURES[plan&.slug&.downcase] || PLAN_FEATURES["free"]
+    defaults.merge(stored_limits(plan))
   end
 
   private
 
-  # Merge DB features and limits into a single flat hash matching the
-  # PLAN_FEATURES constant structure so feature_enabled? and within_limit?
-  # continue to work without changes.
-  def merge_db_features(data)
-    merged = {}.with_indifferent_access
+  # -1 or null stores "unlimited". A value that is not a number is ignored.
+  def stored_limits(plan)
+    stored = plan&.limits.to_h
 
-    # DB features column stores an array of enabled feature names, e.g.
-    # ["ai_content_generation", "avatar_chat", "pixel_tracking"]
-    # Convert to boolean hash entries.
-    features = data[:features]
-    if features.is_a?(Array)
-      features.each { |f| merged[f.to_sym] = true }
-    elsif features.is_a?(Hash)
-      features.each { |k, v| merged[k.to_sym] = v }
+    STORED_LIMITS.each_with_object({}) do |(name, key), limits|
+      next unless stored.key?(name)
+
+      value = stored[name]
+      number = Integer(value.to_s, exception: false)
+      limits[key] = (number unless number&.negative?) if value.nil? || number
     end
-
-    # DB limits column stores a hash of limit names to values, e.g.
-    # {"max_members": 25, "max_ai_tokens_per_month": 1000000}
-    limits = data[:limits]
-    limits.each { |k, v| merged[k.to_sym] = v } if limits.is_a?(Hash)
-
-    merged
-  end
-
-  def active_members_count
-    @workspace.workspace_memberships.where(status: :active).count
-  end
-
-  def active_campaigns_count
-    @workspace.campaigns.where(status: :active).count
   end
 
   def current_month_tokens
-    start_of_month = Time.current.beginning_of_month
-    end_of_month = Time.current.end_of_month
-
     @workspace.ai_usage_logs
-              .where(created_at: start_of_month..end_of_month)
+              .this_month
               .sum("COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0)")
   end
 end

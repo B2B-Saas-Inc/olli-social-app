@@ -12,6 +12,9 @@ RSpec.describe "Api::V1::InvitationAcceptances", type: :request do
     workspace.workspace_invitations.create!(email: "Invitee@Example.com", role: "influencer", inviter: workspace.owner)
   end
 
+  # A workspace without a plan has the Free plan's single seat.
+  before { put_on_plan(workspace, "team") }
+
   def accept(token: invitation.token, as: headers)
     post "/v1/invitations/#{token}/accept", headers: as
   end

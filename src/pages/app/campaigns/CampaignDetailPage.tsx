@@ -1,3 +1,4 @@
+import { apiValidationMessage } from '@/utils/apiError'
 import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -449,7 +450,7 @@ export default function CampaignDetailPage() {
       toast.success('Campaign updated')
       setEditOpen(false)
     },
-    onError: () => toast.error('Failed to update campaign'),
+    onError: (error) => toast.error(apiValidationMessage(error, 'Failed to update campaign')),
   })
 
   const campaign = campaignQuery.data

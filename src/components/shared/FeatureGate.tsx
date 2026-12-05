@@ -146,17 +146,17 @@ export function withFeatureGate<T extends object>(
 // ── Usage helpers ──
 function getUsageInfo(
   feature: string,
-  usage: { members: number; ai_tokens_this_month: number; campaigns: number } | null,
+  usage: { members: number; ai_requests_this_month: number; campaigns: number } | null,
   features: Record<string, unknown> | null
 ): { label: string; used: number; limit: number | null; percentage: number } | null {
   if (!usage || !features) return null
 
   const featureUsageMap: Record<string, { label: string; usageKey: keyof typeof usage; limitKey: string }> = {
     max_members: { label: 'Members', usageKey: 'members', limitKey: 'max_members' },
-    max_ai_tokens_per_month: {
-      label: 'AI Tokens',
-      usageKey: 'ai_tokens_this_month',
-      limitKey: 'max_ai_tokens_per_month',
+    max_ai_requests_per_month: {
+      label: 'AI Requests',
+      usageKey: 'ai_requests_this_month',
+      limitKey: 'max_ai_requests_per_month',
     },
     max_campaigns: { label: 'Campaigns', usageKey: 'campaigns', limitKey: 'max_campaigns' },
   }

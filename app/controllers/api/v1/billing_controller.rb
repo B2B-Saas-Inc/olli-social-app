@@ -133,20 +133,21 @@ module Api
         }
       end
 
+      # The seat and AI request limits are the ones enforced, with -1 or nil
+      # shown by the web app as unlimited. The others are only stored on the plan.
       def usage_data
-        quota = current_workspace.usage_quota
-        return {} unless quota
-
+        enforced = PlanFeatureService.new(current_workspace).features
+        stored = current_workspace.workspace_subscription&.subscription_plan&.limits.to_h
         ai_logs = current_workspace.ai_usage_logs.this_month
         {
           members_used: current_workspace.active_member_count,
-          members_limit: quota.limit_for("members"),
+          members_limit: enforced[:max_members],
           integrations_used: current_workspace.integrations.active_integrations.count,
-          integrations_limit: quota.limit_for("integrations"),
+          integrations_limit: stored["integrations"],
           drafts_used: current_workspace.feature_usages.find_by(feature: "drafts")&.current_count || 0,
-          drafts_limit: quota.limit_for("drafts"),
+          drafts_limit: stored["drafts"],
           ai_requests_used: ai_logs.count,
-          ai_requests_limit: quota.limit_for("ai_generations"),
+          ai_requests_limit: enforced[:max_ai_requests_per_month],
           total_tokens: ai_logs.sum(:input_tokens) + ai_logs.sum(:output_tokens)
         }
       end

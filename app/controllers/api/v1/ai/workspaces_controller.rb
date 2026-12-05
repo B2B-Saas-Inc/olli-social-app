@@ -148,9 +148,8 @@ module Api
         # These rescue only expected AI-infrastructure errors.
         # Programmer errors (NoMethodError, ArgumentError, etc.) are NOT caught.
 
-        def handle_quota_exceeded(_exception)
-          render json: { error: "ai_quota_exceeded", message: "AI usage quota exceeded. Please upgrade your plan." },
-                 status: :too_many_requests
+        def handle_quota_exceeded(exception)
+          render json: { error: "ai_quota_exceeded", message: exception.message }, status: :too_many_requests
         end
 
         def handle_rate_limit(_exception)

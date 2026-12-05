@@ -52,6 +52,8 @@ class Campaign < ApplicationRecord
   validates :title, presence: true, length: { maximum: 200 }
   validates :status, presence: true
   validate :end_date_after_start_date
+  # Checked here so that every way of activating a campaign is covered.
+  validate :within_active_campaign_limit, if: :becoming_active?
 
   # Scopes
   scope :active_campaigns, -> { where(status: :active) }
@@ -92,6 +94,19 @@ class Campaign < ApplicationRecord
 
   def in_own_workspace(records)
     records.select { |record| record.workspace_id == workspace_id }
+  end
+
+  # Campaigns already active stay editable in a workspace over its limit.
+  def becoming_active?
+    workspace.present? && status_active? && (new_record? || status_changed?)
+  end
+
+  def within_active_campaign_limit
+    # Locked until the save commits, so two activations cannot both take the last place.
+    Workspace.where(id: workspace_id).lock("FOR NO KEY UPDATE").pick(:id)
+    UsageEnforcementService.new(workspace).check_campaign_limit!
+  rescue UsageEnforcementService::CampaignLimitError => e
+    errors.add(:base, e.message)
   end
 
   def end_date_after_start_date
