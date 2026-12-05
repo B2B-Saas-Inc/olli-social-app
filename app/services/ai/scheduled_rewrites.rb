@@ -44,7 +44,8 @@ module Ai
       event.with_lock do
         next failure(CHANGED_SINCE_PREVIEW) unless unchanged_since_preview?(event, post)
 
-        problem = CalendarContentRules.new(user: @user).problem(event, post["content"])
+        rules = CalendarEventRules.new(workspace: @workspace, user: @user, event: event)
+        problem = rules.update_problem(post["changes"].symbolize_keys)
         next failure(problem) if problem
         next failure(event.errors.full_messages.to_sentence) unless event.update(post["changes"])
 

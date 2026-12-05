@@ -531,7 +531,8 @@ module Ai
       attrs[:scheduled_for] = input["scheduled_for"] if input.key?("scheduled_for")
       attrs[:campaign_id] = input["campaign_id"] if input.key?("campaign_id")
 
-      problem = CalendarContentRules.new(user: @user).problem(event, attrs[:content]) if attrs.key?(:content)
+      rules = CalendarEventRules.new(workspace: @workspace, user: @user, event: event)
+      problem = rules.update_problem(attrs)
 
       if problem
         { success: false, errors: [problem] }
@@ -556,10 +557,11 @@ module Ai
 
     def delete_calendar_event(input)
       event = @workspace.calendar_events.find(input["event_id"])
-      title = event.title
-      scheduled = event.scheduled_for
+      problem = CalendarEventRules.new(workspace: @workspace, user: @user, event: event).delete_problem
+      return { success: false, errors: [problem] } if problem
+
       event.destroy!
-      { success: true, message: "Calendar event '#{title}' (scheduled for #{scheduled}) deleted." }
+      { success: true, message: "Calendar event '#{event.title}' (scheduled for #{event.scheduled_for}) deleted." }
     end
 
     def get_integrations(input)
