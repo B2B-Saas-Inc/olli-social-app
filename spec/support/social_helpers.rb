@@ -7,6 +7,12 @@ module SocialHelpers
     user
   end
 
+  def video_asset(workspace, user, content_type: "video/mp4", bytes: 100.kilobytes)
+    asset = workspace.assets.create!(name: "clip", asset_type: :video, uploaded_by_id: user.id)
+    asset.file.attach(io: StringIO.new("v".b * bytes), filename: "clip.mp4", content_type: content_type, identify: false)
+    asset
+  end
+
   def image_asset(workspace, user, content_type: "image/jpeg")
     asset = workspace.assets.create!(name: "photo", asset_type: :image, uploaded_by_id: user.id)
     asset.file.attach(io: StringIO.new("\xFF\xD8\xFF\xE0fake".b), filename: "photo.#{content_type.split("/").last}",

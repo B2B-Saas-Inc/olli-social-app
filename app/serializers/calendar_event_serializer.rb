@@ -8,6 +8,13 @@ class CalendarEventSerializer
 
   attributes :social_account_id, :media_asset_id, :external_post_url, :publish_error, :published_at
 
+  attributes :thread_replies
+
+  # How many posts of an X thread X has accepted.
+  attribute :thread_posted_count do |event|
+    event.thread_post_ids.size
+  end
+
   attribute :auto_publish, &:auto_publish?
 
   attribute :social_account do |event|

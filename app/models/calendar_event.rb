@@ -30,6 +30,8 @@ class CalendarEvent < ApplicationRecord
   validates :platform, inclusion: { in: PLATFORMS }, allow_blank: true
 
   before_validation :follow_social_account
+  validate :thread_replies_are_text, if: :thread_replies_changed?
+  validate :posted_part_of_thread_is_kept, if: :partly_posted_thread?
   validate :social_post_is_valid, if: :social_post_changed?
   validate :x_post_is_not_repeated, if: :x_post_queued_or_changed?
   # Checked only while the assignee is being set, so that an event whose
@@ -53,12 +55,34 @@ class CalendarEvent < ApplicationRecord
     auto_publish? && (status_publishing? || status_published?)
   end
 
+  # Some of an X thread is live and the rest is not.
+  def partly_posted_thread?
+    !status_published? && thread_post_ids.present?
+  end
+
   # Whether the assignee can be given work in this workspace.
   def assignee_active_member?
     assigned_to.present? && assigned_to.member_of?(workspace)
   end
 
   private
+
+  def thread_replies_are_text
+    return if thread_replies.is_a?(Array) && thread_replies.all?(String)
+
+    errors.add(:thread_replies, "must be a list of text")
+  end
+
+  # A retry carries on after the last post X accepted, so what is already there
+  # cannot be changed from here.
+  def posted_part_of_thread_is_kept
+    sent_replies = thread_post_ids.size - 1
+    kept = !changed.intersect?(%w[content social_account_id media_asset_id]) &&
+           Array(thread_replies).first(sent_replies) == Array(thread_replies_was).first(sent_replies)
+    return if kept
+
+    errors.add(:base, "Part of this thread is already on X. Only the replies not yet posted can change.")
+  end
 
   def setting_assignee?
     assigned_to_id_changed? || workspace_id_changed? || unreadable_assigned_to_id?
@@ -86,7 +110,7 @@ class CalendarEvent < ApplicationRecord
 
   def social_post_changed?
     social_account.present? &&
-      (new_record? || changed.intersect?(%w[content social_account_id media_asset_id platform]))
+      (new_record? || changed.intersect?(%w[content thread_replies social_account_id media_asset_id platform]))
   end
 
   def x_post_queued_or_changed?
@@ -102,7 +126,7 @@ class CalendarEvent < ApplicationRecord
     errors.add(:social_account, "belongs to another workspace") if social_account.workspace_id != workspace_id
     errors.add(:media_asset, "belongs to another workspace") if media_asset && media_asset.workspace_id != workspace_id
 
-    Social::PostRules.errors(social_account.platform, content, media_asset).each do |message|
+    Social::PostRules.errors(social_account.platform, content, media_asset, replies: Array(thread_replies)).each do |message|
       errors.add(:base, message)
     end
   end

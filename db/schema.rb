@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_040000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -197,6 +197,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_040000) do
     t.text "publish_error"
     t.datetime "publish_started_at"
     t.datetime "published_at"
+    t.jsonb "thread_replies", default: [], null: false
+    t.jsonb "thread_post_ids", default: [], null: false
     t.index ["assigned_to_id"], name: "index_calendar_events_on_assigned_to_id"
     t.index ["campaign_id"], name: "index_calendar_events_on_campaign_id"
     t.index ["integration_id"], name: "index_calendar_events_on_integration_id"
@@ -323,7 +325,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_040000) do
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
     t.uuid "workspace_id", null: false
+    t.jsonb "variants", default: {}, null: false
+    t.uuid "media_asset_id"
     t.index ["campaign_id"], name: "index_drafts_on_campaign_id"
+    t.index ["media_asset_id"], name: "index_drafts_on_media_asset_id"
     t.index ["scheduled_for"], name: "index_drafts_on_scheduled_for", where: "(scheduled_for IS NOT NULL)"
     t.index ["user_id"], name: "index_drafts_on_user_id"
     t.index ["workspace_id", "user_id"], name: "index_drafts_on_workspace_id_and_user_id"
@@ -1195,6 +1200,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_040000) do
 
   add_foreign_key "calendar_events", "assets", column: "media_asset_id", on_delete: :nullify
   add_foreign_key "calendar_events", "social_accounts", on_delete: :nullify
+  add_foreign_key "drafts", "assets", column: "media_asset_id", on_delete: :nullify
   add_foreign_key "extension_analytics_snapshots", "extension_tokens"
   add_foreign_key "extension_analytics_snapshots", "users"
   add_foreign_key "extension_analytics_snapshots", "workspaces"

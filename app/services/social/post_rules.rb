@@ -6,17 +6,9 @@ module Social
   module PostRules
     TEXT_LIMITS = { "linkedin" => 3000, "twitter" => 280, "facebook" => 63_206, "instagram" => 2200 }.freeze
 
-    IMAGE_TYPES = {
-      "linkedin" => %w[image/jpeg image/png image/gif],
-      "twitter" => %w[image/jpeg image/png image/gif image/webp],
-      "facebook" => %w[image/jpeg image/png image/gif],
-      "instagram" => %w[image/jpeg]
-    }.freeze
-
-    MAX_IMAGE_BYTES = {
-      "linkedin" => 10.megabytes, "twitter" => 5.megabytes,
-      "facebook" => 10.megabytes, "instagram" => 8.megabytes
-    }.freeze
+    # Replies under the first post of an X thread.
+    MAX_THREAD_REPLIES = 24
+    INSTAGRAM_MAX_HASHTAGS = 30
 
     NAMES = { "linkedin" => "LinkedIn", "twitter" => "X", "facebook" => "Facebook", "instagram" => "Instagram" }.freeze
 
@@ -25,13 +17,14 @@ module Social
     TWITTER_URL_LENGTH = 23
     URL_PATTERN = %r{https?://\S+}
 
-    def self.errors(platform, content, media_asset)
+    def self.errors(platform, content, media_asset, replies: [])
       name = NAMES.fetch(platform)
       text = content.to_s
       problems = []
 
       if platform == "instagram"
-        problems << "Instagram posts need a JPEG image." unless media_asset
+        problems << "Instagram posts need a JPEG image or a video." unless media_asset
+        problems.concat(hashtag_errors(text))
       elsif text.strip.empty?
         problems << "#{name} posts need some text."
       end
@@ -40,8 +33,30 @@ module Social
       limit = TEXT_LIMITS.fetch(platform)
       problems << "#{name} allows #{limit} characters; this post has #{length}." if length > limit
 
-      problems.concat(media_errors(platform, media_asset)) if media_asset
+      problems.concat(thread_errors(platform, replies))
+      problems.concat(MediaRules.errors(platform, media_asset)) if media_asset
       problems
+    end
+
+    def self.thread_errors(platform, replies)
+      return [] if replies.blank?
+      return ["#{NAMES.fetch(platform)} does not support reply threads."] unless platform == "twitter"
+      return ["A thread holds at most #{MAX_THREAD_REPLIES} replies."] if replies.size > MAX_THREAD_REPLIES
+
+      limit = TEXT_LIMITS.fetch(platform)
+      replies.each.with_index(1).filter_map do |reply, number|
+        next "X reply #{number} is empty." if reply.to_s.strip.empty?
+
+        length = length_for(platform, reply.to_s)
+        "X reply #{number} allows #{limit} characters; it has #{length}." if length > limit
+      end
+    end
+
+    def self.hashtag_errors(text)
+      count = text.scan(/(?<![[:word:]])#[[:word:]]+/).size
+      return [] if count <= INSTAGRAM_MAX_HASHTAGS
+
+      ["Instagram allows #{INSTAGRAM_MAX_HASHTAGS} hashtags; this post has #{count}."]
     end
 
     def self.length_for(platform, text)
@@ -56,22 +71,6 @@ module Social
       return 2 if cluster.match?(/\p{Extended_Pictographic}/) && cluster.ord > 8247
 
       cluster.each_codepoint.sum { |point| TWITTER_NARROW.any? { |range| range.cover?(point) } ? 1 : 2 }
-    end
-
-    def self.media_errors(platform, asset)
-      name = NAMES.fetch(platform)
-      return ["The attached item has no uploaded file."] unless asset.file.attached?
-
-      blob = asset.file.blob
-      problems = []
-      unless IMAGE_TYPES.fetch(platform).include?(blob.content_type)
-        allowed = IMAGE_TYPES.fetch(platform).map { |type| type.split("/").last.upcase }.join(", ")
-        problems << "#{name} accepts #{allowed} images only."
-      end
-      if blob.byte_size > MAX_IMAGE_BYTES.fetch(platform)
-        problems << "#{name} images must be under #{MAX_IMAGE_BYTES.fetch(platform) / 1.megabyte} MB."
-      end
-      problems
     end
   end
 end

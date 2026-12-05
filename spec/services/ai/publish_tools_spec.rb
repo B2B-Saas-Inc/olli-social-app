@@ -189,7 +189,7 @@ RSpec.shared_examples "the avatar publish tools" do
 
     result = run_tool(:linkedin_direct_post, content: content, platform: "instagram")
 
-    expect(result[:details]).to include(include("Instagram posts need a JPEG image."))
+    expect(result[:details]).to include(include("Instagram posts need a JPEG image or a video."))
     expect_nothing_published(result)
   end
 
