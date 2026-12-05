@@ -33,16 +33,17 @@ module Api
       end
 
       # PATCH /api/v1/workspaces/:workspace_id/onboarding
-      # Updates the onboarding state (marks steps complete).
+      # Marks onboarding steps complete: one named in `step`, or a list in `steps`.
       def update
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
-        onboarding = find_or_initialize_onboarding
 
-        if params[:step].present?
-          onboarding.complete_step!(params[:step])
-        elsif params[:steps].present?
-          params[:steps].each { |step| onboarding.complete_step!(step) }
-        end
+        # Checked before anything is saved, so a refused request stores nothing.
+        steps = requested_steps
+        refusal = step_refusal(steps)
+        return render_error(refusal, code: "VALIDATION_ERROR") if refusal
+
+        onboarding = find_or_initialize_onboarding
+        steps.each { |step| onboarding.complete_step!(step) }
 
         render json: {
           data: {
@@ -59,6 +60,24 @@ module Api
       end
 
       private
+
+      def requested_steps
+        return [params[:step]] if params[:step].present?
+
+        params[:steps].presence || []
+      end
+
+      # Why the requested steps cannot be completed, or nil if they all can.
+      # OnboardingState stores whatever key it is given, and every stored key
+      # counts toward progress.
+      def step_refusal(steps)
+        return "steps must be a list of onboarding step keys." unless steps.is_a?(Array)
+
+        valid = OnboardingState::DEFAULT_STEPS
+        return if steps.all? { |step| valid.key?(step) }
+
+        "Unknown onboarding step. Valid steps are: #{valid.keys.join(", ")}."
+      end
 
       def find_or_initialize_onboarding
         # Invited members didn't create the workspace themselves, so the
