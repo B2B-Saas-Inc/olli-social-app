@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module Ai
-  # Posts the assistant has prepared in a conversation and not sent, and new text
-  # for scheduled posts it has not saved. Either goes ahead only after the person
+  # Posts and LinkedIn replies the assistant has prepared in a conversation and not
+  # sent, and new text for scheduled posts it has not saved. Each goes ahead only after the person
   # has been shown it and has replied with a confirmation as their very next
   # message. This is enforced here, so no wording from the model, or from
   # anything it read, can skip it.
@@ -59,9 +59,11 @@ module Ai
 
     private
 
-    # Preparing the same post again, or newer text for the same event.
+    # Preparing the same post again, or newer text for the same event or LinkedIn
+    # conversation.
     def replaces?(post, other)
-      post["event_id"] ? other["event_id"] == post["event_id"] : other == post
+      key = %w[event_id thread_id].find { |name| post[name] }
+      key ? other[key] == post[key] : other == post
     end
 
     def refusal(pending)
@@ -74,7 +76,7 @@ module Ai
       return "That preview has expired. Prepare it again so the user can check it." if Time.zone.parse(pending["prepared_at"]) < LIFETIME.ago
       return if confirmed?
 
-      "The user's reply was not a confirmation, so nothing was published or changed. " \
+      "The user's reply was not a confirmation, so nothing was published, sent or changed. " \
         "If they still want it, prepare it again and ask them to confirm."
     end
 
