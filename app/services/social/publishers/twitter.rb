@@ -2,26 +2,108 @@
 
 module Social
   module Publishers
+    # Publishes one post, or a thread: the first post and then each reply under
+    # the one before it.
     class Twitter < Base
+      # X takes 4 MB of JSON per segment, which base64 fills a third faster.
+      SEGMENT_BYTES = 2.megabytes
+      DEFAULT_CHECK_SECONDS = 5
+
       def publish
         client = ::Twitter::ApiClient.new(@integration)
-        body = { text: text }
-        body[:media] = { media_ids: [upload_image(client)] } if image
+        posted = @event.thread_post_ids.dup
 
-        response = client.post("tweets", body: body)
-        id = required(response.dig("data", "id"), "post id")
+        if posted.empty?
+          posted << create_post(client, text, media_id: (upload(client) if media))
+          remember(posted) if replies.any?
+        end
+        post_replies(client, posted)
 
-        { id: id, url: "https://x.com/#{@account.handle.presence || "i"}/status/#{id}" }
+        { id: posted.first, url: post_url(posted.first) }
       end
 
       private
 
+      def replies
+        @event.thread_replies
+      end
+
+      def post_url(id)
+        "https://x.com/#{@account.handle.presence || "i"}/status/#{id}"
+      end
+
+      def create_post(client, body_text, media_id: nil, reply_to: nil)
+        body = { text: body_text }
+        body[:media] = { media_ids: [media_id] } if media_id
+        body[:reply] = { in_reply_to_tweet_id: reply_to } if reply_to
+
+        required(client.post("tweets", body: body).dig("data", "id"), "post id")
+      end
+
+      def post_replies(client, posted)
+        replies.drop(posted.size - 1).each do |reply|
+          posted << create_post(client, reply, reply_to: posted.last)
+          remember(posted)
+        end
+      rescue StandardError => e
+        raise PublishError, interrupted(posted.size, e)
+      end
+
+      # Kept after every post, so that a retry carries on instead of repeating.
+      def remember(posted)
+        CalendarEvent.where(id: @event.id)
+                     .update_all(thread_post_ids: posted, external_post_id: posted.first,
+                                 external_post_url: post_url(posted.first), updated_at: Time.current)
+      end
+
+      def interrupted(sent, error)
+        message = "X accepted #{sent} of #{replies.size + 1} posts in this thread, then stopped: " \
+                  "#{ErrorMessage.from(error)}"
+        message += " Check the thread before retrying, the next reply may already be live." if error.is_a?(Faraday::TimeoutError)
+        "#{message} Retry sends only the rest."
+      end
+
+      def upload(client)
+        video? ? upload_video(client) : upload_image(client)
+      end
+
       def upload_image(client)
         response = client.post("media/upload", body: {
-                                 media: Base64.strict_encode64(image.download),
-                                 media_category: image.content_type == "image/gif" ? "tweet_gif" : "tweet_image"
+                                 media: Base64.strict_encode64(media.download),
+                                 media_category: media.content_type == "image/gif" ? "tweet_gif" : "tweet_image"
                                })
         required(response.dig("data", "id") || response["id"], "image id")
+      end
+
+      def upload_video(client)
+        started = client.post("media/upload/initialize", body: {
+                                media_type: media.content_type, total_bytes: media.byte_size,
+                                media_category: "tweet_video"
+                              })
+        id = required(started.dig("data", "id"), "video id")
+
+        (0...media.byte_size).step(SEGMENT_BYTES).with_index do |first, index|
+          last = [first + SEGMENT_BYTES, media.byte_size].min - 1
+          client.post("media/upload/#{id}/append",
+                      body: { media: Base64.strict_encode64(media_chunk(first, last)), segment_index: index })
+        end
+
+        wait_for_processing(client, id, client.post("media/upload/#{id}/finalize"))
+        id
+      end
+
+      # No processing_info means the video is ready to use.
+      def wait_for_processing(client, id, response)
+        info = response.dig("data", "processing_info")
+        deadline = VIDEO_WAIT.from_now
+
+        while info && info["state"] != "succeeded"
+          raise PublishError, info.dig("error", "message") || "X could not process the video." if info["state"] == "failed"
+          raise PublishError, "X was still processing the video. Retry in a few minutes." if Time.current > deadline
+
+          sleep(info["check_after_secs"] || DEFAULT_CHECK_SECONDS)
+          info = client.get("media/upload", params: { command: "STATUS", media_id: id }).dig("data", "processing_info")
+        end
       end
     end
   end

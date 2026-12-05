@@ -59,17 +59,32 @@ module Api
         settings[key].presence && integration.social_accounts.status_active.find_by(external_id: settings[key].to_s)
       end
 
+      # Sends the draft's version for the network of the chosen account.
       def compose(scheduled_for:)
+        platform = current_workspace.social_accounts.find_by(id: @social_account_id)&.platform
+        version = @draft.version_for(platform)
+        media_asset = attachment(version)
+        return if performed?
+
         ::Social::Composer.new(workspace: current_workspace, user: current_user).call(
           account_ids: [@social_account_id],
-          content: @draft.content,
+          content: version[:content],
           scheduled_for: scheduled_for,
-          media_asset: params[:media_asset_id].presence && current_workspace.assets.find(params[:media_asset_id]),
-          campaign: @draft.workspace_campaign
+          media_asset: media_asset,
+          campaign: @draft.workspace_campaign,
+          versions: platform ? { platform => { replies: version[:replies] } } : {}
         ).first
       rescue ::Social::Composer::Invalid => e
         render_error(e.message, code: "invalid_post", details: e.details)
         nil
+      end
+
+      def attachment(version)
+        return current_workspace.assets.find(params[:media_asset_id]) if params[:media_asset_id].present?
+        return if version[:media_asset_id].blank?
+
+        current_workspace.assets.find_by(id: version[:media_asset_id]) ||
+          render_error("The file attached to this draft was removed.", code: "invalid_post")
       end
     end
   end

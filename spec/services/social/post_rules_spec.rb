@@ -10,7 +10,7 @@ RSpec.describe Social::PostRules do
   end
 
   it "requires an image for Instagram and text elsewhere" do
-    expect(described_class.errors("instagram", "caption", nil)).to include("Instagram posts need a JPEG image.")
+    expect(described_class.errors("instagram", "caption", nil)).to include("Instagram posts need a JPEG image or a video.")
     expect(described_class.errors("linkedin", " ", nil)).to include("LinkedIn posts need some text.")
     expect(described_class.errors("twitter", "a" * 281, nil).first).to include("280")
   end

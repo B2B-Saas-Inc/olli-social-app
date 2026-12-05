@@ -5,6 +5,9 @@ module Social
     # Subclasses implement #publish and return { id:, url: }.
     class Base
       MEDIA_URL_LIFETIME = 1.hour
+      # How long to wait for a network to process a video. Well inside
+      # Social::Dispatcher::STUCK_AFTER, with the upload still to come out of it.
+      VIDEO_WAIT = 5.minutes
 
       def initialize(event)
         @event = event
@@ -30,14 +33,34 @@ module Social
         @event.content.to_s
       end
 
-      def image
+      # The attached image or video, if any.
+      def media
         @event.media_asset&.file&.blob
       end
 
-      # A short-lived link the network can fetch the image from.
-      def image_url
+      def video?
+        MediaRules.video?(media)
+      end
+
+      # A short-lived link the network can fetch the file from.
+      def media_url
         ActiveStorage::Current.url_options ||= Rails.application.config.action_mailer.default_url_options
-        image.url(expires_in: MEDIA_URL_LIFETIME)
+        media.url(expires_in: MEDIA_URL_LIFETIME)
+      end
+
+      # One slice of the file, so that a large video is never held whole.
+      def media_chunk(first, last)
+        media.service.download_chunk(media.key, first..last)
+      end
+
+      # Asks until the block answers true, or gives up after VIDEO_WAIT.
+      def wait_for_video(network, every:)
+        (VIDEO_WAIT / every).to_i.times do
+          return if yield
+
+          sleep(every)
+        end
+        raise PublishError, "#{network} was still processing the video. Retry in a few minutes."
       end
 
       def required(value, what)

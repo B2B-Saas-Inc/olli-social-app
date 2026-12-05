@@ -51,7 +51,9 @@ module Ai
 
     def post_preview(post, name)
       image = post["media_asset_id"] && @workspace.assets.find_by(id: post["media_asset_id"])
-      ["**#{name}**", literal(post["content"]), ("Image: #{image.name}" if image)].compact.join("\n\n")
+      label = Social::MediaRules.video?(image&.file&.blob) ? "Video" : "Image"
+      replies = Array(post["replies"]).map.with_index(1) { |reply, number| "Reply #{number}:\n\n#{literal(reply)}" }
+      ["**#{name}**", literal(post["content"]), *replies, ("#{label}: #{image.name}" if image)].compact.join("\n\n")
     end
 
     def rewrite_preview(post, name)

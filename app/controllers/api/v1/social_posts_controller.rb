@@ -13,7 +13,8 @@ module Api
           content: params[:content],
           scheduled_for: params[:scheduled_for].presence,
           media_asset: params[:media_asset_id].presence && current_workspace.assets.find(params[:media_asset_id]),
-          campaign: params[:campaign_id].presence && current_workspace.campaigns.find(params[:campaign_id])
+          campaign: params[:campaign_id].presence && current_workspace.campaigns.find(params[:campaign_id]),
+          versions: versions
         )
         track(events)
 
@@ -23,6 +24,27 @@ module Api
       end
 
       private
+
+      # What differs for one network, from versions[<platform>]. A key that is
+      # sent replaces the shared value, even with nothing.
+      def versions
+        given = params[:versions]
+        return {} unless given.is_a?(ActionController::Parameters)
+
+        SocialAccount::PLATFORMS.each_with_object({}) do |platform, all|
+          next unless given[platform].is_a?(ActionController::Parameters)
+
+          all[platform] = version(given[platform].permit(:content, :media_asset_id, replies: []))
+        end
+      end
+
+      def version(sent)
+        version = {}
+        version[:content] = sent[:content].to_s if sent.key?(:content)
+        version[:replies] = Array(sent[:replies]) if sent.key?(:replies)
+        version[:media_asset] = sent[:media_asset_id].presence && current_workspace.assets.find(sent[:media_asset_id]) if sent.key?(:media_asset_id)
+        version
+      end
 
       def track(events)
         events.each do |event|

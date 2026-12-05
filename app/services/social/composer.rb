@@ -20,11 +20,12 @@ module Social
       @user = user
     end
 
-    # scheduled_for: nil publishes now.
-    def call(account_ids:, content:, scheduled_for: nil, media_asset: nil, campaign: nil)
+    # scheduled_for: nil publishes now. versions holds what differs for one
+    # network, keyed by platform: any of :content, :replies and :media_asset.
+    def call(account_ids:, content:, scheduled_for: nil, media_asset: nil, campaign: nil, versions: {})
       time = scheduled_for ? parse_time(scheduled_for) : Time.current
       events = check(account_ids: account_ids, content: content, time: time,
-                     media_asset: media_asset, campaign: campaign)
+                     media_asset: media_asset, campaign: campaign, versions: versions)
 
       CalendarEvent.transaction { events.each(&:save!) }
       events.each { |event| Dispatcher.publish_now(event) } unless scheduled_for
@@ -33,12 +34,15 @@ module Social
 
     # The unsaved events this post would become. Raises Invalid when any of them
     # would be refused.
-    def check(account_ids:, content:, time: Time.current, media_asset: nil, campaign: nil)
+    def check(account_ids:, content:, time: Time.current, media_asset: nil, campaign: nil, versions: {})
       accounts = find_accounts(account_ids)
       # None is saved yet, so the model cannot see the others in this request.
       raise Invalid, [XDuplicate::MESSAGE] if several_x_accounts?(accounts)
 
-      events = accounts.map { |account| build(account, content, time, media_asset, campaign) }
+      shared = { content: content, replies: [], media_asset: media_asset }
+      events = accounts.map do |account|
+        build(account, shared.merge(versions.fetch(account.platform, {})), time, campaign)
+      end
       invalid = events.reject(&:valid?)
       raise(Invalid, invalid.flat_map { |event| problems_for(event) }) if invalid.any?
 
@@ -83,11 +87,13 @@ module Social
 
     # Not built through the workspace's association: an event that is only being
     # checked must not be left there for a later save to pick up.
-    def build(account, content, time, media_asset, campaign)
+    def build(account, version, time, campaign)
+      content = version[:content]
       CalendarEvent.new(
         workspace_id: @workspace.id, user: @user, social_account: account, content: content,
         title: content.to_s.strip.presence&.truncate(100) || "#{PostRules::NAMES.fetch(account.platform)} post",
-        scheduled_for: time, status: :scheduled, media_asset: media_asset, campaign: campaign
+        thread_replies: version[:replies], scheduled_for: time, status: :scheduled,
+        media_asset: version[:media_asset], campaign: campaign
       )
     end
   end

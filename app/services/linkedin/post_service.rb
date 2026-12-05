@@ -26,7 +26,7 @@ module Linkedin
     end
 
     # Create a post on behalf of user or organization
-    def create_post(text:, author_urn:, visibility: "PUBLIC", media_ids: [], image_urn: nil)
+    def create_post(text:, author_urn:, visibility: "PUBLIC", media_ids: [], image_urn: nil, video_urn: nil, video_title: nil)
       body = {
         author: author_urn,
         commentary: self.class.escape_commentary(text),
@@ -39,7 +39,9 @@ module Linkedin
         lifecycleState: "PUBLISHED"
       }
 
-      if image_urn
+      if video_urn
+        body[:content] = { media: { id: video_urn, title: video_title.to_s } }
+      elsif image_urn
         body[:content] = { media: { id: image_urn } }
       elsif media_ids.any?
         body[:content] = {

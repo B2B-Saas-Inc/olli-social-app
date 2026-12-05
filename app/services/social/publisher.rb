@@ -50,7 +50,7 @@ module Social
       return "You no longer have permission to post as #{account.name}." unless account.usable_by?(@event.user)
       return "This workspace is suspended." if @event.workspace.suspended?
 
-      problems = PostRules.errors(account.platform, @event.content, @event.media_asset)
+      problems = PostRules.errors(account.platform, @event.content, @event.media_asset, replies: @event.thread_replies)
       return problems.join(" ") if problems.any?
 
       XDuplicate::MESSAGE if account.platform == "twitter" && XDuplicate.sent_elsewhere?(@event)

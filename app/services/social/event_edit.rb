@@ -86,9 +86,13 @@ module Social
     def publishing_fields_changed?
       return true unless @event
 
-      %w[content platform social_account_id media_asset_id].any? do |field|
+      thread_changed? || %w[content platform social_account_id media_asset_id].any? do |field|
         @changes.key?(field) && @changes[field].to_s != @event.public_send(field).to_s
       end || time_changed?
+    end
+
+    def thread_changed?
+      @changes.key?("thread_replies") && Array(@changes["thread_replies"]) != @event.thread_replies
     end
 
     # Compared to the minute: date inputs drop seconds.

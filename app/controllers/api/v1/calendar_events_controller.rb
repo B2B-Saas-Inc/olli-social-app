@@ -134,7 +134,7 @@ module Api
       end
 
       def update_series(update_params) # rubocop:disable Naming/PredicateMethod -- false means it already rendered
-        bulk_names = %w[title content platform assigned_to_id status social_account_id media_asset_id]
+        bulk_names = %w[title content thread_replies platform assigned_to_id status social_account_id media_asset_id]
 
         # update_all skips validations, so check the edited event first.
         preview = current_workspace.calendar_events.find(@calendar_event.id)
@@ -175,6 +175,11 @@ module Api
 
         # Occurrences already sent or sending keep what was actually posted.
         locked = relation.where.not(social_account_id: nil).where(status: %i[publishing published])
+        # Nor does a thread that is partly on X take new text.
+        if fields.keys.intersect?(%w[content thread_replies social_account_id media_asset_id])
+          locked = locked.or(relation.where("calendar_events.thread_post_ids <> '[]'::jsonb")
+                                     .where.not(id: preview.id))
+        end
         relation = relation.where.not(id: locked.select(:id))
         # Past planning entries do not turn into posts.
         if fields["social_account_id"].present?
@@ -339,6 +344,7 @@ module Api
         params.require(:calendar_event).permit(
           :title, :content, :platform, :scheduled_for,
           :campaign_id, :assigned_to_id, :status, :social_account_id, :media_asset_id,
+          thread_replies: [],
           recurrence: [:frequency, :interval, :end_type, :occurrences, :ends_on, { days_of_week: [] }]
         )
       end
