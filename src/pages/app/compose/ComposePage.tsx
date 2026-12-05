@@ -12,6 +12,7 @@ import { CampaignPanel } from '@/components/compose/CampaignPanel'
 import { PromptsPanel } from '@/components/compose/PromptsPanel'
 import { FreeFormPanel } from '@/components/compose/FreeFormPanel'
 import { PostEditor, type DraftStatus, type EditorTab } from '@/components/compose/PostEditor'
+import { DraftLinkImage } from '@/components/compose/DraftLinkImage'
 import { PublishPanel } from '@/components/compose/PublishPanel'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Card, CardContent } from '@/components/ui/card'
@@ -239,6 +240,9 @@ export default function ComposePage() {
         <div className="space-y-4">
           {workspace && (
             <>
+              {(!draftParam || activeDraftId === draftParam) && (
+                <DraftLinkImage key={workspace.id + (draftParam ?? '')} workspaceId={workspace.id} state={state} onChange={setState} />
+              )}
               <PostEditor
                 workspaceId={workspace.id}
                 state={state}
@@ -252,7 +256,7 @@ export default function ComposePage() {
                 onCopy={handleCopy}
                 onClear={handleClear}
               />
-              <PublishPanel
+              <PublishPanel key={workspace.id}
                 workspaceId={workspace.id}
                 state={state}
                 accountsQuery={accountsQuery}

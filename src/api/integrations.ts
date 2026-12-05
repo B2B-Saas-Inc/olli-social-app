@@ -65,6 +65,20 @@ async disconnect(workspaceId: string): Promise<void> {
   await apiClient.delete(`/workspaces/${workspaceId}/integrations/slack/disconnect`)  
 },
 
+async amplificationChannels(workspaceId: string): Promise<{ id: string; name: string; team_id: string }[]> {
+  const channels = []
+  let cursor = ''
+  do {
+    const response = await apiClient.get(`/workspaces/${workspaceId}/integrations/slack/channels`, {
+      params: { for_amplification: true, limit: 200, cursor: cursor || undefined },
+    })
+    const page = response.data.data
+    for (const channel of page.channels) channels.push({ id: channel.id, name: channel.name, team_id: page.team_id })
+    cursor = page.next_cursor
+  } while (cursor)
+  return channels
+},
+
 async channels(workspaceId: string): Promise<unknown[]> {  
   const response = await apiClient.get(`/workspaces/${workspaceId}/integrations/slack/channels`)  
   return response.data.data || response.data  

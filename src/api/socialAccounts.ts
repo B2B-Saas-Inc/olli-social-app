@@ -2,6 +2,7 @@ import { apiClient, unwrapResources } from './client'
 import type { CalendarEvent, SocialAccount, SocialPlatform } from '@/types'
 
 export interface SocialAccountsResponse {
+  slackAmplification?: { default_message: string }
   accounts: SocialAccount[]
   configured: Record<SocialPlatform, boolean>
   /** Networks with several company pages connected and none chosen yet. */
@@ -18,6 +19,7 @@ export interface EngagementInput {
 
 export interface CreateSocialPostInput {
   social_account_ids: string[]
+  slack_amplification?: { team_id: string; channel_id: string; message: string }
   engagements?: EngagementInput[]
   content: string
   /** ISO 8601 with offset. Leave out to publish now. */
@@ -35,6 +37,7 @@ export const socialAccountsApi = {
       params: includeAll ? { include_all: true } : undefined,
     })
     return {
+      slackAmplification: response.data.meta.slack_amplification ?? undefined,
       accounts: response.data.data,
       configured: response.data.meta.configured,
       companyPagesNeeded: response.data.meta.company_pages_needed ?? [],

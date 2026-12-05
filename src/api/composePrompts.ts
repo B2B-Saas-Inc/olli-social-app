@@ -43,15 +43,15 @@ export const composePromptsApi = {
     workspaceId: string,
     params?: { campaign_id?: string },
   ): Promise<ComposePrompt[]> {
-    const response = await apiClient.get(
-      `/workspaces/${workspaceId}/compose_prompts`,
-      { params },
-    )
-    // The endpoint may return JSONAPI or flat — handle both
-    if (response.data.data && Array.isArray(response.data.data) && response.data.data[0]?.attributes) {
-      return unwrapResources<ComposePrompt>(response.data.data)
+    const prompts: ComposePrompt[] = []
+    for (let page = 1; ; page++) {
+      const { data } = await apiClient.get(`/workspaces/${workspaceId}/compose_prompts`, {
+        params: { ...params, page, per_page: 100 },
+      })
+      const rows = data.data ?? data
+      prompts.push(...(rows[0]?.attributes ? unwrapResources<ComposePrompt>(rows) : rows))
+      if (page >= (data.meta?.total_pages ?? 1)) return prompts
     }
-    return response.data.data ?? response.data
   },
 
   async create(

@@ -22,7 +22,7 @@ module Social
 
     # scheduled_for: nil publishes now. versions holds what differs for one
     # network, keyed by platform: any of :content, :replies and :media_asset.
-    def call(account_ids:, content:, scheduled_for: nil, media_asset: nil, campaign: nil, versions: {}, engagements: [])
+    def call(account_ids:, content:, scheduled_for: nil, media_asset: nil, campaign: nil, versions: {}, engagements: [], slack_amplification: nil)
       time = scheduled_for ? parse_time(scheduled_for) : Time.current
       events = check(account_ids: account_ids, content: content, time: time,
                      media_asset: media_asset, campaign: campaign, versions: versions)
@@ -32,7 +32,14 @@ module Social
 
         attach_engagements(events, engagements)
       end
-      CalendarEvent.transaction { events.each(&:save!) }
+      request = prepare_slack(slack_amplification) if slack_amplification
+      CalendarEvent.transaction do
+        request&.save!
+        events.each do |event|
+          event.slack_amplification = request if request
+          event.save!
+        end
+      end
       events.each { |event| Dispatcher.publish_now(event) } unless scheduled_for
       events.each(&:reload)
     end
@@ -65,6 +72,19 @@ module Social
     end
 
     private
+
+    def prepare_slack(options)
+      raise Invalid, ["Amplification is not available in this workspace"] unless SlackAmplification.permitted?(@workspace, @user)
+
+      message = options[:message].presence || SlackAmplification::DEFAULT_MESSAGE
+      raise Invalid, ["Use a Slack message of at most 1500 characters"] unless message.is_a?(String) && message.size <= 1500
+      raise Invalid, ["Include the links placeholder only once"] if message.scan("[links]").size > 1
+
+      request = SlackAmplification.new(workspace: @workspace, user: @user, team_id: options[:team_id],
+                                       channel_id: options[:channel_id], message: message)
+      request.channel_service
+      request
+    end
 
     def attach_engagements(events, items)
       actors = find_accounts(items.pluck(:actor_id)).index_by(&:id)

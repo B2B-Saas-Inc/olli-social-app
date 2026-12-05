@@ -9,6 +9,11 @@ test('reads plain and abbreviated numbers', () => {
   assert.equal(toNumber('views'), null);
 });
 
+test('reads a personal SSI score, not a comparison or a missing value', () => {
+  assert.deepEqual(snapshotsFromPage('/sales/ssi', 'Your Social Selling Index\n71'), [{ type: 'ssi_score', data: { score: 71 } }]);
+  assert.deepEqual(snapshotsFromPage('/sales/ssi', 'Industry average\n42'), []);
+});
+
 test('finds impressions beside a post urn in a Voyager response and keeps the highest', () => {
   const body = {
     included: [

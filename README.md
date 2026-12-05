@@ -44,6 +44,16 @@ VITE_APP_URL	Frontend URL	http://localhost:3001
 VITE_POSTHOG_KEY	PostHog project key	(optional)
 VITE_POSTHOG_HOST	PostHog host	https://app.posthog.com
 
+## Link images in Compose
+
+Adding a public HTTP(S) article URL to the draft imports its Open Graph image (or Twitter card image) as a normal attachment. Remove or replace it before publishing. Existing attachments take priority, and opening an old draft does not re-import removed media. This produces a photo post with the URL in its text, not a clickable native article card. Unreachable, private, oversized or unsupported images leave the draft text intact.
+
+## Slack amplification from Compose
+
+Select all or none changes publishing destinations only; disconnected accounts stay unavailable. With Slack connected and Amplification enabled, check **Amplify via Slack**, choose a public channel, and edit the message before posting or scheduling. For a Slack team shared by multiple Olli workspaces, link the channel first with `/olli workspace <workspace-name>`. The app needs channel read and message write access; invite the bot if it cannot post there.
+
+One message and one Amplification card cover the whole submission. The minute scheduler waits for every remaining destination to publish or fail, then includes only confirmed live links. No links means no message or card. Slack failures do not undo publication or the card, and ambiguous sends are not automatically repeated. Run the Rails migration before releasing the API, web client, and worker.
+
 ## One-off engagements in Compose
 
 Choose the publishing account(s), then **Schedule**. Under each destination, select the acting account's **Auto-like**, **Auto-comment**, or **Auto-repost**. Enter the comment or optional repost text and a delay of 0–1440 minutes. These actions apply only to that post. The calendar shows each action's status separately from the post.
@@ -66,6 +76,10 @@ Apply the Rails migration before releasing the API, client and queue workers. Th
 | GET | `/v1/workspaces/:id/amplification_posts` | Amplification post feed |
 | GET | `/v1/workspaces/:id/extension_token` | Current extension token |
 | GET | `/v1/workspaces/:id/rss_feed_items` | RSS article feed (paginated) |
+
+## Default writing prompts
+
+Compose → Prompts includes shared templates for all six categories. **All** shows them alongside the workspace’s own prompts. The release migration installs missing defaults. To repair a database independently, run `bin/rails runner db/seeds/compose_prompts.rb` once in the intended environment. This loads only the prompt catalog, not the demo accounts or billing seeds. Existing templates with the same system title are left unchanged.
 
 ## Backend Configuration
 

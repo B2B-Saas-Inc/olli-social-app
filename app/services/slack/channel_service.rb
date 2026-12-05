@@ -64,6 +64,7 @@ module Slack
       {
         id: ch["id"],
         name: ch["name"],
+        is_channel: ch["is_channel"],
         is_private: ch["is_private"],
         is_archived: ch["is_archived"],
         topic: ch.dig("topic", "value"),

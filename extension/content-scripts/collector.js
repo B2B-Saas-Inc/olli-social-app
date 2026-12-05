@@ -37,16 +37,6 @@
     add('post_impressions', { linkedin_post_urn: urn, impression_count: count }, `post:${urn}`);
   }
 
-  window.addEventListener('message', (event) => {
-    if (event.source !== window || event.origin !== location.origin) return;
-    if (event.data?.source !== 'olli-page') return;
-    try {
-      parsers.extractImpressions(JSON.parse(event.data.body)).forEach(({ urn, count }) => addImpressions(urn, count));
-    } catch (_) {
-      // Not JSON.
-    }
-  });
-
   function scan() {
     if (document.visibilityState !== 'visible' || !document.body) return;
 
@@ -57,7 +47,7 @@
 
     const main = document.querySelector('main') || document.body;
     const path = location.pathname;
-    if (/^\/(analytics|dashboard|me\/|mynetwork\/)/.test(path)) {
+    if (/^\/(analytics|dashboard|me\/|mynetwork\/|sales\/ssi)/.test(path)) {
       parsers.snapshotsFromPage(path, main.innerText).forEach(({ type, data }) => {
         add(type, data, `${type}:${Object.keys(data).join(',')}`);
       });

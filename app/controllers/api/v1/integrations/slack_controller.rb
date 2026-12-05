@@ -42,9 +42,20 @@ module Api
           service = ::Slack::ChannelService.new(current_integration)
           page = service.list_channels(
             types: params.fetch(:types, "public_channel"),
-            limit: params.fetch(:limit, 100).to_i
+            limit: params.fetch(:limit, 100).to_i, cursor: params[:cursor]
           )
 
+          if params[:for_amplification] == "true"
+            team = ::Slack::Team.find(current_integration.platform_settings["team_id"])
+            connection = team&.connection_in(current_workspace.id)
+            if !connection || connection.refusal
+              page[:channels] = []
+            elsif team.shared?
+              ids = current_workspace.slack_channel_links.where(team_id: team.id).pluck(:channel_id)
+              page[:channels].select! { |channel| ids.include?(channel[:id]) }
+            end
+            page[:team_id] = team&.id
+          end
           render json: {
             data: page,
             meta: { count: page[:channels].size }

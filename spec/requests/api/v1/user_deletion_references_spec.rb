@@ -39,6 +39,9 @@ module UserReferenceRows
     "calendar_events.user_id" => -> { create(:calendar_event, user: user, workspace: workspace) },
     "integrations.user_id" => -> { create(:integration, user: user, workspace: workspace) },
     "social_accounts.user_id" => -> { create(:social_account, user: user, workspace: workspace) },
+    "slack_amplifications.user_id" => lambda {
+      SlackAmplification.create!(user: user, workspace: workspace, team_id: "TEAM", channel_id: "C123", message: "Posted")
+    },
     "support_tickets.user_id" => -> { ticket_by(user) },
     "amplification_participants.user_id" => -> { amplification_post_by(owner).amplification_participants.create!(user: user) },
     "referrals.referrer_id" => -> { Referral.create!(referrer: user, referred_user: owner) },

@@ -4,7 +4,7 @@ class AmplificationPostSerializer
   include JSONAPI::Serializer
 
   attributes :original_post_id, :platform, :content_preview, :target_audience,
-             :post_url, :metrics, :created_at, :updated_at
+             :post_url, :live_links, :metrics, :created_at, :updated_at
 
   attribute :participant_count do |object|
     object.participant_count

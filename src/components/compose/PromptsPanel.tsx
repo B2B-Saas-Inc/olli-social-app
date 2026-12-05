@@ -76,7 +76,7 @@ function PromptFillDialog({
   platform,
   onInsert,
 }: {
-  prompt: ComposePrompt | null
+  prompt: ComposePrompt
   open: boolean
   onOpenChange: (open: boolean) => void
   platform: string
@@ -84,7 +84,6 @@ function PromptFillDialog({
 }) {
   const { workspaceId } = useWorkspace()
 
-  if (!prompt) return null
   const [varValues, setVarValues] = useState<Record<string, string>>({})
   const [instructions, setInstructions] = useState(prompt.instructions || '')
   const [savingIndex, setSavingIndex] = useState<number | null>(null)
@@ -107,7 +106,7 @@ function PromptFillDialog({
     mutationFn: () =>
       aiApi.generate(workspaceId, {
         platform,
-        topic: resolvedBody,
+        topic: instructions.trim() ? `${resolvedBody}\n\n${instructions.trim()}` : resolvedBody,
         tone: 'professional',
         length: 'medium',
       }),
@@ -619,15 +618,17 @@ export function PromptsPanel({ platform, onInsert }: PromptsPanelProps) {
       )}
 
       {/* Fill dialog */}
-      <PromptFillDialog
-        prompt={selectedPrompt}
-        open={!!selectedPrompt}
-        onOpenChange={(open) => {
-          if (!open) setSelectedPrompt(null)
-        }}
-        platform={platform}
-        onInsert={onInsert}
-      />
+      {selectedPrompt && (
+        <PromptFillDialog
+          prompt={selectedPrompt}
+          open
+          onOpenChange={(open) => {
+            if (!open) setSelectedPrompt(null)
+          }}
+          platform={platform}
+          onInsert={onInsert}
+        />
+      )}
 
       {/* Admin dialog */}
       <PromptsAdminDialog

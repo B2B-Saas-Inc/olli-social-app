@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { Calendar, Send } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { integrationsApi } from '@/api/integrations'
+import { Textarea } from '@/components/ui/textarea'
 import { socialAccountsApi, type EngagementInput, type SocialAccountsResponse } from '@/api/socialAccounts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -38,6 +40,19 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
 
   const [engagements, setEngagements] = useState<EngagementInput[]>([])
   const accounts = query.data?.accounts ?? []
+  const eligible = accounts.filter(account => !account.needs_reconnect)
+  const slack = query.data?.slackAmplification
+  const [amplify, setAmplify] = useState(false)
+  const [channelId, setChannelId] = useState('')
+  const [customMessage, setCustomMessage] = useState<string | null>(null)
+  const channels = useQuery({
+    queryKey: ['amplification-channels', workspaceId],
+    queryFn: () => integrationsApi.slack.amplificationChannels(workspaceId),
+    enabled: !!slack && amplify,
+  })
+  const options = channels.data ?? []
+  const channel = options.find(option => option.id === channelId) ?? (!channelId && options.length === 1 ? options[0] : undefined)
+  const message = customMessage ?? slack?.default_message ?? ''
   const needed = (query.data?.companyPagesNeeded ?? []).map((platform) => PLATFORM_NAMES[platform])
   // An account that has stopped working cannot stay chosen.
   const chosen = accounts.filter((a) => !a.needs_reconnect && selected.includes(a.id))
@@ -49,7 +64,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
       return problemsFor(a.platform, posts, media)
     }),
   ].filter((problem): problem is string => problem !== null))]
-  const ready = chosen.length > 0 && problems.length === 0
+  const ready = chosen.length > 0 && problems.length === 0 && (!slack || !amplify || !!channel)
 
   const publish = useMutation({
     mutationFn: () =>
@@ -60,6 +75,9 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
         versions: toSentVersions(state, [...new Set(chosen.map((a) => a.platform))]),
         scheduled_for: mode === 'later' ? fromLocalInput(scheduledAt) : undefined,
         engagements: mode === 'later' ? engagements : undefined,
+        slack_amplification: slack && amplify && channel
+          ? { team_id: channel.team_id, channel_id: channel.id, message }
+          : undefined,
         campaign_id: campaignId ?? undefined,
       }),
     onSuccess: () => {
@@ -71,6 +89,9 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
       onPublished(scheduled, chosen.map((a) => a.platform))
       setMode(null)
       setSelected([])
+      setAmplify(false)
+      setChannelId('')
+      setCustomMessage(null)
       setScheduledAt('')
     },
     onError: (error) => toast.error(apiErrorMessage(error, 'The post was not accepted.')),
@@ -81,8 +102,16 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
 
   return (
     <Card>
-      <CardHeader className="pb-3">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-3">
         <CardTitle className="text-base">Publish to</CardTitle>
+        {eligible.length > 0 && (
+          <div className="flex items-center gap-1">
+            <Button type="button" variant="ghost" size="sm" disabled={chosen.length === eligible.length}
+              onClick={() => setSelected(eligible.map(account => account.id))}>Select all</Button>
+            <Button type="button" variant="ghost" size="sm" disabled={!chosen.length}
+              onClick={() => setSelected([])}>Select none</Button>
+          </div>
+        )}
       </CardHeader>
       <CardContent className="space-y-4">
         {query.isLoading ? (
@@ -119,6 +148,40 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
               </li>
             ))}
           </ul>
+        )}
+
+        {slack && (
+          <div className="space-y-3">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+              <Checkbox checked={amplify} onCheckedChange={on => setAmplify(on === true)} />
+              Amplify via Slack
+            </label>
+            {amplify && (
+              <div className="ml-6 space-y-3">
+                <div className="space-y-1">
+                  <Label htmlFor="amplification-channel">Slack channel</Label>
+                  <select id="amplification-channel" className="block w-full rounded-md border bg-background p-2 text-sm"
+                    value={channel?.id ?? ''} onChange={e => setChannelId(e.target.value)}>
+                    <option value="">{channels.isLoading ? 'Loading channels…' : 'Choose a channel'}</option>
+                    {options.map(option => <option key={option.id} value={option.id}>#{option.name}</option>)}
+                  </select>
+                  {channels.isError ? <Button type="button" size="sm" variant="outline" onClick={() => channels.refetch()}>Retry loading channels</Button>
+                    : channels.isSuccess && !options.length && <p className="text-sm text-muted-foreground">
+                      No public channel is available. If this Slack team is shared, link a channel with <code>/olli workspace</code> and your workspace name.
+                    </p>}
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="amplification-message">Slack message</Label>
+                  <Textarea id="amplification-message" rows={4} maxLength={1500} value={message}
+                    onChange={e => setCustomMessage(e.target.value)} />
+                  <p className="text-xs text-muted-foreground">
+                    {'{User}'} becomes your name. Live links replace [links], or appear at the end if you leave it out.
+                    The post also appears in Amplification.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         {needed.length > 0 && (
@@ -167,6 +230,9 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
               <li key={a.id}>{a.name} ({PLATFORM_NAMES[a.platform]}, {shape(state, a)})</li>
             ))}
           </ul>
+          {slack && amplify && channel && <p className="text-sm">
+            After publication, share live links in <strong>#{channel.name}</strong> and add the post to Amplification.
+          </p>}
           {mode === 'later' && (
             <div className="space-y-1.5">
               <Label htmlFor="publish-at">Date and time</Label>
@@ -226,7 +292,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
           })}
           <DialogFooter>
             <Button variant="outline" onClick={() => setMode(null)}>Cancel</Button>
-            <Button onClick={() => publish.mutate()} disabled={publish.isPending || (mode === 'later' && (!scheduledAt || engagements.length > 64 || engagements.some(a => (a.kind === 'comment' && !a.body.trim()) || !Number.isInteger(a.delay_minutes) || a.delay_minutes < 0 || a.delay_minutes > 1440)))}>
+            <Button onClick={() => publish.mutate()} disabled={!ready || publish.isPending || (mode === 'later' && (!scheduledAt || engagements.length > 64 || engagements.some(a => (a.kind === 'comment' && !a.body.trim()) || !Number.isInteger(a.delay_minutes) || a.delay_minutes < 0 || a.delay_minutes > 1440)))}>
               {publish.isPending ? 'Sending...' : mode === 'later' ? 'Schedule' : 'Publish'}
             </Button>
           </DialogFooter>

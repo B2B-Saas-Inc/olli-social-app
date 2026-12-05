@@ -14,7 +14,7 @@ module Api
           scheduled_for: params[:scheduled_for].presence,
           media_asset: params[:media_asset_id].presence && current_workspace.assets.find(params[:media_asset_id]),
           campaign: params[:campaign_id].presence && current_workspace.campaigns.find(params[:campaign_id]),
-          versions: versions, engagements: engagement_params
+          versions: versions, engagements: engagement_params, slack_amplification: slack_params
         )
         track(events)
 
@@ -24,6 +24,14 @@ module Api
       end
 
       private
+
+      def slack_params
+        options = params[:slack_amplification]
+        return if options.nil?
+        raise ::Social::Composer::Invalid, ["Provide a Slack channel and message"] unless options.is_a?(ActionController::Parameters)
+
+        options.permit(:team_id, :channel_id, :message)
+      end
 
       def engagement_params
         items = params.fetch(:engagements, [])

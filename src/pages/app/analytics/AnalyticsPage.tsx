@@ -130,11 +130,8 @@ function ExtensionMetricsSection() {
   const { data: searchAppearances } = useExtensionSnapshots('search_appearances')
   const { data: ssiSnapshots } = useExtensionSnapshots('ssi_score')
 
-  // Consider connected if token exists — last_used_at is only set after the
-  // first analytics push, not on status checks, so it can't gate the UI.
-  const isConnected = !!token
-
-  if (!token) {
+  const hasReadings = !!(profileViews?.length || searchAppearances?.length || ssiSnapshots?.length)
+  if (!token && !hasReadings) {
     return (
       <Card>
         <CardContent className="p-8 text-center">
@@ -145,23 +142,6 @@ function ExtensionMetricsSection() {
           </p>
           <Button variant="outline" asChild>
             <a href="/settings?tab=integrations">Set Up Extension</a>
-          </Button>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  if (!isConnected) {
-    return (
-      <Card>
-        <CardContent className="p-8 text-center">
-          <Chrome className="h-10 w-10 text-yellow-500/60 mx-auto mb-3" />
-          <h3 className="font-semibold mb-1">Extension Token Generated</h3>
-          <p className="text-sm text-muted-foreground mb-4">
-            Paste your token in the Chrome extension to start syncing data.
-          </p>
-          <Button variant="outline" asChild>
-            <a href="/settings?tab=integrations">Open Settings</a>
           </Button>
         </CardContent>
       </Card>
@@ -180,6 +160,7 @@ function ExtensionMetricsSection() {
           Via Chrome Extension
         </Badge>
       </div>
+      <p className="text-sm text-muted-foreground">Your personal readings appear across workspaces. Open your LinkedIn analytics and SSI pages with the extension connected. A dash means no reading yet, not zero.</p>
       <div className="grid gap-4 sm:grid-cols-3">
         <OverviewCard
           title="Profile Views (90d)"

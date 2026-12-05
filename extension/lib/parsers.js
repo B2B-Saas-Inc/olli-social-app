@@ -85,6 +85,12 @@
     const found = [];
     const add = (type, data) => found.push({ type, data });
 
+    if (/^\/sales\/ssi\/?$/.test(path)) {
+      // Ignore industry/team averages and component scores.
+      const score = tileValue(all, '(?:your |current )?social selling index');
+      if (Number.isInteger(score) && score <= 100) add('ssi_score', { score });
+    }
+
     if (isOwnAnalyticsPage(path)) {
       const views = tileValue(all, 'profile (?:views|viewers)');
       if (views !== null) add('profile_views', { count: views, period: 'last_90_days' });

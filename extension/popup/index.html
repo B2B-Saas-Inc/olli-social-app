@@ -25,6 +25,9 @@
     button.secondary:hover { background: #e5e7eb; }
     .hint { font-size: 11px; color: #6b7280; margin-top: 12px; text-align: center; }
     a { color: #2563eb; }
+    .disclosure { font-size: 12px; line-height: 1.45; color: #374151; margin-bottom: 14px; }
+    .disclosure p { margin: 0 0 6px; }
+    .disclosure ul { margin: 0 0 6px; padding-left: 18px; }
     .sync-info { font-size: 11px; color: #4b5563; margin-top: 8px; }
     .sync-info.warning { color: #9a3412; }
   </style>
@@ -39,9 +42,18 @@
 
   <div id="status-section" aria-live="polite"></div>
   <div id="setup-section" hidden>
+    <div class="disclosure" id="disclosure">
+      <p>Once connected, this extension reads the following from LinkedIn pages you have open, and sends it to Olli Social:</p>
+      <ul>
+        <li>Impression counts on posts, with each post's LinkedIn ID</li>
+        <li>Profile views, search appearances, followers and connections</li>
+        <li>The address of the page each number came from, and the time</li>
+      </ul>
+      <p>Some figures appear in analytics other workspace members can see. <a href="https://ollisocial.com/privacy#browser-extension" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
+    </div>
     <label for="token-input">Extension Token</label>
     <input type="password" autocomplete="off" id="token-input" placeholder="Paste your token from Olli Settings" />
-    <button id="connect-btn">Connect</button>
+    <button id="connect-btn" aria-describedby="disclosure">Agree and connect</button>
     <p class="hint">Find your token in <a href="https://app.ollisocial.com/settings?tab=integrations" target="_blank">Olli Settings &rarr; Integrations</a></p>
   </div>
 

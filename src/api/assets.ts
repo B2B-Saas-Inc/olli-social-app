@@ -15,6 +15,11 @@ const response = await apiClient.get(`/workspaces/${workspaceId}/assets/${assetI
 return unwrapResource(response.data.data)
 },
 
+async linkImage(workspaceId: string, url: string, signal: AbortSignal): Promise<Asset | null> {
+const response = await apiClient.post(`/workspaces/${workspaceId}/assets/link_image`, { url }, { signal })
+return response.status === 204 ? null : unwrapResource(response.data.data)
+},
+
 async create(workspaceId: string, data: CreateAssetInput): Promise<Asset> {
 const response = await apiClient.post(`/workspaces/${workspaceId}/assets`, { asset: data })
 return unwrapResource(response.data.data)
