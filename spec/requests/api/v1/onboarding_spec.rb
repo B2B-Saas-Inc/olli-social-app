@@ -113,5 +113,93 @@ RSpec.describe "Api::V1::Onboarding", type: :request do
         expect(state.steps["profile_complete"]).to be true
       end
     end
+
+    context "with the owner's onboarding underway" do
+      let!(:state) do
+        create(:onboarding_state, user: owner, workspace: workspace,
+                                  steps: OnboardingState::DEFAULT_STEPS.merge("workspace_created" => true))
+      end
+
+      def update_onboarding(body)
+        patch "/v1/workspaces/#{workspace.slug}/onboarding",
+              params: body, headers: auth_headers_for(owner), as: :json
+      end
+
+      def expect_refusal(message)
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body["error"]).to include("code" => "VALIDATION_ERROR", "message" => match(message))
+        expect { state.reload }.not_to(change(state, :attributes))
+      end
+
+      it "completes every step in a list" do
+        update_onboarding(steps: %w[profile_complete first_member_invited])
+
+        expect(response).to have_http_status(:ok)
+        expect(state.reload.steps).to include("profile_complete" => true, "first_member_invited" => true)
+      end
+
+      it "changes nothing when no step is named" do
+        update_onboarding(steps: [])
+
+        expect(response).to have_http_status(:ok)
+        expect { state.reload }.not_to(change(state, :attributes))
+      end
+
+      it "refuses an unknown step" do
+        update_onboarding(step: "connect_integration")
+
+        expect_refusal(/Unknown onboarding step.*integration_connected/)
+      end
+
+      it "refuses a whole list that holds an unknown step" do
+        update_onboarding(steps: %w[profile_complete made_up_step])
+
+        expect_refusal(/Unknown onboarding step/)
+      end
+
+      {
+        "an array" => %w[profile_complete],
+        "an object" => { "profile_complete" => true },
+        "a number" => 5,
+        "true" => true
+      }.each do |description, value|
+        it "refuses a step that is #{description}" do
+          update_onboarding(step: value)
+
+          expect_refusal(/Unknown onboarding step/)
+        end
+      end
+
+      {
+        "a string" => "profile_complete",
+        "an object" => { "profile_complete" => true },
+        "a number" => 5,
+        "true" => true
+      }.each do |description, value|
+        it "refuses steps given as #{description}" do
+          update_onboarding(steps: value)
+
+          expect_refusal(/steps must be a list/)
+        end
+      end
+
+      it "refuses a list holding something other than a step key" do
+        update_onboarding(steps: ["profile_complete", { "first_member_invited" => true }])
+
+        expect_refusal(/Unknown onboarding step/)
+      end
+    end
+
+    context "when a refused request comes from a user with no onboarding state" do
+      it "creates none" do
+        expect do
+          patch "/v1/workspaces/#{workspace.slug}/onboarding",
+                params: { step: "made_up_step" },
+                headers: auth_headers_for(owner)
+        end.not_to change(OnboardingState, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+    end
   end
 end
