@@ -300,24 +300,7 @@ module Ai
     end
 
     def get_icps(input)
-      icps = @workspace.icps
-      icps = icps.search_by_name(input["search"]) if input["search"].present?
-      icps = icps.limit(input["limit"] || 50).order(name: :asc)
-
-      {
-        icps: icps.map do |i|
-          {
-            id: i.id,
-            name: i.name,
-            description: i.description,
-            job_titles: i.job_titles,
-            company_size: i.company_size,
-            seniority_level: i.seniority_level,
-            campaigns_count: i.campaigns.count
-          }
-        end,
-        total: icps.count
-      }
+      reads.icps(input.symbolize_keys)
     end
 
     def create_icp(input)
@@ -357,22 +340,7 @@ module Ai
     end
 
     def get_products(input)
-      products = @workspace.products
-      products = products.search_by_name(input["search"]) if input["search"].present?
-      products = products.limit(input["limit"] || 50).order(name: :asc)
-
-      {
-        products: products.map do |p|
-          {
-            id: p.id,
-            name: p.name,
-            description: p.description,
-            url: p.url,
-            category: p.category
-          }
-        end,
-        total: products.count
-      }
+      reads.products(input.symbolize_keys)
     end
 
     def get_team_members(input)
@@ -394,23 +362,7 @@ module Ai
     end
 
     def get_assets(input)
-      assets = @workspace.assets
-      assets = assets.where(asset_type: input["type"]) if input["type"].present?
-      assets = assets.limit(input["limit"] || 20).order(created_at: :desc)
-
-      {
-        assets: assets.map do |a|
-          {
-            id: a.id,
-            filename: a.filename,
-            asset_type: a.asset_type,
-            file_size: a.file_size,
-            uploaded_by: a.uploader&.display_name || a.uploader&.email,
-            created_at: a.created_at
-          }
-        end,
-        total: assets.count
-      }
+      reads.assets(input.symbolize_keys)
     end
 
     def generate_content(input)
@@ -565,22 +517,7 @@ module Ai
     end
 
     def get_integrations(input)
-      scope = @workspace.integrations
-      scope = scope.where(platform: input["platform"]) if input["platform"].present?
-
-      {
-        integrations: scope.map do |i|
-          {
-            id: i.id,
-            platform: i.platform,
-            status: i.status,
-            account_name: i.account_name,
-            connected_at: i.created_at,
-            last_synced_at: i.last_synced_at
-          }
-        end,
-        total: scope.count
-      }
+      reads.integrations(input.symbolize_keys)
     end
 
     # ── Sprint 2: Feature Parity Tools ──
@@ -602,25 +539,7 @@ module Ai
     end
 
     def get_leaderboard(input)
-      period = input["period"] || "month"
-      scope = @workspace.leaderboard_entries.for_period(period)
-      scope = scope.where(team_id: input["team_id"]) if input["team_id"].present?
-      scope = scope.order(total_points: :desc).limit(input["limit"] || 10)
-
-      {
-        leaderboard: scope.map.with_index(1) do |entry, rank|
-          {
-            rank: rank,
-            user_name: entry.user&.display_name || entry.user&.email,
-            total_points: entry.total_points,
-            posts_published: entry.posts_published,
-            total_engagement: entry.total_engagement,
-            amplification_actions: entry.amplification_actions
-          }
-        end,
-        period: period,
-        total_participants: scope.count
-      }
+      reads.leaderboard(input.symbolize_keys)
     end
 
     def get_writing_samples(input)
@@ -641,40 +560,11 @@ module Ai
     end
 
     def get_compose_prompts(input)
-      prompts = @workspace.compose_prompts.limit(input["limit"] || 20).order(created_at: :desc)
-
-      {
-        compose_prompts: prompts.map do |p|
-          {
-            id: p.id,
-            title: p.title,
-            prompt_text: p.prompt_text,
-            platform: p.platform,
-            tone: p.tone,
-            length: p.length,
-            created_at: p.created_at
-          }
-        end,
-        total: prompts.count
-      }
+      reads.compose_prompts(input.symbolize_keys)
     end
 
     def get_draft(input)
-      draft = @workspace.drafts.find(input["draft_id"])
-
-      {
-        draft: {
-          id: draft.id,
-          content: draft.content,
-          platform: draft.platform,
-          status: draft.status,
-          user: draft.user&.display_name || draft.user&.email,
-          campaign_id: draft.campaign_id,
-          scheduled_for: draft.scheduled_for,
-          created_at: draft.created_at,
-          updated_at: draft.updated_at
-        }
-      }
+      reads.draft(input.symbolize_keys)
     end
 
     def linkedin_direct_post(input)
@@ -692,37 +582,15 @@ module Ai
     # ── Sprint 5: Cross-System Tools ──
 
     def reply_to_linkedin_conversation(input)
-      integration = @workspace.integrations.where(platform: "linkedin", status: :active).first
-      raise "No active LinkedIn integration found" unless integration
-
-      # Delegate to the LinkedIn messaging service
-      Integrations::LinkedinMessagingService.new(
-        workspace: @workspace,
-        integration: integration
-      ).reply(
-        conversation_id: input["conversation_id"],
-        message: input["message"]
-      )
-
-      { success: true, message: "Reply sent to LinkedIn conversation #{input["conversation_id"]}" }
+      social_publishing.prepare_reply(input.symbolize_keys)
     end
 
-    def get_onboarding_status(_input)
-      onboarding = @workspace.onboarding
-      checklist = @workspace.checklist_items
+    def get_onboarding_status(input)
+      reads.onboarding_status(input.symbolize_keys)
+    end
 
-      {
-        completed: onboarding&.completed?,
-        progress_percentage: onboarding&.progress_percentage || 0,
-        checklist: checklist.map do |item|
-          {
-            name: item.name,
-            description: item.description,
-            completed: item.completed?,
-            completed_at: item.completed_at
-          }
-        end
-      }
+    def reads
+      WorkspaceReads.new(workspace: @workspace, user: @user)
     end
 
     # ── Tool JSON Schema Definitions ──
@@ -751,7 +619,7 @@ module Ai
           properties: {
             title: { type: "string", description: "Campaign title (required)" },
             description: { type: "string", description: "Campaign description" },
-            purpose: { type: "string", enum: %w[awareness conversion engagement other], description: "Campaign purpose" },
+            purpose: { type: "string", enum: Campaign.purposes.keys, description: "Campaign purpose" },
             status: { type: "string", enum: %w[draft active], description: "Initial status (default: draft)" },
             start_date: { type: "string", format: "date", description: "Campaign start date (YYYY-MM-DD)" },
             end_date: { type: "string", format: "date", description: "Campaign end date (YYYY-MM-DD)" },
@@ -772,7 +640,7 @@ module Ai
             id: { type: "string", description: "Campaign ID (required)" },
             title: { type: "string", description: "New campaign title" },
             description: { type: "string", description: "New campaign description" },
-            purpose: { type: "string", enum: %w[awareness conversion engagement nurture], description: "Campaign purpose" },
+            purpose: { type: "string", enum: Campaign.purposes.keys, description: "Campaign purpose" },
             status: { type: "string", enum: %w[draft active completed archived], description: "Campaign status" },
             start_date: { type: "string", format: "date", description: "Campaign start date (YYYY-MM-DD)" },
             end_date: { type: "string", format: "date", description: "Campaign end date (YYYY-MM-DD)" }
@@ -958,7 +826,7 @@ module Ai
     def get_assets_definition
       {
         name: "get_assets",
-        description: "List uploaded assets (images, documents, etc.) in the workspace.",
+        description: WorkspaceReads::ASSETS_DESCRIPTION,
         parameters: {
           type: "object",
           properties: {
@@ -1118,15 +986,13 @@ module Ai
     def get_integrations_definition
       {
         name: "get_integrations",
-        description: "List connected social platform integrations and their status. " \
-                     "Shows which platforms (LinkedIn, Twitter, Slack) are connected, active, " \
-                     "and available for publishing. Check this before attempting to publish a draft.",
+        description: WorkspaceReads::INTEGRATIONS_DESCRIPTION,
         parameters: {
           type: "object",
           properties: {
             platform: {
               type: "string",
-              enum: %w[linkedin twitter slack],
+              enum: Integration::PLATFORMS,
               description: "Filter by specific platform"
             }
           }
@@ -1221,8 +1087,7 @@ module Ai
     def get_compose_prompts_definition
       {
         name: "get_compose_prompts",
-        description: "List saved compose prompt templates for content generation. These are reusable " \
-                     "prompts with pre-configured tone, structure, and platform settings.",
+        description: WorkspaceReads::COMPOSE_PROMPTS_DESCRIPTION,
         parameters: {
           type: "object",
           properties: {
@@ -1271,7 +1136,7 @@ module Ai
     def reply_to_linkedin_conversation_definition
       {
         name: "reply_to_linkedin_conversation",
-        description: "Send a reply in a LinkedIn messaging conversation. Requires an active LinkedIn integration.",
+        description: LinkedinReplies::REPLY_DESCRIPTION,
         parameters: {
           type: "object",
           properties: {
