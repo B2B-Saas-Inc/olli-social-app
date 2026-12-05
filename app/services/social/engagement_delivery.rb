@@ -23,7 +23,8 @@ module Social
 
     def linkedin
       client = ::Linkedin::ApiClient.new(@actor.integration)
-      urn = "urn:li:#{@actor.account_type == 'organization' ? 'organization' : 'person'}:#{@actor.external_id}"
+      type = @actor.account_type == "organization" ? "organization" : "person"
+      urn = "urn:li:#{type}:#{@actor.external_id}"
       case @action.kind
       when "like"
         client.post("/rest/reactions?actor=#{ERB::Util.url_encode(urn)}", body: { root: @post, reactionType: "LIKE" })

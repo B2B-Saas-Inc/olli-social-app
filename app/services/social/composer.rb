@@ -79,6 +79,7 @@ module Social
         delay = item[:delay_minutes].to_s
         body = item[:body].to_s.strip
         raise Invalid, ["Delay must be 0–1440 whole minutes"] unless delay.match?(/\A\d{1,4}\z/) && delay.to_i <= 1440
+
         limit = actor.platform == "twitter" ? 280 : 1250
         raise Invalid, ["Enter a comment"] if kind == "comment" && body.blank?
         raise Invalid, ["Unexpected or too long engagement text"] if body.size > limit || (kind == "like" && body.present?)

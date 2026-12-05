@@ -27,7 +27,7 @@ module Api
 
       def engagement_params
         items = params.fetch(:engagements, [])
-        unless items.is_a?(Array) && items.size <= 64 && items.all? { |item| item.is_a?(ActionController::Parameters) }
+        unless items.is_a?(Array) && items.size <= 64 && items.all?(ActionController::Parameters)
           raise ::Social::Composer::Invalid, ["Provide a list of up to 64 engagements"]
         end
 
