@@ -36,7 +36,7 @@ module Api
       def create
         authorize CalendarEvent.new(workspace: current_workspace), :create?, policy_class: CalendarEventPolicy
 
-        problem = social_params_problem(nil)
+        problem = event_edit(nil).problem
         return render_error(problem) if problem
 
         if calendar_event_params[:recurrence].present?
@@ -57,12 +57,13 @@ module Api
           }, status: :unprocessable_content
         end
 
-        return render_error("This post is being published. Wait a moment, then try again.", code: "post_locked") if @calendar_event.status_publishing?
+        return render_error(::Social::EventEdit::BEING_PUBLISHED, code: "post_locked") if @calendar_event.status_publishing?
 
-        problem = social_params_problem(@calendar_event)
+        edit = event_edit(@calendar_event)
+        problem = edit.problem
         return render_error(problem) if problem
 
-        update_params = update_attributes_for(@calendar_event)
+        update_params = edit.attributes
 
         if @calendar_event.recurrence_series_id.present?
           return unless update_series(update_params)
@@ -103,7 +104,7 @@ module Api
       def destroy
         authorize @calendar_event
 
-        return render_error("This post is being published. Wait a moment, then try again.", code: "post_locked") if @calendar_event.status_publishing?
+        return render_error(::Social::EventEdit::BEING_PUBLISHED, code: "post_locked") if @calendar_event.status_publishing?
 
         if @calendar_event.recurrence_series_id.present?
           if recurrence_scope.blank?
@@ -127,82 +128,9 @@ module Api
         @calendar_event = current_workspace.calendar_events.find(params[:id])
       end
 
-      # Rules for events that publish to a social account. Returns a message, or nil.
-      def social_params_problem(event)
-        incoming = calendar_event_params
-        account_id = incoming.key?(:social_account_id) ? incoming[:social_account_id].presence : event&.social_account_id
-
-        if incoming[:media_asset_id].present? && !current_workspace.assets.exists?(id: incoming[:media_asset_id])
-          return "That file is not in this workspace."
-        end
-        return if account_id.blank? && !event&.auto_publish?
-
-        if event&.status_published? && publishing_fields_changed?(event)
-          return "This post is already live. Its content, account and time cannot change."
-        end
-        return unless publishing_fields_changed?(event)
-
-        account_problem(event, account_id) || schedule_problem(event, incoming, account_id)
-      end
-
-      # Editing what goes out under an account needs the right to post as it,
-      # both for whoever edits and for the creator the post is sent on behalf of.
-      def account_problem(event, account_id)
-        target = account_id && current_workspace.social_accounts.find_by(id: account_id)
-        return "That account is not available." if account_id && !target
-
-        blocked = [event&.social_account, target].compact.find { |account| !account.usable_by?(current_user) }
-        return "You cannot change posts for #{blocked.name}." if blocked
-        return unless target && event && !target.usable_by?(event.user)
-
-        "The person who created this event cannot post as #{target.name}."
-      end
-
-      def schedule_problem(event, incoming, account_id)
-        return if account_id.blank?
-        return unless event.nil? || time_changed?(event) || !event.auto_publish?
-
-        value = incoming[:scheduled_for].presence || event&.scheduled_for
-        time = value && Time.zone.parse(value.to_s)
-        "Pick a time in the future." if time.nil? || time < 1.minute.ago
-      rescue ArgumentError
-        "That date and time is not valid."
-      end
-
-      def publishing_fields_changed?(event)
-        incoming = calendar_event_params
-        return true unless event
-
-        %i[content platform social_account_id media_asset_id].any? do |field|
-          incoming.key?(field) && incoming[field].to_s != event.public_send(field).to_s
-        end || time_changed?(event)
-      end
-
-      # Compared to the minute: date inputs drop seconds.
-      def time_changed?(event)
-        value = calendar_event_params[:scheduled_for]
-        return false if value.blank?
-
-        time = Time.zone.parse(value.to_s)
-        time.nil? || time.beginning_of_minute != event.scheduled_for.beginning_of_minute
-      rescue ArgumentError
-        true
-      end
-
-      # The publisher owns the status of posts that publish. A failed post that
-      # gets a new time or content goes back in the queue.
-      def update_attributes_for(event)
-        attributes = calendar_event_params.except(:recurrence).to_h
-        will_publish = attributes.key?("social_account_id") ? attributes["social_account_id"].present? : event.auto_publish?
-        return attributes unless will_publish || event.auto_publish?
-
-        attributes.delete("status")
-        attributes.delete("platform") if will_publish
-
-        if event.auto_publish? ? event.status_failed? && time_changed?(event) : will_publish
-          attributes.merge!("status" => "scheduled", "publish_error" => nil)
-        end
-        attributes
+      def event_edit(event)
+        ::Social::EventEdit.new(workspace: current_workspace, user: current_user, event: event,
+                                changes: calendar_event_params)
       end
 
       def update_series(update_params) # rubocop:disable Naming/PredicateMethod -- false means it already rendered
