@@ -134,6 +134,9 @@ module Ai
     end
 
     def create_campaign(input)
+      refusal = permissions.create_campaign_refusal
+      return refusal if refusal
+
       campaign = @workspace.campaigns.new(
         title: input["title"],
         description: input["description"],
@@ -153,6 +156,8 @@ module Ai
 
     def update_campaign(input)
       campaign = @workspace.campaigns.find(input["id"])
+      refusal = permissions.update_campaign_refusal(campaign)
+      return refusal if refusal
 
       attrs = {}
       attrs[:title] = input["title"] if input["title"].present?
@@ -171,6 +176,9 @@ module Ai
 
     def delete_campaign(input)
       campaign = @workspace.campaigns.find(input["id"])
+      refusal = permissions.archive_campaign_refusal(campaign)
+      return refusal if refusal
+
       campaign.update!(status: :archived)
       { success: true, message: "Campaign '#{campaign.title}' archived." }
     end
@@ -309,16 +317,14 @@ module Ai
     end
 
     def create_icp(input)
+      refusal = permissions.create_icp_refusal
+      return refusal if refusal
+
       icp = @workspace.icps.new(
         name: input["name"],
         description: input["description"],
-        job_titles: input["job_titles"],
-        company_size: input["company_size"],
-        seniority_level: input["seniority_level"],
-        department: input["department"],
-        pain_points: input["pain_points"],
-        goals: input["goals"],
-        created_by_id: @user.id
+        criteria: input.symbolize_keys.slice(*WritePermissions::ICP_CRITERIA).compact_blank.stringify_keys,
+        creator: @user
       )
 
       if icp.save
@@ -469,6 +475,8 @@ module Ai
 
     def update_draft(input)
       draft = @workspace.drafts.find(input["draft_id"])
+      refusal = permissions.update_draft_refusal(draft)
+      return refusal if refusal
 
       attrs = {}
       attrs[:content] = input["content"] if input.key?("content")
@@ -495,6 +503,9 @@ module Ai
 
     def delete_draft(input)
       draft = @workspace.drafts.find(input["draft_id"])
+      refusal = permissions.delete_draft_refusal(draft)
+      return refusal if refusal
+
       title = draft.content&.truncate(50)
       draft.destroy!
       { success: true, message: "Draft deleted: '#{title}'" }
@@ -697,6 +708,10 @@ module Ai
 
     def social_publishing
       SocialPublishing.new(workspace: @workspace, user: @user)
+    end
+
+    def permissions
+      WritePermissions.new(workspace: @workspace, user: @user)
     end
 
     # ── Sprint 5: Cross-System Tools ──
