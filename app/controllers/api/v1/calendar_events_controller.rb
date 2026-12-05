@@ -12,7 +12,9 @@ module Api
       def index
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
 
-        events = current_workspace.calendar_events.includes(:user, :assigned_to, :campaign, :recurrence_series, :social_account)
+        events = current_workspace.calendar_events.includes(
+          :user, :assigned_to, :campaign, :recurrence_series, :social_account, :scheduled_engagements
+        )
 
         events = events.by_platform(params[:platform]) if params[:platform].present?
         events = events.by_status(params[:status]) if params[:status].present?

@@ -44,6 +44,18 @@ VITE_APP_URL	Frontend URL	http://localhost:3001
 VITE_POSTHOG_KEY	PostHog project key	(optional)
 VITE_POSTHOG_HOST	PostHog host	https://app.posthog.com
 
+## One-off engagements in Compose
+
+Choose the publishing account(s), then **Schedule**. Under each destination, select the acting account's **Auto-like**, **Auto-comment**, or **Auto-repost**. Enter the comment or optional repost text and a delay of 0–1440 minutes. These actions apply only to that post. The calendar shows each action's status separately from the post.
+
+| Network | Available actions and requirements |
+| --- | --- |
+| LinkedIn | Likes and comments need the acting profile's member/organization social-feed write grant. Reposts need the corresponding social write grant. Set `SCHEDULED_LINKEDIN_ACTIONS` on the API and workers to the comma-separated actions approved for your app's use case (`like,comment,repost`); unset enables none. |
+| X | Comments (replies) and reposts, with optional text for a quote post. Requires tweet.write. Use the publishing account or a connected account @mentioned in the first post. No scheduled likes. |
+| Facebook / Instagram | First comments from the publishing account only. Enable the appropriate Meta permission (pages_manage_engagement / instagram_manage_comments) in the app/login configuration and reconnect to verify the grant. |
+
+Apply the Rails migration before releasing the API, client and queue workers. The existing minute scheduler looks for a confirmed external post ID and counts the delay from actual publication, not the planned time. Disallowed actions fail without affecting the post. Uncertain sends are not retried: inspect the network before taking any manual action. Deleting the event cancels pending actions; rescheduling it moves them with the post.
+
 ## API Routes (Points & Incentives)
 
 | Method | Path | Description |

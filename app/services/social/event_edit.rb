@@ -25,6 +25,9 @@ module Social
       changed = publishing_fields_changed?
       return "This post is already live. Its content, account and time cannot change." if @event&.status_published? && changed
       return unless changed
+      if @event&.scheduled_engagements&.exists? && (account_id != @event.social_account_id || @user.id != @event.user_id)
+        return "Only the creator can edit a post with engagements, and its publishing account cannot change."
+      end
 
       account_problem(account_id) || schedule_problem(account_id)
     end

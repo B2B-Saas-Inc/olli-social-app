@@ -8,6 +8,10 @@ class CalendarEventSerializer
 
   attributes :social_account_id, :media_asset_id, :external_post_url, :publish_error, :published_at
 
+  attribute :engagements do |event|
+    event.scheduled_engagements.map { |a| a.slice(:id, :actor_name, :kind, :delay_minutes, :status) }
+  end
+
   attributes :thread_replies
 
   # How many posts of an X thread X has accepted.

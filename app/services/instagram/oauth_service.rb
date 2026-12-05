@@ -8,7 +8,7 @@ module Instagram
   class OAuthService
     # What the login configuration must request. Meta takes them from the saved
     # configuration, so they are not sent with the sign-in.
-    SCOPES = %w[instagram_basic instagram_content_publish].freeze
+    SCOPES = %w[instagram_basic instagram_content_publish instagram_manage_comments].freeze
     MAX_ACCOUNT_REQUESTS = 10
 
     def self.graph_url

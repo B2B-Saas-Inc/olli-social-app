@@ -659,6 +659,16 @@ export default function CalendarPage() {
                     )}
                   </div>
                 )}
+                {!!selectedEvent.engagements?.length && (
+                  <section>
+                    <h4 className="text-sm font-medium">Scheduled engagements</h4>
+                    <ul className="space-y-1 text-sm">
+                      {selectedEvent.engagements.map(a => (
+                        <li key={a.id}>{a.actor_name} · Auto-{a.kind} · {a.delay_minutes ? `+${a.delay_minutes} min` : 'At publication'} · {a.status}</li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
                 {selectedEvent.external_post_url && (
                   <a href={selectedEvent.external_post_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary underline">
                     View post <ExternalLink className="h-3 w-3" />

@@ -22,11 +22,16 @@ module Social
 
     # scheduled_for: nil publishes now. versions holds what differs for one
     # network, keyed by platform: any of :content, :replies and :media_asset.
-    def call(account_ids:, content:, scheduled_for: nil, media_asset: nil, campaign: nil, versions: {})
+    def call(account_ids:, content:, scheduled_for: nil, media_asset: nil, campaign: nil, versions: {}, engagements: [])
       time = scheduled_for ? parse_time(scheduled_for) : Time.current
       events = check(account_ids: account_ids, content: content, time: time,
                      media_asset: media_asset, campaign: campaign, versions: versions)
 
+      if engagements.any?
+        raise Invalid, ["Engagements require a scheduled post"] unless scheduled_for
+
+        attach_engagements(events, engagements)
+      end
       CalendarEvent.transaction { events.each(&:save!) }
       events.each { |event| Dispatcher.publish_now(event) } unless scheduled_for
       events.each(&:reload)
@@ -60,6 +65,30 @@ module Social
     end
 
     private
+
+    def attach_engagements(events, items)
+      actors = find_accounts(items.pluck(:actor_id)).index_by(&:id)
+      targets = events.index_by(&:social_account_id)
+      seen = Set.new
+      items.each do |item|
+        event = targets[item[:target_id]]
+        actor = actors[item[:actor_id]]
+        kind = item[:kind]
+        raise Invalid, ["Choose an eligible post and acting account"] unless event && actor
+
+        delay = item[:delay_minutes].to_s
+        body = item[:body].to_s.strip
+        raise Invalid, ["Delay must be 0–1440 whole minutes"] unless delay.match?(/\A\d{1,4}\z/) && delay.to_i <= 1440
+
+        limit = actor.platform == "twitter" ? 280 : 1250
+        raise Invalid, ["Enter a comment"] if kind == "comment" && body.blank?
+        raise Invalid, ["Unexpected or too long engagement text"] if body.size > limit || (kind == "like" && body.present?)
+        raise Invalid, ["Duplicate engagement"] unless seen.add?([event.social_account_id, actor.external_id, kind])
+
+        action = event.scheduled_engagements.build(actor: actor, actor_name: actor.name, kind: kind, body: body, delay_minutes: delay.to_i)
+        raise Invalid, ["That action is not available for this post and account"] unless action.permitted?
+      end
+    end
 
     def several_x_accounts?(accounts)
       accounts.select { |account| account.platform == "twitter" }.map(&:external_id).uniq.size > 1

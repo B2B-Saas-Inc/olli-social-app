@@ -14,7 +14,7 @@ module Api
           scheduled_for: params[:scheduled_for].presence,
           media_asset: params[:media_asset_id].presence && current_workspace.assets.find(params[:media_asset_id]),
           campaign: params[:campaign_id].presence && current_workspace.campaigns.find(params[:campaign_id]),
-          versions: versions
+          versions: versions, engagements: engagement_params
         )
         track(events)
 
@@ -24,6 +24,15 @@ module Api
       end
 
       private
+
+      def engagement_params
+        items = params.fetch(:engagements, [])
+        unless items.is_a?(Array) && items.size <= 64 && items.all?(ActionController::Parameters)
+          raise ::Social::Composer::Invalid, ["Provide a list of up to 64 engagements"]
+        end
+
+        items.map { |item| item.permit(:target_id, :actor_id, :kind, :body, :delay_minutes).to_h }
+      end
 
       # What differs for one network, from versions[<platform>]. A key that is
       # sent replaces the shared value, even with nothing.

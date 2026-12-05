@@ -4,7 +4,7 @@ module Meta
   # Facebook Login, used to reach the Pages a person manages.
   class OAuthService
     DEFAULT_VERSION = "v27.0"
-    SCOPES = %w[pages_show_list pages_read_engagement pages_manage_posts].freeze
+    SCOPES = %w[pages_show_list pages_read_engagement pages_manage_posts pages_manage_engagement].freeze
     MAX_PAGE_REQUESTS = 10
 
     def self.version
@@ -13,6 +13,14 @@ module Meta
 
     def self.graph_url
       "https://graph.facebook.com/#{version}"
+    end
+
+    # A login configuration requests permissions; it does not prove the user granted them.
+    def self.granted_scopes(token)
+      Social::Http.get("#{graph_url}/me/permissions", access_token: token).fetch("data", [])
+                  .select { |entry| entry["status"] == "granted" }.pluck("permission")
+    rescue Faraday::Error, JSON::ParserError
+      [] # Publishing still works; optional engagement controls stay unavailable.
     end
 
     def initialize

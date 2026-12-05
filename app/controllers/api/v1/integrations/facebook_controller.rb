@@ -33,7 +33,7 @@ module Api
             integration.assign_attributes(
               access_token: token[:access_token],
               token_expires_at: nil,
-              scopes: ::Meta::OAuthService::SCOPES,
+              scopes: ::Meta::OAuthService.granted_scopes(token[:access_token]),
               status: :active,
               connected_at: Time.current,
               platform_settings: { "user_id" => profile["id"], "display_name" => profile["name"] }

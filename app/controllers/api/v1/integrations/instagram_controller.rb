@@ -56,7 +56,7 @@ module Api
           integration.assign_attributes(
             access_token: token[:access_token],
             token_expires_at: token[:expires_at],
-            scopes: ::Instagram::OAuthService::SCOPES,
+            scopes: ::Meta::OAuthService.granted_scopes(token[:access_token]),
             status: :active,
             connected_at: Time.current,
             # Named only when the connection holds one account.

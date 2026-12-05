@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_194000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -628,6 +628,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
     t.index ["workspace_id"], name: "index_rss_feeds_on_workspace_id"
   end
 
+  create_table "scheduled_engagements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "actor_id"
+    t.string "actor_name", null: false
+    t.text "body"
+    t.uuid "calendar_event_id", null: false
+    t.datetime "created_at", null: false
+    t.integer "delay_minutes", null: false
+    t.string "kind", null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_scheduled_engagements_on_actor_id"
+    t.index ["calendar_event_id", "actor_id", "kind"], name: "idx_engagement_once", unique: true
+    t.index ["status", "updated_at"], name: "index_scheduled_engagements_on_status_and_updated_at"
+  end
+
   create_table "slack_channel_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "team_id", null: false
     t.string "channel_id", null: false
@@ -1213,6 +1228,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
   add_foreign_key "point_redemptions", "users"
   add_foreign_key "point_redemptions", "users", column: "approved_by_id"
   add_foreign_key "point_redemptions", "workspaces"
+  add_foreign_key "scheduled_engagements", "calendar_events", on_delete: :cascade
+  add_foreign_key "scheduled_engagements", "social_accounts", column: "actor_id", on_delete: :nullify
   add_foreign_key "social_accounts", "integrations", on_delete: :cascade
   add_foreign_key "social_accounts", "users"
   add_foreign_key "social_accounts", "workspaces"
