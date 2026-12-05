@@ -1,0 +1,71 @@
+{
+  "display_information": {
+    "name": "Olli Social",
+    "description": "Create drafts and receive Olli Social workspace notifications in Slack."
+  },
+  "features": {
+    "app_home": {
+      "home_tab_enabled": true,
+      "messages_tab_enabled": false
+    },
+    "bot_user": {
+      "display_name": "Olli Social",
+      "always_online": false
+    },
+    "slash_commands": [
+      {
+        "command": "/olli",
+        "url": "https://api.ollisocial.com/v1/integrations/slack/commands",
+        "description": "Manage drafts and workspace links",
+        "usage_hint": "help | drafts | workspace",
+        "should_escape": false
+      }
+    ],
+    "shortcuts": [
+      {
+        "name": "Create Olli draft",
+        "type": "global",
+        "callback_id": "create_draft",
+        "description": "Start a social post draft"
+      },
+      {
+        "name": "Save as Olli draft",
+        "type": "message",
+        "callback_id": "save_as_draft",
+        "description": "Use this message as a social post draft"
+      }
+    ]
+  },
+  "oauth_config": {
+    "redirect_urls": [
+      "https://api.ollisocial.com/v1/integrations/slack/callback"
+    ],
+    "scopes": {
+      "bot": [
+        "app_mentions:read",
+        "channels:read",
+        "chat:write",
+        "chat:write.public",
+        "commands",
+        "im:write",
+        "users:read",
+        "users:read.email"
+      ]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "request_url": "https://api.ollisocial.com/v1/integrations/slack/events",
+      "bot_events": [
+        "app_mention",
+        "app_home_opened"
+      ]
+    },
+    "interactivity": {
+      "is_enabled": true,
+      "request_url": "https://api.ollisocial.com/v1/integrations/slack/interactive"
+    },
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

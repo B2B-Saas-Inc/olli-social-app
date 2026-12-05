@@ -7,9 +7,7 @@ module Slack
     # users:read.email and im:write are what a notification DM takes: finding the
     # member by email, then opening the DM. The Slack app's settings must list
     # every scope here too.
-    BOT_SCOPES = "channels:read,channels:history,chat:write,chat:write.public,commands,im:write," \
-                 "incoming-webhook,users:read,users:read.email"
-    USER_SCOPES = "channels:read,chat:write"
+    BOT_SCOPES = "app_mentions:read,channels:read,chat:write,chat:write.public,commands,im:write,users:read,users:read.email"
 
     def initialize
       @client_id = ENV.fetch("SLACK_CLIENT_ID")
@@ -22,8 +20,7 @@ module Slack
         client_id: @client_id,
         redirect_uri: @redirect_uri,
         state: state,
-        scope: BOT_SCOPES,
-        user_scope: USER_SCOPES
+        scope: BOT_SCOPES
       }
 
       "#{AUTHORIZATION_URL}?#{params.to_query}"

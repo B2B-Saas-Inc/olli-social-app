@@ -1,0 +1,10 @@
+# Install Olli in a new Slack workspace
+
+This is a new Slack app, not a transfer. You need permission to create apps in the replacement workspace and manage Olli's API configuration. No Pesa access, old token or team ID is required.
+
+1. At https://api.slack.com/apps choose **Create New App → From scratch** in your replacement workspace. Starting with an empty app lets you configure the signing secret before Slack challenges the events URL.
+2. Plan the switch with affected customers: the backend uses one Slack client and signing secret. Old installs do not transfer. Keep the existing configuration in your secret manager for rollback; don't delete installations or copy tokens between teams.
+3. Deploy the matching Rails release, including its worker. In the API and worker secret manager set the new app's `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET` and `SLACK_REDIRECT_URI=https://api.ollisocial.com/v1/integrations/slack/callback`. Restart processes as needed. Do not put credentials in the manifest.
+4. In the new app's **App Manifest** screen paste `slack/manifest.json`, validate and save. Check Event Subscriptions shows the verified HTTPS URL. Do not bypass signing to pass the challenge. For installations outside the owning workspace, separately complete Slack's distribution requirements before inviting customers.
+5. Connect through **Olli → Settings → Integrations → Slack** in the intended Olli workspace so the OAuth callback binds the right accounts. Approve using the new Slack workspace, then invite the bot to a test channel. Run `/olli help`, link the channel with `/olli workspace <workspace-name>` and confirm with `/olli workspace`, open App Home and test “Save as Olli draft” on a disposable message. Confirm the draft in the intended Olli workspace and verify a test notification DM. Never test by sending customer posts.
+6. Reconnect each affected Olli workspace. A channel link in one Slack team does not identify a channel in another. If cutover fails, stop new installs and restore the prior backend configuration/release if available; the new app cannot recover access to the old Slack workspace.

@@ -50,6 +50,8 @@ Adding a public HTTP(S) article URL to the draft imports its Open Graph image (o
 
 ## Slack amplification from Compose
 
+For a replacement Slack app, see the [workspace setup and cutover guide](slack/README.md).
+
 Select all or none changes publishing destinations only; disconnected accounts stay unavailable. With Slack connected and Amplification enabled, check **Amplify via Slack**, choose a public channel, and edit the message before posting or scheduling. For a Slack team shared by multiple Olli workspaces, link the channel first with `/olli workspace <workspace-name>`. The app needs channel read and message write access; invite the bot if it cannot post there.
 
 One message and one Amplification card cover the whole submission. The minute scheduler waits for every remaining destination to publish or fail, then includes only confirmed live links. No links means no message or card. Slack failures do not undo publication or the card, and ambiguous sends are not automatically repeated. Run the Rails migration before releasing the API, web client, and worker.

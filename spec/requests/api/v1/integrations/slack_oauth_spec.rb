@@ -47,7 +47,11 @@ RSpec.describe "Slack connection", type: :request do
     get "#{base}/slack/authorize", headers: auth_headers_for(member)
 
     query = Rack::Utils.parse_query(URI(response.parsed_body.dig("data", "authorize_url")).query)
-    expect(query.fetch("scope").split(",")).to include("users:read", "users:read.email", "im:write", "chat:write")
+    scopes = query.fetch("scope").split(",")
+    expect(scopes).to include("users:read", "users:read.email", "im:write", "chat:write")
+    manifest = JSON.parse(Rails.root.join("slack/manifest.json").read)
+    expect(scopes).to match_array(manifest.fetch("oauth_config").fetch("scopes").fetch("bot"))
+    expect(query).not_to have_key("user_scope")
   end
 
   it "saves the connection and returns to the workspace's settings" do
