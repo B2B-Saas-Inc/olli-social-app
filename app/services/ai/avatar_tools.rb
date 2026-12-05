@@ -2,9 +2,11 @@
 
 module Ai
   class AvatarTools
-    def initialize(workspace:, user:)
+    def initialize(workspace:, user:, conversation: nil, turn: nil)
       @workspace = workspace
       @user = user
+      @conversation = conversation
+      @turn = turn
     end
 
     def tool_definitions
@@ -31,6 +33,7 @@ module Ai
 
         # Sprint 1: Write Gaps (6 new)
         publish_draft_definition,
+        confirm_publish_definition,
         update_draft_definition,
         delete_draft_definition,
         update_calendar_event_definition,
@@ -53,7 +56,7 @@ module Ai
       ]
     end
 
-    def execute(tool_name, input)
+    def execute(tool_name, input) # rubocop:disable Metrics/CyclomaticComplexity -- one branch per tool
       case tool_name
       when "get_campaigns" then get_campaigns(input)
       when "create_campaign" then create_campaign(input)
@@ -75,6 +78,7 @@ module Ai
       when "get_notifications" then get_notifications(input)
       # Sprint 1: Write Gaps
       when "publish_draft" then publish_draft(input)
+      when "confirm_publish" then confirm_publish(input)
       when "update_draft" then update_draft(input)
       when "delete_draft" then delete_draft(input)
       when "update_calendar_event" then update_calendar_event(input)
@@ -120,10 +124,10 @@ module Ai
             purpose: c.purpose,
             start_date: c.start_date,
             end_date: c.end_date,
-            teams: c.teams.pluck(:name),
+            teams: c.workspace_teams.map(&:name),
             created_by: c.creator&.display_name || c.creator&.email,
-            icps: c.icps.pluck(:name),
-            industries: c.industries.pluck(:name),
+            icps: c.workspace_icps.map(&:name),
+            industries: c.workspace_industries.map(&:name),
             assigned_users_count: c.assigned_users.count,
             drafts_count: c.drafts.count,
             events_count: c.calendar_events.count
@@ -134,6 +138,9 @@ module Ai
     end
 
     def create_campaign(input)
+      refusal = permissions.create_campaign_refusal
+      return refusal if refusal
+
       campaign = @workspace.campaigns.new(
         title: input["title"],
         description: input["description"],
@@ -144,8 +151,7 @@ module Ai
         created_by_id: @user.id
       )
 
-      if campaign.save
-        CampaignTeam.create(campaign: campaign, team_id: input["team_id"]) if input["team_id"].present?
+      if campaign.save_with_team(input["team_id"])
         { success: true, campaign: { id: campaign.id, title: campaign.title, status: campaign.status } }
       else
         { success: false, errors: campaign.errors.full_messages }
@@ -154,6 +160,8 @@ module Ai
 
     def update_campaign(input)
       campaign = @workspace.campaigns.find(input["id"])
+      refusal = permissions.update_campaign_refusal(campaign)
+      return refusal if refusal
 
       attrs = {}
       attrs[:title] = input["title"] if input["title"].present?
@@ -172,6 +180,9 @@ module Ai
 
     def delete_campaign(input)
       campaign = @workspace.campaigns.find(input["id"])
+      refusal = permissions.archive_campaign_refusal(campaign)
+      return refusal if refusal
+
       campaign.update!(status: :archived)
       { success: true, message: "Campaign '#{campaign.title}' archived." }
     end
@@ -209,7 +220,7 @@ module Ai
     def create_calendar_event(input)
       event = @workspace.calendar_events.new(
         title: input["title"],
-        body: input["content"],
+        content: input["content"],
         platform: input["platform"] || "linkedin",
         scheduled_for: input["scheduled_for"],
         status: "scheduled",
@@ -310,16 +321,14 @@ module Ai
     end
 
     def create_icp(input)
+      refusal = permissions.create_icp_refusal
+      return refusal if refusal
+
       icp = @workspace.icps.new(
         name: input["name"],
         description: input["description"],
-        job_titles: input["job_titles"],
-        company_size: input["company_size"],
-        seniority_level: input["seniority_level"],
-        department: input["department"],
-        pain_points: input["pain_points"],
-        goals: input["goals"],
-        created_by_id: @user.id
+        criteria: input.symbolize_keys.slice(*WritePermissions::ICP_CRITERIA).compact_blank.stringify_keys,
+        creator: @user
       )
 
       if icp.save
@@ -468,8 +477,14 @@ module Ai
       social_publishing.publish_draft(input.symbolize_keys)
     end
 
+    def confirm_publish(_input)
+      social_publishing.confirm_publish
+    end
+
     def update_draft(input)
       draft = @workspace.drafts.find(input["draft_id"])
+      refusal = permissions.update_draft_refusal(draft)
+      return refusal if refusal
 
       attrs = {}
       attrs[:content] = input["content"] if input.key?("content")
@@ -496,6 +511,9 @@ module Ai
 
     def delete_draft(input)
       draft = @workspace.drafts.find(input["draft_id"])
+      refusal = permissions.delete_draft_refusal(draft)
+      return refusal if refusal
+
       title = draft.content&.truncate(50)
       draft.destroy!
       { success: true, message: "Draft deleted: '#{title}'" }
@@ -503,15 +521,23 @@ module Ai
 
     def update_calendar_event(input)
       event = @workspace.calendar_events.find(input["event_id"])
+      blocked = SocialPublishing.calendar_change_refusal(event, input.keys)
+      return blocked if blocked
 
       attrs = {}
       attrs[:title] = input["title"] if input["title"].present?
-      attrs[:body] = input["content"] if input.key?("content")
+      attrs[:content] = input["content"] if input.key?("content")
       attrs[:platform] = input["platform"] if input["platform"].present?
       attrs[:scheduled_for] = input["scheduled_for"] if input.key?("scheduled_for")
       attrs[:campaign_id] = input["campaign_id"] if input.key?("campaign_id")
 
-      if event.update(attrs)
+      problem = CalendarContentRules.new(user: @user).problem(event, attrs[:content]) if attrs.key?(:content)
+
+      if problem
+        { success: false, errors: [problem] }
+      elsif SocialPublishing.rewrite?(event, attrs)
+        social_publishing.prepare_rewrite(event, attrs)
+      elsif event.update(attrs)
         {
           success: true,
           event: {
@@ -584,7 +610,7 @@ module Ai
       amp_post = @workspace.amplification_posts.new(
         calendar_event: event,
         platform: input["platform"] || event.platform || "linkedin",
-        content_preview: input["content_preview"] || event.body&.truncate(200),
+        content_preview: input["content_preview"] || event.content&.truncate(200),
         message: input["message"],
         post_url: input["post_url"],
         status: "active",
@@ -693,7 +719,11 @@ module Ai
     end
 
     def social_publishing
-      SocialPublishing.new(workspace: @workspace, user: @user)
+      SocialPublishing.new(workspace: @workspace, user: @user, conversation: @conversation, turn: @turn)
+    end
+
+    def permissions
+      WritePermissions.new(workspace: @workspace, user: @user)
     end
 
     # ── Sprint 5: Cross-System Tools ──
@@ -742,7 +772,7 @@ module Ai
           type: "object",
           properties: {
             status: { type: "string", enum: %w[draft active completed archived], description: "Filter by campaign status" },
-            team_id: { type: "integer", description: "Filter by team ID" },
+            team_id: { type: "string", description: "Filter by team ID" },
             limit: { type: "integer", description: "Max number of campaigns to return (default: 20)" }
           }
         }
@@ -762,7 +792,7 @@ module Ai
             status: { type: "string", enum: %w[draft active], description: "Initial status (default: draft)" },
             start_date: { type: "string", format: "date", description: "Campaign start date (YYYY-MM-DD)" },
             end_date: { type: "string", format: "date", description: "Campaign end date (YYYY-MM-DD)" },
-            team_id: { type: "integer", description: "Assign to team by ID" }
+            team_id: { type: "string", description: "Assign to team by ID" }
           },
           required: ["title"]
         }
@@ -812,7 +842,7 @@ module Ai
           properties: {
             platform: { type: "string", enum: %w[linkedin twitter facebook instagram], description: "Filter by platform" },
             status: { type: "string", enum: %w[scheduled published failed], description: "Filter by status" },
-            user_id: { type: "integer", description: "Filter by user ID" },
+            user_id: { type: "string", description: "Filter by user ID" },
             start_date: { type: "string", format: "date", description: "Start of date range" },
             end_date: { type: "string", format: "date", description: "End of date range" },
             upcoming: { type: "boolean", description: "Only show upcoming events" },
@@ -833,7 +863,7 @@ module Ai
             content: { type: "string", description: "Post body content" },
             platform: { type: "string", enum: %w[linkedin twitter facebook instagram], description: "Target platform (default: linkedin)" },
             scheduled_for: { type: "string", format: "date-time", description: "When to publish (ISO 8601)" },
-            campaign_id: { type: "integer", description: "Associate with a campaign" }
+            campaign_id: { type: "string", description: "Associate with a campaign" }
           },
           required: %w[title scheduled_for]
         }
@@ -847,8 +877,8 @@ module Ai
         parameters: {
           type: "object",
           properties: {
-            campaign_id: { type: "integer", description: "Filter by campaign ID" },
-            user_id: { type: "integer", description: "Filter by author user ID" },
+            campaign_id: { type: "string", description: "Filter by campaign ID" },
+            user_id: { type: "string", description: "Filter by author user ID" },
             limit: { type: "integer", description: "Max results (default: 20)" }
           }
         }
@@ -1040,6 +1070,14 @@ module Ai
       }
     end
 
+    def confirm_publish_definition
+      {
+        name: "confirm_publish",
+        description: SocialPublishing::CONFIRM_DESCRIPTION,
+        parameters: { type: "object", properties: {}, required: [] }
+      }
+    end
+
     def update_draft_definition
       {
         name: "update_draft",
@@ -1079,7 +1117,8 @@ module Ai
     def update_calendar_event_definition
       {
         name: "update_calendar_event",
-        description: "Update a scheduled calendar event. Can reschedule, change content, platform, or campaign association.",
+        description: "Update a scheduled calendar event. Can reschedule, change content, platform, or campaign " \
+                     "association. #{SocialPublishing::REWRITE_RULE}",
         parameters: {
           type: "object",
           properties: {

@@ -10,6 +10,12 @@ module Social
 
       def publish
         token = ::Instagram::TokenRefresher.call(@integration)
+        reconnect_if_meta_refuses(::Instagram::ReconnectRequiredError) { publish_with(token) }
+      end
+
+      private
+
+      def publish_with(token)
         container = Social::Http.post(endpoint("#{@account.external_id}/media"),
                                       image_url: image_url, caption: text, access_token: token)
         container_id = required(container["id"], "media id")
@@ -21,8 +27,6 @@ module Social
 
         { id: id, url: permalink(id, token) }
       end
-
-      private
 
       def wait_until_ready(container_id, token)
         POLL_ATTEMPTS.times do

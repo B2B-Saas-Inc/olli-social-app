@@ -23,7 +23,11 @@ module Meta
 
     def authorization_url(state:)
       params = { client_id: @client_id, redirect_uri: @redirect_uri, state: state,
-                 response_type: "code", scope: SCOPES.join(",") }
+                 response_type: "code" }
+      # Facebook Login for Business names its permissions in a saved
+      # configuration. Classic Facebook Login takes them in the request.
+      config_id = ENV["FACEBOOK_LOGIN_CONFIG_ID"].presence
+      config_id ? params[:config_id] = config_id : params[:scope] = SCOPES.join(",")
       "https://www.facebook.com/#{self.class.version}/dialog/oauth?#{params.to_query}"
     end
 

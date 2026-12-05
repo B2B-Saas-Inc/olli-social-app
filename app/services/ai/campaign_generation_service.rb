@@ -136,7 +136,7 @@ module Ai
       membership  = user.workspace_memberships.find_by(workspace: workspace, status: :active)
       user_role   = membership&.role || "member"
       user_teams  = user.teams.where(workspace: workspace).pluck(:name).join(", ").presence || "None"
-      product     = campaign.products.first
+      product     = campaign.workspace_products.first
 
       vars = {
         target_platform: platform.to_s.capitalize,
@@ -151,8 +151,8 @@ module Ai
         campaign_asset: "None",
         product_name: product&.name.presence || "Not specified",
         product_description: product&.description.presence || "Not specified",
-        target_icps: campaign.icps.map(&:name).join(", ").presence || "Not specified",
-        target_industries: campaign.industries.map(&:name).join(", ").presence || "Not specified",
+        target_icps: campaign.workspace_icps.map(&:name).join(", ").presence || "Not specified",
+        target_industries: campaign.workspace_industries.map(&:name).join(", ").presence || "Not specified",
         company_instructions: workspace.settings&.dig("ai_instructions").presence || "None",
         user_instructions: user.ai_instructions.presence || "None",
         optional_prompt: optional_prompt.presence || "None",

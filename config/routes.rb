@@ -57,6 +57,7 @@ Rails.application.routes.draw do
     # -- Current User Profile --
     resource :profile, controller: "users", only: %i[show update destroy] do
       resources :api_keys, only: %i[index create destroy]
+      resource :support_identity, only: :show
     end
 
     # -- Token-based Invitation Acceptance (no workspace_id needed) --

@@ -20,9 +20,9 @@ class CampaignSerializer
   end
 
   belongs_to :creator, serializer: UserSerializer, record_type: :user, id_method_name: :created_by_id
-  has_many :teams,          serializer: TeamSerializer
-  has_many :products,       serializer: ProductSerializer
+  has_many :teams,          serializer: TeamSerializer, &:workspace_teams
+  has_many :products,       serializer: ProductSerializer, &:workspace_products
   has_many :assigned_users, serializer: UserSerializer, record_type: :user
-  has_many :icps,           serializer: ::ICPSerializer
-  has_many :industries,     serializer: ::IndustrySerializer
+  has_many :icps,           serializer: ::ICPSerializer, &:workspace_icps
+  has_many :industries,     serializer: ::IndustrySerializer, &:workspace_industries
 end

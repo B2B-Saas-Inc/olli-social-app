@@ -116,7 +116,7 @@ function MessageItem({ message }: MessageItemProps) {
           {isUser ? (
             <div className="whitespace-pre-wrap">{message.content}</div>
           ) : (
-            <div className="prose prose-sm prose-gray max-w-none [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&_ul]:my-1 [&_ol]:my-1 [&_li]:my-0 [&_p]:my-1">
+            <div className="prose prose-sm prose-gray max-w-none [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&_ul]:my-1 [&_ol]:my-1 [&_li]:my-0 [&_p]:my-1 [&_pre]:whitespace-pre-wrap [&_pre]:break-words">
               <ReactMarkdown>{message.content}</ReactMarkdown>
             </div>
           )}

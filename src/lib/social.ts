@@ -62,6 +62,12 @@ export function postProblem(account: SocialAccount, text: string, hasImage: bool
   return length > limit ? `${name} allows ${limit} characters; this post has ${length}.` : null
 }
 
+/** Why these accounts cannot share one post, or null when they can. */
+export function selectionProblem(accounts: Pick<SocialAccount, 'platform'>[]): string | null {
+  const onX = accounts.filter((a) => a.platform === 'twitter').length
+  return onX > 1 ? 'X does not allow the same post from more than one account. Choose one X account.' : null
+}
+
 /** Value for a datetime-local input, in the viewer's time zone. */
 export function toLocalInput(value: string | Date): string {
   const date = new Date(value)

@@ -81,8 +81,8 @@ export function useAuth() {
       clearWorkspaces()
       queryClient.clear()
       // Reset PostHog session
-      resetPostHog()
-      navigate('/login')
+      if (resetPostHog()) window.location.assign('/login')
+      else navigate('/login')
     }
   }, [clearAuth, clearWorkspaces, queryClient, navigate])
 

@@ -14,6 +14,18 @@ module Social
 
       private
 
+      # Marks the connection, and tells its people, when Meta no longer takes the
+      # token. error_class is what the person then reads on the failed post.
+      def reconnect_if_meta_refuses(error_class)
+        credentials = [@integration.access_token, @integration.refresh_token]
+        yield
+      rescue Faraday::Error => e
+        raise unless ::Meta::TokenError.invalid_token?(e) &&
+                     ::Social::RequireReconnect.call(@integration, credentials: credentials)
+
+        raise error_class
+      end
+
       def text
         @event.content.to_s
       end
