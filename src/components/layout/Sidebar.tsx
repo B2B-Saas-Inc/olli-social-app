@@ -31,13 +31,13 @@ const navItems: NavItem[] = [
   { label: 'Inbox',         icon: Inbox,           path: 'inbox',         flag: 'social_inbox' },
   { label: 'Incentives',    icon: Gift,            path: 'incentives',    flag: 'incentives' },
   { label: 'Partnerships',  icon: Handshake,       path: 'partnerships',  flag: 'partnerships' },
-  { label: 'Referrals',     icon: Share2,          path: 'referrals',     flag: 'referrals' },
 ]
 
 const bottomItems: NavItem[] = [
-  { label: 'Billing',  icon: CreditCard, path: 'billing',  adminOnly: true },
-  { label: 'Settings', icon: Settings,   path: 'settings', adminOnly: true },
-  { label: 'Help',     icon: HelpCircle, path: 'help' },
+  { label: 'Billing',      icon: CreditCard, path: 'billing',   adminOnly: true },
+  { label: 'Settings',     icon: Settings,   path: 'settings',  adminOnly: true },
+  { label: 'Refer + Earn', icon: Share2,     path: 'referrals', flag: 'referrals' },
+  { label: 'Help',         icon: HelpCircle, path: 'help' },
 ]
 
 function NavItemLink({ item }: { item: NavItem }) {
