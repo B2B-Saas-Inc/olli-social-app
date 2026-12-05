@@ -66,6 +66,58 @@ RSpec.describe "Api::V1::Onboarding", type: :request do
     end
   end
 
+  describe "GET /v1/workspaces/:workspace_id/onboarding with integrations" do
+    def fetch_onboarding
+      get "/v1/workspaces/#{workspace.slug}/onboarding",
+          headers: auth_headers_for(owner)
+    end
+
+    def saved_state
+      OnboardingState.find_by!(user: owner, workspace: workspace)
+    end
+
+    context "with an active integration" do
+      before { create(:integration, workspace: workspace, user: owner) }
+
+      it "ticks integration_connected" do
+        fetch_onboarding
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body.dig("data", "attributes", "steps", "integration_connected")).to be true
+        expect(saved_state.steps["integration_connected"]).to be true
+      end
+
+      it "adds no step beyond the defaults" do
+        fetch_onboarding
+
+        expect(response.parsed_body.dig("data", "attributes", "steps").keys)
+          .to match_array(OnboardingState::DEFAULT_STEPS.keys)
+        expect(saved_state.steps.keys).to match_array(OnboardingState::DEFAULT_STEPS.keys)
+      end
+
+      it "sets completed_at when it was the only incomplete step" do
+        steps = OnboardingState::DEFAULT_STEPS.transform_values { true }.merge("integration_connected" => false)
+        create(:onboarding_state, user: owner, workspace: workspace, steps: steps)
+
+        fetch_onboarding
+
+        expect(response.parsed_body.dig("data", "attributes", "completed")).to be true
+        expect(response.parsed_body.dig("data", "attributes", "completed_at")).to be_present
+        expect(saved_state.completed_at).to be_present
+      end
+    end
+
+    context "with only an inactive integration" do
+      before { create(:integration, workspace: workspace, user: owner, status: :inactive) }
+
+      it "leaves integration_connected unticked and adds no step" do
+        fetch_onboarding
+
+        expect(saved_state.steps).to eq(OnboardingState::DEFAULT_STEPS)
+      end
+    end
+  end
+
   describe "PATCH /v1/workspaces/:workspace_id/onboarding" do
     context "when completing integration_connected finishes all other steps" do
       before do
