@@ -1,5 +1,6 @@
 import { isAxiosError } from 'axios'
 import { apiClient, setToken, clearToken } from './client'
+import type { SupportIdentity } from '@/lib/supportIdentity'
 import type { LoginInput, SignupInput, User } from '@/types'
 
 // Devise's answer to a correct password on an unconfirmed account; a wrong password
@@ -75,6 +76,13 @@ return { id: response.data.data.id, ...response.data.data.attributes }
 async updateProfile(data: Partial<{ display_name: string; photo_url: string; job_title: string; ai_instructions: string }>): Promise<User> {
 const response = await apiClient.put('/profile', { user: data })
 return { id: response.data.data.id, ...response.data.data.attributes }
+},
+
+// The signed-in user's PostHog Support identity, or null when verification is not
+// configured. The support page waits for the answer, so not for long.
+async getSupportIdentity(): Promise<SupportIdentity | null> {
+const response = await apiClient.get('/profile/support_identity', { timeout: 8000 })
+return response.data.data
 },
 
 // Google sign-in redirects back with a single-use code, which is traded for the JWT

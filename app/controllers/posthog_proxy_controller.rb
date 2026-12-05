@@ -14,9 +14,8 @@
 # ERR_HTTP2_PROTOCOL_ERROR caused by forwarding compressed bytes without
 # the matching Content-Encoding header in HTTP/2 frames.
 class PosthogProxyController < ActionController::API
-  # PostHog upstream hosts for ingestion and app API calls
+  # PostHog upstream host. posthog-js sends events and support requests there.
   INGEST_HOST = ENV.fetch("POSTHOG_INGEST_HOST", "https://us.i.posthog.com").freeze
-  APP_HOST    = ENV.fetch("POSTHOG_APP_HOST", "https://us.posthog.com").freeze
 
   # Allowlist of permitted first path segments. Only these PostHog endpoints
   # are accessible through the proxy. Any request to a path not starting with
@@ -33,6 +32,16 @@ class PosthogProxyController < ActionController::API
   # - "static"  : Static assets (JS library)
   # - "array"   : Legacy array endpoint
   ALLOWED_PATH_PREFIXES = %w[e decide flags capture batch i s ses static array].freeze
+
+  # The support (conversations) widget API, which the /support page calls
+  # through posthog-js. It is the only part of api/ that is open. Segments
+  # cannot contain dots, so a path cannot climb out of it.
+  SUPPORT_API_PATH = %r{\Aapi/conversations/v1/widget(?:/[A-Za-z0-9_-]+)+/?\z}
+
+  # What the support API needs beyond the shared headers: the project's public
+  # widget token, and the page's origin, which PostHog checks against the
+  # allowed domains when a message is sent.
+  SUPPORT_API_HEADERS = %w[X-Conversations-Token Origin].freeze
 
   # Allowed CORS origins. In production, FRONTEND_URL should be set to the
   # primary frontend domain. The hard-coded entries ensure the known production
@@ -74,11 +83,8 @@ class PosthogProxyController < ActionController::API
     path  = params[:path].to_s
     query = request.query_string.present? ? "?#{request.query_string}" : ""
 
-    # Route API management calls to the app host, everything else to ingest
-    host = path.start_with?("api/") ? APP_HOST : INGEST_HOST
-
     # Build the upstream HTTP connection with timeouts
-    conn = Faraday.new(url: host) do |f|
+    conn = Faraday.new(url: INGEST_HOST) do |f|
       f.adapter :net_http
       f.options.timeout = 15
       f.options.open_timeout = 5
@@ -91,6 +97,7 @@ class PosthogProxyController < ActionController::API
       req.headers["Accept-Encoding"] = "identity"
       req.headers["User-Agent"]      = request.user_agent if request.user_agent.present?
       req.headers["X-Forwarded-For"] = request.remote_ip
+      forward_support_headers(req, path)
 
       # SECURITY: Do NOT forward Authorization or Cookie headers from the client
       # to the upstream PostHog instance. These are client credentials for our app,
@@ -132,18 +139,32 @@ class PosthogProxyController < ActionController::API
 
   private
 
-  # Validates that the requested proxy path starts with an allowed prefix.
-  # Rejects all other paths with 403 Forbidden to prevent SSRF attacks
-  # against arbitrary PostHog API endpoints (e.g., admin APIs, user data).
+  # Validates that the requested proxy path starts with an allowed prefix, or is
+  # part of the support API. Rejects all other paths with 403 Forbidden to
+  # prevent SSRF attacks against arbitrary PostHog API endpoints (e.g., admin
+  # APIs, user data).
   def validate_proxy_path
-    first_segment = params[:path].to_s.split("/").first
+    path = params[:path].to_s
 
-    return if ALLOWED_PATH_PREFIXES.include?(first_segment)
+    return if ALLOWED_PATH_PREFIXES.include?(path.split("/").first) || support_api?(path)
 
     Rails.logger.warn(
       "[PosthogProxy] Blocked request to disallowed path: /#{params[:path]} from IP #{request.remote_ip}"
     )
     head :forbidden
+  end
+
+  def support_api?(path)
+    SUPPORT_API_PATH.match?(path)
+  end
+
+  def forward_support_headers(upstream_request, path)
+    return unless support_api?(path)
+
+    SUPPORT_API_HEADERS.each do |name|
+      value = request.headers[name]
+      upstream_request.headers[name] = value if value.present?
+    end
   end
 
   # Sets CORS headers using a validated origin from the CORS_ALLOWED_ORIGINS
@@ -162,7 +183,7 @@ class PosthogProxyController < ActionController::API
     response.headers["Access-Control-Allow-Origin"]      = allowed_origin
     response.headers["Access-Control-Allow-Credentials"] = "true"
     response.headers["Access-Control-Allow-Methods"]     = "GET, POST, OPTIONS"
-    response.headers["Access-Control-Allow-Headers"]     = "Content-Type, Accept"
+    response.headers["Access-Control-Allow-Headers"]     = "Content-Type, Accept, X-Conversations-Token"
     response.headers["Access-Control-Max-Age"]           = "86400"
     response.headers["Vary"]                             = "Origin"
   end

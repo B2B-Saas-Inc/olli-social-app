@@ -130,6 +130,7 @@ Business logic in `app/services/`. Controllers delegate, never contain business 
 **PostHog services:**
 - `PosthogService` — product events through the posthog-ruby client
 - `PosthogPromptsService` — fetches AI prompts from PostHog prompt management
+- `PosthogSupportIdentity` — signs the user's ID for PostHog Support identity verification (see Known Architectural Decisions)
 
 **Avatar ruby-pi integration:** `Ai::AvatarService` uses ruby-pi `~> 0.1.5`. Construct agents
 with `messages:` and `user_data:` directly; do not manually mutate `agent.state.messages`.
@@ -148,7 +149,7 @@ assistant response, not through ruby-pi's closed agent event list.
 same pattern used by `Linkedin::ApiClient`. Circuit breaker instances are created in
 `config/initializers/circuit_breakers.rb`. Avatar chat uses ruby-pi provider retry/fallback
 behavior instead of these service-level circuit-breaker wrappers.
-- `PosthogProxyController` — reverse proxy at `/ingest/*` for ad-blocker bypass (routes ingest traffic to `POSTHOG_INGEST_HOST`, API traffic to `POSTHOG_HOST`)
+- `PosthogProxyController` — reverse proxy at `/ingest/*` for ad-blocker bypass, to `POSTHOG_INGEST_HOST`. The only part of `api/` it opens is the support widget API (`api/conversations/v1/widget/*`)
 
 ### Social Publishing
 
@@ -250,6 +251,7 @@ POSTHOG_PROJECT_ID=<numeric>
 POSTHOG_SECRET_KEY=phs_... (sends email through PostHog)
 EMAIL_FROM (sender; a verified PostHog sender domain)
 SUPPORT_EMAIL (PostHog support inbox address, receives sales inquiries; ADMIN_EMAIL until set)
+POSTHOG_SUPPORT_IDENTITY_SECRET (optional; PostHog Support's identity verification secret, so tickets follow a user across browsers)
 AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_BUCKET
 FRONTEND_URL (for CORS)
 ```
@@ -310,18 +312,20 @@ After `db:seed`:
 
 1. **PostHog feature flags** — `FeatureFlagService` evaluates them server-side with the workspace ID as distinct ID. Local `FeatureFlagOverride` rows win. The Flipper tables are unused.
 2. **Chrome extension for LinkedIn impressions** — LinkedIn's `r_member_postAnalytics` requires partner approval. The extension intercepts Voyager API calls as a workaround.
-3. **PostHog reverse proxy** — `/ingest/*` routes through Rails to bypass ad blockers. Ingest traffic goes to `us.i.posthog.com`, API traffic to `us.posthog.com`.
+3. **PostHog reverse proxy** — `/ingest/*` routes through Rails to bypass ad blockers, to `us.i.posthog.com`. Under `api/` only the support widget API passes.
 4. **AI provider fallback** — Avatar chat uses ruby-pi fallback (Gemini primary, Claude fallback) and emits `provider_fallback` during streaming so clients clear partial primary output. Legacy content services use app-level service fallback/circuit breakers, and fall back to the provider chosen in Super Admin (or `BaseService::DEFAULT_FALLBACKS` when that choice is missing or is the provider that failed).
 5. **Gemini API key resolution** — `GeminiService` reads `GOOGLE_GEMINI_API_KEY` (canonical). If absent, it falls back to `GEMINI_API_KEY` with a deprecation warning. Missing or blank keys raise `ProviderError` at initialization.
 6. **Extension auth is separate from JWT** — Chrome extension uses a custom `extension_token` (not Devise JWT). Validated in `ExtensionController` via `X-Olli-Extension-Token` header.
 7. **`$ai_latency` in SECONDS** — PostHog expects seconds, not milliseconds. `Ai::Observability` takes seconds.
 8. **Workspace resolved by slug or UUID** — `current_workspace` in `BaseController` accepts both. Frontend always passes workspace slug in API calls.
+9. **Support tickets and identity** — `/support` talks to PostHog Support through posthog-js. With `POSTHOG_SUPPORT_IDENTITY_SECRET`, `GET /v1/profile/support_identity` signs the signed-in user's ID (HMAC-SHA256, hex), `src/lib/supportSignIn.ts` passes it to `posthog.setIdentity`, and PostHog finds tickets by user on any device. Without it, or if the request fails, tickets stay with the browser (`claimSupportSession` keeps two users of one browser apart). The hash never expires, so it is refused to API keys and to impersonating admins, filtered from Rails logs, and redacted from session replays.
 
 ## Common Pitfalls
 
 - **Don't block requests on PostHog** — capture through `PosthogService` or `Ai::Observability`; never `perform_now`
 - **Don't assume LinkedIn API returns impressions** — personal post impressions require restricted scope; fall back to `extension_analytics_snapshots`
 - **Don't forget workspace scoping** — every query must go through `current_workspace`
+- **`posthog.reset()` deletes the browser's support ticket key** — sign out through `resetPostHog`, which keeps it
 - **Don't mix up PostHog hosts** — ingest (`us.i.posthog.com`) is for event capture; app host (`us.posthog.com`) is for API/feature management
 - **AI services return hashes, not strings** — `generate_text` returns `{ content:, input_tokens:, output_tokens:, input_messages:, output_content: }`
 - **Do not reintroduce old ruby-pi Gemini workarounds** — ruby-pi `~> 0.1.5` owns `systemInstruction`, Gemini `functionResponse`, deep-symbol tool args, compaction summary roles, provider config threading, and streaming fallback. Keep only Olli business context injection and DB history normalization in app code.

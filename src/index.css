@@ -11,3 +11,9 @@ body {
 @apply bg-background text-foreground;
 }
 }
+
+/* PostHog's chat bubble is for the marketing site only. Support in the app is the
+   /support page. See hideSupportBubble in lib/posthog.ts. */
+#ph-conversations-widget-container {
+  display: none !important;
+}
