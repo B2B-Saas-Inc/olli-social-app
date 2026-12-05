@@ -212,7 +212,7 @@ module Ai
     def create_calendar_event(input)
       event = @workspace.calendar_events.new(
         title: input["title"],
-        body: input["content"],
+        content: input["content"],
         platform: input["platform"] || "linkedin",
         scheduled_for: input["scheduled_for"],
         status: "scheduled",
@@ -515,12 +515,16 @@ module Ai
 
       attrs = {}
       attrs[:title] = input["title"] if input["title"].present?
-      attrs[:body] = input["content"] if input.key?("content")
+      attrs[:content] = input["content"] if input.key?("content")
       attrs[:platform] = input["platform"] if input["platform"].present?
       attrs[:scheduled_for] = input["scheduled_for"] if input.key?("scheduled_for")
       attrs[:campaign_id] = input["campaign_id"] if input.key?("campaign_id")
 
-      if event.update(attrs)
+      problem = CalendarContentRules.new(user: @user).problem(event, attrs[:content]) if attrs.key?(:content)
+
+      if problem
+        { success: false, errors: [problem] }
+      elsif event.update(attrs)
         {
           success: true,
           event: {
@@ -593,7 +597,7 @@ module Ai
       amp_post = @workspace.amplification_posts.new(
         calendar_event: event,
         platform: input["platform"] || event.platform || "linkedin",
-        content_preview: input["content_preview"] || event.body&.truncate(200),
+        content_preview: input["content_preview"] || event.content&.truncate(200),
         message: input["message"],
         post_url: input["post_url"],
         status: "active",

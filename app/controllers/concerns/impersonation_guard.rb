@@ -13,6 +13,7 @@ module ImpersonationGuard
     api/v1/users#destroy
     api/v1/api_keys#create
     api/v1/api_keys#destroy
+    api/v1/support_identities#show
     api/v1/billing#checkout
     api/v1/billing#portal
     api/v1/billing#trial
