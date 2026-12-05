@@ -38,7 +38,7 @@ export function postLength(platform: SocialPlatform, text: string): number {
   return total
 }
 
-function graphemes(text: string): string[] {
+export function graphemes(text: string): string[] {
   // Intl.Segmenter is newer than this project's TypeScript lib target.
   const Segmenter = (Intl as unknown as {
     Segmenter?: new () => { segment(input: string): Iterable<{ segment: string }> }
@@ -48,18 +48,6 @@ function graphemes(text: string): string[] {
 
 function isNarrow(point: number): boolean {
   return point <= 4351 || (point >= 8192 && point <= 8205) || (point >= 8208 && point <= 8223) || (point >= 8242 && point <= 8247)
-}
-
-/** Why this post cannot go to this account, or null when it can. */
-export function postProblem(account: SocialAccount, text: string, hasImage: boolean): string | null {
-  const name = PLATFORM_NAMES[account.platform]
-  if (account.needs_reconnect) return `${account.name} needs to be reconnected.`
-  if (account.platform === 'instagram' && !hasImage) return 'Instagram posts need a JPEG image.'
-  if (account.platform !== 'instagram' && !text.trim()) return `${name} posts need some text.`
-
-  const length = postLength(account.platform, text)
-  const limit = PLATFORM_TEXT_LIMITS[account.platform]
-  return length > limit ? `${name} allows ${limit} characters; this post has ${length}.` : null
 }
 
 /** Why these accounts cannot share one post, or null when they can. */

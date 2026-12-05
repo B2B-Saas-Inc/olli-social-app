@@ -15,6 +15,8 @@ export interface CreateSocialPostInput {
   scheduled_for?: string
   media_asset_id?: string
   campaign_id?: string
+  /** What one network gets instead of content and media_asset_id. */
+  versions?: Partial<Record<SocialPlatform, import('@/lib/composer').SentVersion>>
 }
 
 export const socialAccountsApi = {

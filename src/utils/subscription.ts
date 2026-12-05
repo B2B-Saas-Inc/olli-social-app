@@ -1,6 +1,9 @@
 // What the web app knows about a workspace the API refuses with
 // 402 { code: 'subscription_required' } (app/controllers/concerns/billable.rb).
 
+// Billing is a tab of Settings. /billing still redirects there.
+export const BILLING_PATH = '/settings?tab=billing'
+
 export function isSubscriptionRequiredError(error: unknown): boolean {
   const response = (error as { response?: { status?: number; data?: { code?: unknown } } })?.response
   return response?.status === 402 && response.data?.code === 'subscription_required'

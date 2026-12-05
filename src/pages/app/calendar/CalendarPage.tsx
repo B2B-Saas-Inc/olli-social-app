@@ -14,7 +14,9 @@ import { useWorkspace } from '@/hooks/useWorkspace'
 import { calendarApi } from '@/api/calendar'
 import { workspacesApi } from '@/api/workspaces'
 import { socialAccountsApi } from '@/api/socialAccounts'
-import { ImageAttachment, type AttachedImage } from '@/components/compose/ImageAttachment'
+import { MediaAttachment } from '@/components/compose/MediaAttachment'
+import { ThreadEditor } from '@/components/compose/ThreadEditor'
+import type { ComposerMedia } from '@/lib/composer'
 import { accountLabel, fromLocalInput, toLocalInput } from '@/lib/social'
 import { apiErrorMessage } from '@/utils/apiError'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -74,8 +76,9 @@ export default function CalendarPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
   const [editMode, setEditMode] = useState(false)
-  const [createImage, setCreateImage] = useState<AttachedImage | null>(null)
-  const [editImage, setEditImage] = useState<AttachedImage | null>(null)
+  const [createImage, setCreateImage] = useState<ComposerMedia | null>(null)
+  const [editImage, setEditImage] = useState<ComposerMedia | null>(null)
+  const [editReplies, setEditReplies] = useState<string[]>([])
   const [deleteId, setDeleteId] = useState<string | null>(null)
 
   // Recurrence state (create form)
@@ -142,6 +145,10 @@ export default function CalendarPage() {
     enabled: !!workspaceId,
   })
   const accounts = accountsQuery.data?.accounts ?? []
+  // The event being edited may keep an account that is no longer offered.
+  const accountPlatform = (id: string | undefined) =>
+    accounts.find((a) => a.id === id)?.platform ??
+    (id && selectedEvent?.social_account?.id === id ? selectedEvent.social_account.platform : undefined)
 
   const membersQuery = useQuery({
     queryKey: ['memberships', workspaceId],
@@ -294,7 +301,8 @@ export default function CalendarPage() {
       status: selectedEvent.status,
       assigned_to_id: selectedEvent.assigned_to?.id || '',
     })
-    setEditImage(selectedEvent.media_asset_id ? { id: selectedEvent.media_asset_id, name: 'Attached image' } : null)
+    setEditReplies(selectedEvent.thread_replies ?? [])
+    setEditImage(selectedEvent.media_asset_id ? { id: selectedEvent.media_asset_id, name: 'Attached file' } : null)
     setEditMode(true)
   }
 
@@ -425,7 +433,7 @@ export default function CalendarPage() {
               {createForm.watch('social_account_id') && (
                 <>
                   <p className="text-xs text-muted-foreground">The content below is posted at the time you choose.</p>
-                  <ImageAttachment workspaceId={workspaceId} value={createImage} onChange={setCreateImage} />
+                  <MediaAttachment workspaceId={workspaceId} value={createImage} onChange={setCreateImage} />
                 </>
               )}
             </div>
@@ -682,6 +690,16 @@ export default function CalendarPage() {
                     <p className="text-sm whitespace-pre-wrap">{selectedEvent.content}</p>
                   </div>
                 )}
+                {!!selectedEvent.thread_replies?.length && (
+                  <div>
+                    <p className="text-sm text-muted-foreground">Replies in the thread</p>
+                    <ol className="mt-1 space-y-2">
+                      {selectedEvent.thread_replies.map((reply, index) => (
+                        <li key={index} className="whitespace-pre-wrap border-l-2 pl-3 text-sm">{reply}</li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
               </div>
             </>
           )}
@@ -705,6 +723,8 @@ export default function CalendarPage() {
                         status: publishes ? undefined : d.status,
                         social_account_id: d.social_account_id ?? '',
                         media_asset_id: editImage?.id ?? '',
+                        // Only a post going to X can carry a thread.
+                        thread_replies: accountPlatform(d.social_account_id) === 'twitter' ? editReplies : [],
                         assigned_to_id: d.assigned_to_id || undefined,
                       }
                   if (selectedEvent?.recurrence_series_id) {
@@ -730,8 +750,19 @@ export default function CalendarPage() {
                   <>
                     <div className="space-y-2">
                       <Label>Content</Label>
-                      <Textarea {...editForm.register('content')} />
+                      <Textarea {...editForm.register('content')} readOnly={(selectedEvent.thread_posted_count ?? 0) > 0} />
                     </div>
+                    {accountPlatform(editForm.watch('social_account_id')) === 'twitter' && (
+                      <div className="space-y-2">
+                        <Label>Thread replies</Label>
+                        <ThreadEditor
+                          posts={editReplies}
+                          onChange={setEditReplies}
+                          firstPosition={2}
+                          locked={Math.max((selectedEvent.thread_posted_count ?? 0) - 1, 0)}
+                        />
+                      </div>
+                    )}
                     <div className="space-y-2">
                       <Label>Publish to</Label>
                       <Select
@@ -748,7 +779,7 @@ export default function CalendarPage() {
                         </SelectContent>
                       </Select>
                       {editForm.watch('social_account_id') && (
-                        <ImageAttachment workspaceId={workspaceId} value={editImage} onChange={setEditImage} />
+                        <MediaAttachment workspaceId={workspaceId} value={editImage} onChange={setEditImage} />
                       )}
                     </div>
                     {!editForm.watch('social_account_id') && (

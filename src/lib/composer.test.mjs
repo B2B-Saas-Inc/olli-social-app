@@ -1,0 +1,111 @@
+// Run with: npm test (Node 22.18 or later, which loads the .ts import directly)
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  emptyComposer, fileIdsIn, followOriginal, fromDraftFields, problemsFor, resolvePost,
+  setPlatformMedia, setPlatformPosts, splitThread, toDraftFields, toSentVersions,
+} from './composer.ts'
+import { postLength } from './social.ts'
+
+const jpeg = { id: 'a1', name: 'photo.jpg', type: 'image/jpeg', bytes: 100_000, width: 1080, height: 1080 }
+const video = { id: 'v1', name: 'clip.mp4', type: 'video/mp4', bytes: 5_000_000, width: 1280, height: 720, duration: 30 }
+const written = (text) => ({ ...emptyComposer(), text })
+
+test('every network follows the original until it is edited', () => {
+  let state = written('Hello')
+  assert.deepEqual(resolvePost(state, 'linkedin').posts, ['Hello'])
+  assert.deepEqual(resolvePost(state, 'facebook').posts, ['Hello'])
+  state = { ...state, text: 'Hello again' }
+  assert.deepEqual(resolvePost(state, 'linkedin').posts, ['Hello again'])
+})
+
+test('editing one network leaves the original and the others alone, both ways', () => {
+  let state = setPlatformPosts(written('Original'), 'facebook', ['For Facebook'])
+  assert.equal(state.text, 'Original')
+  assert.deepEqual(resolvePost(state, 'linkedin').posts, ['Original'])
+  state = { ...state, text: 'Original, revised' }
+  assert.deepEqual(resolvePost(state, 'facebook').posts, ['For Facebook'])
+  assert.deepEqual(resolvePost(state, 'linkedin').posts, ['Original, revised'])
+  assert.deepEqual(resolvePost(followOriginal(state, 'facebook'), 'facebook').posts, ['Original, revised'])
+})
+
+test('text and attachment are customized separately', () => {
+  let state = setPlatformMedia({ ...written('Hi'), media: video }, 'instagram', jpeg)
+  state = { ...state, text: 'Hi there' }
+  assert.deepEqual(resolvePost(state, 'instagram').posts, ['Hi there'])
+  assert.equal(resolvePost(state, 'instagram').media.id, 'a1')
+  assert.equal(resolvePost(state, 'linkedin').media.id, 'v1')
+  assert.equal(resolvePost(setPlatformMedia(state, 'linkedin', null), 'linkedin').media, null)
+})
+
+test('long text becomes an X thread that keeps every word and fits each post', () => {
+  const sentence = 'This sentence is long enough to need company on the same network. '
+  const text = sentence.repeat(12).trim()
+  const posts = splitThread(text)
+  assert.ok(posts.length > 2)
+  assert.ok(posts.every((post) => postLength('twitter', post) <= 280))
+  assert.ok(posts.every((post) => post.endsWith('.')), 'cut at sentence ends')
+  assert.equal(posts.join(' '), text)
+  assert.deepEqual(resolvePost(written(text), 'twitter').posts, posts)
+  assert.deepEqual(resolvePost(written(text), 'linkedin').posts, [text])
+})
+
+test('short text stays exactly as written', () => {
+  assert.deepEqual(splitThread('  two\n\nlines  '), ['  two\n\nlines  '])
+  assert.deepEqual(splitThread(''), [''])
+})
+
+test('a link is never cut, and unbroken or double-width text still fits', () => {
+  const link = `https://example.com/${'a'.repeat(300)}`
+  const posts = splitThread(`${'word '.repeat(60)}${link} ${'more '.repeat(40)}`)
+  assert.equal(posts.filter((post) => post.includes(link)).length, 1)
+  assert.ok(posts.every((post) => postLength('twitter', post) <= 280))
+  for (const text of ['x'.repeat(900), '漢'.repeat(400), '👍🏽'.repeat(200)]) {
+    const parts = splitThread(text)
+    assert.ok(parts.every((part) => postLength('twitter', part) <= 280))
+    assert.equal(parts.join(''), text)
+  }
+})
+
+test('requirements per network for text and media', () => {
+  assert.deepEqual(problemsFor('instagram', ['caption'], null), ['Instagram posts need a JPEG image or a video.'])
+  assert.deepEqual(problemsFor('instagram', [''], jpeg), [])
+  assert.deepEqual(problemsFor('linkedin', [''], null), ['LinkedIn posts need some text.'])
+  assert.deepEqual(problemsFor('linkedin', ['a', 'b'], null), ['LinkedIn does not support reply threads.'])
+  assert.deepEqual(problemsFor('twitter', ['a', ''], null), ['X reply 1 is empty.'])
+  assert.match(problemsFor('instagram', ['#a '.repeat(31)], jpeg)[0], /30 hashtags/)
+  assert.deepEqual(problemsFor('linkedin', ['a'], video), [])
+  assert.match(problemsFor('linkedin', ['a'], { ...video, type: 'video/quicktime' })[0], /MP4 videos only/)
+  assert.match(problemsFor('linkedin', ['a'], { ...video, duration: 2 })[0], /3 s to 30 min/)
+  assert.match(problemsFor('instagram', ['a'], { ...video, bytes: 400 * 1024 * 1024 })[0], /under 300 MB/)
+  assert.match(problemsFor('instagram', ['a'], { ...video, width: 3840, height: 2160 })[0], /1920 pixels/)
+  assert.match(problemsFor('instagram', ['a'], { ...jpeg, width: 1080, height: 1920 })[0], /between 1:1.25 and 1.91:1/)
+  assert.deepEqual(problemsFor('instagram', ['a'], { ...jpeg, width: 1200, height: 628 }), [])
+  assert.match(problemsFor('instagram', ['a'], { ...jpeg, type: 'image/png' })[0], /JPEG images only/)
+})
+
+test('a draft keeps its versions and sends each network its own', () => {
+  let state = { ...written('Base'), media: jpeg }
+  state = setPlatformPosts(state, 'twitter', ['One', 'Two'])
+  state = setPlatformMedia(state, 'linkedin', null)
+  const fields = toDraftFields(state)
+  assert.deepEqual(fields, {
+    content: 'Base',
+    media_asset_id: 'a1',
+    variants: { linkedin: { media_asset_id: null }, twitter: { content: 'One', replies: ['Two'] } },
+  })
+  assert.deepEqual(fileIdsIn(fields), ['a1'])
+  const loaded = fromDraftFields(fields, new Map([['a1', jpeg]]))
+  assert.deepEqual(loaded, state)
+  assert.deepEqual(toSentVersions(loaded, ['twitter', 'linkedin', 'facebook']), {
+    twitter: { content: 'One', replies: ['Two'], media_asset_id: 'a1' },
+    linkedin: { content: 'Base', replies: [], media_asset_id: null },
+    facebook: { content: 'Base', replies: [], media_asset_id: 'a1' },
+  })
+})
+
+test('a file that is gone leaves its network following the original', () => {
+  const loaded = fromDraftFields({ content: 'x', media_asset_id: 'gone', variants: { instagram: { media_asset_id: 'gone2' } } }, new Map())
+  assert.equal(loaded.media, null)
+  assert.equal(resolvePost(loaded, 'instagram').customMedia, false)
+})

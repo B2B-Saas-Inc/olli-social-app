@@ -1,52 +1,63 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { Calendar, Send } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { socialAccountsApi } from '@/api/socialAccounts'
-import { ImageAttachment, type AttachedImage } from '@/components/compose/ImageAttachment'
+import { socialAccountsApi, type SocialAccountsResponse } from '@/api/socialAccounts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { PLATFORM_NAMES, accountKind, fromLocalInput, postProblem, selectionProblem, toLocalInput } from '@/lib/social'
+import { problemsFor, resolvePost, toSentVersions, type ComposerState } from '@/lib/composer'
+import { PLATFORM_NAMES, accountKind, fromLocalInput, selectionProblem, toLocalInput } from '@/lib/social'
+import type { SocialAccount } from '@/types'
+import { cn } from '@/lib/utils'
 import { apiErrorMessage } from '@/utils/apiError'
 
 interface Props {
   workspaceId: string
-  content: string
+  state: ComposerState
+  accountsQuery: UseQueryResult<SocialAccountsResponse>
   campaignId: string | null
   onPublished: (scheduled: boolean, platforms: string[]) => void
 }
 
-export function PublishPanel({ workspaceId, content, campaignId, onPublished }: Props) {
+/** How one account's post will go out: a single post or a thread. */
+function shape(state: ComposerState, account: SocialAccount): string {
+  const count = resolvePost(state, account.platform).posts.length
+  return count > 1 ? `thread of ${count}` : '1 post'
+}
+
+export function PublishPanel({ workspaceId, state, accountsQuery: query, campaignId, onPublished }: Props) {
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<string[]>([])
-  const [image, setImage] = useState<AttachedImage | null>(null)
   const [mode, setMode] = useState<'now' | 'later' | null>(null)
   const [scheduledAt, setScheduledAt] = useState('')
 
-  const query = useQuery({
-    queryKey: ['social-accounts', workspaceId],
-    queryFn: () => socialAccountsApi.list(workspaceId),
-    enabled: !!workspaceId,
-  })
   const accounts = query.data?.accounts ?? []
   const needed = (query.data?.companyPagesNeeded ?? []).map((platform) => PLATFORM_NAMES[platform])
-  const chosen = accounts.filter((a) => selected.includes(a.id))
-  const problems = [selectionProblem(chosen), ...chosen.map((a) => postProblem(a, content, !!image))]
-    .filter((problem): problem is string => problem !== null)
+  // An account that has stopped working cannot stay chosen.
+  const chosen = accounts.filter((a) => !a.needs_reconnect && selected.includes(a.id))
+  const started = !!state.text.trim() || !!state.media || Object.keys(state.versions).length > 0
+  const problems = [...new Set([
+    selectionProblem(chosen),
+    ...chosen.flatMap((a) => {
+      const { posts, media } = resolvePost(state, a.platform)
+      return problemsFor(a.platform, posts, media)
+    }),
+  ].filter((problem): problem is string => problem !== null))]
   const ready = chosen.length > 0 && problems.length === 0
 
   const publish = useMutation({
     mutationFn: () =>
       socialAccountsApi.createPost(workspaceId, {
         social_account_ids: chosen.map((a) => a.id),
-        content,
+        content: state.text,
+        media_asset_id: state.media?.id,
+        versions: toSentVersions(state, [...new Set(chosen.map((a) => a.platform))]),
         scheduled_for: mode === 'later' ? fromLocalInput(scheduledAt) : undefined,
-        media_asset_id: image?.id,
         campaign_id: campaignId ?? undefined,
       }),
     onSuccess: () => {
@@ -58,7 +69,6 @@ export function PublishPanel({ workspaceId, content, campaignId, onPublished }: 
       onPublished(scheduled, chosen.map((a) => a.platform))
       setMode(null)
       setSelected([])
-      setImage(null)
       setScheduledAt('')
     },
     onError: (error) => toast.error(apiErrorMessage(error, 'The post was not accepted.')),
@@ -89,10 +99,11 @@ export function PublishPanel({ workspaceId, content, campaignId, onPublished }: 
           <ul className="grid gap-2 sm:grid-cols-2">
             {accounts.map((account) => (
               <li key={account.id}>
-                <label className="flex cursor-pointer items-start gap-3 rounded-md border p-3 hover:bg-accent">
+                <label className={cn('flex items-start gap-3 rounded-md border p-3', account.needs_reconnect ? 'opacity-60' : 'cursor-pointer hover:bg-accent')}>
                   <Checkbox
                     className="mt-0.5"
-                    checked={selected.includes(account.id)}
+                    disabled={account.needs_reconnect}
+                    checked={!account.needs_reconnect && selected.includes(account.id)}
                     onCheckedChange={(on) => toggle(account.id, on === true)}
                   />
                   <span className="min-w-0">
@@ -115,9 +126,14 @@ export function PublishPanel({ workspaceId, content, campaignId, onPublished }: 
           </p>
         )}
 
-        <ImageAttachment workspaceId={workspaceId} value={image} onChange={setImage} />
+        {accounts.some((a) => a.needs_reconnect) && (
+          <p className="text-sm text-muted-foreground">
+            Some accounts need to be reconnected before you can post to them.{' '}
+            <Link to="/settings?tab=integrations" className="text-primary underline">Reconnect in Settings.</Link>
+          </p>
+        )}
 
-        {problems.length > 0 && content.trim() && (
+        {problems.length > 0 && started && (
           <ul className="space-y-1 text-sm text-destructive" role="alert">
             {problems.map((problem) => <li key={problem}>{problem}</li>)}
           </ul>
@@ -141,9 +157,14 @@ export function PublishPanel({ workspaceId, content, campaignId, onPublished }: 
           <DialogHeader>
             <DialogTitle>{mode === 'later' ? 'Schedule post' : 'Post now'}</DialogTitle>
             <DialogDescription>
-              {chosen.map((a) => `${a.name} (${PLATFORM_NAMES[a.platform]})`).join(', ')}
+              Each account receives its network's version.
             </DialogDescription>
           </DialogHeader>
+          <ul className="space-y-1 text-sm">
+            {chosen.map((a) => (
+              <li key={a.id}>{a.name} ({PLATFORM_NAMES[a.platform]}, {shape(state, a)})</li>
+            ))}
+          </ul>
           {mode === 'later' && (
             <div className="space-y-1.5">
               <Label htmlFor="publish-at">Date and time</Label>

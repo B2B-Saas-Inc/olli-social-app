@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useWorkspace } from '@/hooks/useWorkspace'
+import { BILLING_PATH } from '@/utils/subscription'
 import { Button } from '@/components/ui/button'
 import { X, Sparkles } from 'lucide-react'
 
@@ -46,7 +47,7 @@ export function TrialBanner() {
   }
 
   const handleUpgrade = () => {
-    navigate('/billing')
+    navigate(BILLING_PATH)
   }
 
   const urgencyClass =
