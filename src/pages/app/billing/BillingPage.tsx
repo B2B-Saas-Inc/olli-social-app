@@ -25,6 +25,7 @@ import { BillingErrorBoundary } from '@/components/billing/BillingErrorBoundary'
 import { apiClient } from '@/api/client'
 import type { SubscriptionPlan } from '@/types'
 import { hasYearlyPrice, planPrice, planSubtitle, priceIdFor, type BillingInterval } from '@/utils/planPricing'
+import { defaultInterval, recalledBillingChoice } from '@/utils/billingChoice'
 
 const FEATURE_LABELS: Record<string, string> = {
   basic_campaigns: 'Campaigns',
@@ -67,7 +68,7 @@ export default function BillingPage() {
   const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
   const [activeTab, setActiveTab] = useState('overview')
-  // Null until chosen, so a yearly subscriber starts on the yearly prices.
+  // Null until chosen here, so the default below can follow the billing data.
   const [chosenInterval, setChosenInterval] = useState<BillingInterval | null>(null)
 
   // --- Task 4: Detect checkout success from URL ---
@@ -182,7 +183,11 @@ export default function BillingPage() {
 
   const currentPlanSlug = billing?.current_plan?.slug || 'free'
   const offersYearly = plans.some(hasYearlyPrice)
-  const interval: BillingInterval = chosenInterval ?? billing?.billing_interval ?? 'month'
+  const interval: BillingInterval = chosenInterval ?? defaultInterval({
+    runningPaidPlan: !!billing?.current_plan && !billing.current_plan.free && isSubscriptionCurrent(billing),
+    subscribed: billing?.billing_interval,
+    remembered: recalledBillingChoice(),
+  })
   const isCustom = currentPlanSlug === 'custom'
   const healthPct = healthScore(usage?.ai_requests_used || 0, usage?.ai_requests_limit)
 

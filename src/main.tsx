@@ -7,8 +7,12 @@ import { Toaster } from 'react-hot-toast'
 import { queryClient } from '@/lib/queryClient'
 import { initPostHog } from '@/lib/posthog'
 import { startSupportIdentity } from '@/lib/supportSignIn'
+import { rememberBillingChoice } from '@/utils/billingChoice'
 import App from './App'
 import '@/index.css'
+
+// Before any redirect drops the query string
+rememberBillingChoice(window.location.search)
 
 // Initialize PostHog analytics
 initPostHog()
