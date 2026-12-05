@@ -523,58 +523,19 @@ module Ai
     # ── Sprint 2: Feature Parity Tools ──
 
     def get_amplification_posts(input)
-      posts = @workspace.amplification_posts
-      posts = posts.where(status: input["status"]) if input["status"].present?
-      posts = posts.limit(input["limit"] || 20).order(created_at: :desc)
-
-      {
-        amplification_posts: posts.map do |p|
-          {
-            id: p.id,
-            content_preview: p.content_preview&.truncate(200),
-            platform: p.platform,
-            status: p.status,
-            participants_count: p.participants.count,
-            post_url: p.post_url,
-            created_at: p.created_at
-          }
-        end,
-        total: posts.count
-      }
+      amplification.list(input.symbolize_keys)
     end
 
     def create_amplification_post(input)
-      event = @workspace.calendar_events.find(input["calendar_event_id"])
-
-      amp_post = @workspace.amplification_posts.new(
-        calendar_event: event,
-        platform: input["platform"] || event.platform || "linkedin",
-        content_preview: input["content_preview"] || event.content&.truncate(200),
-        message: input["message"],
-        post_url: input["post_url"],
-        status: "active",
-        created_by: @user
-      )
-
-      if amp_post.save
-        { success: true, amplification_post: { id: amp_post.id, status: amp_post.status, platform: amp_post.platform } }
-      else
-        { success: false, errors: amp_post.errors.full_messages }
-      end
+      amplification.create(input.symbolize_keys)
     end
 
     def join_amplification_post(input)
-      amp_post = @workspace.amplification_posts.find(input["amplification_post_id"])
+      amplification.join(input.symbolize_keys)
+    end
 
-      amp_post.participants.find_or_create_by(user: @user)
-
-      {
-        success: true,
-        message: "Joined amplification for '#{amp_post.content_preview&.truncate(50)}'",
-        participants_count: amp_post.participants.count
-      }
-    rescue ActiveRecord::RecordNotFound
-      { error: "Amplification post not found" }
+    def amplification
+      AmplificationTools.new(workspace: @workspace, user: @user)
     end
 
     def get_leaderboard(input)
@@ -1049,11 +1010,8 @@ module Ai
         parameters: {
           type: "object",
           properties: {
-            status: {
-              type: "string",
-              enum: %w[active completed expired],
-              description: "Filter by amplification status"
-            },
+            platform: { type: "string", enum: AmplificationPost::PLATFORMS, description: "Filter by platform" },
+            user_id: { type: "string", description: "Filter by the UUID of the member who submitted the post" },
             limit: { type: "integer", description: "Max results (default: 20)" }
           }
         }
@@ -1063,20 +1021,14 @@ module Ai
     def create_amplification_post_definition
       {
         name: "create_amplification_post",
-        description: "Add a post to the amplification queue for team members to engage with " \
-                     "(like, comment, reshare). Requires the original post/calendar event ID.",
+        description: AmplificationTools::CREATE_DESCRIPTION,
         parameters: {
           type: "object",
           properties: {
-            calendar_event_id: { type: "string", description: "UUID of the published post/calendar event to amplify" },
-            platform: {
-              type: "string",
-              enum: %w[linkedin twitter],
-              description: "Platform the post is on (default: linkedin)"
-            },
-            content_preview: { type: "string", description: "Preview text for team members" },
-            message: { type: "string", description: "Optional message to team about how to engage" },
-            post_url: { type: "string", description: "Public URL of the live post" }
+            calendar_event_id: { type: "string", description: AmplificationTools::EVENT_PARAMETER },
+            content_preview: { type: "string", description: AmplificationTools::PREVIEW_PARAMETER },
+            target_audience: { type: "string", description: AmplificationTools::AUDIENCE_PARAMETER },
+            post_url: { type: "string", description: AmplificationTools::URL_PARAMETER }
           },
           required: ["calendar_event_id"]
         }

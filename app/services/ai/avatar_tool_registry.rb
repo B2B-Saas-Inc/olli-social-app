@@ -32,7 +32,7 @@ module Ai
   class AvatarToolRegistry
     # Schema version — bump when tool definitions change.
     # The MCP server uses this to detect schema staleness.
-    SCHEMA_VERSION = "3.2.0"
+    SCHEMA_VERSION = "3.3.0"
 
     # Returns tool schemas in OpenAI function format for MCP consumption.
     # Does not require user/workspace context — schema only, no implementations.
@@ -92,6 +92,10 @@ module Ai
 
     def social_publishing
       SocialPublishing.new(workspace: @workspace, user: @user, conversation: @conversation, turn: @turn)
+    end
+
+    def amplification
+      AmplificationTools.new(workspace: @workspace, user: @user)
     end
 
     # ============================================================================
@@ -886,72 +890,28 @@ module Ai
                        "with team members for coordinated engagement (likes, comments, reshares).",
           category: :linkedin,
           parameters: ::RubyPi::Schema.object(
-            status: ::RubyPi::Schema.string(
-              "Filter by amplification status",
-              enum: %w[active completed expired]
-            ),
+            platform: ::RubyPi::Schema.string("Filter by platform", enum: AmplificationPost::PLATFORMS),
+            user_id: ::RubyPi::Schema.string("Filter by the UUID of the member who submitted the post"),
             limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
         ) do |args|
-          posts = @workspace.amplification_posts
-          posts = posts.where(status: args[:status]) if args[:status].present?
-          posts = posts.limit(args[:limit] || 20).order(created_at: :desc)
-
-          {
-            amplification_posts: posts.map do |p|
-              {
-                id: p.id,
-                content_preview: p.content_preview&.truncate(200),
-                platform: p.platform,
-                status: p.status,
-                participants_count: p.participants.count,
-                post_url: p.post_url,
-                created_at: p.created_at
-              }
-            end,
-            total: posts.count
-          }
+          amplification.list(args)
         end,
 
         # ── create_amplification_post ──
-        # Adds a post to the amplification queue for team members to engage with.
-        # Requires the original post/calendar event ID.
+        # Adds a published post to the amplification queue and notifies the team.
         ::RubyPi::Tool.define(
           name: "create_amplification_post",
-          description: "Add a post to the amplification queue for team members to engage with " \
-                       "(like, comment, reshare). Requires the original post/calendar event ID.",
+          description: AmplificationTools::CREATE_DESCRIPTION,
           category: :linkedin,
           parameters: ::RubyPi::Schema.object(
-            calendar_event_id: ::RubyPi::Schema.string(
-              "UUID of the published post/calendar event to amplify",
-              required: true
-            ),
-            platform: ::RubyPi::Schema.string(
-              "Platform the post is on (default: linkedin)",
-              enum: %w[linkedin twitter]
-            ),
-            content_preview: ::RubyPi::Schema.string("Preview text for team members"),
-            message: ::RubyPi::Schema.string("Optional message to team about how to engage"),
-            post_url: ::RubyPi::Schema.string("Public URL of the live post")
+            calendar_event_id: ::RubyPi::Schema.string(AmplificationTools::EVENT_PARAMETER, required: true),
+            content_preview: ::RubyPi::Schema.string(AmplificationTools::PREVIEW_PARAMETER),
+            target_audience: ::RubyPi::Schema.string(AmplificationTools::AUDIENCE_PARAMETER),
+            post_url: ::RubyPi::Schema.string(AmplificationTools::URL_PARAMETER)
           )
         ) do |args|
-          event = @workspace.calendar_events.find(args[:calendar_event_id])
-
-          amp_post = @workspace.amplification_posts.new(
-            calendar_event: event,
-            platform: args[:platform] || event.platform || "linkedin",
-            content_preview: args[:content_preview] || event.content&.truncate(200),
-            message: args[:message],
-            post_url: args[:post_url],
-            status: "active",
-            created_by: @user
-          )
-
-          if amp_post.save
-            { success: true, amplification_post: { id: amp_post.id, status: amp_post.status, platform: amp_post.platform } }
-          else
-            { success: false, errors: amp_post.errors.full_messages }
-          end
+          amplification.create(args)
         end,
 
         # ── join_amplification_post ──
@@ -969,14 +929,7 @@ module Ai
             )
           )
         ) do |args|
-          amp_post = @workspace.amplification_posts.find(args[:amplification_post_id])
-          amp_post.participants.find_or_create_by(user: @user)
-
-          {
-            success: true,
-            message: "Joined amplification for '#{amp_post.content_preview&.truncate(50)}'",
-            participants_count: amp_post.participants.count
-          }
+          amplification.join(args)
         end
       ]
     end
