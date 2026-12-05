@@ -40,13 +40,12 @@ module Ai
     MEDIA_PARAMETER = "UUID of an image asset to attach. Instagram requires a JPEG image."
     PLATFORM_PARAMETER = "Network to post to (default: linkedin). twitter is X."
 
-    # Changing what a publishing event sends, or when, would publish without the
-    # confirmation the publish tools require. Returns a failure, or nil.
+    # Moving a publishing event to another time, which can mean now, would publish
+    # it without the confirmation the publish tools require. Returns a failure, or nil.
     def self.calendar_change_refusal(event, fields)
-      return unless event.auto_publish? && fields.map(&:to_s).intersect?(%w[content platform scheduled_for])
+      return unless event.auto_publish? && fields.map(&:to_s).intersect?(%w[platform scheduled_for])
 
-      { success: false,
-        error: "This event publishes automatically. Change its text, network or time in the Calendar." }
+      { success: false, error: "This event publishes automatically. Change its time or network in the Calendar." }
     end
 
     def initialize(workspace:, user:, conversation: nil, turn: nil)

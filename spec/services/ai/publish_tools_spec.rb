@@ -377,7 +377,7 @@ RSpec.shared_examples "the avatar publish tools" do
       expect(result[:error]).to include("more than one account")
     end
 
-    it "refuses to reschedule or rewrite a publishing event" do
+    it "refuses to reschedule a publishing event" do
       event = create(:calendar_event, workspace: workspace, user: user, social_account: account, content: content)
 
       result = run_tool(:update_calendar_event, event_id: event.id, scheduled_for: 1.minute.ago.iso8601)
