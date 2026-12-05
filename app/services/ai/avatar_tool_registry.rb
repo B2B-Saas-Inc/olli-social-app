@@ -86,6 +86,10 @@ module Ai
 
     private
 
+    def permissions
+      WritePermissions.new(workspace: @workspace, user: @user)
+    end
+
     def social_publishing
       SocialPublishing.new(workspace: @workspace, user: @user, conversation: @conversation, turn: @turn)
     end
@@ -163,6 +167,9 @@ module Ai
             team_id: ::RubyPi::Schema.string("Assign to team by ID")
           )
         ) do |args|
+          refusal = permissions.create_campaign_refusal
+          next refusal if refusal
+
           campaign = @workspace.campaigns.new(
             title: args[:title],
             description: args[:description],
@@ -203,6 +210,8 @@ module Ai
           )
         ) do |args|
           campaign = @workspace.campaigns.find(args[:id])
+          refusal = permissions.update_campaign_refusal(campaign)
+          next refusal if refusal
 
           attrs = {}
           attrs[:title] = args[:title] if args[:title].present?
@@ -230,6 +239,9 @@ module Ai
           )
         ) do |args|
           campaign = @workspace.campaigns.find(args[:id])
+          refusal = permissions.archive_campaign_refusal(campaign)
+          next refusal if refusal
+
           campaign.update!(status: :archived)
           { success: true, message: "Campaign '#{campaign.title}' archived." }
         end
@@ -341,6 +353,8 @@ module Ai
           )
         ) do |args|
           draft = @workspace.drafts.find(args[:draft_id])
+          refusal = permissions.update_draft_refusal(draft)
+          next refusal if refusal
 
           attrs = {}
           attrs[:content] = args[:content] if args.key?(:content)
@@ -376,6 +390,9 @@ module Ai
           )
         ) do |args|
           draft = @workspace.drafts.find(args[:draft_id])
+          refusal = permissions.delete_draft_refusal(draft)
+          next refusal if refusal
+
           title = draft.content&.truncate(50)
           draft.destroy!
           { success: true, message: "Draft deleted: '#{title}'" }
@@ -797,16 +814,14 @@ module Ai
             goals: ::RubyPi::Schema.string("Goals of this ICP")
           )
         ) do |args|
+          refusal = permissions.create_icp_refusal
+          next refusal if refusal
+
           icp = @workspace.icps.new(
             name: args[:name],
             description: args[:description],
-            job_titles: args[:job_titles],
-            company_size: args[:company_size],
-            seniority_level: args[:seniority_level],
-            department: args[:department],
-            pain_points: args[:pain_points],
-            goals: args[:goals],
-            created_by_id: @user.id
+            criteria: args.slice(*WritePermissions::ICP_CRITERIA).compact_blank.stringify_keys,
+            creator: @user
           )
 
           if icp.save
