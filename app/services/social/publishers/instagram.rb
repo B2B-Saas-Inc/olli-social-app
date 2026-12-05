@@ -9,7 +9,7 @@ module Social
       POLL_ATTEMPTS = 20
 
       def publish
-        token = ::Instagram::TokenRefresher.call(@integration)
+        token = ::Instagram::ConnectionToken.call(@integration)
         reconnect_if_meta_refuses(::Instagram::ReconnectRequiredError) { publish_with(token) }
       end
 

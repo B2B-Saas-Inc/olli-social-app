@@ -102,12 +102,12 @@ RSpec.describe Social::Publisher do
 
   it "publishes to Instagram after the media container is ready" do
     account = account_for("instagram", external_id: "ig1")
-    stub_request(:post, "https://graph.instagram.com/v27.0/ig1/media").to_return(body: { id: "c1" }.to_json)
-    stub_request(:get, %r{graph\.instagram\.com/v27\.0/c1}).to_return(
+    stub_request(:post, "https://graph.facebook.com/v27.0/ig1/media").to_return(body: { id: "c1" }.to_json)
+    stub_request(:get, %r{graph\.facebook\.com/v27\.0/c1}).to_return(
       { body: { status_code: "IN_PROGRESS" }.to_json }, { body: { status_code: "FINISHED" }.to_json }
     )
-    stub_request(:post, "https://graph.instagram.com/v27.0/ig1/media_publish").to_return(body: { id: "p1" }.to_json)
-    stub_request(:get, %r{graph\.instagram\.com/v27\.0/p1}).to_return(body: { permalink: "https://instagram.com/p/x" }.to_json)
+    stub_request(:post, "https://graph.facebook.com/v27.0/ig1/media_publish").to_return(body: { id: "p1" }.to_json)
+    stub_request(:get, %r{graph\.facebook\.com/v27\.0/p1}).to_return(body: { permalink: "https://instagram.com/p/x" }.to_json)
     stub_const("Social::Publishers::Instagram::POLL_SECONDS", 0)
     event = claimed_event(account, media_asset: image_asset(workspace, user))
 

@@ -15,8 +15,8 @@ social_publishing: &social_publishing
     queue: integrations
     schedule: every minute
     description: "Send posts that have reached their scheduled time"
-  refresh_instagram_tokens:
-    class: Recurring::RefreshInstagramTokensJob
+  expire_instagram_connections:
+    class: Recurring::ExpireInstagramConnectionsJob
     queue: default
     schedule: at 5am every day
 

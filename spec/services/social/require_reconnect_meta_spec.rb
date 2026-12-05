@@ -65,39 +65,38 @@ RSpec.describe Social::RequireReconnect do
     let(:image) { { media_asset: image_asset(workspace, user) } }
 
     it "asks for a reconnect when publishing is refused" do
-      stub_request(:post, "https://graph.instagram.com/v27.0/ig1/media").to_return(dead_token)
+      stub_request(:post, "https://graph.facebook.com/v27.0/ig1/media").to_return(dead_token)
 
       expect(publish(account, **image).publish_error).to include("Reconnect Instagram in Settings")
       expect_reconnect_requested(account, "Instagram")
     end
 
-    it "asks for a reconnect when the token refresh is refused" do
-      account.integration.update!(token_expires_at: 3.days.from_now)
-      stub_request(:get, %r{graph\.instagram\.com/refresh_access_token}).to_return(dead_token)
+    it "asks for a reconnect instead of publishing with a lapsed token" do
+      account.integration.update!(token_expires_at: 1.minute.ago)
 
-      expect { Instagram::TokenRefresher.call(account.integration) }.to raise_error(Instagram::ReconnectRequiredError)
+      expect(publish(account, **image).publish_error).to include("The Instagram connection expired")
       expect_reconnect_requested(account, "Instagram")
+      expect(a_request(:any, /graph\./)).not_to have_been_made
     end
 
-    it "keeps the connection when the refresh fails for another reason" do
-      account.integration.update!(token_expires_at: 3.days.from_now)
-      stub_request(:get, %r{graph\.instagram\.com/refresh_access_token}).to_return(status: 500, body: "oops")
+    it "uses a token that never expires, or has not yet" do
+      expect(Instagram::ConnectionToken.call(account.integration)).to eq("token-instagram")
 
-      expect(Instagram::TokenRefresher.call(account.integration)).to eq("token-instagram")
+      account.integration.update!(token_expires_at: 1.day.from_now)
+
+      expect(Instagram::ConnectionToken.call(account.integration)).to eq("token-instagram")
       expect(account.integration.reload.status).to eq("active")
     end
 
-    it "marks lapsed connections from the daily job and still refreshes the rest" do
+    it "marks only lapsed connections from the daily job" do
       account.integration.update!(token_expires_at: 1.day.ago)
       other = account_for("instagram", user: member_of(workspace), external_id: "ig2")
       other.integration.update!(token_expires_at: 3.days.from_now)
-      stub_request(:get, %r{graph\.instagram\.com/refresh_access_token})
-        .to_return(body: { access_token: "fresh", expires_in: 5_184_000 }.to_json)
 
-      Recurring::RefreshInstagramTokensJob.perform_now
+      Recurring::ExpireInstagramConnectionsJob.perform_now
 
       expect_reconnect_requested(account, "Instagram")
-      expect(other.integration.reload.access_token).to eq("fresh")
+      expect(other.integration.reload.status).to eq("active")
     end
   end
 end
