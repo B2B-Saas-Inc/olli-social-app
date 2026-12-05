@@ -311,7 +311,7 @@ After `db:seed`:
 
 ## Known Architectural Decisions
 
-1. **PostHog feature flags** — `FeatureFlagService` evaluates them server-side with the workspace ID as distinct ID. Local `FeatureFlagOverride` rows win. The Flipper tables are unused.
+1. **PostHog feature flags** — `FeatureFlagService` evaluates them server-side with the workspace ID as distinct ID. Local `FeatureFlagOverride` rows win.
 2. **Chrome extension for LinkedIn impressions** — LinkedIn's `r_member_postAnalytics` requires partner approval. The extension intercepts Voyager API calls as a workaround.
 3. **PostHog reverse proxy** — `/ingest/*` routes through Rails to bypass ad blockers, to `us.i.posthog.com`. Under `api/` only the support widget API passes.
 4. **AI provider fallback** — Avatar chat uses ruby-pi fallback (Gemini primary, Claude fallback) and emits `provider_fallback` during streaming so clients clear partial primary output. Legacy content services use app-level service fallback/circuit breakers, and fall back to the provider chosen in Super Admin (or `BaseService::DEFAULT_FALLBACKS` when that choice is missing or is the provider that failed).
