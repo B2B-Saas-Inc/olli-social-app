@@ -19,6 +19,27 @@ RSpec.shared_examples "the avatar calendar tools" do
     create(:social_account, workspace: workspace, user: owner, **attributes)
   end
 
+  def make_admin(someone)
+    someone.workspace_memberships.find_by!(workspace: workspace).update!(role: :admin)
+  end
+
+  def expect_untouched(event, message, tool: :update_calendar_event, **input)
+    before = CalendarEvent.find(event.id).attributes
+
+    result = run_tool(tool, event_id: event.id, **input)
+
+    expect(result).to include(success: false, errors: [include(message)])
+    expect(CalendarEvent.find(event.id).attributes).to eq(before)
+  end
+
+  def update_event(event, **input)
+    run_tool(:update_calendar_event, event_id: event.id, **input)
+  end
+
+  def delete_event(event)
+    run_tool(:delete_calendar_event, event_id: event.id)
+  end
+
   def update_content(event, content = "Second version", **more)
     run_tool(:update_calendar_event, event_id: event.id, content: content, **more)
   end
@@ -57,7 +78,7 @@ RSpec.shared_examples "the avatar calendar tools" do
     end
 
     it "lets a workspace admin change a colleague's planning entry" do
-      user.workspace_memberships.find_by!(workspace: workspace).update!(role: :admin)
+      make_admin(user)
       event = event_for(colleague)
 
       expect(update_content(event)).to include(success: true)
@@ -70,8 +91,36 @@ RSpec.shared_examples "the avatar calendar tools" do
       expect_refused(update_content(event, title: "Renamed"), event, "your own calendar events")
     end
 
-    it "does not treat unchanged content as a change" do
+    {
+      "retitle" => { title: "Renamed" },
+      "reschedule" => { scheduled_for: 5.days.from_now.iso8601 },
+      "change the platform of" => { platform: "twitter" },
+      "clear the content of" => { content: "" }
+    }.each do |action, input|
+      it "refuses to let a member #{action} a colleague's event" do
+        expect_untouched(event_for(colleague), "your own calendar events", **input)
+      end
+    end
+
+    it "refuses to let a member move a colleague's event to a campaign" do
+      campaign = create(:campaign, workspace: workspace)
+
+      expect_untouched(event_for(colleague), "your own calendar events", campaign_id: campaign.id)
+    end
+
+    it "lets a workspace admin retitle and reschedule a colleague's planning entry" do
+      make_admin(user)
       event = event_for(colleague)
+
+      result = update_event(event, title: "Renamed", scheduled_for: (later + 1.day).iso8601)
+
+      expect(result).to include(success: true)
+      expect(event.reload).to have_attributes(title: "Renamed", scheduled_for: later + 1.day)
+    end
+
+    it "does not treat unchanged content as a change to the post" do
+      make_admin(user)
+      event = event_for(colleague, social_account: account_for(colleague))
 
       result = update_content(event, "First version", title: "Renamed")
 
@@ -100,17 +149,97 @@ RSpec.shared_examples "the avatar calendar tools" do
       end
 
       it "refuses a workspace admin editing what goes out under a colleague's profile" do
-        user.workspace_memberships.find_by!(workspace: workspace).update!(role: :admin)
+        make_admin(user)
         event = event_for(colleague, social_account: account_for(colleague, name: "Grace"))
 
         expect_refused(update_content(event), event, "You cannot change posts for Grace")
       end
 
       it "refuses when the event's creator cannot post as the account" do
-        user.workspace_memberships.find_by!(workspace: workspace).update!(role: :admin)
+        make_admin(user)
         event = event_for(colleague, social_account: account_for(user))
 
         expect_refused(update_content(event), event, "cannot post as")
+      end
+
+      it "reschedules a post to the user's own profile" do
+        event = event_for(user, social_account: account_for(user))
+
+        expect(update_event(event, scheduled_for: (later + 1.day).iso8601)).to include(success: true)
+        expect(event.reload).to have_attributes(scheduled_for: later + 1.day, status: "scheduled")
+      end
+
+      it "refuses to schedule a post in the past" do
+        event = event_for(user, social_account: account_for(user))
+
+        expect_untouched(event, "Pick a time in the future", scheduled_for: 1.day.ago.iso8601)
+      end
+
+      it "refuses a time it cannot read" do
+        event = event_for(user, social_account: account_for(user))
+
+        expect_untouched(event, "not valid", scheduled_for: "2026-13-45T99:00:00Z")
+      end
+
+      it "refuses a workspace admin rescheduling what goes out under a colleague's profile" do
+        make_admin(user)
+        event = event_for(colleague, social_account: account_for(colleague, name: "Grace"))
+
+        expect_untouched(event, "You cannot change posts for Grace", scheduled_for: (later + 1.day).iso8601)
+      end
+
+      it "refuses a new time when the event's creator cannot post as the account" do
+        make_admin(user)
+        event = event_for(colleague, social_account: account_for(user))
+
+        expect_untouched(event, "cannot post as", scheduled_for: (later + 1.day).iso8601)
+      end
+
+      it "refuses to change the time of a live post" do
+        event = event_for(user, social_account: account_for(user), status: :published)
+
+        expect_untouched(event, "already live", scheduled_for: (later + 1.day).iso8601)
+      end
+
+      it "refuses to change the platform of a live post" do
+        event = event_for(user, social_account: account_for(user), status: :published)
+
+        expect_untouched(event, "already live", platform: "twitter")
+      end
+
+      it "still retitles a live post" do
+        event = event_for(user, social_account: account_for(user), status: :published)
+
+        expect(update_event(event, title: "Renamed")).to include(success: true)
+        expect(event.reload.title).to eq("Renamed")
+      end
+
+      it "keeps the title of a live occurrence in a series" do
+        series = create(:recurrence_series, workspace: workspace)
+        event = event_for(user, social_account: account_for(user), status: :published,
+                                recurrence_series: series, occurrence_index: 0)
+
+        expect_untouched(event, "already live", title: "Renamed")
+      end
+
+      it "refuses any change while the post is being published" do
+        event = event_for(user, social_account: account_for(user), status: :publishing)
+
+        expect_untouched(event, "being published", title: "Renamed")
+      end
+
+      it "puts a failed post that is given a new time back in the queue" do
+        event = event_for(user, social_account: account_for(user), status: :failed, publish_error: "Rejected")
+
+        expect(update_event(event, scheduled_for: (later + 1.day).iso8601)).to include(success: true)
+        expect(event.reload).to have_attributes(status: "scheduled", publish_error: nil)
+      end
+
+      it "leaves a failed post alone when only its title changes" do
+        event = event_for(user, social_account: account_for(user), status: :failed, publish_error: "Rejected")
+
+        expect(update_event(event, title: "Renamed")).to include(success: true)
+        expect(event.reload).to have_attributes(status: "failed", publish_error: "Rejected")
       end
 
       it "reports what the network would reject" do
@@ -121,6 +250,51 @@ RSpec.shared_examples "the avatar calendar tools" do
         expect(result).to include(success: false)
         expect(event.reload.content).to eq("First version")
       end
+    end
+  end
+
+  describe "delete_calendar_event" do
+    def expect_deleted(event)
+      expect(delete_event(event)).to include(success: true)
+      expect(CalendarEvent.exists?(event.id)).to be(false)
+    end
+
+    it "deletes the user's own event" do
+      expect_deleted(event_for(user))
+    end
+
+    it "lets a workspace admin delete a colleague's post" do
+      make_admin(user)
+
+      expect_deleted(event_for(colleague, social_account: account_for(colleague)))
+    end
+
+    it "refuses to let a member delete a colleague's event" do
+      expect_untouched(event_for(colleague), "your own calendar events", tool: :delete_calendar_event)
+    end
+
+    it "refuses to let a member delete a post going out from a colleague's profile" do
+      event = event_for(colleague, social_account: account_for(colleague))
+
+      expect_untouched(event, "your own calendar events", tool: :delete_calendar_event)
+    end
+
+    it "refuses while the post is being published" do
+      event = event_for(user, social_account: account_for(user), status: :publishing)
+
+      expect_untouched(event, "being published", tool: :delete_calendar_event)
+    end
+
+    it "deletes a live post's entry for its creator" do
+      expect_deleted(event_for(user, social_account: account_for(user), status: :published))
+    end
+
+    it "deletes only the chosen occurrence of a series" do
+      series = create(:recurrence_series, workspace: workspace)
+      first, second = [0, 1].map { |index| event_for(user, recurrence_series: series, occurrence_index: index) }
+
+      expect_deleted(first)
+      expect(CalendarEvent.exists?(second.id)).to be(true)
     end
   end
 

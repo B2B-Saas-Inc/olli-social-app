@@ -526,11 +526,12 @@ module Ai
           attrs[:scheduled_for] = args[:scheduled_for] if args.key?(:scheduled_for)
           attrs[:campaign_id] = args[:campaign_id] if args.key?(:campaign_id)
 
-          problem = CalendarContentRules.new(user: @user).problem(event, attrs[:content]) if attrs.key?(:content)
+          rules = CalendarEventRules.new(workspace: @workspace, user: @user, event: event)
+          problem = rules.update_problem(attrs)
 
           if problem
             { success: false, errors: [problem] }
-          elsif event.update(attrs)
+          elsif event.update(rules.changes_to_save(attrs))
             {
               success: true,
               event: {
@@ -558,10 +559,14 @@ module Ai
           )
         ) do |args|
           event = @workspace.calendar_events.find(args[:event_id])
-          title = event.title
-          scheduled = event.scheduled_for
-          event.destroy!
-          { success: true, message: "Calendar event '#{title}' (scheduled for #{scheduled}) deleted." }
+          problem = CalendarEventRules.new(workspace: @workspace, user: @user, event: event).delete_problem
+
+          if problem
+            { success: false, errors: [problem] }
+          else
+            event.destroy!
+            { success: true, message: "Calendar event '#{event.title}' (scheduled for #{event.scheduled_for}) deleted." }
+          end
         end
       ]
     end
