@@ -32,7 +32,7 @@ module Ai
   class AvatarToolRegistry
     # Schema version — bump when tool definitions change.
     # The MCP server uses this to detect schema staleness.
-    SCHEMA_VERSION = "2.0.0"
+    SCHEMA_VERSION = "2.0.1"
 
     # Returns tool schemas in OpenAI function format for MCP consumption.
     # Does not require user/workspace context — schema only, no implementations.
@@ -107,7 +107,7 @@ module Ai
               "Filter by campaign status",
               enum: %w[draft active completed archived]
             ),
-            team_id: ::RubyPi::Schema.integer("Filter by team ID"),
+            team_id: ::RubyPi::Schema.string("Filter by team ID"),
             limit: ::RubyPi::Schema.integer("Max number of campaigns to return (default: 20)")
           )
         ) do |args|
@@ -159,7 +159,7 @@ module Ai
             ),
             start_date: ::RubyPi::Schema.string("Campaign start date (YYYY-MM-DD)", format: "date"),
             end_date: ::RubyPi::Schema.string("Campaign end date (YYYY-MM-DD)", format: "date"),
-            team_id: ::RubyPi::Schema.integer("Assign to team by ID")
+            team_id: ::RubyPi::Schema.string("Assign to team by ID")
           )
         ) do |args|
           refusal = permissions.create_campaign_refusal
@@ -257,8 +257,8 @@ module Ai
           description: "List content drafts in the workspace.",
           category: :drafts,
           parameters: ::RubyPi::Schema.object(
-            campaign_id: ::RubyPi::Schema.integer("Filter by campaign ID"),
-            user_id: ::RubyPi::Schema.integer("Filter by author user ID"),
+            campaign_id: ::RubyPi::Schema.string("Filter by campaign ID"),
+            user_id: ::RubyPi::Schema.string("Filter by author user ID"),
             limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
         ) do |args|
@@ -446,7 +446,7 @@ module Ai
               "Filter by status",
               enum: %w[scheduled published failed]
             ),
-            user_id: ::RubyPi::Schema.integer("Filter by user ID"),
+            user_id: ::RubyPi::Schema.string("Filter by user ID"),
             start_date: ::RubyPi::Schema.string("Start of date range", format: "date"),
             end_date: ::RubyPi::Schema.string("End of date range", format: "date"),
             upcoming: ::RubyPi::Schema.boolean("Only show upcoming events"),
@@ -496,7 +496,7 @@ module Ai
               enum: %w[linkedin twitter facebook instagram]
             ),
             scheduled_for: ::RubyPi::Schema.string("When to publish (ISO 8601)", format: "date-time", required: true),
-            campaign_id: ::RubyPi::Schema.integer("Associate with a campaign")
+            campaign_id: ::RubyPi::Schema.string("Associate with a campaign")
           )
         ) do |args|
           event = @workspace.calendar_events.new(

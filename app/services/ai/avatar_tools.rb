@@ -760,7 +760,7 @@ module Ai
           type: "object",
           properties: {
             status: { type: "string", enum: %w[draft active completed archived], description: "Filter by campaign status" },
-            team_id: { type: "integer", description: "Filter by team ID" },
+            team_id: { type: "string", description: "Filter by team ID" },
             limit: { type: "integer", description: "Max number of campaigns to return (default: 20)" }
           }
         }
@@ -780,7 +780,7 @@ module Ai
             status: { type: "string", enum: %w[draft active], description: "Initial status (default: draft)" },
             start_date: { type: "string", format: "date", description: "Campaign start date (YYYY-MM-DD)" },
             end_date: { type: "string", format: "date", description: "Campaign end date (YYYY-MM-DD)" },
-            team_id: { type: "integer", description: "Assign to team by ID" }
+            team_id: { type: "string", description: "Assign to team by ID" }
           },
           required: ["title"]
         }
@@ -830,7 +830,7 @@ module Ai
           properties: {
             platform: { type: "string", enum: %w[linkedin twitter facebook instagram], description: "Filter by platform" },
             status: { type: "string", enum: %w[scheduled published failed], description: "Filter by status" },
-            user_id: { type: "integer", description: "Filter by user ID" },
+            user_id: { type: "string", description: "Filter by user ID" },
             start_date: { type: "string", format: "date", description: "Start of date range" },
             end_date: { type: "string", format: "date", description: "End of date range" },
             upcoming: { type: "boolean", description: "Only show upcoming events" },
@@ -851,7 +851,7 @@ module Ai
             content: { type: "string", description: "Post body content" },
             platform: { type: "string", enum: %w[linkedin twitter facebook instagram], description: "Target platform (default: linkedin)" },
             scheduled_for: { type: "string", format: "date-time", description: "When to publish (ISO 8601)" },
-            campaign_id: { type: "integer", description: "Associate with a campaign" }
+            campaign_id: { type: "string", description: "Associate with a campaign" }
           },
           required: %w[title scheduled_for]
         }
@@ -865,8 +865,8 @@ module Ai
         parameters: {
           type: "object",
           properties: {
-            campaign_id: { type: "integer", description: "Filter by campaign ID" },
-            user_id: { type: "integer", description: "Filter by author user ID" },
+            campaign_id: { type: "string", description: "Filter by campaign ID" },
+            user_id: { type: "string", description: "Filter by author user ID" },
             limit: { type: "integer", description: "Max results (default: 20)" }
           }
         }
