@@ -92,7 +92,7 @@ module Api
         asset = current_workspace.assets.build(uploaded_by_id: current_user.id, asset_type: :image)
         authorize asset, :create?
         io, type = LinkImage.new.fetch(params.require(:url))
-        name = "Link preview.#{type.split('/').last}"
+        name = "Link preview.#{type.split("/").last}"
         asset.name = name
         asset.file.attach(io: io, filename: name, content_type: type)
         asset.save!

@@ -55,8 +55,9 @@ RSpec.describe "Chrome extension API" do
   it "shares only the viewer's personal readings across active workspaces" do
     other = create(:workspace)
     create(:workspace_membership, user: member, workspace: other, status: :active)
-    personal = token.extension_analytics_snapshots.create!(user: member, workspace: workspace, snapshot_type: "profile_views",
-                                                          data: { count: 0 }, collected_at: Time.current)
+    personal = token.extension_analytics_snapshots.create!(
+      user: member, workspace: workspace, snapshot_type: "profile_views", data: { count: 0 }, collected_at: Time.current
+    )
     post "/v1/extension/analytics", params: { snapshots: [snapshot] }.to_json, headers: headers
     get "/v1/workspaces/#{other.slug}/extension_snapshots", headers: auth_headers_for(member)
     expect(response.parsed_body.fetch("data").pluck("id")).to eq([personal.id])
