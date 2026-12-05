@@ -137,7 +137,7 @@ function AmplificationCard({
           <Badge variant="secondary" className={platformColor(post.platform)}>
             {post.platform}
           </Badge>
-          {post.post_url && (
+          {!post.live_links?.length && post.post_url && (
             <a
               href={post.post_url}
               target="_blank"
@@ -153,6 +153,16 @@ function AmplificationCard({
           <p className="text-sm text-foreground line-clamp-3 mb-3">
             {post.content_preview}
           </p>
+        )}
+
+        {!!post.live_links?.length && (
+          <ul className="mb-3 space-y-1">
+            {post.live_links.map(link => <li key={link.url}>
+              <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">
+                {PLATFORM_LABELS[link.platform] ?? link.platform}{link.name && ` · ${link.name}`}
+              </a>
+            </li>)}
+          </ul>
         )}
 
         {post.target_audience && (

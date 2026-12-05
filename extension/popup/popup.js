@@ -61,7 +61,7 @@ async function connect() {
   connectBtn.textContent = 'Connecting...';
   connectBtn.disabled = true;
   const status = await send({ type: 'OLLI_CONNECT', token });
-  connectBtn.textContent = 'Connect';
+  connectBtn.textContent = 'Agree and connect';
   connectBtn.disabled = false;
   if (status.ok) render(await send({ type: 'OLLI_CHECK_STATUS' }));
   else if (status.reason === 'offline') show('disconnected', 'Cannot reach Olli', 'Check your connection and try again.');

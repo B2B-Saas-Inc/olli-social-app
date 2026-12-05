@@ -21,7 +21,8 @@ module Api
 
         render json: {
           data: accounts.map { |account| serialize(account) },
-          meta: { configured: ::Social::Providers.status, company_pages_needed: company_pages.undecided }
+          meta: { configured: ::Social::Providers.status, company_pages_needed: company_pages.undecided,
+                  slack_amplification: slack_amplification }
         }
       end
 
@@ -59,6 +60,13 @@ module Api
       end
 
       private
+
+      def slack_amplification
+        return unless current_workspace.integrations.exists?(platform: "slack", status: :active)
+        return unless SlackAmplification.permitted?(current_workspace, current_user)
+
+        { default_message: SlackAmplification::DEFAULT_MESSAGE }
+      end
 
       def include_all?
         ActiveModel::Type::Boolean.new.cast(params[:include_all])

@@ -137,7 +137,9 @@ Rails.application.routes.draw do
           post :schedule,    controller: "draft_publishing"
         end
       end
-      resources :assets, only: %i[index show create update destroy]
+      resources :assets, only: %i[index show create update destroy] do
+        post :link_image, on: :collection
+      end
       resources :calendar_events, only: %i[index show create update destroy] do
         post :retry, on: :member
       end

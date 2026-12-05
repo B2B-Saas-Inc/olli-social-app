@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Olli Social — LinkedIn Analytics",
-  "version": "1.1.0",
+  "version": "1.1.3",
   "description": "Connects your LinkedIn analytics to Olli Social for team performance tracking.",
   "minimum_chrome_version": "111",
   "permissions": ["storage"],
@@ -19,12 +19,6 @@
     "type": "module"
   },
   "content_scripts": [
-    {
-      "matches": ["https://www.linkedin.com/*"],
-      "js": ["content-scripts/page-interceptor.js"],
-      "run_at": "document_start",
-      "world": "MAIN"
-    },
     {
       "matches": ["https://www.linkedin.com/*"],
       "js": ["lib/parsers.js", "content-scripts/collector.js"],

@@ -15,8 +15,10 @@ module Api
       # Returns snapshots for the current user in the workspace.
       def index
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
-        scope = ExtensionAnalyticsSnapshot
-                .where(workspace_id: current_workspace.id, user_id: current_user.id)
+        own = ExtensionAnalyticsSnapshot.where(user_id: current_user.id)
+        personal = own.where(snapshot_type: %w[profile_views search_appearances ssi_score follower_growth],
+                             workspace_id: current_user.workspace_memberships.active_members.select(:workspace_id))
+        scope = own.where(workspace_id: current_workspace.id).or(personal)
 
         type = params[:snapshot_type].presence || params[:type].presence
         scope = scope.by_type(type) if type

@@ -82,6 +82,102 @@ system_prompts = [
     instructions: "Celebrate a team achievement while keeping the tone grounded and reflective. Focus on the lessons learned rather than just the outcome. Credit the team and share one or two takeaways others can apply.",
     variables: %w[timeframe achievement],
     position: 9
+  },
+  {
+    title: "The evidence that changed my mind",
+    category: "thought_leadership",
+    body: "I used to recommend {{old_advice}}. Then I saw {{evidence}}. Now I tell people {{new_advice}}.",
+    instructions: "Explain why the old advice once made sense. End with when you would still use it.",
+    variables: %w[old_advice evidence new_advice],
+    position: 10
+  },
+  {
+    title: "How I chose between two good options",
+    category: "thought_leadership",
+    body: "Choosing between {{option_a}} and {{option_b}} came down to {{deciding_factor}}.",
+    instructions: "Walk through one decision. Say what the other option did better and why that wasn't enough.",
+    variables: %w[option_a option_b deciding_factor],
+    position: 11
+  },
+  {
+    title: "The test that didn't work",
+    category: "storytelling",
+    body: "We tried {{experiment}} because we expected {{prediction}}. What actually happened: {{result}}.",
+    instructions: "Reconstruct the moment you noticed the mismatch. Finish with what you would test next, not a tidy moral.",
+    variables: %w[experiment prediction result],
+    position: 12
+  },
+  {
+    title: "Before the first yes",
+    category: "storytelling",
+    body: "Before anyone agreed to {{idea}}, the sticking point was {{objection}}. What finally helped was {{turning_point}}.",
+    instructions: "Tell the story from the other person's side. Don't invent dialogue or identify anyone without permission.",
+    variables: %w[idea objection turning_point],
+    position: 13
+  },
+  {
+    title: "Where does your workaround break?",
+    category: "engagement",
+    body: "I use {{workaround}} for {{task}}. It works until {{limit}}. What do you do at that point?",
+    instructions: "Give readers enough detail to suggest a real alternative. Ask for their experience, not a vote.",
+    variables: %w[workaround task limit],
+    position: 14
+  },
+  {
+    title: "What would you check first?",
+    category: "engagement",
+    body: "Suppose {{situation}}. I'd check {{first_check}} first because {{reason}}. Where would you start?",
+    instructions: "Frame a situation readers in your field can recognize. Leave room for a different answer.",
+    variables: %w[situation first_check reason],
+    position: 15
+  },
+  {
+    title: "A checklist for a tricky handoff",
+    category: "educational",
+    body: "Before handing off {{work}}, I check {{checks}}. The easiest thing to miss is {{pitfall}}.",
+    instructions: "Turn the checks into a short list a reader could use today. Explain how to spot the pitfall.",
+    variables: %w[work checks pitfall],
+    position: 16
+  },
+  {
+    title: "Teach it with one worked example",
+    category: "educational",
+    body: "Here's how I use {{method}} on {{example}}. The part that usually trips people up is {{hard_step}}.",
+    instructions: "Work through the example in order. Spend the most time on the hard step and show how to check the result.",
+    variables: %w[method example hard_step],
+    position: 17
+  },
+  {
+    title: "From the first click to a useful result",
+    category: "product",
+    body: "If you need to {{task}}, start with {{first_action}}. You'll know it worked when {{visible_result}}.",
+    instructions: "Describe one complete use case. Use the words someone would actually see in the product.",
+    variables: %w[task first_action visible_result],
+    position: 18
+  },
+  {
+    title: "The feature we left out",
+    category: "product",
+    body: "We left out {{feature}} so that {{priority}} would work better. The downside is {{tradeoff}}.",
+    instructions: "Explain who benefits from the decision and who might prefer another option. Don't promise future changes.",
+    variables: %w[feature priority tradeoff],
+    position: 19
+  },
+  {
+    title: "Turn a notebook line into a post",
+    category: "custom",
+    body: "My note says: {{note}}. I wrote it after {{context}}. What I want {{reader}} to take from it is this:",
+    instructions: "Keep the voice of the original note. Build one short post around it without adding facts.",
+    variables: %w[note context reader],
+    position: 20
+  },
+  {
+    title: "Answer the question you keep getting",
+    category: "custom",
+    body: "A question I keep hearing: {{question}}. My short answer: {{answer}}. One example: {{example}}.",
+    instructions: "Write for the person who asked. Keep the example and cut any background they don't need.",
+    variables: %w[question answer example],
+    position: 21
   }
 ]
 

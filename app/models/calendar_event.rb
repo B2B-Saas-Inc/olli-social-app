@@ -7,6 +7,7 @@ class CalendarEvent < ApplicationRecord
   announces_activity created: "calendar_event_updated", updated: "calendar_event_updated",
                      destroyed: "calendar_event_deleted"
 
+  belongs_to :slack_amplification, optional: true
   has_many :scheduled_engagements, inverse_of: :calendar_event, dependent: :delete_all
   belongs_to :user # creator/owner
   belongs_to :assigned_to, class_name: "User", optional: true # optional assignee

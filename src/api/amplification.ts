@@ -6,6 +6,7 @@ export interface AmplificationPost {
   platform: string
   content_preview: string | null
   target_audience: string | null
+  live_links?: { platform: string; name: string | null; url: string }[]
   post_url: string | null
   metrics: Record<string, number>
   participant_count: number

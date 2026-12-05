@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_202129) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -122,6 +122,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_202129) do
     t.string "target_audience"
     t.datetime "updated_at", null: false
     t.uuid "workspace_id", null: false
+    t.jsonb "live_links", default: [], null: false
     t.index ["original_post_id"], name: "index_amplification_posts_on_original_post_id"
     t.index ["submitted_by_id"], name: "index_amplification_posts_on_submitted_by_id"
     t.index ["workspace_id", "platform"], name: "index_amplification_posts_on_workspace_id_and_platform"
@@ -199,6 +200,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_202129) do
     t.datetime "published_at"
     t.jsonb "thread_replies", default: [], null: false
     t.jsonb "thread_post_ids", default: [], null: false
+    t.uuid "slack_amplification_id"
     t.index ["assigned_to_id"], name: "index_calendar_events_on_assigned_to_id"
     t.index ["campaign_id"], name: "index_calendar_events_on_campaign_id"
     t.index ["integration_id"], name: "index_calendar_events_on_integration_id"
@@ -206,6 +208,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_202129) do
     t.index ["media_asset_id"], name: "index_calendar_events_on_media_asset_id"
     t.index ["recurrence_series_id", "occurrence_index"], name: "index_calendar_events_on_series_id_and_occurrence_index", unique: true, where: "(recurrence_series_id IS NOT NULL)"
     t.index ["recurrence_series_id"], name: "index_calendar_events_on_recurrence_series_id"
+    t.index ["slack_amplification_id"], name: "index_calendar_events_on_slack_amplification_id"
     t.index ["social_account_id"], name: "index_calendar_events_on_social_account_id"
     t.index ["status", "scheduled_for"], name: "index_calendar_events_due_for_publishing", where: "(social_account_id IS NOT NULL)"
     t.index ["user_id"], name: "index_calendar_events_on_user_id"
@@ -625,6 +628,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_202129) do
     t.index ["actor_id"], name: "index_scheduled_engagements_on_actor_id"
     t.index ["calendar_event_id", "actor_id", "kind"], name: "idx_engagement_once", unique: true
     t.index ["status", "updated_at"], name: "index_scheduled_engagements_on_status_and_updated_at"
+  end
+
+  create_table "slack_amplifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.uuid "user_id", null: false
+    t.string "team_id", null: false
+    t.string "channel_id", null: false
+    t.text "message", null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["status"], name: "index_slack_amplifications_on_status"
+    t.index ["user_id"], name: "index_slack_amplifications_on_user_id"
+    t.index ["workspace_id"], name: "index_slack_amplifications_on_workspace_id"
   end
 
   create_table "slack_channel_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1198,6 +1215,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_202129) do
 
 
   add_foreign_key "calendar_events", "assets", column: "media_asset_id", on_delete: :nullify
+  add_foreign_key "calendar_events", "slack_amplifications", on_delete: :nullify
   add_foreign_key "calendar_events", "social_accounts", on_delete: :nullify
   add_foreign_key "drafts", "assets", column: "media_asset_id", on_delete: :nullify
   add_foreign_key "extension_analytics_snapshots", "extension_tokens"
@@ -1304,6 +1322,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_202129) do
   add_foreign_key "rss_feed_items", "workspaces"
   add_foreign_key "rss_feeds", "users", column: "creator_id"
   add_foreign_key "rss_feeds", "workspaces"
+  add_foreign_key "slack_amplifications", "users", on_delete: :cascade
+  add_foreign_key "slack_amplifications", "workspaces", on_delete: :cascade
   add_foreign_key "slack_channel_links", "workspaces", on_delete: :cascade
   add_foreign_key "support_ticket_messages", "support_tickets"
   add_foreign_key "support_ticket_messages", "users"
