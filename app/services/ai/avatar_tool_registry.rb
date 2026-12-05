@@ -32,7 +32,7 @@ module Ai
   class AvatarToolRegistry
     # Schema version — bump when tool definitions change.
     # The MCP server uses this to detect schema staleness.
-    SCHEMA_VERSION = "3.1.0"
+    SCHEMA_VERSION = "3.2.0"
 
     # Returns tool schemas in OpenAI function format for MCP consumption.
     # Does not require user/workspace context — schema only, no implementations.
