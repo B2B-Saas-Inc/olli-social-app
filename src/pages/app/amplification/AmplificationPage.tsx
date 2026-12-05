@@ -443,9 +443,13 @@ export default function AmplificationPage() {
 
   const posts = postsQuery.data || []
 
-  const totalAmplifications = posts.length
-  const myParticipations = posts.filter((p) => p.current_user_participated).length
-  const teamEngagement = posts.reduce((sum, p) => sum + p.participant_count, 0)
+  // The stat cards describe the whole workspace, whichever tab is selected.
+  // On the All tab this is the same query as the list.
+  const allPosts = useAmplificationPosts(workspaceId, 'all').data || []
+
+  const totalAmplifications = allPosts.length
+  const myParticipations = allPosts.filter((p) => p.current_user_participated).length
+  const teamEngagement = allPosts.reduce((sum, p) => sum + p.participant_count, 0)
 
   const handleCreate = (data: CreateAmplificationPostInput) => {
     createMutation.mutate(data, {
