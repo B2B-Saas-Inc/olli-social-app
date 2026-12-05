@@ -31,6 +31,7 @@ class CalendarEvent < ApplicationRecord
 
   before_validation :follow_social_account
   validate :social_post_is_valid, if: :social_post_changed?
+  validate :x_post_is_not_repeated, if: :x_post_queued_or_changed?
   # Checked only while the assignee is being set, so that an event whose
   # assignee has since left can still be edited and published.
   validate :assignee_must_be_active_member, if: :setting_assignee?
@@ -86,6 +87,15 @@ class CalendarEvent < ApplicationRecord
   def social_post_changed?
     social_account.present? &&
       (new_record? || changed.intersect?(%w[content social_account_id media_asset_id platform]))
+  end
+
+  def x_post_queued_or_changed?
+    social_account&.platform == "twitter" && !status_failed? && scheduled_for.present? &&
+      (new_record? || changed.intersect?(%w[content social_account_id scheduled_for status]))
+  end
+
+  def x_post_is_not_repeated
+    errors.add(:base, Social::XDuplicate::MESSAGE) if Social::XDuplicate.planned_elsewhere?(self)
   end
 
   def social_post_is_valid

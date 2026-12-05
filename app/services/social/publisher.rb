@@ -51,7 +51,9 @@ module Social
       return "This workspace is suspended." if @event.workspace.suspended?
 
       problems = PostRules.errors(account.platform, @event.content, @event.media_asset)
-      problems.join(" ") if problems.any?
+      return problems.join(" ") if problems.any?
+
+      XDuplicate::MESSAGE if account.platform == "twitter" && XDuplicate.sent_elsewhere?(@event)
     end
 
     def record_success(result)

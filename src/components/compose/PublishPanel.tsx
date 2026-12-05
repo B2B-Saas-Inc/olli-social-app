@@ -11,7 +11,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { PLATFORM_NAMES, accountKind, fromLocalInput, postProblem, toLocalInput } from '@/lib/social'
+import { PLATFORM_NAMES, accountKind, fromLocalInput, postProblem, selectionProblem, toLocalInput } from '@/lib/social'
 import { apiErrorMessage } from '@/utils/apiError'
 
 interface Props {
@@ -35,7 +35,8 @@ export function PublishPanel({ workspaceId, content, campaignId, onPublished }: 
   })
   const accounts = query.data?.accounts ?? []
   const chosen = accounts.filter((a) => selected.includes(a.id))
-  const problems = chosen.flatMap((a) => postProblem(a, content, !!image) ?? [])
+  const problems = [selectionProblem(chosen), ...chosen.map((a) => postProblem(a, content, !!image))]
+    .filter((problem): problem is string => problem !== null)
   const ready = chosen.length > 0 && problems.length === 0
 
   const publish = useMutation({

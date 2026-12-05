@@ -3,8 +3,10 @@
 module Ai
   # What the avatar may do to an existing calendar event, shared by
   # AvatarToolRegistry and AvatarTools. These are the rules
-  # CalendarEventsController applies to the same request. An occurrence of a
-  # series is treated as the endpoint's "this" scope.
+  # CalendarEventsController applies to the same request. The tools also refuse
+  # to move a publishing event to another time or network: see
+  # SocialPublishing.calendar_change_refusal. An occurrence of a series is
+  # treated as the endpoint's "this" scope.
   class CalendarEventRules
     def initialize(workspace:, user:, event:)
       @workspace = workspace
@@ -17,12 +19,8 @@ module Ai
       return not_yours("change") unless policy.update?
       return Social::EventEdit::BEING_PUBLISHED if @event.status_publishing?
 
-      live_occurrence_problem(changes) || edit(changes).problem
-    end
-
-    # What to save once update_problem is nil.
-    def changes_to_save(changes)
-      edit(changes).attributes
+      live_occurrence_problem(changes) ||
+        Social::EventEdit.new(workspace: @workspace, user: @user, event: @event, changes: changes).problem
     end
 
     # Why the user may not delete the event, or nil.
@@ -36,10 +34,6 @@ module Ai
 
     def policy
       CalendarEventPolicy.new(@user, @event)
-    end
-
-    def edit(changes)
-      Social::EventEdit.new(workspace: @workspace, user: @user, event: @event, changes: changes)
     end
 
     def not_yours(action)
