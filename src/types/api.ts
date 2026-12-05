@@ -256,6 +256,8 @@ export interface SubscriptionPlan {
   slug: string
   stripe_price_id: string
   stripe_product_id: string
+  annual_stripe_price_id: string | null
+  annual_price_cents: number | null
   price_per_user_cents: number
   price_per_user_dollars: number
   features: string[]
@@ -430,6 +432,7 @@ export interface TeamMemberUsage {
 export interface BillingInfo {
   current_plan: SubscriptionPlan | null
   subscription_status: string | null
+  billing_interval: 'month' | 'year' | null
   stripe_customer_id: string | null
   current_period_start: string | null
   current_period_end: string | null

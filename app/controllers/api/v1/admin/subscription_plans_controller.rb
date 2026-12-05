@@ -77,6 +77,7 @@ module Api
         def plan_params
           params.require(:subscription_plan).permit(
             :name, :slug, :stripe_price_id, :stripe_product_id,
+            :annual_stripe_price_id, :annual_price_cents,
             :price_per_user_cents, :active,
             features: [], limits: {}
           )

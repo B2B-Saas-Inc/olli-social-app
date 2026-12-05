@@ -25,6 +25,7 @@ module Api
           data: {
             current_plan: plan ? plan_data(plan) : nil,
             subscription_status: subscription&.status,
+            billing_interval: subscription&.billing_interval,
             stripe_customer_id: subscription&.stripe_customer_id,
             current_period_start: subscription&.current_period_start,
             current_period_end: subscription&.current_period_end,
@@ -46,7 +47,7 @@ module Api
 
         service = ::StripeIntegration::BillingService.new(current_workspace)
         session = service.create_checkout_session(
-          price_id: plan.stripe_price_id,
+          price_id: requested_price_id,
           success_url: "#{frontend_url}/billing?status=success",
           cancel_url: "#{frontend_url}/billing"
         )
@@ -54,7 +55,7 @@ module Api
         PosthogService.capture(
           distinct_id: current_user.id,
           event: "checkout_started",
-          properties: { workspace_id: current_workspace.id, price_id: plan.stripe_price_id }
+          properties: { workspace_id: current_workspace.id, price_id: requested_price_id }
         )
 
         render json: { data: { checkout_url: session.url } }
@@ -85,7 +86,7 @@ module Api
         return render_invalid_plan unless plan
 
         service = ::StripeIntegration::BillingService.new(current_workspace)
-        subscription = service.start_trial(plan: plan)
+        subscription = service.start_trial(plan: plan, price_id: requested_price_id)
 
         PosthogService.capture(
           distinct_id: current_user.id,
@@ -111,11 +112,15 @@ module Api
 
       private
 
-      # The plan named by `price_id`, if it is a paid one we sell: Stripe would
-      # subscribe to any price in the account. Requiring the parameter keeps a
-      # missing one from matching a plan that has no price.
+      # The plan sold at `price_id`, monthly or yearly, if it is a paid one on
+      # sale: Stripe would subscribe to any price in the account.
       def plan_on_sale
-        SubscriptionPlan.active.paid.find_by(stripe_price_id: params.require(:price_id))
+        SubscriptionPlan.active.paid.sold_at(requested_price_id).first
+      end
+
+      # Requiring it keeps a missing one from matching a plan that has no price.
+      def requested_price_id
+        params.require(:price_id).to_s
       end
 
       def render_invalid_plan
@@ -129,7 +134,9 @@ module Api
           price_per_user_dollars: plan.price_per_user_dollars,
           features: plan.features, limits: plan.limits,
           active: plan.active, free: plan.free?,
-          stripe_price_id: plan.stripe_price_id
+          stripe_price_id: plan.stripe_price_id,
+          annual_stripe_price_id: plan.annual_stripe_price_id,
+          annual_price_cents: plan.annual_price_cents
         }
       end
 

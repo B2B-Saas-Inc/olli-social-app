@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_233000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_040000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -805,6 +805,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_233000) do
     t.string "stripe_product_id"
     t.datetime "archived_at"
     t.datetime "updated_at", null: false
+    t.string "annual_stripe_price_id"
+    t.integer "annual_price_cents"
     t.index ["active"], name: "index_subscription_plans_on_active"
     t.index ["slug"], name: "index_subscription_plans_on_slug", unique: true
   end
@@ -969,6 +971,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_233000) do
     t.string "billing_type", default: "stripe", null: false
     t.integer "user_count", default: 0, null: false
     t.uuid "workspace_id", null: false
+    t.string "billing_interval"
     t.index ["billing_type"], name: "index_workspace_subscriptions_on_billing_type"
     t.index ["status"], name: "index_workspace_subscriptions_on_status"
     t.index ["stripe_customer_id"], name: "index_workspace_subscriptions_on_stripe_customer_id", unique: true, where: "(stripe_customer_id IS NOT NULL)"

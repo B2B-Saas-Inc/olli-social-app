@@ -27,6 +27,10 @@ team_plan.assign_attributes(
   stripe_price_id: ENV.fetch("STRIPE_TEAM_PRICE_ID", "price_team_monthly"),
   stripe_product_id: ENV.fetch("STRIPE_TEAM_PRODUCT_ID", "prod_team"),
   price_per_user_cents: 9900,
+  # Yearly: $990 (includes 3 users). Only for local setups: seeding must not put
+  # a price id from the environment on a live plan.
+  annual_stripe_price_id: (ENV["STRIPE_TEAM_ANNUAL_PRICE_ID"].presence if Rails.env.local?),
+  annual_price_cents: (99_000 if Rails.env.local? && ENV["STRIPE_TEAM_ANNUAL_PRICE_ID"].present?),
   features: %w[
     basic_campaigns basic_drafts basic_calendar asset_library
     advanced_campaigns team_management analytics integrations
