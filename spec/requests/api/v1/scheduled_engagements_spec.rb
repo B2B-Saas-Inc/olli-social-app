@@ -15,9 +15,8 @@ RSpec.describe "Scheduling a post with engagements" do
   end
 
   def schedule(*actions)
-    post "/v1/workspaces/#{workspace.slug}/social_posts", headers: auth_headers_for(user), as: :json,
-         params: { social_account_ids: [author.id], content: "Announcement", scheduled_for: 1.hour.from_now.iso8601,
-                   engagements: actions }
+    params = { social_account_ids: [author.id], content: "Announcement", scheduled_for: 1.hour.from_now.iso8601, engagements: actions }
+    post "/v1/workspaces/#{workspace.slug}/social_posts", headers: auth_headers_for(user), as: :json, params: params
   end
 
   it "waits for actual publication plus the delay and sends once as the selected actor" do
@@ -41,7 +40,7 @@ RSpec.describe "Scheduling a post with engagements" do
   it "rejects duplicates and inaccessible actors without saving even the post" do
     stranger = create(:social_account)
     [[choice, choice], [choice.merge(actor_id: stranger.id)], [choice.merge(delay_minutes: -1)],
-     [choice.merge(kind: 'unknown')], [choice.merge(body: ' ')]].each do |actions|
+     [choice.merge(kind: "unknown")], [choice.merge(body: " ")]].each do |actions|
       expect { schedule(*actions) }.not_to change(CalendarEvent, :count)
       expect(response).to have_http_status(:unprocessable_entity)
     end

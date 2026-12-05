@@ -32,10 +32,13 @@ module Social
         client.post("/rest/socialActions/#{ERB::Util.url_encode(@post)}/comments",
                     body: { actor: urn, object: @post, message: { text: @action.body } })
       when "repost"
-        client.post("/rest/posts", body: { author: urn, visibility: "PUBLIC", lifecycleState: "PUBLISHED",
-                    commentary: ::Linkedin::PostService.escape_commentary(@action.body),
-                    distribution: { feedDistribution: "MAIN_FEED", targetEntities: [], thirdPartyDistributionChannels: [] },
-                    reshareContext: { parent: @post } })
+        body = {
+          author: urn, visibility: "PUBLIC", lifecycleState: "PUBLISHED",
+          commentary: ::Linkedin::PostService.escape_commentary(@action.body),
+          distribution: { feedDistribution: "MAIN_FEED", targetEntities: [], thirdPartyDistributionChannels: [] },
+          reshareContext: { parent: @post }
+        }
+        client.post("/rest/posts", body: body)
       end
     end
 
