@@ -19,7 +19,8 @@ RSpec.describe Social::Publisher do
     account = account_for("linkedin", external_id: "abc")
     request = stub_request(:post, "https://api.linkedin.com/rest/posts")
               .with(body: hash_including("author" => "urn:li:person:abc",
-                                         "commentary" => "Hello \\(world\\) #launch"))
+                                         "commentary" => "Hello \\(world\\) #launch"),
+                    headers: { "Linkedin-Version" => "202611" })
               .to_return(status: 201, body: "", headers: { "x-restli-id" => "urn:li:share:1" })
     event = claimed_event(account)
 

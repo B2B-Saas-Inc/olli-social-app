@@ -19,7 +19,7 @@ class Api::V1::Ai::AvatarSchemasController < ApplicationController
 
   # GET /api/v1/ai/avatar_schemas
   #
-  # Returns all 34 avatar tool schemas in OpenAI function-calling format,
+  # Returns all 35 avatar tool schemas in OpenAI function-calling format,
   # along with the current schema version and generation timestamp.
   # The MCP server uses this to dynamically register avatar tools
   # without maintaining duplicate schema definitions.

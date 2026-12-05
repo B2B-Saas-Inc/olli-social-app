@@ -5,7 +5,9 @@ module Social
     # Facebook Pages only: Meta's API cannot post to a personal profile.
     class Facebook < Base
       def publish
-        response = image ? publish_photo : publish_text
+        response = reconnect_if_meta_refuses(::Meta::ReconnectRequiredError) do
+          image ? publish_photo : publish_text
+        end
         id = required(response["post_id"] || response["id"], "post id")
 
         { id: id, url: "https://www.facebook.com/#{id}" }

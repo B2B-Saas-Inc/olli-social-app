@@ -2,9 +2,11 @@
 
 module Ai
   class AvatarTools
-    def initialize(workspace:, user:)
+    def initialize(workspace:, user:, conversation: nil, turn: nil)
       @workspace = workspace
       @user = user
+      @conversation = conversation
+      @turn = turn
     end
 
     def tool_definitions
@@ -31,6 +33,7 @@ module Ai
 
         # Sprint 1: Write Gaps (6 new)
         publish_draft_definition,
+        confirm_publish_definition,
         update_draft_definition,
         delete_draft_definition,
         update_calendar_event_definition,
@@ -53,7 +56,7 @@ module Ai
       ]
     end
 
-    def execute(tool_name, input)
+    def execute(tool_name, input) # rubocop:disable Metrics/CyclomaticComplexity -- one branch per tool
       case tool_name
       when "get_campaigns" then get_campaigns(input)
       when "create_campaign" then create_campaign(input)
@@ -75,6 +78,7 @@ module Ai
       when "get_notifications" then get_notifications(input)
       # Sprint 1: Write Gaps
       when "publish_draft" then publish_draft(input)
+      when "confirm_publish" then confirm_publish(input)
       when "update_draft" then update_draft(input)
       when "delete_draft" then delete_draft(input)
       when "update_calendar_event" then update_calendar_event(input)
@@ -467,6 +471,10 @@ module Ai
       social_publishing.publish_draft(input.symbolize_keys)
     end
 
+    def confirm_publish(_input)
+      social_publishing.confirm_publish
+    end
+
     def update_draft(input)
       draft = @workspace.drafts.find(input["draft_id"])
 
@@ -502,6 +510,8 @@ module Ai
 
     def update_calendar_event(input)
       event = @workspace.calendar_events.find(input["event_id"])
+      blocked = SocialPublishing.calendar_change_refusal(event, input.keys)
+      return blocked if blocked
 
       attrs = {}
       attrs[:title] = input["title"] if input["title"].present?
@@ -514,6 +524,8 @@ module Ai
 
       if problem
         { success: false, errors: [problem] }
+      elsif SocialPublishing.rewrite?(event, attrs)
+        social_publishing.prepare_rewrite(event, attrs)
       elsif event.update(attrs)
         {
           success: true,
@@ -696,7 +708,7 @@ module Ai
     end
 
     def social_publishing
-      SocialPublishing.new(workspace: @workspace, user: @user)
+      SocialPublishing.new(workspace: @workspace, user: @user, conversation: @conversation, turn: @turn)
     end
 
     # ── Sprint 5: Cross-System Tools ──
@@ -1043,6 +1055,14 @@ module Ai
       }
     end
 
+    def confirm_publish_definition
+      {
+        name: "confirm_publish",
+        description: SocialPublishing::CONFIRM_DESCRIPTION,
+        parameters: { type: "object", properties: {}, required: [] }
+      }
+    end
+
     def update_draft_definition
       {
         name: "update_draft",
@@ -1082,7 +1102,8 @@ module Ai
     def update_calendar_event_definition
       {
         name: "update_calendar_event",
-        description: "Update a scheduled calendar event. Can reschedule, change content, platform, or campaign association.",
+        description: "Update a scheduled calendar event. Can reschedule, change content, platform, or campaign " \
+                     "association. #{SocialPublishing::REWRITE_RULE}",
         parameters: {
           type: "object",
           properties: {
