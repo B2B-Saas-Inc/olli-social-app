@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
 module Ai
-  # Posts the assistant has prepared in a conversation and not sent. They are
-  # sent only after the person has been shown them and has replied with a
-  # confirmation as their very next message. This is enforced here, so no
-  # wording from the model, or from anything it read, can skip it.
+  # Posts the assistant has prepared in a conversation and not sent, and new text
+  # for scheduled posts it has not saved. Either goes ahead only after the person
+  # has been shown it and has replied with a confirmation as their very next
+  # message. This is enforced here, so no wording from the model, or from
+  # anything it read, can skip it.
   class PendingPublication
     KEY = "pending_publication"
     LIFETIME = 30.minutes
@@ -24,7 +25,7 @@ module Ai
       change do |pending|
         pending = nil unless pending && pending["turn_id"] == @turn.id
         pending ||= { "turn_id" => @turn.id, "prepared_at" => Time.current.iso8601, "posts" => [] }
-        pending["posts"] = pending["posts"].reject { |other| other == post } + [post]
+        pending["posts"] = pending["posts"].reject { |other| replaces?(post, other) } + [post]
         pending
       end
     end
@@ -58,18 +59,23 @@ module Ai
 
     private
 
+    # Preparing the same post again, or newer text for the same event.
+    def replaces?(post, other)
+      post["event_id"] ? other["event_id"] == post["event_id"] : other == post
+    end
+
     def refusal(pending)
-      return "There is nothing waiting to be published. Prepare the post first." unless pending
+      return "There is nothing waiting for confirmation. Prepare it first." unless pending
 
       return "The user has not seen this post yet. End your reply now and wait for them to confirm it." if pending["turn_id"] == @turn.id
       unless pending["shown"] && pending["turn_id"] == previous_turn_id
-        return "That preview is no longer current. Prepare the post again so the user can check it."
+        return "That preview is no longer current. Prepare it again so the user can check it."
       end
-      return "That preview has expired. Prepare the post again so the user can check it." if Time.zone.parse(pending["prepared_at"]) < LIFETIME.ago
+      return "That preview has expired. Prepare it again so the user can check it." if Time.zone.parse(pending["prepared_at"]) < LIFETIME.ago
       return if confirmed?
 
-      "The user's reply was not a confirmation, so nothing was published. " \
-        "If they still want it sent, prepare the post again and ask them to reply \"publish\"."
+      "The user's reply was not a confirmation, so nothing was published or changed. " \
+        "If they still want it, prepare it again and ask them to confirm."
     end
 
     def confirmed?

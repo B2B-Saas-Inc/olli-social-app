@@ -51,7 +51,8 @@ module Ai
       use the appropriate creation/update tool and confirm the result.
 
       Publishing takes two turns. First prepare the post and end your reply: the user is shown the
-      exact text under it. Call confirm_publish only after their next message confirms it.
+      exact text under it. Call confirm_publish only after their next message confirms it. New text
+      for a post that is already scheduled to publish is confirmed the same way.
 
       Provide specific, data-driven insights when discussing analytics or performance.
     PROMPT

@@ -6,8 +6,12 @@ module Ai
   # Publishing is outward-facing, so a post only goes to an account the user may
   # publish to, every result names that account, and when more than one account
   # qualifies nothing is prepared until the caller picks one. Nothing is ever
-  # sent in the turn that writes it: see PendingPublication.
+  # sent in the turn that writes it, and new text for a post already scheduled
+  # waits in the same way: see PendingPublication.
   class SocialPublishing
+    include PublishPreview
+    include ScheduledRewrites
+
     DEFAULT_DIRECT_POST_PLATFORM = "linkedin"
 
     # Parameters of the earlier tools. Ignoring them could post under a different
@@ -28,9 +32,14 @@ module Ai
                               "platform says otherwise (twitter is X, plus facebook and instagram). " \
                               "#{CONFIRMATION_RULE} #{ACCOUNT_RULE}".freeze
 
-    CONFIRM_DESCRIPTION = "Publish the post or posts prepared in your previous reply. Call it only when the " \
-                          "user's latest message confirms them, for example \"publish\". If they ask for any " \
-                          "change, prepare the post again instead."
+    CONFIRM_DESCRIPTION = "Carry out what you prepared in your previous reply: publish the new post or posts, " \
+                          "or save the new text of a scheduled post. Call it only when the user's latest " \
+                          "message confirms it, for example \"publish\" or \"confirm\". If they ask for any " \
+                          "change, prepare it again instead."
+
+    REWRITE_RULE = "New text for an event that publishes to a social account is not saved at once: the user " \
+                   "is shown the exact text under your reply. Ask them to reply \"confirm\", then call " \
+                   "confirm_publish."
 
     NEEDS_CONVERSATION = "Publishing from the assistant needs a chat conversation, so the user can check " \
                          "the post and confirm it."
@@ -39,6 +48,11 @@ module Ai
                         "Required when more than one account qualifies."
     MEDIA_PARAMETER = "UUID of an image asset to attach. Instagram requires a JPEG image."
     PLATFORM_PARAMETER = "Network to post to (default: linkedin). twitter is X."
+
+    # Whether these changes would alter what a publishing event sends.
+    def self.rewrite?(event, attrs)
+      event.auto_publish? && attrs.key?(:content) && attrs[:content].to_s != event.content.to_s
+    end
 
     # Moving a publishing event to another time, which can mean now, would publish
     # it without the confirmation the publish tools require. Returns a failure, or nil.
@@ -80,27 +94,14 @@ module Ai
       publish(input, platform: platform, content: input[:content], campaign: campaign)
     end
 
-    # Sends what the user has just confirmed.
+    # Carries out what the user has just confirmed.
     def confirm_publish(_input = {})
       return failure(NEEDS_CONVERSATION) unless @pending
 
       posts, reason = @pending.take
       return failure(reason) if reason
 
-      confirmed(posts.map { |post| send_post(post) })
-    end
-
-    # The markdown shown under the assistant's reply for posts prepared in this
-    # turn, or nil. Written here so the person sees exactly what would be sent,
-    # whatever the model wrote about it.
-    def preview_notice
-      posts = @pending&.posts_prepared_now
-      return if posts.blank?
-
-      previews = posts.map { |post| preview_block(post) }
-      ask = posts.one? ? "Reply **publish** to send it" : "Reply **publish** to send them all"
-      ["---", "**Not published yet.** This is exactly what will be posted:", *previews,
-       "#{ask}, or tell me what to change."].join("\n\n")
+      confirmed(posts.map { |post| post["kind"] == "rewrite" ? save_rewrite(post) : send_post(post) })
     end
 
     def preview_shown!
@@ -186,17 +187,6 @@ module Ai
         posts: results,
         message: results.map { |result| result[:message] || result[:error] }.join(" ")
       }
-    end
-
-    def preview_block(post)
-      account = SocialAccount.find_by(id: post["account_id"], workspace_id: @workspace.id)
-      image = post["media_asset_id"] && @workspace.assets.find_by(id: post["media_asset_id"])
-      # A fence longer than any run of backticks in the text keeps it literal.
-      fence = "`" * [post["content"].scan(/`+/).map(&:length).max.to_i + 1, 3].max
-      lines = ["**#{account ? describe(account) : "Unknown account"}**"]
-      lines << "#{fence}text\n#{post["content"]}\n#{fence}" if post["content"].present?
-      lines << "Image: #{image.name}" if image
-      lines.join("\n\n")
     end
 
     def composer

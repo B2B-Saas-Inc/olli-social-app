@@ -520,7 +520,8 @@ module Ai
         # Updates a scheduled calendar event. Can reschedule, change content, platform, or campaign.
         ::RubyPi::Tool.define(
           name: "update_calendar_event",
-          description: "Update a scheduled calendar event. Can reschedule, change content, platform, or campaign association.",
+          description: "Update a scheduled calendar event. Can reschedule, change content, platform, or campaign " \
+                       "association. #{SocialPublishing::REWRITE_RULE}",
           category: :calendar,
           parameters: ::RubyPi::Schema.object(
             event_id: ::RubyPi::Schema.string("The calendar event UUID", required: true),
@@ -549,6 +550,8 @@ module Ai
 
           if problem
             { success: false, errors: [problem] }
+          elsif SocialPublishing.rewrite?(event, attrs)
+            social_publishing.prepare_rewrite(event, attrs)
           elsif event.update(attrs)
             {
               success: true,

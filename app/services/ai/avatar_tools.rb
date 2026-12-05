@@ -524,6 +524,8 @@ module Ai
 
       if problem
         { success: false, errors: [problem] }
+      elsif SocialPublishing.rewrite?(event, attrs)
+        social_publishing.prepare_rewrite(event, attrs)
       elsif event.update(attrs)
         {
           success: true,
@@ -1100,7 +1102,8 @@ module Ai
     def update_calendar_event_definition
       {
         name: "update_calendar_event",
-        description: "Update a scheduled calendar event. Can reschedule, change content, platform, or campaign association.",
+        description: "Update a scheduled calendar event. Can reschedule, change content, platform, or campaign " \
+                     "association. #{SocialPublishing::REWRITE_RULE}",
         parameters: {
           type: "object",
           properties: {

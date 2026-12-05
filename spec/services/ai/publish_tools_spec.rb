@@ -8,39 +8,7 @@ RSpec.shared_examples "the avatar publish tools" do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
-  let(:conversation) { create(:ai_conversation, workspace: workspace, user: user) }
-
-  let(:turns) { [] }
-
-  # The user's next message, which the tools then answer.
-  def say(text)
-    turns.push(conversation.ai_messages.create!(role: "user", content: text, created_at: next_instant)).last
-  end
-
-  def next_instant
-    last = conversation.ai_messages.maximum(:created_at)
-    last ? [Time.current, last + 0.001].max : Time.current
-  end
-
-  def turn
-    turns.last || say("Please publish this")
-  end
-
-  def publishing
-    Ai::SocialPublishing.new(workspace: workspace, user: user, conversation: conversation, turn: turn)
-  end
-
-  # What AvatarService does when it saves the reply.
-  def show_preview
-    notice = publishing.preview_notice
-    publishing.preview_shown!
-    notice
-  end
-
-  def confirm(reply = "publish")
-    say(reply)
-    run_tool(:confirm_publish)
-  end
+  include_context "with an assistant chat"
 
   let(:workspace) { create(:workspace) }
   let(:user) { member_of(workspace) }
@@ -404,6 +372,19 @@ RSpec.describe Ai::AvatarToolRegistry do
       described_class.registry_for(user: user, workspace: workspace, conversation: conversation, turn: turn)
                      .find(name).call(args)
     end
+  end
+
+  it "holds no new text for a scheduled post without a conversation to confirm in" do
+    workspace = create(:workspace)
+    user = member_of(workspace)
+    account = create(:social_account, workspace: workspace, user: user)
+    event = create(:calendar_event, workspace: workspace, user: user, social_account: account, content: "First")
+    registry = described_class.registry_for(user: user, workspace: workspace)
+
+    result = registry.find(:update_calendar_event).call({ event_id: event.id, content: "Second" })
+
+    expect(result[:error]).to include("needs a chat conversation")
+    expect(event.reload.content).to eq("First")
   end
 
   it "prepares nothing without a conversation to confirm in" do
