@@ -4,11 +4,29 @@ require "rails_helper"
 
 RSpec::Matchers.define_negated_matcher :exclude, :include
 
+RSpec.shared_context "with a team subscription" do
+  def subscribe(workspace)
+    plan = SubscriptionPlan.find_or_create_by!(slug: "team") do |p|
+      p.name = "Team"
+      p.price_per_user_cents = 2900
+      p.active = true
+      p.features = []
+      p.limits = {}
+    end
+    WorkspaceSubscription.create!(workspace: workspace, subscription_plan: plan, status: :active,
+                                  user_count: 1, price_per_user_cents: 2900)
+  end
+end
+
 # The avatar's tools are defined twice: in the registry the chat uses, and in the
 # older AvatarTools dispatcher. Both are held to the same behaviour here.
 RSpec.shared_examples "the avatar campaign purposes" do
+  include_context "with a team subscription"
+
   let(:workspace) { create(:workspace) }
   let(:user) { workspace.owner }
+
+  before { subscribe(workspace) }
 
   it "offers exactly the purposes a campaign can have" do
     expect(parameters("create_campaign").dig(:purpose, :enum)).to eq(Campaign.purposes.keys)
@@ -28,24 +46,14 @@ end
 RSpec.shared_examples "the avatar LinkedIn reply tool" do
   include_context "with every module on"
   include_context "with an assistant chat"
-  include ActiveSupport::Testing::TimeHelpers
+  include_context "with a team subscription"
 
   let(:workspace) { create(:workspace) }
   let(:user) { member_of(workspace) }
   let(:teammate) { member_of(workspace) }
   let(:thread) { "2-YWJjZA==" }
   let(:endpoint) { "https://api.linkedin.com/rest/messaging/conversations/#{thread}/events" }
-  let!(:subscription) do
-    plan = SubscriptionPlan.find_or_create_by!(slug: "team") do |p|
-      p.name = "Team"
-      p.price_per_user_cents = 2900
-      p.active = true
-      p.features = []
-      p.limits = {}
-    end
-    WorkspaceSubscription.create!(workspace: workspace, subscription_plan: plan, status: :active,
-                                  user_count: 1, price_per_user_cents: 2900)
-  end
+  let!(:subscription) { subscribe(workspace) }
 
   before { connect_linkedin(teammate, "grace-token") }
 
