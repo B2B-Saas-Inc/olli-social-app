@@ -1,16 +1,18 @@
 # frozen_string_literal: true
 
 module Ai
-  # The avatar's publish tools, shared by AvatarToolRegistry and AvatarTools.
+  # The avatar's publish tools, shared by AvatarToolRegistry and AvatarTools, and
+  # the one confirmation step for everything the avatar sends.
   #
   # Publishing is outward-facing, so a post only goes to an account the user may
   # publish to, every result names that account, and when more than one account
   # qualifies nothing is prepared until the caller picks one. Nothing is ever
-  # sent in the turn that writes it, and new text for a post already scheduled
-  # waits in the same way: see PendingPublication.
+  # sent in the turn that writes it. New text for a post already scheduled, and a
+  # LinkedIn reply, wait in the same way: see PendingPublication.
   class SocialPublishing
     include PublishPreview
     include ScheduledRewrites
+    include LinkedinReplies
 
     DEFAULT_DIRECT_POST_PLATFORM = "linkedin"
 
@@ -33,7 +35,8 @@ module Ai
                               "#{CONFIRMATION_RULE} #{ACCOUNT_RULE}".freeze
 
     CONFIRM_DESCRIPTION = "Carry out what you prepared in your previous reply: publish the new post or posts, " \
-                          "or save the new text of a scheduled post. Call it only when the user's latest " \
+                          "save the new text of a scheduled post, or send the LinkedIn reply. Call it only " \
+                          "when the user's latest " \
                           "message confirms it, for example \"publish\" or \"confirm\". If they ask for any " \
                           "change, prepare it again instead."
 
@@ -101,7 +104,7 @@ module Ai
       posts, reason = @pending.take
       return failure(reason) if reason
 
-      confirmed(posts.map { |post| post["kind"] == "rewrite" ? save_rewrite(post) : send_post(post) })
+      confirmed(posts.map { |post| carry_out(post) })
     end
 
     def preview_shown!
@@ -159,6 +162,14 @@ module Ai
       @pending.posts_prepared_now.any? do |post|
         others.include?(post["account_id"]) &&
           Social::XDuplicate.normalize(post["content"]) == Social::XDuplicate.normalize(content)
+      end
+    end
+
+    def carry_out(post)
+      case post["kind"]
+      when "rewrite" then save_rewrite(post)
+      when LinkedinReplies::KIND then deliver_reply(post)
+      else send_post(post)
       end
     end
 

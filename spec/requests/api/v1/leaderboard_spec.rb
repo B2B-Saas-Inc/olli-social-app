@@ -1,0 +1,53 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe "Api::V1::Leaderboard", type: :request do
+  include_context "with every module on"
+
+  let(:user) { create(:user) }
+  let(:workspace) { create(:workspace, owner: user) }
+  let(:teammate) { create(:user) }
+  let(:path) { "/v1/workspaces/#{workspace.id}/leaderboard" }
+
+  before do
+    # The base controller requires a live subscription.
+    plan = SubscriptionPlan.find_or_create_by!(slug: "team") do |p|
+      p.name = "Team"
+      p.price_per_user_cents = 2900
+      p.active = true
+      p.features = []
+      p.limits = {}
+    end
+    WorkspaceSubscription.create!(workspace: workspace, subscription_plan: plan, status: :active,
+                                  user_count: 1, price_per_user_cents: 2900)
+    create(:workspace_membership, user: teammate, workspace: workspace)
+
+    create(:draft, workspace: workspace, user: user)
+    create(:calendar_event, workspace: workspace, user: teammate, status: :published,
+                            linkedin_metrics: { "likes" => 4, "comments" => 2, "shares" => 1 })
+    post = workspace.amplification_posts.create!(submitted_by: teammate, original_post_id: "p1", platform: "linkedin")
+    post.amplification_participants.create!(user: user)
+  end
+
+  it "ranks members by drafts, published posts, amplifications and LinkedIn engagement" do
+    get path, headers: auth_headers_for(user)
+
+    expect(response).to have_http_status(:ok)
+    entries = response.parsed_body["data"]
+    expect(entries.map { |e| [e["user"]["id"], e["rank"], e["score"], e["trend"]] })
+      .to eq([[teammate.id, 1, 14, "up"], [user.id, 2, 3, "up"]])
+    expect(entries.first["engagement_breakdown"])
+      .to eq("drafts" => 0, "published" => 1, "amplifications" => 0,
+             "linkedin_likes" => 4, "linkedin_comments" => 2, "linkedin_shares" => 1)
+  end
+
+  it "can be limited to one team" do
+    team = Team.create!(workspace: workspace, name: "Growth", created_by_id: user.id)
+    team.team_memberships.create!(user: teammate)
+
+    get path, params: { team_id: team.id }, headers: auth_headers_for(user)
+
+    expect(response.parsed_body["data"].map { |e| e["user"]["id"] }).to eq([teammate.id])
+  end
+end

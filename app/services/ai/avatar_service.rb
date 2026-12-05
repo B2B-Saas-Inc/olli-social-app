@@ -52,7 +52,8 @@ module Ai
 
       Publishing takes two turns. First prepare the post and end your reply: the user is shown the
       exact text under it. Call confirm_publish only after their next message confirms it. New text
-      for a post that is already scheduled to publish is confirmed the same way.
+      for a post that is already scheduled to publish, and a LinkedIn message reply, are confirmed
+      the same way.
 
       Provide specific, data-driven insights when discussing analytics or performance.
     PROMPT

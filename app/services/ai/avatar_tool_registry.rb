@@ -32,7 +32,7 @@ module Ai
   class AvatarToolRegistry
     # Schema version — bump when tool definitions change.
     # The MCP server uses this to detect schema staleness.
-    SCHEMA_VERSION = "3.0.0"
+    SCHEMA_VERSION = "3.2.0"
 
     # Returns tool schemas in OpenAI function format for MCP consumption.
     # Does not require user/workspace context — schema only, no implementations.
@@ -156,7 +156,7 @@ module Ai
             description: ::RubyPi::Schema.string("Campaign description"),
             purpose: ::RubyPi::Schema.string(
               "Campaign purpose",
-              enum: %w[awareness conversion engagement other]
+              enum: Campaign.purposes.keys
             ),
             status: ::RubyPi::Schema.string(
               "Initial status (default: draft)",
@@ -199,7 +199,7 @@ module Ai
             description: ::RubyPi::Schema.string("New campaign description"),
             purpose: ::RubyPi::Schema.string(
               "Campaign purpose",
-              enum: %w[awareness conversion engagement nurture]
+              enum: Campaign.purposes.keys
             ),
             status: ::RubyPi::Schema.string(
               "Campaign status",
@@ -301,21 +301,7 @@ module Ai
             draft_id: ::RubyPi::Schema.string("The UUID of the draft to retrieve", required: true)
           )
         ) do |args|
-          draft = @workspace.drafts.find(args[:draft_id])
-
-          {
-            draft: {
-              id: draft.id,
-              content: draft.content,
-              platform: draft.platform,
-              status: draft.status,
-              user: draft.user&.display_name || draft.user&.email,
-              campaign_id: draft.campaign_id,
-              scheduled_for: draft.scheduled_for,
-              created_at: draft.created_at,
-              updated_at: draft.updated_at
-            }
-          }
+          reads.draft(args)
         end,
 
         # ── create_draft ──
@@ -703,25 +689,7 @@ module Ai
             limit: ::RubyPi::Schema.integer("Max results (default: 10)")
           )
         ) do |args|
-          period = args[:period] || "month"
-          scope = @workspace.leaderboard_entries.for_period(period)
-          scope = scope.where(team_id: args[:team_id]) if args[:team_id].present?
-          scope = scope.order(total_points: :desc).limit(args[:limit] || 10)
-
-          {
-            leaderboard: scope.map.with_index(1) do |entry, rank|
-              {
-                rank: rank,
-                user_name: entry.user&.display_name || entry.user&.email,
-                total_points: entry.total_points,
-                posts_published: entry.posts_published,
-                total_engagement: entry.total_engagement,
-                amplification_actions: entry.amplification_actions
-              }
-            end,
-            period: period,
-            total_participants: scope.count
-          }
+          reads.leaderboard(args)
         end
       ]
     end
@@ -802,29 +770,13 @@ module Ai
         # These are reusable prompts with pre-configured tone, structure, and platform settings.
         ::RubyPi::Tool.define(
           name: "get_compose_prompts",
-          description: "List saved compose prompt templates for content generation. These are reusable " \
-                       "prompts with pre-configured tone, structure, and platform settings.",
+          description: WorkspaceReads::COMPOSE_PROMPTS_DESCRIPTION,
           category: :content,
           parameters: ::RubyPi::Schema.object(
             limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
         ) do |args|
-          prompts = @workspace.compose_prompts.limit(args[:limit] || 20).order(created_at: :desc)
-
-          {
-            compose_prompts: prompts.map do |p|
-              {
-                id: p.id,
-                title: p.title,
-                prompt_text: p.prompt_text,
-                platform: p.platform,
-                tone: p.tone,
-                length: p.length,
-                created_at: p.created_at
-              }
-            end,
-            total: prompts.count
-          }
+          reads.compose_prompts(args)
         end
       ]
     end
@@ -847,24 +799,7 @@ module Ai
             limit: ::RubyPi::Schema.integer("Max results (default: 50)")
           )
         ) do |args|
-          icps = @workspace.icps
-          icps = icps.search_by_name(args[:search]) if args[:search].present?
-          icps = icps.limit(args[:limit] || 50).order(name: :asc)
-
-          {
-            icps: icps.map do |i|
-              {
-                id: i.id,
-                name: i.name,
-                description: i.description,
-                job_titles: i.job_titles,
-                company_size: i.company_size,
-                seniority_level: i.seniority_level,
-                campaigns_count: i.campaigns.count
-              }
-            end,
-            total: icps.count
-          }
+          reads.icps(args)
         end,
 
         # ── create_icp ──
@@ -929,30 +864,17 @@ module Ai
         end,
 
         # ── reply_to_linkedin_conversation ──
-        # Sends a reply in a LinkedIn messaging conversation.
-        # Requires an active LinkedIn integration.
+        # Prepares a reply, which confirm_publish sends. See LinkedinReplies.
         ::RubyPi::Tool.define(
           name: "reply_to_linkedin_conversation",
-          description: "Send a reply in a LinkedIn messaging conversation. Requires an active LinkedIn integration.",
+          description: LinkedinReplies::REPLY_DESCRIPTION,
           category: :linkedin,
           parameters: ::RubyPi::Schema.object(
             conversation_id: ::RubyPi::Schema.string("LinkedIn conversation ID", required: true),
             message: ::RubyPi::Schema.string("Reply message text", required: true)
           )
         ) do |args|
-          integration = @workspace.integrations.where(platform: "linkedin", status: :active).first
-          raise "No active LinkedIn integration found" unless integration
-
-          # Delegate to the LinkedIn messaging service
-          Integrations::LinkedinMessagingService.new(
-            workspace: @workspace,
-            integration: integration
-          ).reply(
-            conversation_id: args[:conversation_id],
-            message: args[:message]
-          )
-
-          { success: true, message: "Reply sent to LinkedIn conversation #{args[:conversation_id]}" }
+          social_publishing.prepare_reply(args)
         end,
 
         # ── get_amplification_posts ──
@@ -1105,22 +1027,7 @@ module Ai
             limit: ::RubyPi::Schema.integer("Max results (default: 50)")
           )
         ) do |args|
-          products = @workspace.products
-          products = products.search_by_name(args[:search]) if args[:search].present?
-          products = products.limit(args[:limit] || 50).order(name: :asc)
-
-          {
-            products: products.map do |p|
-              {
-                id: p.id,
-                name: p.name,
-                description: p.description,
-                url: p.url,
-                category: p.category
-              }
-            end,
-            total: products.count
-          }
+          reads.products(args)
         end,
 
         # ── get_team_members ──
@@ -1157,30 +1064,14 @@ module Ai
         # Lists uploaded assets (images, documents, etc.) with optional type filtering.
         ::RubyPi::Tool.define(
           name: "get_assets",
-          description: "List uploaded assets (images, documents, etc.) in the workspace.",
+          description: WorkspaceReads::ASSETS_DESCRIPTION,
           category: :workspace,
           parameters: ::RubyPi::Schema.object(
             type: ::RubyPi::Schema.string("Filter by asset type (e.g. image, document, video)"),
             limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
         ) do |args|
-          assets = @workspace.assets
-          assets = assets.where(asset_type: args[:type]) if args[:type].present?
-          assets = assets.limit(args[:limit] || 20).order(created_at: :desc)
-
-          {
-            assets: assets.map do |a|
-              {
-                id: a.id,
-                filename: a.filename,
-                asset_type: a.asset_type,
-                file_size: a.file_size,
-                uploaded_by: a.uploader&.display_name || a.uploader&.email,
-                created_at: a.created_at
-              }
-            end,
-            total: assets.count
-          }
+          reads.assets(args)
         end,
 
         # ── get_notifications ──
@@ -1218,33 +1109,16 @@ module Ai
         # Check this before attempting to publish a draft.
         ::RubyPi::Tool.define(
           name: "get_integrations",
-          description: "List connected social platform integrations and their status. " \
-                       "Shows which platforms (LinkedIn, Twitter, Slack) are connected, active, " \
-                       "and available for publishing. Check this before attempting to publish a draft.",
+          description: WorkspaceReads::INTEGRATIONS_DESCRIPTION,
           category: :workspace,
           parameters: ::RubyPi::Schema.object(
             platform: ::RubyPi::Schema.string(
               "Filter by specific platform",
-              enum: %w[linkedin twitter slack]
+              enum: Integration::PLATFORMS
             )
           )
         ) do |args|
-          scope = @workspace.integrations
-          scope = scope.where(platform: args[:platform]) if args[:platform].present?
-
-          {
-            integrations: scope.map do |i|
-              {
-                id: i.id,
-                platform: i.platform,
-                status: i.status,
-                account_name: i.account_name,
-                connected_at: i.created_at,
-                last_synced_at: i.last_synced_at
-              }
-            end,
-            total: scope.count
-          }
+          reads.integrations(args)
         end,
 
         # ── get_onboarding_status ──
@@ -1256,24 +1130,14 @@ module Ai
                        "completed and what remains (connect LinkedIn, add team members, etc.).",
           category: :workspace,
           parameters: ::RubyPi::Schema.object
-        ) do |_args|
-          onboarding = @workspace.onboarding
-          checklist = @workspace.checklist_items
-
-          {
-            completed: onboarding&.completed?,
-            progress_percentage: onboarding&.progress_percentage || 0,
-            checklist: checklist.map do |item|
-              {
-                name: item.name,
-                description: item.description,
-                completed: item.completed?,
-                completed_at: item.completed_at
-              }
-            end
-          }
+        ) do |args|
+          reads.onboarding_status(args)
         end
       ]
+    end
+
+    def reads
+      WorkspaceReads.new(workspace: @workspace, user: @user)
     end
   end
 end

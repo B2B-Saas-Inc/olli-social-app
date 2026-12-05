@@ -17,24 +17,36 @@ module Ai
     private
 
     def preview_wording(posts)
-      rewrites = posts.count { |post| post["kind"] == "rewrite" }
-      several = posts.many?
-      if rewrites.zero?
-        ["**Not published yet.** This is exactly what will be posted:",
-         "Reply **publish** to send #{several ? "them all" : "it"}"]
-      elsif rewrites == posts.size
-        ["**Not saved yet.** This is exactly what will be posted:",
-         "Reply **confirm** to save #{several ? "them all" : "it"}"]
+      them = posts.many? ? "them all" : "it"
+      case posts.pluck("kind").uniq
+      when [nil]
+        ["**Not published yet.** This is exactly what will be posted:", "Reply **publish** to send #{them}"]
+      when ["rewrite"]
+        ["**Not saved yet.** This is exactly what will be posted:", "Reply **confirm** to save #{them}"]
+      when [LinkedinReplies::KIND]
+        ["**Not sent yet.** This is exactly what will be sent:", "Reply **confirm** to send #{them}"]
       else
-        ["**Nothing has happened yet.** This is exactly what will be posted:",
-         "Reply **confirm** to go ahead with all of it"]
+        mixed_wording(posts)
       end
     end
 
+    def mixed_wording(posts)
+      verb = posts.any? { |post| post["kind"] == LinkedinReplies::KIND } ? "posted or sent" : "posted"
+      ["**Nothing has happened yet.** This is exactly what will be #{verb}:",
+       "Reply **confirm** to go ahead with all of it"]
+    end
+
     def preview_block(post)
+      return reply_preview(post) if post["kind"] == LinkedinReplies::KIND
+
       account = SocialAccount.find_by(id: post["account_id"], workspace_id: @workspace.id)
       name = account ? describe(account) : "Unknown account"
       post["kind"] == "rewrite" ? rewrite_preview(post, name) : post_preview(post, name)
+    end
+
+    def reply_preview(post)
+      ["**LinkedIn message from your account, in conversation `#{post["thread_id"]}`**",
+       literal(post["content"])].join("\n\n")
     end
 
     def post_preview(post, name)
