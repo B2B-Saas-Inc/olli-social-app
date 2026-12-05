@@ -8,8 +8,17 @@ export interface SocialAccountsResponse {
   companyPagesNeeded: SocialPlatform[]
 }
 
+export interface EngagementInput {
+  target_id: string
+  actor_id: string
+  kind: 'like' | 'comment' | 'repost'
+  body: string
+  delay_minutes: number
+}
+
 export interface CreateSocialPostInput {
   social_account_ids: string[]
+  engagements?: EngagementInput[]
   content: string
   /** ISO 8601 with offset. Leave out to publish now. */
   scheduled_for?: string

@@ -9,6 +9,10 @@ RSpec.describe "Social OAuth connections" do
   let(:cache) { ActiveSupport::Cache::MemoryStore.new }
 
   before do
+    stub_request(:get, %r{graph\.facebook\.com/v27\.0/me/permissions})
+      .to_return(body: { data: [{ permission: "instagram_basic", status: "granted" },
+                                { permission: "instagram_content_publish", status: "granted" },
+                                { permission: "instagram_manage_comments", status: "declined" }] }.to_json)
     allow(Rails).to receive(:cache).and_return(cache)
     stub_const("ENV", ENV.to_h.merge(
                         "FRONTEND_URL" => "https://app.test",
@@ -65,7 +69,7 @@ RSpec.describe "Social OAuth connections" do
   end
 
   it "asks Facebook for permissions by name unless a login configuration is set" do
-    expect(authorize_params("facebook")).to include("scope" => "pages_show_list,pages_read_engagement,pages_manage_posts")
+    expect(authorize_params("facebook")).to include("scope" => "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_engagement")
 
     ENV["FACEBOOK_LOGIN_CONFIG_ID"] = "cfg-1"
     query = authorize_params("facebook")

@@ -80,6 +80,7 @@ module Api
           handle: account.handle,
           avatar_url: account.avatar_url,
           owner: { id: account.user_id, name: account.user.display_name.presence || account.user.email },
+          engagement_actions: ::ScheduledEngagement.actions_for(account),
           mine: account.user_id == current_user.id,
           needs_reconnect: !account.integration.status_active? ||
             (account.integration.refresh_token.blank? && account.integration.token_expired?)

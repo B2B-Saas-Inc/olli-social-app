@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { Calendar, Send } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { socialAccountsApi, type SocialAccountsResponse } from '@/api/socialAccounts'
+import { socialAccountsApi, type EngagementInput, type SocialAccountsResponse } from '@/api/socialAccounts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -36,6 +36,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
   const [mode, setMode] = useState<'now' | 'later' | null>(null)
   const [scheduledAt, setScheduledAt] = useState('')
 
+  const [engagements, setEngagements] = useState<EngagementInput[]>([])
   const accounts = query.data?.accounts ?? []
   const needed = (query.data?.companyPagesNeeded ?? []).map((platform) => PLATFORM_NAMES[platform])
   // An account that has stopped working cannot stay chosen.
@@ -58,6 +59,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
         media_asset_id: state.media?.id,
         versions: toSentVersions(state, [...new Set(chosen.map((a) => a.platform))]),
         scheduled_for: mode === 'later' ? fromLocalInput(scheduledAt) : undefined,
+        engagements: mode === 'later' ? engagements : undefined,
         campaign_id: campaignId ?? undefined,
       }),
     onSuccess: () => {
@@ -143,7 +145,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
           <Button size="sm" onClick={() => setMode('now')} disabled={!ready}>
             <Send className="mr-1 h-3.5 w-3.5" /> Post now
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setMode('later')} disabled={!ready}>
+          <Button size="sm" variant="outline" onClick={() => { setEngagements([]); setMode('later') }} disabled={!ready}>
             <Calendar className="mr-1 h-3.5 w-3.5" /> Schedule
           </Button>
           {chosen.length === 0 && accounts.length > 0 && (
@@ -153,7 +155,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
       </CardContent>
 
       <Dialog open={mode !== null} onOpenChange={(open) => !open && setMode(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{mode === 'later' ? 'Schedule post' : 'Post now'}</DialogTitle>
             <DialogDescription>
@@ -180,9 +182,51 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
               </p>
             </div>
           )}
+          {mode === 'later' && chosen.map(target => {
+            const firstPost = resolvePost(state, target.platform).posts[0] ?? ''
+            const mentioned = firstPost.match(/(?<!\w)@[a-z\d_]+/gi)?.map(s => s.toLowerCase()) ?? []
+            const actors = accounts.filter(a => a.platform === target.platform && !a.needs_reconnect && a.engagement_actions?.length &&
+              (a.id === target.id || target.platform === 'linkedin' || (target.platform === 'twitter' && a.handle && mentioned.includes('@' + a.handle.replace(/^@/, '').toLowerCase()))))
+            return (
+              <fieldset key={target.id} className="space-y-2 border-t pt-2">
+                <legend className="text-sm font-medium">After {target.name} publishes · {PLATFORM_NAMES[target.platform]}</legend>
+                {!actors.length && <p className="text-xs text-muted-foreground">No connected account has permission for a scheduled engagement here.</p>}
+                {actors.map(actor => (
+                  <div key={actor.id} className="space-y-2">
+                    <p className="text-sm">Act as <strong>{actor.name}</strong></p>
+                    {actor.engagement_actions!.map(kind => {
+                      const row = engagements.find(a => a.actor_id === actor.id && a.target_id === target.id && a.kind === kind)
+                      const patch = (change: Partial<EngagementInput>) => setEngagements(list => list.map(a => a === row ? { ...a, ...change } : a))
+                      return (
+                        <div key={kind} className="space-y-2">
+                          <label className="flex items-center gap-2 text-sm">
+                            <Checkbox checked={!!row} onCheckedChange={on => setEngagements(list => on === true
+                              ? [...list, { actor_id: actor.id, target_id: target.id, kind, body: '', delay_minutes: 0 }]
+                              : list.filter(a => a !== row))} />
+                            Auto-{kind}
+                          </label>
+                          {row && <div className="ml-6 space-y-2">
+                            {kind !== 'like' && <label className="block text-sm">
+                              {kind === 'comment' ? 'Comment' : 'Repost text (optional)'}
+                              <textarea className="block w-full rounded-md border bg-background p-2" value={row.body}
+                                maxLength={target.platform === 'twitter' ? 280 : 1250} onChange={e => patch({ body: e.target.value })} />
+                            </label>}
+                            <label className="block text-sm">Minutes after publication (0–1440)
+                              <Input type="number" min={0} max={1440} step={1} value={Number.isFinite(row.delay_minutes) ? row.delay_minutes : ''}
+                                onChange={e => patch({ delay_minutes: e.target.valueAsNumber })} />
+                            </label>
+                          </div>}
+                        </div>
+                      )
+                    })}
+                  </div>
+                ))}
+              </fieldset>
+            )
+          })}
           <DialogFooter>
             <Button variant="outline" onClick={() => setMode(null)}>Cancel</Button>
-            <Button onClick={() => publish.mutate()} disabled={publish.isPending || (mode === 'later' && !scheduledAt)}>
+            <Button onClick={() => publish.mutate()} disabled={publish.isPending || (mode === 'later' && (!scheduledAt || engagements.length > 64 || engagements.some(a => (a.kind === 'comment' && !a.body.trim()) || !Number.isInteger(a.delay_minutes) || a.delay_minutes < 0 || a.delay_minutes > 1440)))}>
               {publish.isPending ? 'Sending...' : mode === 'later' ? 'Schedule' : 'Publish'}
             </Button>
           </DialogFooter>

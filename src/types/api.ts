@@ -215,6 +215,7 @@ export interface CalendarEvent {
   thread_replies?: string[]
   /** How many posts of the thread X has accepted. */
   thread_posted_count?: number
+  engagements?: { id: string; actor_name: string; kind: string; delay_minutes: number; status: string }[]
   external_post_url: string | null
   publish_error: string | null
   published_at: string | null
@@ -284,6 +285,7 @@ export interface SocialAccount {
   platform: SocialPlatform
   account_type: 'personal' | 'organization'
   external_id: string
+  engagement_actions?: ('like' | 'comment' | 'repost')[]
   /** Whether a new post may go here: false for a company page the workspace has not chosen. */
   destination: boolean
   name: string
