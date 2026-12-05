@@ -74,7 +74,7 @@ module Api
         # Auto-complete integration steps if integrations exist
         return unless current_workspace.integrations.active_integrations.exists?
 
-        onboarding.complete_step!("connect_integration") unless onboarding.step_completed?("connect_integration")
+        onboarding.complete_step!("integration_connected") unless onboarding.step_completed?("integration_connected")
       end
     end
   end
