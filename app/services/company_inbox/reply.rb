@@ -8,7 +8,10 @@ module CompanyInbox
     def self.call(thread, member, text:, request_id:)
       box = thread.company_mailbox
       raise Refused, "Enter a nonblank reply of at most 1,000 characters." unless text.is_a?(String) && text.present? && text.size <= 1000
-      raise Refused, "A valid request ID is required." unless request_id.is_a?(String) && request_id.match?(/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i)
+
+      unless request_id.is_a?(String) && request_id.match?(/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i)
+        raise Refused, "A valid request ID is required."
+      end
 
       attempt = box.with_lock do
         authorize!(box, member)
@@ -30,6 +33,7 @@ module CompanyInbox
         authorize!(box, member)
         reason = thread.reload.reply_block(member, except_attempt: attempt.id)
         raise Refused, reason if reason
+
         external_id = box.adapter.send_reply(thread, text)
         attempt.update!(outcome: external_id.present? ? "confirmed" : "uncertain", external_id: external_id)
         thread.update!(last_activity_at: [thread.last_activity_at, attempt.occurred_at].max)

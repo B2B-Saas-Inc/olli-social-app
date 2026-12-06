@@ -16,28 +16,31 @@ module Api
       def mailboxes
         admin = current_membership.role_admin?
         raise Pundit::NotAuthorizedError unless admin || granted.exists?
+
         selected = Social::CompanyPages.new(current_workspace).chosen
         rows = CompanyMailbox::PLATFORMS.flat_map do |platform|
-          accounts = current_workspace.social_accounts.where(platform: platform, account_type: "organization",
-                                                            external_id: selected[platform])
+          accounts = current_workspace.social_accounts.where(platform: platform, account_type: "organization", external_id: selected[platform])
           accounts = accounts.where(id: granted.select(:social_account_id)) unless admin
           cards = accounts.map { |account| card(account, admin) }
           cards.empty? ? [{ platform: platform, status: unavailable(platform) }] : cards
         end
-        members = admin ? current_workspace.workspace_memberships.active_members.includes(:user).map { |m| { id: m.id, name: m.user.display_name.presence || m.user.email } } : []
+        members = admin ? active_members : []
         render json: { data: rows, admin: admin, members: members }
       end
 
       def configure
         raise Pundit::NotAuthorizedError unless current_membership.role_admin?
+
         account = current_workspace.social_accounts.find(params[:id])
         if request.delete?
           boxes.where(social_account_id: account.id).delete_all
           return head :no_content
         end
         raise Pundit::NotAuthorizedError unless params[:confirm_company] == true && CompanyMailbox.eligible?(account)
+
         readers, responders = params.values_at(:readers, :responders)
         return render_error("Invalid grants.") unless [readers, responders].all? { |a| a.is_a?(Array) && a.all?(String) }
+
         ids = current_workspace.workspace_memberships.active_members.where(id: readers).pluck(:id)
         unless readers.is_a?(Array) && responders.is_a?(Array) && readers.present? &&
                (readers - ids).empty? && (responders - readers).empty?
@@ -73,8 +76,10 @@ module Api
         row.with_lock do
           seen = Time.iso8601(params.require(:seen_through))
           return render_error("Invalid read marker.") if row.last_inbound_at.nil? || seen > row.last_inbound_at
+
           previous = row.read_through[current_membership.id]
           return head :no_content if previous && Time.iso8601(previous) >= seen
+
           row.update!(read_through: row.read_through.merge(current_membership.id => seen.iso8601(6))) if row.last_inbound_at
         end
         head :no_content
@@ -85,6 +90,7 @@ module Api
       def reply
         payload = request.request_parameters.except("company_inbox")
         return render_error("Send only text and request_id.") unless (payload.keys - %w[text request_id]).empty?
+
         msg = CompanyInbox::Reply.call(conversation, current_membership, text: payload["text"], request_id: payload["request_id"])
         render json: { data: { id: msg.id, outcome: msg.outcome } }
       end
@@ -97,6 +103,12 @@ module Api
         forbidden if !current_membership || api_key_request? || impersonator_id
       end
 
+      def active_members
+        current_workspace.workspace_memberships.active_members.includes(:user).map do |member|
+          { id: member.id, name: member.user.display_name.presence || member.user.email }
+        end
+      end
+
       def boxes
         CompanyMailbox.where(workspace: current_workspace)
       end
@@ -107,6 +119,7 @@ module Api
 
       def readable_boxes
         raise Pundit::NotAuthorizedError unless granted.exists?
+
         granted.select(&:enabled?)
       end
 
@@ -117,6 +130,7 @@ module Api
       def unavailable(platform)
         return "DMs unavailable in Olli" if %w[threads youtube].include?(platform)
         return "Page messaging unavailable" if platform == "linkedin"
+
         "Setup required"
       end
 
@@ -133,9 +147,9 @@ module Api
         if admin
           result[:x_reconnect] = account.platform == "twitter" && account.user_id == current_user.id &&
                                  CompanyMailbox.approved?(account, "read") &&
-                                 (!account.integration.scopes.to_a.include?("dm.read") ||
-                                  (CompanyMailbox.approved?(account, "write") && !account.integration.scopes.to_a.include?("dm.write")))
-          result.merge!(configurable: !!CompanyMailbox.eligible?(account), readers: box&.readers || [], responders: box&.responders || [])
+                                 (account.integration.scopes.to_a.exclude?("dm.read") ||
+                                  (CompanyMailbox.approved?(account, "write") && account.integration.scopes.to_a.exclude?("dm.write")))
+          result.merge!(configurable: CompanyMailbox.eligible?(account).present?, readers: box&.readers || [], responders: box&.responders || [])
         end
         result
       end
@@ -143,21 +157,25 @@ module Api
       def summary(row)
         read_at = row.read_through[current_membership.id]
         { id: row.id, mailbox_id: row.company_mailbox_id, peer: row.peer, at: row.last_activity_at,
-          last_inbound_at: row.last_inbound_at&.iso8601(6), unread: !!(row.last_inbound_at && (!read_at || Time.iso8601(read_at) < row.last_inbound_at)),
+          last_inbound_at: row.last_inbound_at&.iso8601(6),
+          unread: row.last_inbound_at.present? && (!read_at || Time.iso8601(read_at) < row.last_inbound_at),
           reply_block: row.reply_block(current_membership) }
       end
 
       # (time, UUID) is a stable tie breaker even when a provider batches events.
-      def page(scope, column, **extra)
+      def page(scope, column, **extra, &serialize)
         if params[:before].present?
           at, id = params[:before].to_s.split("|", 2)
           return render_error("Invalid cursor.") unless id&.match?(/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i)
-          scope = scope.where("(#{scope.table_name}.#{column}, #{scope.table_name}.id) < (?, ?)", Time.iso8601(at), id)
+
+          time = Time.iso8601(at)
+          table = scope.arel_table
+          scope = scope.where(table[column].lt(time).or(table[column].eq(time).and(table[:id].lt(id))))
         end
         rows = scope.order(column => :desc, :id => :desc).limit(51).to_a
         edge = rows[49] if rows.size > 50
-        render json: extra.merge(data: rows.first(50).map { |row| yield(row) },
-                                 next_cursor: edge && "#{edge[column].iso8601(6)}|#{edge.id}")
+        render json: extra.merge(data: rows.first(50).map(&serialize),
+                                next_cursor: edge && "#{edge[column].iso8601(6)}|#{edge.id}")
       rescue ArgumentError
         render_error("Invalid cursor.")
       end

@@ -81,9 +81,9 @@ RSpec.describe "Social OAuth connections" do
     expect(query.fetch("scope").split).not_to include("dm.write")
     stub_request(:post, "https://api.x.com/2/oauth2/token").to_return(body: { access_token: "fixture", expires_in: 7200 }.to_json)
     stub_request(:get, %r{api\.x\.com/2/users/me}).to_return(body: { data: { id: "other", username: "other" } }.to_json)
-    expect {
+    expect do
       get "/v1/integrations/twitter/callback", params: { code: "c", state: query["state"] }
-    }.not_to change(SocialAccount, :count)
+    end.not_to change(SocialAccount, :count)
     expect(response.location).to include("status=error")
   end
 

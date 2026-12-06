@@ -16,12 +16,15 @@ module CompanyInbox
 
       events = result.fetch("data", []).filter_map do |m|
         next unless m["event_type"] == "MessageCreate"
+
         thread = m.fetch("dm_conversation_id")
         # Only the documented two-user format identifies every recipient.
         next unless thread.match?(/\A\d+-\d+\z/)
+
         ids = thread.split("-")
         peer = (ids - [@owner]).sole if ids.uniq.size == 2 && ids.include?(@owner)
         next unless peer && ids.include?(m["sender_id"])
+
         { external_id: m.fetch("id"), thread: thread, peer: peer,
           direction: m["sender_id"] == @owner ? "outbound" : "inbound",
           text: m["text"].presence || "[Unsupported attachment]", occurred_at: Time.iso8601(m.fetch("created_at")) }

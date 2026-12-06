@@ -5,11 +5,11 @@ require "rails_helper"
 module InactiveMemberAccessSpec
   # Every route that names a workspace, as [verb, path].
   def self.workspace_routes
-    Rails.application.routes.routes.filter_map do |route|
+    Rails.application.routes.routes.flat_map do |route|
       path = route.path.spec.to_s.delete_suffix("(.:format)")
-      next unless path.match?(%r{\A/v1/workspaces/:(workspace_)?id\b})
+      next [] unless path.match?(%r{\A/v1/workspaces/:(workspace_)?id\b})
 
-      [route.verb, path]
+      route.verb.split("|").map { |verb| [verb, path] }
     end
   end
 end

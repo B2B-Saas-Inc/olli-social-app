@@ -10,6 +10,7 @@ class CompanyInboxSyncJob < ApplicationJob
 
     8.times do
       return unless box.reload.enabled?
+
       cursor = box.checkpoint
       events, following = box.adapter.page(cursor)
       box.with_lock do

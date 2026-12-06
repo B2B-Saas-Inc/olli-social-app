@@ -16,14 +16,17 @@ module CompanyInbox
       end
       raw = req.body.read(MAX_BYTES + 1)
       return response(413) if raw.bytesize > MAX_BYTES
+
       secret = ENV["FACEBOOK_APP_SECRET"].presence
       return response(403) unless secret
-      mac = "sha256=#{OpenSSL::HMAC.hexdigest('SHA256', secret, raw)}"
+
+      mac = "sha256=#{OpenSSL::HMAC.hexdigest("SHA256", secret, raw)}"
       return response(403) unless ActiveSupport::SecurityUtils.secure_compare(mac, env["HTTP_X_HUB_SIGNATURE_256"].to_s)
 
       body = JSON.parse(raw)
       platform = { "page" => "facebook", "instagram" => "instagram" }[body.fetch("object")]
       return response(200) unless platform
+
       owners = body.fetch("entry").filter_map do |entry|
         owner = entry["id"]
         owner if owner.is_a?(String) && Array(entry["messaging"]).any? do |event|

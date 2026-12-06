@@ -23,7 +23,7 @@ module CompanyInbox
         thread = item.fetch("id")
         following = next_cursor(result)
         participants = item.dig("participants", "data").to_a.pluck("id")
-        if participants.uniq.size != 2 || !participants.include?(@box.external_id) || item.dig("participants", "paging", "next")
+        if participants.uniq.size != 2 || participants.exclude?(@box.external_id) || item.dig("participants", "paging", "next")
           return [[], following ? { after: following } : {}]
         end
         peer = (participants - [@box.external_id]).first

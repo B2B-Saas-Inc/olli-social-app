@@ -3,7 +3,7 @@
 class CompanyMailbox < ApplicationRecord
   belongs_to :workspace
   belongs_to :social_account
-  has_many :company_conversations
+  has_many :company_conversations, dependent: :delete_all
   PLATFORMS = %w[facebook instagram twitter linkedin bluesky threads youtube].freeze
   SCOPES = { "facebook" => "pages_messaging", "instagram" => "instagram_manage_messages", "twitter" => "dm.read" }.freeze
 
