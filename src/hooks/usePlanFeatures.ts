@@ -33,6 +33,7 @@ export function usePlanFeatures(workspaceSlug: string) {
     // This workspace's own answer. flags falls back to the store, which holds the
     // previous workspace's while this one's are loading.
     workspaceFlags: query.data?.flags ?? null,
+    workspaceData: query.data,
     isLoading: query.isLoading,
     // Stays false while the query is disabled for want of a workspace slug
     isFetched: query.isFetched,

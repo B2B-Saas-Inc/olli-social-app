@@ -1,5 +1,5 @@
-import { useState, useMemo, useCallback } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useState, useMemo } from 'react'
+import { useGeneratePost } from '@/hooks/useAI'
 import toast from 'react-hot-toast'
 import { Plus, Pencil, Trash2, Sparkles, Settings2 } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
@@ -10,7 +10,6 @@ import {
   useUpdateComposePrompt,
   useDeleteComposePrompt,
 } from '@/hooks/useComposePrompts'
-import { aiApi } from '@/api/ai'
 import { draftsApi } from '@/api/drafts'
 import { apiErrorMessage } from '@/utils/apiError'
 import type {
@@ -102,19 +101,16 @@ function PromptFillDialog({
   const allFilled =
     variables.length === 0 || variables.every((v) => varValues[v]?.trim())
 
-  const generateMutation = useMutation({
-    mutationFn: () =>
-      aiApi.generate(workspaceId, {
-        platform,
-        topic: instructions.trim() ? `${resolvedBody}\n\n${instructions.trim()}` : resolvedBody,
-        tone: 'professional',
-        length: 'medium',
-      }),
-  })
+  const generateMutation = useGeneratePost()
 
-  const handleGenerate = useCallback(() => {
-    generateMutation.mutate()
-  }, [generateMutation])
+  const handleGenerate = () => {
+    generateMutation.mutate({
+      platform,
+      topic: instructions.trim() ? `${resolvedBody}\n\n${instructions.trim()}` : resolvedBody,
+      tone: 'professional',
+      length: 'medium',
+    })
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

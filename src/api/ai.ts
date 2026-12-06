@@ -52,13 +52,6 @@ export interface AnalyzeResult {
   strengths: string[]
 }
 
-export interface AIUsageResult {
-  current_month_tokens: number
-  current_month_cost_cents: number
-  monthly_token_limit: number
-  by_feature: Record<string, number>
-}
-
 export interface CampaignGenerateInput {
   campaign_id: string
   snippet_body: string
@@ -102,11 +95,6 @@ export const aiApi = {
 
   async analyze(workspaceId: string, data: AnalyzeInput): Promise<AnalyzeResult> {
     const response = await apiClient.post(`/workspaces/${workspaceId}/ai/analyze`, data)
-    return response.data
-  },
-
-  async getUsage(workspaceId: string): Promise<AIUsageResult> {
-    const response = await apiClient.get(`/workspaces/${workspaceId}/ai/usage`)
     return response.data
   },
 

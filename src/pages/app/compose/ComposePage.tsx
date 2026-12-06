@@ -5,7 +5,8 @@ import { Sparkles } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { usePostHog } from '@/hooks/usePostHog'
-import { useAIUsage } from '@/hooks/useAI'
+import { usePlanFeatures } from '@/hooks/usePlanFeatures'
+import { monthlyAiUsage } from '@/utils/monthlyAiUsage'
 import { AIAssistPanel } from '@/components/compose/AIAssistPanel'
 import { ArticleGallery } from '@/components/compose/ArticleGallery'
 import { CampaignPanel } from '@/components/compose/CampaignPanel'
@@ -35,7 +36,8 @@ import type { RssFeedItem, SocialPlatform } from '@/types'
 export default function ComposePage() {
   const { workspace } = useWorkspace()
   const { track } = usePostHog()
-  const { data: aiUsage } = useAIUsage()
+  const plan = usePlanFeatures(workspace?.slug ?? '')
+  const usage = monthlyAiUsage(plan.workspaceData)
 
   const [state, setState] = useState<ComposerState>(emptyComposer)
   const [selectedTab, setTab] = useState<EditorTab>('original')
@@ -162,15 +164,6 @@ export default function ComposePage() {
     [writeToTab, track, platform]
   )
 
-  const usagePercent = aiUsage
-    ? Math.min(
-        100,
-        Math.round(
-          ((aiUsage.current_month_tokens ?? 0) / (aiUsage.monthly_token_limit || 1)) * 100
-        )
-      )
-    : 0
-
   const handleCopy = () => {
     navigator.clipboard.writeText(currentContent)
     toast.success('Copied to clipboard')
@@ -270,23 +263,24 @@ export default function ComposePage() {
           )}
 
           {/* AI Usage */}
-          {aiUsage && (
-            <Card>
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium">AI Usage This Month</span>
-                  <Badge variant="secondary" className="text-xs">
-                    {usagePercent}%
-                  </Badge>
-                </div>
-                <Progress value={usagePercent} className="h-2" />
-                <p className="text-xs text-muted-foreground mt-1">
-                  {(aiUsage.current_month_tokens ?? 0).toLocaleString()} /{' '}
-                  {(aiUsage.monthly_token_limit ?? 0).toLocaleString()} tokens
-                </p>
-              </CardContent>
-            </Card>
-          )}
+          <Card>
+            <CardContent className="space-y-2 p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">AI Usage This Month</span>
+                {usage?.percent != null && <Badge variant="secondary">{usage.percent}%</Badge>}
+              </div>
+              {usage ? (
+                <>
+                  {usage.percent != null && <Progress aria-label="Monthly AI request allowance used" aria-valuenow={usage.percent} value={usage.percent} />}
+                  <p className="text-sm">
+                    {usage.requests.toLocaleString()} {usage.limit === null ? 'requests · Unlimited plan allowance'
+                      : `of ${usage.limit.toLocaleString()} requests used`}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{usage.tokens.toLocaleString()} tokens used</p>
+                </>
+              ) : <p className="text-sm text-muted-foreground">{plan.isLoading ? 'Loading usage…' : 'Usage unavailable.'}</p>}
+            </CardContent>
+          </Card>
         </div>
       </div>
 
