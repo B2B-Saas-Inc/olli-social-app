@@ -59,6 +59,17 @@ class SocialAccount < ApplicationRecord
       user.workspace_memberships.exists?(workspace_id: workspace_id, status: :active)
   end
 
+  after_update :drop_changed_company_mailbox, if: :mailbox_identity_changed?
+
+  def mailbox_identity_changed?
+    saved_change_to_external_id? || saved_change_to_account_type? || saved_change_to_status? ||
+      saved_change_to_workspace_id? || saved_change_to_user_id? || saved_change_to_integration_id?
+  end
+
+  def drop_changed_company_mailbox
+    CompanyMailbox.where(social_account_id: id).delete_all
+  end
+
   def publishing_token
     access_token.presence || integration.access_token
   end

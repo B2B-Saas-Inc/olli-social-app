@@ -28,12 +28,12 @@ module Twitter
     end
 
     # code_verifier must be the one stored with state, or the token exchange fails.
-    def authorization_url(state:, code_verifier:)
+    def authorization_url(state:, code_verifier:, dm_scopes: [])
       params = {
         response_type: "code",
         client_id: @client_id,
         redirect_uri: @redirect_uri,
-        scope: SCOPES,
+        scope: ([SCOPES] + (dm_scopes & %w[dm.read dm.write])).join(" "),
         state: state,
         code_challenge: self.class.generate_code_challenge(code_verifier),
         code_challenge_method: "S256"

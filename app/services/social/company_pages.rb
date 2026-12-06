@@ -39,6 +39,7 @@ module Social
       @workspace.with_lock do
         pages = stored.merge(platform => account&.external_id.to_s)
         @workspace.update_columns(settings: @workspace.settings.merge(SETTING => pages), updated_at: Time.current)
+        CompanyMailbox.where(workspace: @workspace, platform: platform).where.not(social_account_id: account&.id).delete_all
         follow_in_analytics(account) if account && platform == "linkedin"
       end
       @chosen = nil
