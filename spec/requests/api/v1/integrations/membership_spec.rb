@@ -30,7 +30,10 @@ module IntegrationMembershipSpec
     [:get, "integrations/twitter/authorize"],
     [:delete, "integrations/twitter/disconnect"],
     [:get, "integrations/facebook/authorize"],
-    [:get, "integrations/instagram/authorize"]
+    [:get, "integrations/instagram/authorize"],
+    [:get, "integrations/threads/authorize"],
+    [:get, "integrations/bluesky/authorize"],
+    [:get, "integrations/youtube/authorize"]
   ].freeze
 end
 
@@ -56,6 +59,10 @@ RSpec.describe "Integration membership checks", type: :request do
       allow(service).to receive(:new)
         .and_return(instance_double(service, authorization_url: "https://provider.test/authorize"))
     end
+    url = "https://provider.test/authorize"
+    allow(Threads::OAuthService).to receive(:authorization_url).and_return(url)
+    allow(Youtube::OAuthService).to receive(:authorize).and_return(url)
+    allow(Bluesky::OAuthService).to receive(:new).and_return(instance_double(Bluesky::OAuthService, private_pem: "fixture", authorize: url))
     stub_linkedin_calls
     allow(Slack::ChannelService).to receive(:new)
       .and_return(instance_double(Slack::ChannelService, list_channels: { channels: [], next_cursor: nil }))

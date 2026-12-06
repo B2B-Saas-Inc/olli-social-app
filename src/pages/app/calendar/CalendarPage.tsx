@@ -29,6 +29,8 @@ import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { YoutubeOptions } from '@/components/compose/YoutubeOptions'
+import type { Version } from '@/lib/composer'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
@@ -78,6 +80,7 @@ export default function CalendarPage() {
   const [editMode, setEditMode] = useState(false)
   const [createImage, setCreateImage] = useState<ComposerMedia | null>(null)
   const [editImage, setEditImage] = useState<ComposerMedia | null>(null)
+  const [youtube, setYoutube] = useState<Version>({})
   const [editReplies, setEditReplies] = useState<string[]>([])
   const [deleteId, setDeleteId] = useState<string | null>(null)
 
@@ -216,6 +219,12 @@ export default function CalendarPage() {
     onError: (error) => toast.error(apiErrorMessage(error, 'Failed to update event')),
   })
 
+  const thumbnailMutation = useMutation({
+    mutationFn: (id: string) => calendarApi.retryThumbnail(workspaceId, id),
+    onSuccess: event => { setSelectedEvent(event); queryClient.invalidateQueries({ queryKey: ['calendar_events', workspaceId] }) },
+    onError: error => toast.error(apiErrorMessage(error, 'Thumbnail retry failed')),
+  })
+
   const retryMutation = useMutation({
     mutationFn: (id: string) => calendarApi.retry(workspaceId, id),
     onSuccess: (updated) => {
@@ -250,7 +259,7 @@ export default function CalendarPage() {
     setSelectedEvent((current) => current && (query.data?.events.find((e) => e.id === current.id) ?? current))
   }, [query.data])
 
-  const locked = !!selectedEvent?.auto_publish && ['publishing', 'published'].includes(selectedEvent.status)
+  const locked = !!selectedEvent?.auto_publish && ['publishing', 'processing', 'published'].includes(selectedEvent.status)
 
   const days = useMemo(() => {
     const start = startOfMonth(currentMonth)
@@ -301,6 +310,8 @@ export default function CalendarPage() {
       status: selectedEvent.status,
       assigned_to_id: selectedEvent.assigned_to?.id || '',
     })
+    const options = selectedEvent.youtube_options
+    setYoutube({ visibility: (options?.visibility ?? 'private') as Version['visibility'], made_for_kids: options?.made_for_kids, thumbnail: options?.thumbnail_asset_id ? { id: options.thumbnail_asset_id, name: 'Attached thumbnail' } : null })
     setEditReplies(selectedEvent.thread_replies ?? [])
     setEditImage(selectedEvent.media_asset_id ? { id: selectedEvent.media_asset_id, name: 'Attached file' } : null)
     setEditMode(true)
@@ -649,6 +660,13 @@ export default function CalendarPage() {
                     ? `Publishes to ${selectedEvent.social_account.name}.`
                     : 'Planning entry. Nothing is posted automatically.'}
                 </p>
+                {selectedEvent.platform === 'youtube' && <section aria-label="YouTube delivery" className="space-y-1 text-sm">
+                  <p>{selectedEvent.youtube_delivery?.processing ?? 'Upload not confirmed'}</p>
+                  <p>Requested visibility: {selectedEvent.youtube_options?.visibility ?? 'private'}. Confirmed visibility: {selectedEvent.youtube_delivery?.actual_visibility ?? 'not yet known'}.</p>
+                  {selectedEvent.youtube_delivery?.thumbnail && <p>Thumbnail: {selectedEvent.youtube_delivery.thumbnail}</p>}
+                  {selectedEvent.status === 'published' && selectedEvent.youtube_delivery?.thumbnail?.startsWith('Custom thumbnail not applied') &&
+                    <Button size="sm" variant="outline" disabled={thumbnailMutation.isPending} onClick={() => thumbnailMutation.mutate(selectedEvent.id)}>Retry thumbnail only</Button>}
+                </section>}
                 {selectedEvent.status === 'failed' && selectedEvent.publish_error && (
                   <div role="alert" className="space-y-2 rounded-md border border-destructive/40 p-3">
                     <p className="text-sm text-destructive">{selectedEvent.publish_error}</p>
@@ -728,6 +746,7 @@ export default function CalendarPage() {
                     : {
                         title: d.title,
                         content: d.content,
+                        ...(accountPlatform(d.social_account_id) === 'youtube' && { youtube_options: { visibility: youtube.visibility ?? 'private', made_for_kids: youtube.made_for_kids, thumbnail_asset_id: youtube.thumbnail?.id ?? null } }),
                         platform: publishes ? undefined : d.platform,
                         scheduled_for: fromLocalInput(d.scheduled_for),
                         status: publishes ? undefined : d.status,
@@ -762,6 +781,8 @@ export default function CalendarPage() {
                       <Label>Content</Label>
                       <Textarea {...editForm.register('content')} readOnly={(selectedEvent.thread_posted_count ?? 0) > 0} />
                     </div>
+                    {accountPlatform(editForm.watch('social_account_id')) === 'youtube' && <YoutubeOptions workspaceId={workspaceId} value={youtube} change={patch => setYoutube(current => ({ ...current, ...patch }))}
+                      visibilities={accounts.find(a => a.id === editForm.watch('social_account_id'))?.youtube_visibilities ?? ['private']} />}
                     {accountPlatform(editForm.watch('social_account_id')) === 'twitter' && (
                       <div className="space-y-2">
                         <Label>Thread replies</Label>

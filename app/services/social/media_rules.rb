@@ -7,12 +7,12 @@ module Social
       "linkedin" => %w[image/jpeg image/png image/gif],
       "twitter" => %w[image/jpeg image/png image/gif image/webp],
       "facebook" => %w[image/jpeg image/png image/gif],
-      "instagram" => %w[image/jpeg]
+      "instagram" => %w[image/jpeg], "threads" => %w[image/jpeg image/png], "bluesky" => %w[image/jpeg image/png image/webp]
     }.freeze
 
     MAX_IMAGE_BYTES = {
       "linkedin" => 10.megabytes, "twitter" => 5.megabytes,
-      "facebook" => 10.megabytes, "instagram" => 8.megabytes
+      "facebook" => 10.megabytes, "instagram" => 8.megabytes, "threads" => 8.megabytes, "bluesky" => 1_000_000
     }.freeze
 
     # Duration and picture size are checked in the browser, which can read them.
@@ -20,13 +20,13 @@ module Social
       "linkedin" => %w[video/mp4],
       "twitter" => %w[video/mp4 video/quicktime],
       "facebook" => %w[video/mp4 video/quicktime],
-      "instagram" => %w[video/mp4 video/quicktime]
+      "instagram" => %w[video/mp4 video/quicktime], "youtube" => %w[video/mp4 video/quicktime]
     }.freeze
 
     # 500 MB is LinkedIn's limit, and the most this app sends to any network.
     MAX_VIDEO_BYTES = {
       "linkedin" => 500.megabytes, "twitter" => 500.megabytes,
-      "facebook" => 500.megabytes, "instagram" => 300.megabytes
+      "facebook" => 500.megabytes, "instagram" => 300.megabytes, "youtube" => 500.megabytes
     }.freeze
 
     # LinkedIn refuses smaller videos.
@@ -46,17 +46,19 @@ module Social
     def self.image_errors(platform, blob)
       name = PostRules::NAMES.fetch(platform)
       problems = []
+      return ["YouTube needs a video. The selected file is an image."] if platform == "youtube"
+
       allowed = IMAGE_TYPES.fetch(platform)
       problems << "#{name} accepts #{formats(allowed)} images only." unless allowed.include?(blob.content_type)
-      if blob.byte_size > MAX_IMAGE_BYTES.fetch(platform)
-        problems << "#{name} images must be under #{MAX_IMAGE_BYTES.fetch(platform) / 1.megabyte} MB."
-      end
+      problems << "#{name} images must be under #{MAX_IMAGE_BYTES.fetch(platform)} bytes." if blob.byte_size > MAX_IMAGE_BYTES.fetch(platform)
       problems
     end
 
     def self.video_errors(platform, blob)
       name = PostRules::NAMES.fetch(platform)
       problems = []
+      return ["#{name} supports a single image, not a video."] if %w[threads bluesky].include?(platform)
+
       allowed = VIDEO_TYPES.fetch(platform)
       problems << "#{name} accepts #{formats(allowed)} videos only." unless allowed.include?(blob.content_type)
       if blob.byte_size > MAX_VIDEO_BYTES.fetch(platform)

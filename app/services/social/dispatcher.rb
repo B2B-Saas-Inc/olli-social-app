@@ -32,6 +32,10 @@ module Social
 
     def self.dispatch_due(now: Time.current)
       recover(now)
+      CalendarEvent.where(platform: "youtube", status: :processing, updated_at: ..(now - 2.minutes)).find_each do |event|
+        claimed = CalendarEvent.where(id: event.id, status: :processing, updated_at: event.updated_at).update_all(updated_at: now)
+        YoutubeProcessingJob.perform_later(event.id) if claimed == 1
+      end
 
       due = CalendarEvent.status_scheduled.where.not(social_account_id: nil).where(scheduled_for: ..now)
       due.find_each do |event|

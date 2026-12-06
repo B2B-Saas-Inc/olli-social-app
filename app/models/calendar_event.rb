@@ -21,17 +21,21 @@ class CalendarEvent < ApplicationRecord
   AUTHOR_TYPES = %w[personal organization].freeze
   validates :author_type, inclusion: { in: AUTHOR_TYPES }, allow_nil: true
 
-  PLATFORMS = %w[linkedin twitter facebook instagram slack].freeze
+  PLATFORMS = %w[linkedin twitter facebook instagram threads bluesky youtube slack].freeze
 
   # Enums
-  enum :status, { scheduled: 0, published: 1, failed: 2, publishing: 3 }, prefix: true
+  enum :status, { scheduled: 0, published: 1, failed: 2, publishing: 3, processing: 4 }, prefix: true
 
   # Validations
   validates :title, presence: true, length: { maximum: 200 }
+  validates :publishing_alt_text, length: { maximum: 1000 }, allow_blank: true
+  validate :alt_text_has_image, if: -> { publishing_alt_text.present? }
   validates :scheduled_for, presence: true
   validates :platform, inclusion: { in: PLATFORMS }, allow_blank: true
 
   before_validation :follow_social_account
+  validate :youtube_fields, if: -> { social_account && (platform == "youtube" || youtube_options.present?) }
+  validate :threads_container_content_is_kept
   validate :thread_replies_are_text, if: :thread_replies_changed?
   validate :posted_part_of_thread_is_kept, if: :partly_posted_thread?
   validate :social_post_is_valid, if: :social_post_changed?
@@ -54,7 +58,7 @@ class CalendarEvent < ApplicationRecord
 
   # Once a post is going out, or has gone out, its content is history.
   def publication_locked?
-    auto_publish? && (status_publishing? || status_published?)
+    auto_publish? && (status_publishing? || status_processing? || status_published?)
   end
 
   # Some of an X thread is live and the rest is not.
@@ -68,6 +72,47 @@ class CalendarEvent < ApplicationRecord
   end
 
   private
+
+  def youtube_fields
+    unless platform == "youtube"
+      errors.add(:youtube_options, "are only valid for YouTube")
+      return
+    end
+    options = youtube_options
+    unless title.present? && title.length <= 100 && !title.match?(/[<>]/)
+      errors.add(:title,
+                 "must be a YouTube title of 1–100 characters without angle brackets")
+    end
+    if content.to_s.bytesize > 5000 || content.to_s.match?(/[<>]/)
+      errors.add(:content,
+                 "must be a YouTube description of at most 5,000 bytes without angle brackets")
+    end
+    errors.add(:base, "YouTube needs an explicit made-for-kids choice.") unless [true, false].include?(options["made_for_kids"])
+    visibility = options.fetch("visibility", "private")
+    unless ::Youtube::OAuthService.visibilities(social_account).include?(visibility)
+      errors.add(:base, "This YouTube channel cannot use that visibility.")
+    end
+    return if options["thumbnail_asset_id"].blank?
+
+    asset = workspace.assets.find_by(id: options["thumbnail_asset_id"])
+    blob = asset&.file&.blob
+    return if blob && %w[image/jpeg image/png].include?(blob.content_type) && blob.byte_size <= 2.megabytes
+
+    errors.add(:base, "YouTube thumbnail must be a workspace JPEG or PNG up to 2 MB.")
+  end
+
+  def alt_text_has_image
+    return if %w[threads bluesky].include?(platform) && media_asset&.file&.attached? && !Social::MediaRules.video?(media_asset.file.blob)
+
+    errors.add(:publishing_alt_text, "requires a Threads or Bluesky image")
+  end
+
+  def threads_container_content_is_kept
+    return unless publishing_state.to_h.slice("container_id", "rkey", "upload_session", "video_id").present? &&
+                  changed.intersect?(%w[content media_asset_id social_account_id publishing_alt_text youtube_options title])
+
+    errors.add(:base, "Delivery has already started. Create a new post to change it.")
+  end
 
   def thread_replies_are_text
     return if thread_replies.is_a?(Array) && thread_replies.all?(String)
@@ -127,6 +172,11 @@ class CalendarEvent < ApplicationRecord
   def social_post_is_valid
     errors.add(:social_account, "belongs to another workspace") if social_account.workspace_id != workspace_id
     errors.add(:media_asset, "belongs to another workspace") if media_asset && media_asset.workspace_id != workspace_id
+
+    provider = { "threads" => Threads::OAuthService, "bluesky" => Bluesky::OAuthService, "youtube" => Youtube::OAuthService }[social_account.platform]
+    if provider && !(social_account.connected? && provider.approved?(workspace_id, social_account.external_id))
+      errors.add(:social_account, "is not connected and approved for this workspace")
+    end
 
     Social::PostRules.errors(social_account.platform, content, media_asset, replies: Array(thread_replies)).each do |message|
       errors.add(:base, message)

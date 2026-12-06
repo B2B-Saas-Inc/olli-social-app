@@ -205,7 +205,9 @@ export interface CalendarEvent {
   content: string | null
   platform: string | null
   scheduled_for: string
-  status: 'scheduled' | 'published' | 'failed' | 'publishing'
+  status: 'scheduled' | 'published' | 'failed' | 'publishing' | 'processing'
+  youtube_options?: { visibility?: string; made_for_kids?: boolean; thumbnail_asset_id?: string | null }
+  youtube_delivery?: { processing?: string; actual_visibility?: string; thumbnail?: string }
   /** True when the event posts to a social account at scheduled_for. */
   auto_publish: boolean
   social_account_id: string | null
@@ -276,10 +278,11 @@ export interface SubscriptionPlan {
   updated_at: string
 }
 
-export type SocialPlatform = 'linkedin' | 'twitter' | 'facebook' | 'instagram'
+export type SocialPlatform = 'linkedin' | 'twitter' | 'facebook' | 'instagram' | 'threads' | 'bluesky' | 'youtube'
 
 /** One place a post can go: a personal profile or a company page. */
 export interface SocialAccount {
+  youtube_visibilities?: string[]
   id: string
   integration_id: string
   platform: SocialPlatform
@@ -746,6 +749,7 @@ export interface CreateAssetInput {
 }
 
 export interface CreateCalendarEventInput {
+  youtube_options?: CalendarEvent['youtube_options']
   title: string
   content?: string
   platform?: string

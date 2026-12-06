@@ -40,6 +40,26 @@ RSpec.describe "Social OAuth connections" do
     end
   end
 
+  def stub_bluesky_metadata(issuer)
+    stub_request(:get, "#{issuer}/.well-known/oauth-authorization-server").to_return(body: {
+      issuer: issuer, authorization_endpoint: "#{issuer}/oauth/authorize", token_endpoint: "#{issuer}/oauth/token",
+      pushed_authorization_request_endpoint: "#{issuer}/oauth/par"
+    }.to_json)
+  end
+
+  def stub_bluesky_token(issuer, did, pds, key, par)
+    stub_request(:post, "#{issuer}/oauth/token").with do |request|
+      params = Rack::Utils.parse_query(request.body)
+      JWT.decode(request.headers.fetch("Dpop"), nil, false).last.fetch("jwk") == key &&
+        Bluesky::OAuthService.digest(params.fetch("code_verifier")) == par.fetch("code_challenge")
+    end.to_return(body: { sub: did, token_type: "DPoP", scope: Bluesky::OAuthService::SCOPE, access_token: "a", refresh_token: "r",
+                          expires_in: 3600 }.to_json)
+    service = { id: "#atproto_pds", type: "AtprotoPersonalDataServer", serviceEndpoint: pds }
+    document = { id: did, alsoKnownAs: ["at://fixture.bsky.social"], service: [service] }
+    stub_request(:get, "https://plc.directory/#{did}").to_return(body: document.to_json)
+    stub_request(:get, "#{pds}/.well-known/oauth-protected-resource").to_return(body: { resource: pds, authorization_servers: [issuer] }.to_json)
+  end
+
   def sign_in_to_instagram(**params)
     query = authorize_params("instagram", **params)
     get "/v1/integrations/instagram/callback", params: { code: "c", state: query["state"] }
@@ -49,6 +69,54 @@ RSpec.describe "Social OAuth connections" do
     get "#{base}/#{platform}/authorize", params: params, headers: auth_headers_for(member)
     expect(response).to have_http_status(:ok)
     Rack::Utils.parse_query(URI(response.parsed_body.dig("data", "authorize_url")).query)
+  end
+
+  it "binds a Google grant to the approved YouTube channel, not the Google identity" do
+    ENV.merge!("YOUTUBE_CLIENT_ID" => "client", "YOUTUBE_CLIENT_SECRET" => "fixture", "YOUTUBE_REDIRECT_URI" => "https://api.test/v1/integrations/youtube/callback",
+               "YOUTUBE_PUBLISH_ACCOUNTS" => "#{workspace.id}:channel")
+    query = authorize_params("youtube")
+    expect(query.fetch("scope").split).to match_array(Youtube::OAuthService::SCOPES)
+    stub_request(:post, Youtube::OAuthService::TOKEN)
+      .to_return(body: { access_token: "a", refresh_token: "r", scope: query["scope"], expires_in: 3600 }.to_json)
+    stub_request(:get, "#{Youtube::OAuthService::API}/channels").with(query: { mine: "true", part: "snippet" })
+                                                                .to_return(body: '{"items":[{"id":"channel","snippet":{"title":"Test Channel"}}]}')
+    get "/v1/integrations/youtube/callback", params: { state: query.fetch("state"), code: "code" }
+    expect(response.location).to include("status=connected")
+    expect(SocialAccount.last).to have_attributes(external_id: "channel", name: "Test Channel", user: member)
+  end
+
+  it "does not connect a Threads profile outside the workspace allowlist" do
+    ENV.merge!("THREADS_APP_ID" => "tid", "THREADS_APP_SECRET" => "fixture", "THREADS_REDIRECT_URI" => "https://api.test/v1/integrations/threads/callback",
+               "THREADS_PUBLISH_ACCOUNTS" => "#{workspace.id}:approved")
+    query = authorize_params("threads")
+    expect(query.fetch("scope").split(",")).to match_array(Threads::OAuthService::SCOPES)
+    allow(Threads::OAuthService).to receive(:exchange).with("code").and_return([{ "id" => "other" }, "t", 1.day.from_now])
+    get "/v1/integrations/threads/callback", params: { state: query.fetch("state"), code: "code" }
+    expect(response.location).to include("status=error")
+    expect(SocialAccount.count).to be_zero
+  end
+
+  it "completes Bluesky PAR with the same proof key and PKCE verifier and binds the issuer to the DID" do
+    issuer = Bluesky::OAuthService::ISSUER
+    did = "did:plc:#{"a" * 24}"
+    pds = "https://fixture.us-east.host.bsky.network"
+    ENV.merge!("BLUESKY_CLIENT_ID" => "https://api.test/v1/integrations/bluesky/client-metadata",
+               "BLUESKY_REDIRECT_URI" => "https://api.test/v1/integrations/bluesky/callback", "BLUESKY_PUBLISH_ACCOUNTS" => "#{workspace.id}:#{did}")
+    get "/v1/integrations/bluesky/client-metadata"
+    expect(response.parsed_body).to include("dpop_bound_access_tokens" => true)
+    stub_bluesky_metadata(issuer)
+    par = key = nil
+    stub_request(:post, "#{issuer}/oauth/par").to_return do |request|
+      par = Rack::Utils.parse_query(request.body)
+      key = JWT.decode(request.headers.fetch("Dpop"), nil, false).last.fetch("jwk")
+      { body: '{"request_uri":"urn:test"}' }
+    end
+    expect(authorize_params("bluesky")).to include("request_uri" => "urn:test")
+    expect(key).not_to have_key("d")
+    stub_bluesky_token(issuer, did, pds, key, par)
+    get "/v1/integrations/bluesky/callback", params: { state: par.fetch("state"), code: "c", iss: issuer }
+    expect(response.location).to include("status=connected")
+    expect(SocialAccount.last).to have_attributes(external_id: did, handle: "fixture.bsky.social", user: member)
   end
 
   it "connects an X company account with the PKCE verifier that matches the challenge" do

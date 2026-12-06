@@ -8,7 +8,7 @@ class SlackAmplification < ApplicationRecord
   has_many :calendar_events, dependent: :nullify
 
   scope :ready, lambda {
-    waiting = CalendarEvent.where.not(slack_amplification_id: nil).where(status: %i[scheduled publishing])
+    waiting = CalendarEvent.where.not(slack_amplification_id: nil).where(status: %i[scheduled publishing processing])
     where(status: "pending").where.not(id: waiting.select(:slack_amplification_id))
   }
 

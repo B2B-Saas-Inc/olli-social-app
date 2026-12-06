@@ -16,6 +16,7 @@ module Ai
     include DraftVersions
     include PreparedXPosts
 
+    PLATFORMS = %w[linkedin twitter facebook instagram].freeze
     DEFAULT_DIRECT_POST_PLATFORM = "linkedin"
 
     # Parameters of the earlier tools. Ignoring them could post under a different
@@ -62,7 +63,9 @@ module Ai
     # Moving a publishing event to another time, which can mean now, would publish
     # it without the confirmation the publish tools require. Returns a failure, or nil.
     def self.calendar_change_refusal(event, fields)
-      return unless event.auto_publish? && fields.map(&:to_s).intersect?(%w[platform scheduled_for])
+      return unless event.auto_publish?
+      return { success: false, error: "Edit this network’s post in the Calendar." } if PLATFORMS.exclude?(event.platform)
+      return unless fields.map(&:to_s).intersect?(%w[platform scheduled_for])
 
       { success: false, error: "This event publishes automatically. Change its time or network in the Calendar." }
     end
@@ -79,7 +82,7 @@ module Ai
       return failure("Draft not found with ID: #{input[:draft_id]}") unless draft
 
       platform = draft.platform.presence
-      return failure("This draft is written for #{platform.titleize}, which cannot be published to.") unless publishable?(platform)
+      return failure("This draft is written for #{platform.titleize}, which cannot be published to.") if platform && PLATFORMS.exclude?(platform)
 
       result = publish(input, platform: platform, content: draft.content, campaign: draft.workspace_campaign,
                               draft: draft)
@@ -91,7 +94,7 @@ module Ai
     # :media_asset_id and :campaign_id.
     def direct_post(input)
       platform = input[:platform].presence || DEFAULT_DIRECT_POST_PLATFORM
-      return failure("Unknown platform: #{platform}") if SocialAccount::PLATFORMS.exclude?(platform)
+      return failure("Unknown platform: #{platform}") if PLATFORMS.exclude?(platform)
 
       campaign = @workspace.campaigns.find_by(id: input[:campaign_id]) if input[:campaign_id].present?
       return failure("Campaign not found with ID: #{input[:campaign_id]}") if input[:campaign_id].present? && !campaign
@@ -114,11 +117,6 @@ module Ai
     end
 
     private
-
-    # A draft without a platform can go to any network.
-    def publishable?(platform)
-      platform.nil? || SocialAccount::PLATFORMS.include?(platform)
-    end
 
     # platform: nil accepts an account on any network. A draft posts its version
     # for the network of the account chosen.
@@ -173,7 +171,7 @@ module Ai
 
     # Sends one confirmed post, checking the account and files again.
     def send_post(post)
-      account = SocialAccount.available_to(@user, @workspace).includes(:integration).find_by(id: post["account_id"])
+      account = SocialAccount.available_to(@user, @workspace).includes(:integration).find_by(id: post["account_id"], platform: PLATFORMS)
       return failure("That account is no longer available to you.") unless account
       return failure("#{describe(account)} is disconnected. Reconnect it in Settings, then try again.") unless account.connected?
 
@@ -207,7 +205,7 @@ module Ai
     def choose_account(id, platform)
       Social::AccountSync.backfill_linkedin(@workspace)
       available = SocialAccount.destinations_for(@user, @workspace).includes(:integration, :user)
-                               .order(:platform, :account_type, :name).to_a
+                               .where(platform: PLATFORMS).order(:platform, :account_type, :name).to_a
       candidates = platform ? available.select { |account| account.platform == platform } : available
       network = platform ? "#{network_name(platform)} " : ""
 

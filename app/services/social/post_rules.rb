@@ -4,13 +4,15 @@ module Social
   # What each network accepts, checked when a post is scheduled so that it does
   # not fail hours later.
   module PostRules
-    TEXT_LIMITS = { "linkedin" => 3000, "twitter" => 280, "facebook" => 63_206, "instagram" => 2200 }.freeze
+    TEXT_LIMITS = { "linkedin" => 3000, "twitter" => 280, "facebook" => 63_206, "instagram" => 2200, "threads" => 500, "bluesky" => 300,
+                    "youtube" => 5000 }.freeze
 
     # Replies under the first post of an X thread.
     MAX_THREAD_REPLIES = 24
     INSTAGRAM_MAX_HASHTAGS = 30
 
-    NAMES = { "linkedin" => "LinkedIn", "twitter" => "X", "facebook" => "Facebook", "instagram" => "Instagram" }.freeze
+    NAMES = { "linkedin" => "LinkedIn", "twitter" => "X", "facebook" => "Facebook", "instagram" => "Instagram", "threads" => "Threads",
+              "bluesky" => "Bluesky", "youtube" => "YouTube" }.freeze
 
     # Code point ranges X counts as one character. Everything else counts as two.
     TWITTER_NARROW = [0..4351, 8192..8205, 8208..8223, 8242..8247].freeze
@@ -22,10 +24,12 @@ module Social
       text = content.to_s
       problems = []
 
-      if platform == "instagram"
+      if platform == "youtube"
+        problems << "YouTube needs a video." unless media_asset
+      elsif platform == "instagram"
         problems << "Instagram posts need a JPEG image or a video." unless media_asset
         problems.concat(hashtag_errors(text))
-      elsif text.strip.empty?
+      elsif text.strip.empty? && !(%w[threads bluesky].include?(platform) && media_asset)
         problems << "#{name} posts need some text."
       end
 
@@ -33,6 +37,7 @@ module Social
       limit = TEXT_LIMITS.fetch(platform)
       problems << "#{name} allows #{limit} characters; this post has #{length}." if length > limit
 
+      problems << "Bluesky allows 3,000 UTF-8 bytes per post." if platform == "bluesky" && text.bytesize > 3000
       problems.concat(thread_errors(platform, replies))
       problems.concat(MediaRules.errors(platform, media_asset)) if media_asset
       problems
@@ -60,6 +65,8 @@ module Social
     end
 
     def self.length_for(platform, text)
+      return text.each_grapheme_cluster.count if platform == "bluesky"
+
       return text.length unless platform == "twitter"
 
       urls = text.scan(URL_PATTERN).size

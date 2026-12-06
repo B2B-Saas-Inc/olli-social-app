@@ -153,6 +153,7 @@ Rails.application.routes.draw do
       end
       resources :calendar_events, only: %i[index show create update destroy] do
         post :retry, on: :member
+        post :retry_thumbnail, on: :member
       end
 
       # Personal profiles and company pages, and publishing to them
@@ -285,6 +286,10 @@ Rails.application.routes.draw do
         # Facebook Pages
         get "facebook/authorize", to: "facebook#authorize"
 
+        get "youtube/authorize", to: "youtube#authorize"
+        get "bluesky/authorize", to: "bluesky#authorize"
+        get "threads/authorize", to: "threads#authorize"
+
         # Instagram professional accounts
         get "instagram/authorize", to: "instagram#authorize"
       end
@@ -307,6 +312,10 @@ Rails.application.routes.draw do
 
       get "twitter/callback", to: "twitter#callback"
       get "facebook/callback", to: "facebook#callback"
+      get "youtube/callback", to: "youtube#callback"
+      get "bluesky/client-metadata", to: "bluesky#metadata"
+      get "bluesky/callback", to: "bluesky#callback"
+      get "threads/callback", to: "threads#callback"
       get "instagram/callback", to: "instagram#callback"
     end
 

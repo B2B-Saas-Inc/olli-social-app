@@ -7,6 +7,9 @@ module Social
   class Publisher
     ADAPTERS = {
       "linkedin" => "Social::Publishers::Linkedin",
+      "youtube" => "Social::Publishers::Youtube",
+      "bluesky" => "Social::Publishers::Bluesky",
+      "threads" => "Social::Publishers::Threads",
       "twitter" => "Social::Publishers::Twitter",
       "facebook" => "Social::Publishers::Facebook",
       "instagram" => "Social::Publishers::Instagram"
@@ -22,6 +25,8 @@ module Social
       return fail!(blocked, from: :publishing) if blocked
 
       result = ADAPTERS.fetch(account.platform).constantize.new(@event).publish
+      return true if @event.status_processing?
+
       record_success(result)
     rescue StandardError => e
       message = ErrorMessage.from(e)

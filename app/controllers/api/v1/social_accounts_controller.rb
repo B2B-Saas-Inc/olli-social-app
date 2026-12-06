@@ -83,6 +83,7 @@ module Api
           platform: account.platform,
           account_type: account.account_type,
           external_id: account.external_id,
+          youtube_visibilities: account.platform == "youtube" ? ::Youtube::OAuthService.visibilities(account) : nil,
           destination: company_pages.destination?(account),
           name: account.name,
           handle: account.handle,

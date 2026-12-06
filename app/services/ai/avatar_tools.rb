@@ -1121,7 +1121,7 @@ module Ai
           type: "object",
           properties: {
             content: { type: "string", description: "Post content to publish (required)" },
-            platform: { type: "string", enum: SocialAccount::PLATFORMS, description: SocialPublishing::PLATFORM_PARAMETER },
+            platform: { type: "string", enum: SocialPublishing::PLATFORMS, description: SocialPublishing::PLATFORM_PARAMETER },
             social_account_id: { type: "string", description: SocialPublishing::ACCOUNT_PARAMETER },
             media_asset_id: { type: "string", description: SocialPublishing::MEDIA_PARAMETER },
             campaign_id: { type: "string", description: "Associate with a campaign UUID" }

@@ -29,6 +29,20 @@ module Social
         raise error_class
       end
 
+      def state
+        @event.publishing_state
+      end
+
+      def checkpoint!(changes)
+        expected = state
+        next_state = expected.merge(changes)
+        changed = CalendarEvent.where(id: @event.id, status: :publishing, publishing_state: expected)
+                               .update_all(publishing_state: next_state, updated_at: Time.current)
+        raise PublishError, "The send has already changed. Check the account." unless changed == 1
+
+        @event.publishing_state = next_state
+      end
+
       def text
         @event.content.to_s
       end

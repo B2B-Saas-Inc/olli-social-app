@@ -12,7 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { problemsFor, resolvePost, toSentVersions, type ComposerState } from '@/lib/composer'
+import { youtubeProblems, problemsFor, resolvePost, toSentVersions, type ComposerState } from '@/lib/composer'
 import { PLATFORM_NAMES, accountKind, fromLocalInput, selectionProblem, toLocalInput } from '@/lib/social'
 import type { SocialAccount } from '@/types'
 import { cn } from '@/lib/utils'
@@ -61,7 +61,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
     selectionProblem(chosen),
     ...chosen.flatMap((a) => {
       const { posts, media } = resolvePost(state, a.platform)
-      return problemsFor(a.platform, posts, media)
+      return [...problemsFor(a.platform, posts, media), ...(a.platform === 'youtube' ? [...youtubeProblems(state.versions.youtube), ...((a.youtube_visibilities ?? ['private']).includes(state.versions.youtube?.visibility ?? 'private') ? [] : [`${a.name} does not allow the selected visibility.`])] : [])]
     }),
   ].filter((problem): problem is string => problem !== null))]
   const ready = chosen.length > 0 && problems.length === 0 && (!slack || !amplify || !!channel)

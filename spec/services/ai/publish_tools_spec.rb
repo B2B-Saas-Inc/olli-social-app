@@ -33,7 +33,7 @@ RSpec.shared_examples "the avatar publish tools" do
     expect(PublishSocialPostJob).not_to have_been_enqueued
   end
 
-  SocialAccount::PLATFORMS.each do |platform|
+  %w[linkedin twitter facebook instagram].each do |platform|
     context "with one #{platform} account" do
       let!(:account) { account_for(user, platform: platform, name: "Ada") }
       let(:media) { platform == "instagram" ? { media_asset_id: image.id } : {} }
@@ -85,6 +85,14 @@ RSpec.shared_examples "the avatar publish tools" do
 
     expect(result[:error]).to include("no LinkedIn account")
     expect_nothing_published(result)
+  end
+
+  %w[threads bluesky youtube].each do |platform|
+    it "leaves #{platform} publishing to the web composer" do
+      account = account_for(user, platform: platform)
+      expect_nothing_published(run_tool(:linkedin_direct_post, content: content, platform: platform))
+      expect_nothing_published(run_tool(:publish_draft, draft_id: draft_for(nil).id, social_account_id: account.id))
+    end
   end
 
   it "reports a missing account" do
@@ -399,11 +407,11 @@ RSpec.describe Ai::AvatarToolRegistry do
     expect(workspace.calendar_events.count).to eq(0)
   end
 
-  it "advertises the account parameter and every network" do
+  it "advertises the account parameter and assistant-supported networks" do
     schemas = described_class.schema_definitions.to_h { |tool| [tool[:function][:name], tool[:function][:parameters]] }
 
     expect(schemas["publish_draft"][:properties].keys).to eq(%i[draft_id social_account_id media_asset_id])
-    expect(schemas["linkedin_direct_post"][:properties][:platform][:enum]).to eq(SocialAccount::PLATFORMS)
+    expect(schemas["linkedin_direct_post"][:properties][:platform][:enum]).to eq(%w[linkedin twitter facebook instagram])
   end
 
   describe Ai::AvatarTools do
