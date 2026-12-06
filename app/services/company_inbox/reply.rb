@@ -18,13 +18,16 @@ module CompanyInbox
         old = thread.company_messages.find_by(request_id: request_id)
         if old
           raise Conflict unless old.body == text && old.author_id == member.user_id
+
           return old
         end
         reason = thread.reload.reply_block(member)
         raise Refused, reason if reason
 
-        thread.company_messages.create!(request_id: request_id, author_id: member.user_id, body: text,
-                                       occurred_at: Time.current, direction: "outbound", outcome: "sending")
+        thread.company_messages.create!(
+          request_id: request_id, author_id: member.user_id, body: text,
+          occurred_at: Time.current, direction: "outbound", outcome: "sending"
+        )
       end
 
       # The reservation is committed before any external write. A crash at any

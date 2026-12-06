@@ -15,8 +15,9 @@ module CompanyInbox
       following = cursor["following"]
       peer = cursor["peer"]
       unless thread
-        result = get(@box.external_id, "conversations", fields: "id,updated_time,participants", folder: "inbox", limit: 1,
-                     platform: @box.platform == "facebook" ? "messenger" : "instagram", after: cursor["after"])
+        platform = @box.platform == "facebook" ? "messenger" : "instagram"
+        result = get(@box.external_id, "conversations",
+                     fields: "id,updated_time,participants", folder: "inbox", limit: 1, platform: platform, after: cursor["after"])
         item = result.fetch("data").first
         return [[], {}] unless item && Time.iso8601(item.fetch("updated_time")) >= 7.days.ago
 
@@ -26,6 +27,7 @@ module CompanyInbox
         if participants.uniq.size != 2 || participants.exclude?(@box.external_id) || item.dig("participants", "paging", "next")
           return [[], following ? { after: following } : {}]
         end
+
         peer = (participants - [@box.external_id]).first
       end
       result = get(thread, "messages", fields: "id,from,to,message,created_time", limit: 50, after: cursor["messages"])

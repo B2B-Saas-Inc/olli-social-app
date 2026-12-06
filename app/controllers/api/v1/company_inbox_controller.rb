@@ -46,6 +46,7 @@ module Api
                (readers - ids).empty? && (responders - readers).empty?
           return render_error("Select active reviewers and give reply access only to reviewers.")
         end
+
         box = boxes.find_or_initialize_by(social_account: account)
         box.update!(external_id: account.external_id, platform: account.platform, readers: readers.uniq, responders: responders.uniq)
         head :no_content
@@ -163,7 +164,7 @@ module Api
       end
 
       # (time, UUID) is a stable tie breaker even when a provider batches events.
-      def page(scope, column, **extra, &serialize)
+      def page(scope, column, **extra, &)
         if params[:before].present?
           at, id = params[:before].to_s.split("|", 2)
           return render_error("Invalid cursor.") unless id&.match?(/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i)
@@ -174,8 +175,8 @@ module Api
         end
         rows = scope.order(column => :desc, :id => :desc).limit(51).to_a
         edge = rows[49] if rows.size > 50
-        render json: extra.merge(data: rows.first(50).map(&serialize),
-                                next_cursor: edge && "#{edge[column].iso8601(6)}|#{edge.id}")
+        cursor = "#{edge[column].iso8601(6)}|#{edge.id}" if edge
+        render json: extra.merge(data: rows.first(50).map(&), next_cursor: cursor)
       rescue ArgumentError
         render_error("Invalid cursor.")
       end

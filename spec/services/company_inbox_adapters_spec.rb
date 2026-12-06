@@ -17,8 +17,8 @@ RSpec.describe CompanyInbox do
     rows, checkpoint = adapter.page("after" => "next")
     expect(rows.sole).to include(thread: "11-22", peer: "11", direction: "inbound")
     expect(checkpoint).to eq({})
-    allow(client).to receive(:post).with("dm_conversations/11-22/messages", body: { text: "Reply" })
-                                    .and_return("data" => { "dm_event_id" => "42", "dm_conversation_id" => "11-33" })
+    result = { "data" => { "dm_event_id" => "42", "dm_conversation_id" => "11-33" } }
+    allow(client).to receive(:post).with("dm_conversations/11-22/messages", body: { text: "Reply" }).and_return(result)
     expect(adapter.send_reply(CompanyConversation.new(external_id: "11-22"), "Reply")).to be_nil
     expect(client).to have_received(:post).once
   end
