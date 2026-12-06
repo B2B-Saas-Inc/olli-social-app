@@ -7,8 +7,8 @@ RSpec.describe "Company inbox", type: :request do
   let(:member) { workspace.workspace_memberships.sole }
   let(:headers) { auth_headers_for(workspace.owner) }
   let(:account) do
-    create(:social_account, workspace: workspace, user: workspace.owner, platform_name: "facebook",
-           account_type: "organization", access_token: "fixture")
+    create(:social_account,
+           workspace: workspace, user: workspace.owner, platform_name: "facebook", account_type: "organization", access_token: "fixture")
   end
   let(:base) { "/v1/workspaces/#{workspace.id}/inbox" }
   let(:thread) do
