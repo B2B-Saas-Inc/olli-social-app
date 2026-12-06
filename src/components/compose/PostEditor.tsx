@@ -1,13 +1,14 @@
 import { Link } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Copy, Info, RotateCcw, Save, Undo2 } from 'lucide-react'
 import { MediaAttachment } from '@/components/compose/MediaAttachment'
+import { YoutubeOptions } from './YoutubeOptions'
 import { ThreadEditor } from '@/components/compose/ThreadEditor'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import {
-  followOriginal, hasText, isCustomized, problemsFor, requirementsFor, resolvePost,
+  youtubeProblems, type Version, followOriginal, hasText, isCustomized, problemsFor, requirementsFor, resolvePost,
   setPlatformMedia, setPlatformPosts, type ComposerState, type Requirement,
 } from '@/lib/composer'
 import { PLATFORM_NAMES, PLATFORM_TEXT_LIMITS, postLength } from '@/lib/social'
@@ -24,6 +25,7 @@ interface Props {
   onChange: (update: (current: ComposerState) => ComposerState) => void
   /** Networks this person has a working connection to. */
   platforms: SocialPlatform[]
+  youtubeVisibilities: string[]
   accountsLoaded: boolean
   tab: EditorTab
   onTabChange: (tab: EditorTab) => void
@@ -34,7 +36,7 @@ interface Props {
 }
 
 export function PostEditor({
-  workspaceId, state, onChange, platforms, accountsLoaded, tab, onTabChange,
+  workspaceId, state, onChange, platforms, youtubeVisibilities, accountsLoaded, tab, onTabChange,
   draftStatus, onSaveDraft, onCopy, onClear,
 }: Props) {
   const started = hasText(state) || !!state.media
@@ -51,7 +53,7 @@ export function PostEditor({
             <TabsTrigger value="original">Original</TabsTrigger>
             {platforms.map((platform) => {
               const { posts, media } = resolvePost(state, platform)
-              const count = problemsFor(platform, posts, media).length
+              const count = problemsFor(platform, posts, media).length + (platform === 'youtube' ? youtubeProblems(state.versions.youtube).length : 0)
               return (
                 <TabsTrigger key={platform} value={platform} className="gap-1.5">
                   {started && (count > 0
@@ -104,7 +106,7 @@ export function PostEditor({
 
           {platforms.map((platform) => (
             <TabsContent key={platform} value={platform} className="mt-3 space-y-3">
-              <PlatformEditor workspaceId={workspaceId} platform={platform} state={state} onChange={onChange} />
+              <PlatformEditor youtubeVisibilities={youtubeVisibilities} workspaceId={workspaceId} platform={platform} state={state} onChange={onChange} />
             </TabsContent>
           ))}
         </Tabs>
@@ -154,7 +156,8 @@ function PlatformSummary({ platform, state, onOpen }: { platform: SocialPlatform
   )
 }
 
-function PlatformEditor({ workspaceId, platform, state, onChange }: {
+function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibilities }: {
+  youtubeVisibilities: string[]
   workspaceId: string
   platform: SocialPlatform
   state: ComposerState
@@ -166,6 +169,7 @@ function PlatformEditor({ workspaceId, platform, state, onChange }: {
   const limit = PLATFORM_TEXT_LIMITS[platform]
   const length = postLength(platform, text)
   const edited = customText || customMedia
+  const changeYoutube = (patch: Partial<Version>) => onChange(current => ({ ...current, versions: { ...current.versions, youtube: { ...current.versions.youtube, ...patch } } }))
 
   return (
     <>
@@ -175,27 +179,33 @@ function PlatformEditor({ workspaceId, platform, state, onChange }: {
             ? `Customized for ${name}. ${customText && customMedia ? 'Changes to the original no longer apply here.' : customText ? 'The text no longer follows the original.' : 'The attachment no longer follows the original.'}`
             : `Follows the original. Anything you change here applies to ${name} only.`}
         </p>
-        {edited && (
+        {edited && platform !== 'youtube' && (
           <Button variant="ghost" size="sm" onClick={() => onChange((current) => followOriginal(current, platform))}>
             <Undo2 className="mr-1 h-3.5 w-3.5" /> Use original
           </Button>
         )}
       </div>
 
+      {platform === 'youtube' && <label className="block text-sm">YouTube title
+        <input className="block w-full rounded border p-2" value={state.versions.youtube?.title ?? ''} onChange={e => changeYoutube({ title: e.target.value })} />
+      </label>}
       {platform === 'twitter' ? (
         <ThreadEditor posts={posts} onChange={(next) => onChange((current) => setPlatformPosts(current, platform, next))} />
       ) : (
         <>
+          {platform === 'youtube' && <div className="flex items-center justify-between"><span className="text-sm">Description</span>
+            {customText && <Button type="button" variant="ghost" size="sm" onClick={() => changeYoutube({ text: undefined, replies: undefined })}>Use shared copy</Button>}
+          </div>}
           <Textarea
             value={text}
-            aria-label={`${name} post`}
+            aria-label={platform === 'youtube' ? 'YouTube description' : `${name} post`}
             aria-invalid={length > limit}
             onChange={(e) => onChange((current) => setPlatformPosts(current, platform, [e.target.value]))}
             placeholder={`Write your ${name} post...`}
             className="min-h-[220px]"
           />
           <p className={cn('text-xs tabular-nums', length > limit ? 'font-medium text-destructive' : 'text-muted-foreground')}>
-            {length.toLocaleString()} / {limit.toLocaleString()} characters
+            {length.toLocaleString()} / {limit.toLocaleString()} {platform === 'youtube' ? 'bytes' : 'characters'}
           </p>
         </>
       )}
@@ -206,6 +216,15 @@ function PlatformEditor({ workspaceId, platform, state, onChange }: {
         onChange={(next) => onChange((current) => setPlatformMedia(current, platform, next))}
       />
 
+      {platform === 'youtube' && <YoutubeOptions workspaceId={workspaceId} value={state.versions.youtube ?? {}} change={changeYoutube} visibilities={youtubeVisibilities} />}
+      {['threads', 'bluesky'].includes(platform) && media && !media.type?.startsWith('video/') && (
+        <label className="block text-sm">Image description (alt text)
+          <Textarea maxLength={1000} value={state.versions[platform]?.altText ?? ''} onChange={(event) => {
+            const altText = event.target.value
+            onChange((current) => ({ ...current, versions: { ...current.versions, [platform]: { ...current.versions[platform], altText } } }))
+          }} />
+        </label>
+      )}
       <div className="space-y-1 border-t pt-3">
         <h3 className="text-sm font-medium">{name} requirements</h3>
         <ul className="space-y-1" aria-live="polite">

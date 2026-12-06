@@ -92,7 +92,7 @@ module Api
       def draft_params
         params.require(:draft).permit(
           :title, :content, :platform, :campaign_id, :status, :notes, :media_url, :media_asset_id,
-          variants: SocialAccount::PLATFORMS.index_with { [:content, :media_asset_id, { replies: [] }] }
+          variants: SocialAccount::PLATFORMS.index_with { [:content, :alt_text, :media_asset_id, :title, :visibility, :made_for_kids, :thumbnail_asset_id, { replies: [] }] }
         )
       end
     end

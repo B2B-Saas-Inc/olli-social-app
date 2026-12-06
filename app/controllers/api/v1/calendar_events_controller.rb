@@ -3,7 +3,7 @@
 module Api
   module V1
     class CalendarEventsController < BaseController
-      before_action :set_calendar_event, only: %i[show update destroy retry]
+      before_action :set_calendar_event, only: %i[show update destroy retry retry_thumbnail]
 
       # Skip policy_scope — events are scoped by workspace, not policy_scope
       skip_after_action :verify_policy_scoped, only: :index
@@ -59,7 +59,10 @@ module Api
           }, status: :unprocessable_content
         end
 
-        return render_error(::Social::EventEdit::BEING_PUBLISHED, code: "post_locked") if @calendar_event.status_publishing?
+        if @calendar_event.status_publishing? || @calendar_event.status_processing?
+          return render_error(::Social::EventEdit::BEING_PUBLISHED,
+                              code: "post_locked")
+        end
 
         edit = event_edit(@calendar_event)
         problem = edit.problem
@@ -95,18 +98,33 @@ module Api
         return render_error("Only a failed post to a connected account can be retried.") unless account && @calendar_event.status_failed?
         return forbidden unless account.usable_by?(current_user)
 
-        @calendar_event.update_columns(status: CalendarEvent.statuses[:scheduled], publish_error: nil,
-                                       scheduled_for: Time.current)
+        claimed = CalendarEvent.where(id: @calendar_event.id, status: :failed).update_all(status: :scheduled, publish_error: nil,
+                                                                                          scheduled_for: Time.current)
+        return render_error("This post has already been retried.") if claimed.zero?
+
         ::Social::Dispatcher.publish_now(@calendar_event)
 
         render_resource(@calendar_event.reload, CalendarEventSerializer)
+      end
+
+      def retry_thumbnail
+        authorize @calendar_event, :update?
+        return forbidden unless @calendar_event.platform == "youtube" && @calendar_event.social_account&.usable_by?(current_user)
+
+        ::Social::Publishers::Youtube.new(@calendar_event).retry_thumbnail
+        render_resource(@calendar_event.reload, CalendarEventSerializer)
+      rescue ::Social::PublishError => e
+        render_error(e.message)
       end
 
       # DELETE /api/v1/workspaces/:workspace_id/calendar_events/:id
       def destroy
         authorize @calendar_event
 
-        return render_error(::Social::EventEdit::BEING_PUBLISHED, code: "post_locked") if @calendar_event.status_publishing?
+        if @calendar_event.status_publishing? || @calendar_event.status_processing?
+          return render_error(::Social::EventEdit::BEING_PUBLISHED,
+                              code: "post_locked")
+        end
 
         if @calendar_event.recurrence_series_id.present?
           if recurrence_scope.blank?
@@ -176,7 +194,8 @@ module Api
         return if fields.empty?
 
         # Occurrences already sent or sending keep what was actually posted.
-        locked = relation.where.not(social_account_id: nil).where(status: %i[publishing published])
+        locked = relation.where.not(social_account_id: nil).where(status: %i[publishing processing published])
+        locked = locked.or(relation.where.not(publishing_state: {}))
         # Nor does a thread that is partly on X take new text.
         if fields.keys.intersect?(%w[content thread_replies social_account_id media_asset_id])
           locked = locked.or(relation.where("calendar_events.thread_post_ids <> '[]'::jsonb")
@@ -344,9 +363,9 @@ module Api
 
       def calendar_event_params
         params.require(:calendar_event).permit(
-          :title, :content, :platform, :scheduled_for,
+          :title, :content, :publishing_alt_text, :platform, :scheduled_for,
           :campaign_id, :assigned_to_id, :status, :social_account_id, :media_asset_id,
-          thread_replies: [],
+          youtube_options: %i[visibility made_for_kids thumbnail_asset_id], thread_replies: [],
           recurrence: [:frequency, :interval, :end_type, :occurrences, :ends_on, { days_of_week: [] }]
         )
       end

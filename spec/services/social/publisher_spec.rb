@@ -15,6 +15,110 @@ RSpec.describe Social::Publisher do
     create(:social_account, workspace: workspace, user: user, platform_name: platform, **attributes)
   end
 
+  def approved_bluesky_account(did, pds)
+    account = account_for("bluesky", external_id: did)
+    stub_const("ENV", ENV.to_h.merge("BLUESKY_PUBLISH_ACCOUNTS" => "#{workspace.id}:#{did}"))
+    account.integration.update!(platform_settings: { did: did }, refresh_token: [Bluesky::OAuthService.new.private_pem, "refresh"].to_json,
+                                token_expires_at: 1.day.from_now)
+    allow(Bluesky::OAuthService).to receive(:discover).with(did).and_return([pds, "renamed.bsky.social"])
+    account
+  end
+
+  it "reconciles the original Threads container without resending when publication times out" do
+    account = account_for("threads", external_id: "123")
+    account.integration.update!(platform_settings: { user_id: "123" }, token_expires_at: 40.days.from_now)
+    stub_const("ENV", ENV.to_h.merge("THREADS_PUBLISH_ACCOUNTS" => "#{workspace.id}:123"))
+    api = Threads::OAuthService::API
+    container = stub_request(:post, "#{api}/123/threads").to_return(body: { id: "456" }.to_json)
+    stub_request(:get, "#{api}/456").with(query: hash_including("fields" => "status"))
+                                    .to_return(body: { status: "FINISHED" }.to_json).then.to_return(body: { status: "PUBLISHED" }.to_json)
+    send_post = stub_request(:post, "#{api}/123/threads_publish").to_timeout
+    event = claimed_event(account)
+
+    described_class.new(event).call
+    expect(event.reload).to have_attributes(status: "failed", publishing_state: { "container_id" => "456", "publish_attempted" => true })
+    event.update!(status: :publishing)
+    described_class.new(event).call
+
+    expect(event.reload.publish_error).to include("Check the profile")
+    expect(container).to have_been_requested.once
+    expect(send_post).to have_been_requested.once
+  end
+
+  context "with an approved YouTube channel" do
+    let(:account) { account_for("youtube", external_id: "channel") }
+    let(:api) { Youtube::OAuthService::API }
+    let(:upload) { Social::Publishers::Youtube::UPLOAD }
+    let(:event) do
+      claimed_event(account, media_asset: video_asset(workspace, user, bytes: 10),
+                             youtube_options: { made_for_kids: false, thumbnail_asset_id: image_asset(workspace, user).id })
+    end
+
+    before do
+      account.integration.update!(platform_settings: { channel_id: "channel" }, token_expires_at: 1.day.from_now)
+      stub_const("ENV", ENV.to_h.merge("YOUTUBE_PUBLISH_ACCOUNTS" => "#{workspace.id}:channel"))
+      stub_request(:get, "#{api}/channels").with(query: { mine: "true", part: "snippet" }).to_return(body: '{"items":[{"id":"channel"}]}')
+    end
+
+    it "resumes the same session at YouTube's confirmed offset" do
+      url = "#{upload}/videos?upload_id=fake"
+      start = stub_request(:post, "#{upload}/videos").with(query: { uploadType: "resumable", part: "snippet,status" })
+                                                     .to_return(headers: { "Location" => url })
+      first = stub_request(:put, url).with(headers: { "Content-Range" => "bytes 0-9/10" }).to_timeout
+      probe = stub_request(:put, url).with(headers: { "Content-Range" => "bytes */10" }).to_return(status: 308, headers: { "Range" => "bytes=0-4" })
+      finish = stub_request(:put, url).with(headers: { "Content-Range" => "bytes 5-9/10" }).to_return(status: 201, body: '{"id":"abcdefghijk"}')
+
+      described_class.new(event).call
+      expect(event.reload).to be_status_failed
+      expect(event.publishing_state.fetch("upload_session")).not_to include("upload_id")
+      event.update!(status: :publishing)
+      described_class.new(event).call
+      expect(event.reload).to have_attributes(status: "processing", external_post_id: "abcdefghijk")
+      Social::Dispatcher.dispatch_due(now: 20.minutes.from_now)
+      expect(event.reload).to be_status_processing
+      expect([start, first, probe, finish]).to all(have_been_requested.once)
+    end
+
+    it "confirms actual visibility and retries only the failed thumbnail" do
+      id = "abcdefghijk"
+      event.update!(status: :processing, publishing_state: { video_id: id, poll_started: Time.current.iso8601 })
+      video = { id: id, snippet: { channelId: "channel" }, status: { uploadStatus: "processed", privacyStatus: "private" } }
+      stub_request(:get, "#{api}/videos").with(query: { id: id, part: "status,processingDetails,snippet" })
+                                         .to_return(body: { items: [video] }.to_json)
+      thumbnail = stub_request(:post, "#{upload}/thumbnails/set").with(query: { videoId: id, uploadType: "media" })
+                                                                 .to_return(status: 403).then.to_return(body: '{"items":[{}]}')
+
+      YoutubeProcessingJob.perform_now(event.id)
+      expect(event.reload).to be_status_published
+      expect(event.publishing_state).to include("actual_visibility" => "private", "thumbnail" => Social::Publishers::Youtube::WARNING)
+      Social::Publishers::Youtube.new(event).retry_thumbnail
+      expect(event.reload.publishing_state["thumbnail"]).to eq("Applied")
+      expect(thumbnail).to have_been_requested.twice
+    end
+  end
+
+  it "recovers a Bluesky create timeout by DID and stable record key, with byte-indexed link facets" do
+    did = "did:plc:#{"a" * 24}"
+    pds = "https://demo.us-east.host.bsky.network"
+    account = approved_bluesky_account(did, pds)
+    event = claimed_event(account, content: "🌱 https://example.com")
+    rpc = "#{pds}/xrpc/com.atproto.repo"
+    read = stub_request(:get, "#{rpc}.getRecord").with(query: hash_including("repo" => did)).to_return(status: 400,
+                                                                                                       body: '{"error":"RecordNotFound"}')
+    create = stub_request(:post, "#{rpc}.createRecord").with do |r|
+      JSON.parse(r.body).dig("record", "facets", 0, "index") == { "byteStart" => 5, "byteEnd" => 24 }
+    end.to_timeout
+    described_class.new(event).call
+    expect(create).to have_been_requested.once
+    key = event.reload.publishing_state.fetch("rkey")
+    uri = "at://#{did}/app.bsky.feed.post/#{key}"
+    read.to_return(body: { uri: uri, cid: "cid", value: { text: event.content, createdAt: event.publishing_state.fetch("created_at") } }.to_json)
+    event.update!(status: :publishing)
+    described_class.new(event).call
+    expect(event.reload).to have_attributes(status: "published", external_post_id: uri, external_post_url: "https://bsky.app/profile/#{did}/post/#{key}")
+    expect(create).to have_been_requested.once
+  end
+
   it "publishes to LinkedIn, reading the post id from the header of an empty 201" do
     account = account_for("linkedin", external_id: "abc")
     request = stub_request(:post, "https://api.linkedin.com/rest/posts")

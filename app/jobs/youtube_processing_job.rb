@@ -1,0 +1,12 @@
+# frozen_string_literal: true
+
+class YoutubeProcessingJob < ApplicationJob
+  def perform(id)
+    event = CalendarEvent.find_by(id: id, platform: "youtube", status: :processing)
+    return unless event
+
+    Social::Publishers::Youtube.new(event).poll
+  rescue Social::PublishError => e
+    Social::Publisher.new(event).fail!(e.message, from: :processing)
+  end
+end

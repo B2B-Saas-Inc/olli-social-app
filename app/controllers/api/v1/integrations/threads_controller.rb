@@ -1,0 +1,35 @@
+# frozen_string_literal: true
+
+module Api
+  module V1
+    module Integrations
+      class ThreadsController < BaseController
+        skip_before_action :authenticate_user!, only: :callback
+        before_action :require_configured_provider, only: :authorize
+
+        def authorize
+          state = encode_oauth_state(user_id: current_user.id, workspace_id: current_workspace.id)
+          render json: { data: { authorize_url: ::Threads::OAuthService.authorization_url(state) } }
+        end
+
+        def callback
+          complete_oauth do |_state, user, workspace|
+            profile, token, expires_at = ::Threads::OAuthService.exchange(params.require(:code))
+            id = profile.fetch("id").to_s
+            raise ::Social::PublishError, "This Threads profile is not approved here." unless ::Threads::OAuthService.approved?(workspace.id, id)
+
+            workspace.with_lock do
+              integration = workspace.integrations.where(platform: "threads", user: user)
+                                     .find_by("platform_settings->>'user_id' = ?", id) ||
+                            workspace.integrations.build(platform: "threads", user: user)
+              integration.update!(access_token: token, token_expires_at: expires_at, status: :active,
+                                  connected_at: Time.current, platform_settings: { user_id: id })
+              ::Social::AccountSync.new(integration).upsert([{ external_id: id, name: profile.fetch("username"),
+                                                               handle: profile.fetch("username"), account_type: "personal" }])
+            end
+          end
+        end
+      end
+    end
+  end
+end

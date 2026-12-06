@@ -11,6 +11,39 @@ const jpeg = { id: 'a1', name: 'photo.jpg', type: 'image/jpeg', bytes: 100_000, 
 const video = { id: 'v1', name: 'clip.mp4', type: 'video/mp4', bytes: 5_000_000, width: 1280, height: 720, duration: 30 }
 const written = (text) => ({ ...emptyComposer(), text })
 
+test('Bluesky counts graphemes, including multi-code-point emoji', () => {
+  const caption = '👩‍💻' + 'x'.repeat(299)
+  assert.deepEqual(problemsFor('bluesky', [caption], jpeg), [])
+  assert.match(problemsFor('bluesky', [caption + 'y'], jpeg).join(), /301/)
+})
+
+test('YouTube keeps a blank description, separate thumbnail and audience without changing other networks', () => {
+  const state = { ...written('Shared copy'), versions: { youtube: { title: 'Video', text: '', replies: [], media: video, thumbnail: jpeg, visibility: 'private', made_for_kids: false } } }
+  const draft = toDraftFields(state)
+  assert.deepEqual(fileIdsIn(draft).sort(), [jpeg.id, video.id].sort())
+  const restored = fromDraftFields(draft, new Map([[video.id, video], [jpeg.id, jpeg]]))
+  assert.deepEqual(restored, state)
+  const sent = toSentVersions(restored, ['youtube', 'bluesky'])
+  assert.equal(sent.youtube.content, '')
+  assert.equal(sent.youtube.thumbnail_asset_id, jpeg.id)
+  assert.equal(sent.bluesky.content, 'Shared copy')
+  assert.equal(sent.bluesky.thumbnail_asset_id, undefined)
+})
+
+test('Threads validates its own caption and rejects videos before scheduling', () => {
+  assert.deepEqual(problemsFor('threads', ['x'.repeat(500)], jpeg), [])
+  assert.match(problemsFor('threads', ['x'.repeat(501)], null).join(), /500/)
+  assert.match(problemsFor('threads', ['A clip'], video).join(), /video/i)
+})
+
+test('image description survives saving and is sent only with the Threads image', () => {
+  const state = { ...written('Hello'), media: jpeg, versions: { threads: { altText: 'Calendar on a desk' } } }
+  const restored = fromDraftFields(toDraftFields(state), new Map([[jpeg.id, jpeg]]))
+  assert.equal(toSentVersions(restored, ['threads']).threads.alt_text, 'Calendar on a desk')
+  assert.equal(toSentVersions(restored, ['facebook']).facebook.alt_text, undefined)
+  assert.equal(toSentVersions(setPlatformMedia(restored, 'threads', null), ['threads']).threads.alt_text, undefined)
+})
+
 test('every network follows the original until it is edited', () => {
   let state = written('Hello')
   assert.deepEqual(resolvePost(state, 'linkedin').posts, ['Hello'])

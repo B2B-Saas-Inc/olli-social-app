@@ -55,6 +55,20 @@ RSpec.describe "Social accounts and posting" do
     expect(response.parsed_body.dig("data", 0, "attributes", "status")).to eq("publishing")
   end
 
+  it "does not queue Bluesky when the YouTube version lacks a video" do
+    did = "did:plc:#{"a" * 24}"
+    accounts = { "bluesky" => did, "youtube" => "channel" }.map do |platform, id|
+      create(:social_account, workspace: workspace, user: member, platform_name: platform, external_id: id)
+    end
+    stub_const("ENV", ENV.to_h.merge("BLUESKY_PUBLISH_ACCOUNTS" => "#{workspace.id}:#{did}", "YOUTUBE_PUBLISH_ACCOUNTS" => "#{workspace.id}:channel"))
+    post "#{base}/social_posts", headers: auth_headers_for(member), as: :json,
+                                 params: { social_account_ids: accounts.map(&:id), content: "Shared copy",
+                                           versions: { youtube: { title: "Video", content: "", made_for_kids: false } } }
+    expect(response).to have_http_status(:unprocessable_entity)
+    expect(response.parsed_body.dig("error", "details").join).to include("YouTube needs a video")
+    expect(CalendarEvent.count).to eq(0)
+  end
+
   it "creates nothing when one account rejects the post" do
     expect do
       post "#{base}/social_posts", headers: auth_headers_for(admin),

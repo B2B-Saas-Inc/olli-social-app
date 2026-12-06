@@ -22,6 +22,8 @@ module Social
       return "That file is not in this workspace." if foreign_media_asset?
       return if account_id.blank? && !@event&.auto_publish?
 
+      return BEING_PUBLISHED if @event&.status_processing? || @event&.status_publishing?
+
       changed = publishing_fields_changed?
       return "This post is already live. Its content, account and time cannot change." if @event&.status_published? && changed
       return unless changed
@@ -89,7 +91,11 @@ module Social
     def publishing_fields_changed?
       return true unless @event
 
-      thread_changed? || %w[content platform social_account_id media_asset_id].any? do |field|
+      return true if (@event.platform == "youtube" || @changes.key?("youtube_options")) && @changes.slice("title", "youtube_options").any? do |k, v|
+        v != @event.public_send(k)
+      end
+
+      thread_changed? || %w[content publishing_alt_text platform social_account_id media_asset_id].any? do |field|
         @changes.key?(field) && @changes[field].to_s != @event.public_send(field).to_s
       end || time_changed?
     end

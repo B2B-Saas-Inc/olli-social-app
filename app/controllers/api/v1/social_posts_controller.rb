@@ -51,12 +51,21 @@ module Api
         SocialAccount::PLATFORMS.each_with_object({}) do |platform, all|
           next unless given[platform].is_a?(ActionController::Parameters)
 
-          all[platform] = version(given[platform].permit(:content, :media_asset_id, replies: []))
+          fields = %i[content media_asset_id]
+          fields << :alt_text if %w[threads bluesky].include?(platform)
+          fields += %i[title visibility made_for_kids thumbnail_asset_id] if platform == "youtube"
+          if (given[platform].keys - fields.map(&:to_s) - ["replies"]).any?
+            raise ::Social::Composer::Invalid,
+                  ["Unsupported #{platform} version field"]
+          end
+
+          all[platform] = version(given[platform].permit(*fields, replies: []))
         end
       end
 
       def version(sent)
-        version = {}
+        version = sent.slice(:title, :visibility, :made_for_kids, :thumbnail_asset_id).to_h.symbolize_keys
+        version[:alt_text] = sent[:alt_text] if sent.key?(:alt_text)
         version[:content] = sent[:content].to_s if sent.key?(:content)
         version[:replies] = Array(sent[:replies]) if sent.key?(:replies)
         version[:media_asset] = sent[:media_asset_id].presence && current_workspace.assets.find(sent[:media_asset_id]) if sent.key?(:media_asset_id)

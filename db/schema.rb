@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -201,6 +201,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_190000) do
     t.jsonb "thread_replies", default: [], null: false
     t.jsonb "thread_post_ids", default: [], null: false
     t.uuid "slack_amplification_id"
+    t.jsonb "publishing_state", default: {}, null: false
+    t.text "publishing_alt_text"
+    t.jsonb "youtube_options", default: {}, null: false
     t.index ["assigned_to_id"], name: "index_calendar_events_on_assigned_to_id"
     t.index ["campaign_id"], name: "index_calendar_events_on_campaign_id"
     t.index ["integration_id"], name: "index_calendar_events_on_integration_id"

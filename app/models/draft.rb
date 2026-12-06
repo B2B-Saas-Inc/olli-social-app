@@ -12,7 +12,7 @@ class Draft < ApplicationRecord
   # Active Storage
   has_many_attached :files
 
-  PLATFORMS = %w[linkedin twitter facebook instagram slack].freeze
+  PLATFORMS = %w[linkedin twitter facebook instagram threads bluesky youtube slack].freeze
 
   MAX_LENGTH = 10_000
   # The fields a network's version may replace. One that is absent follows the
@@ -42,13 +42,15 @@ class Draft < ApplicationRecord
       content: own.fetch("content", content),
       replies: Array(own["replies"]),
       media_asset_id: own.fetch("media_asset_id", media_asset_id)
-    }
+    }.merge(own.slice("alt_text", "title", "visibility", "made_for_kids", "thumbnail_asset_id").symbolize_keys)
   end
 
   private
 
   def written_for_a_network?
-    variants.is_a?(Hash) && variants.values.any? { |own| own.is_a?(Hash) && own["content"].present? }
+    variants.is_a?(Hash) && variants.any? do |platform, own|
+      own.is_a?(Hash) && (own["content"].present? || own["media_asset_id"].present? || (platform == "youtube" && own.present?))
+    end
   end
 
   def setting_media_asset?
@@ -63,7 +65,14 @@ class Draft < ApplicationRecord
 
   def version_well_formed?(platform, own)
     return false unless SocialAccount::PLATFORMS.include?(platform) && own.is_a?(Hash)
-    return false unless (own.keys - VERSION_FIELDS).empty?
+
+    fields = %w[threads bluesky].include?(platform) ? VERSION_FIELDS + ["alt_text"] : VERSION_FIELDS
+    fields += %w[title visibility made_for_kids thumbnail_asset_id] if platform == "youtube"
+    return false if own.key?("title") && !own["title"].is_a?(String)
+    return false if own.key?("visibility") && %w[private unlisted public].exclude?(own["visibility"])
+    return false if own.key?("made_for_kids") && [true, false].exclude?(own["made_for_kids"])
+    return false unless (own.keys - fields).empty?
+    return false if own.key?("alt_text") && !(own["alt_text"].is_a?(String) && own["alt_text"].length <= 1000)
 
     replies = own.fetch("replies", [])
     replies.is_a?(Array) && replies.size <= Social::PostRules::MAX_THREAD_REPLIES &&
@@ -82,6 +91,6 @@ class Draft < ApplicationRecord
   def file_ids(versions)
     return [] unless versions.is_a?(Hash)
 
-    versions.values.filter_map { |own| own["media_asset_id"].presence if own.is_a?(Hash) }
+    versions.values.grep(Hash).flat_map { |own| own.values_at("media_asset_id", "thumbnail_asset_id").compact_blank }
   end
 end

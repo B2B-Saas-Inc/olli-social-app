@@ -38,7 +38,10 @@ class Asset < ApplicationRecord
 
   def keep_while_posts_are_waiting
     return if destroyed_by_association
-    return unless scheduled_posts.exists?(status: %i[scheduled publishing])
+
+    waiting = %i[scheduled publishing processing]
+    thumbnails = workspace.calendar_events.where(platform: "youtube", status: waiting).where("youtube_options->>'thumbnail_asset_id' = ?", id)
+    return unless scheduled_posts.exists?(status: waiting) || thumbnails.exists?
 
     errors.add(:base, "This file is attached to a scheduled post. Remove it from the post first.")
     throw :abort

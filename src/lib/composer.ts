@@ -3,7 +3,7 @@
 import type { SocialPlatform } from '@/types'
 import { PLATFORM_NAMES, PLATFORM_TEXT_LIMITS, graphemes, postLength } from './social.ts'
 
-export const COMPOSER_PLATFORMS: SocialPlatform[] = ['linkedin', 'twitter', 'facebook', 'instagram']
+export const COMPOSER_PLATFORMS: SocialPlatform[] = ['linkedin', 'twitter', 'facebook', 'instagram', 'threads', 'bluesky', 'youtube']
 export const MAX_THREAD_REPLIES = 24
 
 export interface ComposerMedia {
@@ -21,6 +21,11 @@ export interface ComposerMedia {
 
 /** What one network changes. A field that is absent follows the original. */
 export interface Version {
+  title?: string
+  thumbnail?: ComposerMedia | null
+  visibility?: 'private' | 'unlisted' | 'public'
+  made_for_kids?: boolean
+  altText?: string
   text?: string
   /** X only: the posts replying under the first, in order. Set with text. */
   replies?: string[]
@@ -56,7 +61,7 @@ export function resolvePost(state: ComposerState, platform: SocialPlatform): Res
 
 export function isCustomized(state: ComposerState, platform: SocialPlatform): boolean {
   const own = state.versions[platform]
-  return !!own && (own.text !== undefined || own.media !== undefined)
+  return !!own && Object.values(own).some((v) => v !== undefined)
 }
 
 export function setPlatformPosts(state: ComposerState, platform: SocialPlatform, posts: string[]): ComposerState {
@@ -79,7 +84,7 @@ export function followOriginal(state: ComposerState, platform: SocialPlatform): 
 
 /** Whether there is any writing worth saving as a draft. */
 export function hasText(state: ComposerState): boolean {
-  return !!state.text.trim() || Object.values(state.versions).some((own) => !!own?.text?.trim())
+  return !!state.versions.youtube && isCustomized(state, 'youtube') || !!state.text.trim() || Object.values(state.versions).some((own) => !!own?.text?.trim())
 }
 
 // ── X threads ──
@@ -161,6 +166,17 @@ export const MEDIA_RULES: Record<SocialPlatform, { image: ImageRule; video: Vide
     image: { types: COMMON_IMAGES, maxBytes: 10 * MB },
     video: { types: MP4_OR_MOV, maxBytes: 500 * MB },
   },
+  youtube: {
+    image: { types: [], maxBytes: 0 }, video: { types: MP4_OR_MOV, maxBytes: 500 * MB },
+  },
+  bluesky: {
+    image: { types: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 1_000_000 },
+    video: { types: [], maxBytes: 0 },
+  },
+  threads: {
+    image: { types: ['image/jpeg', 'image/png'], maxBytes: 8 * MB },
+    video: { types: [], maxBytes: 0 },
+  },
   instagram: {
     image: { types: ['image/jpeg'], maxBytes: 8 * MB, aspect: [4 / 5, 1.91] },
     video: { types: MP4_OR_MOV, maxBytes: 300 * MB, duration: [3, 15 * 60], aspect: [0.01, 10], maxWidth: 1920 },
@@ -189,13 +205,15 @@ export function formatDuration(seconds: number): string {
   return whole % 60 ? `${Math.floor(whole / 60)} min ${whole % 60} s` : `${whole / 60} min`
 }
 
-function textProblems(platform: SocialPlatform, posts: string[]): string[] {
+function textProblems(platform: SocialPlatform, posts: string[], media: ComposerMedia | null): string[] {
   const name = PLATFORM_NAMES[platform]
   const limit = PLATFORM_TEXT_LIMITS[platform]
   const [first = '', ...replies] = posts
   const problems: string[] = []
 
-  if (platform !== 'instagram' && !first.trim()) problems.push(`${name} posts need some text.`)
+  if (platform === 'youtube' && /[<>]/.test(first)) problems.push('YouTube descriptions cannot contain angle brackets.')
+  if (platform !== 'youtube' && platform !== 'instagram' && !(['bluesky', 'threads'].includes(platform) && media) && !first.trim()) problems.push(`${name} posts need some text.`)
+  if (platform === 'bluesky' && new TextEncoder().encode(first).length > 3000) problems.push('Bluesky allows 3,000 UTF-8 bytes per post.')
   const length = postLength(platform, first)
   if (length > limit) problems.push(`${name} allows ${limit} characters; this post has ${length}.`)
 
@@ -216,10 +234,10 @@ function textProblems(platform: SocialPlatform, posts: string[]): string[] {
   return problems
 }
 
-function textRequirements(platform: SocialPlatform, posts: string[]): Requirement[] {
+function textRequirements(platform: SocialPlatform, posts: string[], media: ComposerMedia | null): Requirement[] {
   const thread = posts.length > 1
   const label = thread ? 'Thread' : 'Text'
-  const problems = textProblems(platform, posts)
+  const problems = textProblems(platform, posts, media)
   if (problems.length) return problems.map((detail) => ({ label, status: 'problem', detail }))
 
   const limit = PLATFORM_TEXT_LIMITS[platform].toLocaleString('en-US')
@@ -236,6 +254,7 @@ const ratio = (value: number) => (value >= 1 ? `${Number(value.toFixed(2))}:1` :
 function mediaRequirements(platform: SocialPlatform, media: ComposerMedia | null): Requirement[] {
   const name = PLATFORM_NAMES[platform]
   if (!media) {
+    if (platform === 'youtube') return [{ label: 'Video', status: 'problem', detail: 'YouTube needs a video.' }]
     return platform === 'instagram'
       ? [{ label: 'Media', status: 'problem', detail: 'Instagram posts need a JPEG image or a video.' }]
       : [{ label: 'Media', status: 'ok', detail: 'Optional. Nothing attached.' }]
@@ -243,6 +262,8 @@ function mediaRequirements(platform: SocialPlatform, media: ComposerMedia | null
   if (!media.type) return [{ label: 'Media', status: 'note', detail: 'Attached. It is checked when you publish.' }]
 
   const video = media.type.startsWith('video/')
+  if (platform === 'youtube' && !video) return [{ label: 'Video', status: 'problem', detail: 'YouTube needs a video. The selected file is an image.' }]
+  if (video && ['threads', 'bluesky'].includes(platform)) return [{ label: 'Video', status: 'problem', detail: `${name} supports a single image, not a video.` }]
   if (!video && !media.type.startsWith('image/')) {
     return [{ label: 'Media', status: 'problem', detail: `${name} takes an image or a video.` }]
   }
@@ -286,7 +307,7 @@ function mediaRequirements(platform: SocialPlatform, media: ComposerMedia | null
 }
 
 export function requirementsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null): Requirement[] {
-  return [...textRequirements(platform, posts), ...mediaRequirements(platform, media)]
+  return [...textRequirements(platform, posts, media), ...mediaRequirements(platform, media)]
 }
 
 export function problemsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null): string[] {
@@ -296,7 +317,12 @@ export function problemsFor(platform: SocialPlatform, posts: string[], media: Co
 // ── Saving and sending ──
 
 export interface StoredVersion {
+  title?: string
+  visibility?: Version['visibility']
+  made_for_kids?: boolean
+  thumbnail_asset_id?: string | null
   content?: string
+  alt_text?: string
   replies?: string[]
   media_asset_id?: string | null
 }
@@ -309,6 +335,8 @@ export function toDraftFields(state: ComposerState): { content: string; media_as
     const own = state.versions[platform]
     if (!own || !isCustomized(state, platform)) continue
     variants[platform] = {
+      ...(platform === 'youtube' && youtubeFields(own)),
+      ...(own.altText !== undefined && { alt_text: own.altText }),
       ...(own.text !== undefined && { content: own.text, replies: own.replies ?? [] }),
       ...(own.media !== undefined && { media_asset_id: own.media?.id ?? null }),
     }
@@ -326,6 +354,13 @@ export function fromDraftFields(
     const stored = draft.variants?.[platform]
     if (!stored) continue
     const own: Version = {}
+    if (platform === 'youtube') {
+      if (stored.title !== undefined) own.title = stored.title
+      if (stored.visibility !== undefined) own.visibility = stored.visibility
+      if (stored.made_for_kids !== undefined) own.made_for_kids = stored.made_for_kids
+      if (stored.thumbnail_asset_id !== undefined) own.thumbnail = media.get(stored.thumbnail_asset_id ?? '') ?? null
+    }
+    if (stored.alt_text !== undefined) own.altText = stored.alt_text
     if (stored.content !== undefined) Object.assign(own, { text: stored.content, replies: stored.replies ?? [] })
     if (stored.media_asset_id !== undefined) {
       const file = stored.media_asset_id ? media.get(stored.media_asset_id) : null
@@ -342,18 +377,32 @@ export function fromDraftFields(
 }
 
 export function fileIdsIn(draft: { media_asset_id?: string | null; variants?: StoredVersions | null }): string[] {
-  const ids = [draft.media_asset_id, ...Object.values(draft.variants ?? {}).map((v) => v?.media_asset_id)]
+  const ids = [draft.media_asset_id, ...Object.values(draft.variants ?? {}).flatMap((v) => [v?.media_asset_id, v?.thumbnail_asset_id])]
   return [...new Set(ids.filter((id): id is string => !!id))]
 }
 
-export interface SentVersion { content: string; replies: string[]; media_asset_id: string | null }
+function youtubeFields(own: Version) {
+  const { title, visibility, made_for_kids } = own
+  return { title, visibility, made_for_kids, ...(own.thumbnail !== undefined && { thumbnail_asset_id: own.thumbnail?.id ?? null }) }
+}
+
+export function youtubeProblems(own: Version = {}): string[] {
+  const errors = []
+  if (!own.title?.trim() || [...own.title].length > 100 || /[<>]/.test(own.title)) errors.push('Enter a YouTube title of up to 100 characters without angle brackets.')
+  if (typeof own.made_for_kids !== 'boolean') errors.push('Choose whether the video is made for kids.')
+  if (own.thumbnail && ((!['image/jpeg', 'image/png'].includes(own.thumbnail.type ?? '')) || (own.thumbnail.bytes ?? 0) > 2 * MB)) errors.push('Choose a JPEG or PNG thumbnail up to 2 MB.')
+  return errors
+}
+
+export interface SentVersion extends StoredVersion { alt_text?: string; content: string; replies: string[]; media_asset_id: string | null }
 
 export function toSentVersions(state: ComposerState, platforms: SocialPlatform[]): Partial<Record<SocialPlatform, SentVersion>> {
   const sent: Partial<Record<SocialPlatform, SentVersion>> = {}
   for (const platform of platforms) {
     const { posts, media } = resolvePost(state, platform)
     const [content = '', ...replies] = posts
-    sent[platform] = { content, replies, media_asset_id: media?.id ?? null }
+    const alt = media && !media.type?.startsWith('video/') && state.versions[platform]?.altText
+    sent[platform] = { ...(platform === 'youtube' && youtubeFields(state.versions.youtube ?? {})), ...(alt && { alt_text: alt }), content, replies, media_asset_id: media?.id ?? null }
   }
   return sent
 }

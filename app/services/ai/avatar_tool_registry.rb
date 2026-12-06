@@ -858,7 +858,7 @@ module Ai
           category: :linkedin,
           parameters: ::RubyPi::Schema.object(
             content: ::RubyPi::Schema.string("Post content to publish", required: true),
-            platform: ::RubyPi::Schema.string(SocialPublishing::PLATFORM_PARAMETER, enum: SocialAccount::PLATFORMS),
+            platform: ::RubyPi::Schema.string(SocialPublishing::PLATFORM_PARAMETER, enum: SocialPublishing::PLATFORMS),
             social_account_id: ::RubyPi::Schema.string(SocialPublishing::ACCOUNT_PARAMETER),
             media_asset_id: ::RubyPi::Schema.string(SocialPublishing::MEDIA_PARAMETER),
             campaign_id: ::RubyPi::Schema.string("Associate with a campaign UUID")

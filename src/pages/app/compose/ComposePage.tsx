@@ -241,6 +241,7 @@ export default function ComposePage() {
                 state={state}
                 onChange={setState}
                 platforms={platforms}
+                youtubeVisibilities={[...new Set(['private', ...working.filter(a => a.platform === 'youtube').flatMap(a => a.youtube_visibilities ?? [])])]}
                 accountsLoaded={accountsQuery.isSuccess}
                 tab={tab}
                 onTabChange={setTab}

@@ -138,10 +138,12 @@ module Social
     # checked must not be left there for a later save to pick up.
     def build(account, version, time, campaign)
       content = version[:content]
+      title = content.to_s.strip.presence&.truncate(100) || "#{PostRules::NAMES.fetch(account.platform)} post"
       CalendarEvent.new(
         workspace_id: @workspace.id, user: @user, social_account: account, content: content,
-        title: content.to_s.strip.presence&.truncate(100) || "#{PostRules::NAMES.fetch(account.platform)} post",
-        thread_replies: version[:replies], scheduled_for: time, status: :scheduled,
+        title: account.platform == "youtube" ? version[:title] : title,
+        youtube_options: version.slice(:visibility, :made_for_kids, :thumbnail_asset_id).stringify_keys,
+        publishing_alt_text: version[:alt_text], thread_replies: version[:replies], scheduled_for: time, status: :scheduled,
         media_asset: version[:media_asset], campaign: campaign
       )
     end

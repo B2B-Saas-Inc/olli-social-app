@@ -5,6 +5,9 @@ export const PLATFORM_NAMES: Record<SocialPlatform, string> = {
   twitter: 'X',
   facebook: 'Facebook',
   instagram: 'Instagram',
+  threads: 'Threads',
+  bluesky: 'Bluesky',
+  youtube: 'YouTube',
 }
 
 export const PLATFORM_TEXT_LIMITS: Record<SocialPlatform, number> = {
@@ -12,6 +15,9 @@ export const PLATFORM_TEXT_LIMITS: Record<SocialPlatform, number> = {
   twitter: 280,
   facebook: 63206,
   instagram: 2200,
+  threads: 500,
+  bluesky: 300,
+  youtube: 5000,
 }
 
 export function accountKind(account: Pick<SocialAccount, 'platform' | 'account_type'>): string {
@@ -25,6 +31,8 @@ export function accountLabel(account: SocialAccount): string {
 
 /** X counts a link as 23 characters and most non-Latin characters as two. */
 export function postLength(platform: SocialPlatform, text: string): number {
+  if (platform === 'youtube') return new TextEncoder().encode(text).length
+  if (platform === 'bluesky') return graphemes(text).length
   if (platform !== 'twitter') return [...text].length
 
   const links = text.match(/https?:\/\/\S+/g)?.length ?? 0

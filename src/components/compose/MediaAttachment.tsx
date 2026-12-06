@@ -8,6 +8,7 @@ import { assetMedia, measureMedia } from '@/lib/mediaInfo'
 import { apiErrorMessage } from '@/utils/apiError'
 
 interface Props {
+  thumbnail?: boolean
   workspaceId: string
   value: ComposerMedia | null
   onChange: (media: ComposerMedia | null) => void
@@ -16,11 +17,15 @@ interface Props {
 const ACCEPTED = 'image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime'
 
 /** Uploads one image or video to the workspace library and attaches it to a post. */
-export function MediaAttachment({ workspaceId, value, onChange }: Props) {
+export function MediaAttachment({ workspaceId, value, onChange, thumbnail = false }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState<number | null>(null)
 
   const upload = async (file: File) => {
+    if (thumbnail && (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 2 * 1024 * 1024)) {
+      toast.error('Choose a JPEG or PNG thumbnail up to 2 MB.')
+      return
+    }
     if (file.size > MAX_UPLOAD_BYTES) {
       toast.error(`That file is ${formatBytes(file.size)}. Files up to ${formatBytes(MAX_UPLOAD_BYTES)} can be posted.`)
       return
@@ -55,9 +60,9 @@ export function MediaAttachment({ workspaceId, value, onChange }: Props) {
       <input
         ref={input}
         type="file"
-        accept={ACCEPTED}
+        accept={thumbnail ? 'image/jpeg,image/png' : ACCEPTED}
         className="sr-only"
-        aria-label="Image or video file"
+        aria-label={thumbnail ? 'Thumbnail file' : 'Image or video file'}
         tabIndex={-1}
         onChange={(e) => {
           const file = e.target.files?.[0]
@@ -81,7 +86,7 @@ export function MediaAttachment({ workspaceId, value, onChange }: Props) {
       )}
       <Button type="button" variant="outline" size="sm" disabled={progress !== null} onClick={() => input.current?.click()}>
         <ImagePlus className="mr-1 h-3.5 w-3.5" />
-        {progress !== null ? `Uploading ${Math.round(progress * 100)}%` : value ? 'Replace' : 'Add image or video'}
+        {progress !== null ? `Uploading ${Math.round(progress * 100)}%` : value ? 'Replace' : thumbnail ? 'Choose thumbnail' : 'Add image or video'}
       </Button>
       {value && (
         <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>

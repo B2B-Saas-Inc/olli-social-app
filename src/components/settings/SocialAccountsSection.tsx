@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Facebook, Instagram, Linkedin, RefreshCw, Twitter, type LucideIcon } from 'lucide-react'
+import { AtSign, Cloud, Youtube, Facebook, Instagram, Linkedin, RefreshCw, Twitter, type LucideIcon } from 'lucide-react'
 import { socialAccountsApi } from '@/api/socialAccounts'
 import { CompanyPagePicker } from '@/components/settings/CompanyPagePicker'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -31,6 +31,22 @@ const PLATFORMS: PlatformSetup[] = [
     color: 'text-blue-600',
     note: 'Connects your profile and the company pages you administer.',
     buttons: [{ label: 'Connect LinkedIn' }],
+  },
+  {
+    key: 'youtube', icon: Youtube, color: 'text-red-600',
+    note: 'Upload a video to an approved YouTube channel.', buttons: [{ label: 'Connect YouTube' }],
+  },
+  {
+    key: 'bluesky', icon: Cloud, color: 'text-sky-600',
+    note: 'Publish text and images from an approved Bluesky-hosted account.',
+    buttons: [{ label: 'Connect Bluesky' }],
+  },
+  {
+    key: 'threads',
+    icon: AtSign,
+    color: 'text-foreground',
+    note: 'Connect an approved Threads profile to publish text and images.',
+    buttons: [{ label: 'Connect Threads' }],
   },
   {
     key: 'instagram',
@@ -211,7 +227,7 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
                           </div>
                           {account.needs_reconnect && <Badge variant="destructive">Reconnect needed</Badge>}
                           {!account.destination && <Badge variant="outline">Not used here</Badge>}
-                          {account.mine && (platform.key === 'twitter' || platform.key === 'instagram') ? (
+                          {account.mine && (platform.key === 'twitter' || platform.key === 'instagram' || platform.key === 'threads' || platform.key === 'bluesky') ? (
                             <Select
                               value={account.account_type}
                               onValueChange={(value) =>

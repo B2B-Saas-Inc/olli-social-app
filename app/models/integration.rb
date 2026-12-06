@@ -14,7 +14,7 @@ class Integration < ApplicationRecord
   attr_encrypted :access_token, key: ENCRYPTION_KEY, algorithm: "aes-256-gcm"
   attr_encrypted :refresh_token, key: ENCRYPTION_KEY, algorithm: "aes-256-gcm"
 
-  PLATFORMS = %w[linkedin twitter slack facebook instagram].freeze
+  PLATFORMS = %w[linkedin twitter slack facebook instagram threads bluesky youtube].freeze
 
   # Enums
   enum :status, { active: 0, inactive: 1, error: 2, pending: 3 }, prefix: true
