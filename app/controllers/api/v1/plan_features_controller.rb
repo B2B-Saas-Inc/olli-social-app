@@ -13,7 +13,7 @@ module Api
 
       MODULE_FLAGS = %w[
         amplify analytics api_access incentives influencers
-        leaderboard partnerships prospecting referrals social_inbox
+        leaderboard partnerships prospecting referrals social_inbox company_social_inbox
       ].freeze
 
       # GET /api/v1/workspaces/:workspace_id/plan_features

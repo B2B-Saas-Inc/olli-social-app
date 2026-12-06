@@ -1,5 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { CompanyInbox } from './CompanyInbox'
+import { useModuleFlag } from '@/hooks/usePlanFeatures'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -145,6 +147,19 @@ function formatTime(dateString: string): string {
 }
 
 export default function InboxPage() {
+  const enabled = useModuleFlag('company_social_inbox')
+  const { workspaceId } = useWorkspace()
+  const [company, setCompany] = useState(false)
+  return <>
+    {enabled && <nav aria-label="Inbox views" className="flex gap-2 mb-4">
+      <Button variant={!company ? 'default' : 'outline'} aria-pressed={!company} onClick={() => setCompany(false)}>My LinkedIn messages</Button>
+      <Button variant={company ? 'default' : 'outline'} aria-pressed={company} onClick={() => setCompany(true)}>Company</Button>
+    </nav>}
+    {enabled && company ? <CompanyInbox key={workspaceId} workspaceId={workspaceId} /> : <PersonalInbox key={workspaceId} />}
+  </>
+}
+
+function PersonalInbox() {
   const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
   const { data: conversationsData, isLoading: conversationsLoading, isError: conversationsError } = useConversations()

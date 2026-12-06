@@ -53,6 +53,7 @@ RSpec.describe "Social OAuth connections" do
 
   it "connects an X company account with the PKCE verifier that matches the challenge" do
     query = authorize_params("twitter", account_type: "organization")
+    expect(query.fetch("scope").split).not_to include("dm.read", "dm.write")
     sent_verifier = nil
     stub_request(:post, "https://api.x.com/2/oauth2/token").to_return do |request|
       sent_verifier = Rack::Utils.parse_query(request.body)["code_verifier"]
@@ -66,6 +67,24 @@ RSpec.describe "Social OAuth connections" do
     expect(Twitter::OAuthService.generate_code_challenge(sent_verifier)).to eq(query["code_challenge"])
     expect(response.location).to include("/app/#{workspace.slug}/settings", "status=connected")
     expect(SocialAccount.last).to have_attributes(platform: "twitter", account_type: "organization", handle: "olli")
+  end
+
+  it "requests X messaging scopes only for the approved admin-owned mailbox and refuses a different identity" do
+    owner = workspace.owner
+    account = create(:social_account, workspace: workspace, user: owner, platform_name: "twitter", account_type: "organization")
+    allow(FeatureFlagService).to receive(:flags_for).and_return("social_inbox" => true, "company_social_inbox" => true)
+    ENV["COMPANY_DM_READ_ACCOUNTS"] = account.id
+    get "#{base}/twitter/authorize", params: { mailbox_account_id: account.id }, headers: auth_headers_for(owner)
+    expect(response).to have_http_status(:ok)
+    query = Rack::Utils.parse_query(URI(response.parsed_body.dig("data", "authorize_url")).query)
+    expect(query.fetch("scope").split).to include("dm.read")
+    expect(query.fetch("scope").split).not_to include("dm.write")
+    stub_request(:post, "https://api.x.com/2/oauth2/token").to_return(body: { access_token: "fixture", expires_in: 7200 }.to_json)
+    stub_request(:get, %r{api\.x\.com/2/users/me}).to_return(body: { data: { id: "other", username: "other" } }.to_json)
+    expect {
+      get "/v1/integrations/twitter/callback", params: { code: "c", state: query["state"] }
+    }.not_to change(SocialAccount, :count)
+    expect(response.location).to include("status=error")
   end
 
   it "asks Facebook for permissions by name unless a login configuration is set" do

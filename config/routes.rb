@@ -67,7 +67,18 @@ Rails.application.routes.draw do
     # -- Contact Sales (no workspace needed) --
     post "contact_sales", to: "contact_sales#create"
 
+    match "webhooks/company_inbox/meta", to: CompanyInbox::MetaWebhook.new, via: [:get, :post]
+
     # -- Workspaces --
+    scope "workspaces/:workspace_id/inbox", controller: "company_inbox" do
+        get "mailboxes", action: :mailboxes
+        match "mailboxes/:id", action: :configure, via: [:put, :delete]
+        get "conversations", action: :conversations
+        get "conversations/:id/messages", action: :messages
+        patch "conversations/:id/read", action: :read
+        post "conversations/:id/replies", action: :reply
+    end
+
     resources :workspaces do
       # Domain verification
       resource :domain_verification, only: %i[show create], controller: "domain_verifications" do

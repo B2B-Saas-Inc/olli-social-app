@@ -24,6 +24,7 @@ export function initPostHog() {
     capture_exceptions: true,
     __add_tracing_headers: apiHosts(),
     session_recording: {
+      blockSelector: '[data-private-inbox]',
       maskAllInputs: false,
       maskInputOptions: { password: true },
       maskCapturedNetworkRequestFn: maskReplayRequest,

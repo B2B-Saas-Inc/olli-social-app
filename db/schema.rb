@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1183,6 +1183,49 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_220000) do
     t.index ["workspace_id"], name: "index_user_streaks_on_workspace_id"
   end
 
+  create_table "company_conversations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "company_mailbox_id", null: false
+    t.string "external_id", null: false
+    t.string "peer", null: false
+    t.datetime "last_activity_at", null: false
+    t.datetime "last_inbound_at"
+    t.jsonb "read_through", default: {}, null: false
+    t.index ["company_mailbox_id", "external_id"], name: "idx_on_company_mailbox_id_external_id_d6b92fed5c", unique: true
+    t.index ["company_mailbox_id"], name: "index_company_conversations_on_company_mailbox_id"
+  end
+
+  create_table "company_mailboxes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.uuid "social_account_id", null: false
+    t.string "platform", null: false
+    t.string "external_id", null: false
+    t.uuid "readers", default: [], null: false, array: true
+    t.uuid "responders", default: [], null: false, array: true
+    t.jsonb "checkpoint", default: {}, null: false
+    t.datetime "last_sync_at"
+    t.datetime "retry_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["platform", "external_id"], name: "index_company_mailboxes_on_platform_and_external_id", unique: true
+    t.index ["social_account_id"], name: "index_company_mailboxes_on_social_account_id", unique: true
+    t.index ["workspace_id"], name: "index_company_mailboxes_on_workspace_id"
+  end
+
+  create_table "company_messages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "company_conversation_id", null: false
+    t.string "external_id"
+    t.string "request_id"
+    t.uuid "author_id"
+    t.string "direction", null: false
+    t.string "outcome", null: false
+    t.text "encrypted_body"
+    t.string "encrypted_body_iv"
+    t.datetime "occurred_at", null: false
+    t.index ["company_conversation_id", "external_id"], name: "idx_on_company_conversation_id_external_id_95c70a7922", unique: true
+    t.index ["company_conversation_id", "request_id"], name: "idx_on_company_conversation_id_request_id_08c5390f86", unique: true
+    t.index ["company_conversation_id"], name: "index_company_messages_on_company_conversation_id"
+  end
+
   create_table "compose_prompts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.text "body", null: false
     t.uuid "campaign_id"
@@ -1283,6 +1326,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_220000) do
   add_foreign_key "campaigns", "workspaces"
   add_foreign_key "checklist_items", "users"
   add_foreign_key "checklist_items", "workspaces"
+  add_foreign_key "company_conversations", "company_mailboxes", on_delete: :cascade
+  add_foreign_key "company_mailboxes", "social_accounts", on_delete: :cascade
+  add_foreign_key "company_mailboxes", "workspaces", on_delete: :cascade
+  add_foreign_key "company_messages", "company_conversations", on_delete: :cascade
   add_foreign_key "compose_prompts", "campaigns"
   add_foreign_key "compose_prompts", "users", column: "created_by_id"
   add_foreign_key "compose_prompts", "workspaces"

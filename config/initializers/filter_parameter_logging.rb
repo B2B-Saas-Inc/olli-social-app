@@ -1,6 +1,7 @@
 Rails.application.config.filter_parameters += %i[
   passw secret token _key crypt salt certificate otp ssn
   access_token refresh_token encrypted api_key stripe
+  text hub.verify_token entry
   authorization credit_card card_number cvv cvc
   widget_session_id identity_hash
 ]
