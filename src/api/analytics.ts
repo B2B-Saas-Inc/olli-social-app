@@ -1,4 +1,5 @@
 import { apiClient } from './client'
+import type { NetworkStats } from '@/types/analytics'
 
 export interface AnalyticsData {
   workspace: {
@@ -42,6 +43,7 @@ export interface AnalyticsData {
     total_engagement: number
     engagement_rate: number
   }
+  networks: NetworkStats[]
   content_by_day: Array<{ date: string; count: number }>
   top_posts: Array<{
     id: string

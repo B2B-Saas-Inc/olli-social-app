@@ -46,6 +46,11 @@ production:
     queue: default
     schedule: every 3 hours
     description: "Enqueue LinkedIn metric sync for all connected workspaces"
+  post_metrics_sync_all:
+    class: Recurring::PostMetricsSyncAllJob
+    queue: default
+    schedule: every 3 hours
+    description: "Read post numbers from Bluesky, YouTube, Facebook, Instagram and Threads (X is synced by hand)"
   expire_ai_conversations:
     class: Recurring::ExpireAiConversationsJob
     queue: low_priority

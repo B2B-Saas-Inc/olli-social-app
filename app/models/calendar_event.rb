@@ -23,6 +23,11 @@ class CalendarEvent < ApplicationRecord
 
   PLATFORMS = %w[linkedin twitter facebook instagram threads bluesky youtube slack].freeze
 
+  # A published post's numbers: LinkedIn keeps them in linkedin_metrics, every
+  # other network in post_metrics. Usable in SQL as a jsonb expression.
+  METRICS_SQL = "(CASE WHEN calendar_events.platform = 'linkedin' THEN calendar_events.linkedin_metrics " \
+                "ELSE calendar_events.post_metrics END)".freeze
+
   # Enums
   enum :status, { scheduled: 0, published: 1, failed: 2, publishing: 3, processing: 4 }, prefix: true
 
@@ -65,6 +70,11 @@ class CalendarEvent < ApplicationRecord
   # Some of an X thread is live and the rest is not.
   def partly_posted_thread?
     !status_published? && thread_post_ids.present?
+  end
+
+  # The post's numbers as last read from its network (see METRICS_SQL).
+  def performance_metrics
+    (platform == "linkedin" ? linkedin_metrics : post_metrics) || {}
   end
 
   # Whether the assignee can be given work in this workspace.
