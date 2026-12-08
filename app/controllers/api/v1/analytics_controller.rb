@@ -18,6 +18,13 @@ module Api
       # X reports impressions; YouTube, Facebook, Instagram and Threads report
       # views instead. Either one is the post's reach. Bluesky has neither.
       REACH_SQL = "COALESCE((#{METRICS}->>'impressions')::int, (#{METRICS}->>'views')::int, 0)".freeze
+      # Per-network totals of each count. Written out so no key is interpolated.
+      SUM_SQL = [
+        "COALESCE(SUM((#{METRICS}->>'likes')::int), 0)",
+        "COALESCE(SUM((#{METRICS}->>'comments')::int), 0)",
+        "COALESCE(SUM((#{METRICS}->>'shares')::int), 0)",
+        "COALESCE(SUM((#{METRICS}->>'clicks')::int), 0)"
+      ].map { |sql| Arel.sql(sql) }.freeze
 
       # GET /api/v1/workspaces/:workspace_id/analytics
       #
@@ -158,12 +165,11 @@ module Api
 
       # Totals per network, in SQL. reach is impressions or views (REACH_SQL).
       def network_stats(posts)
-        sum = ->(key) { Arel.sql("COALESCE(SUM((#{METRICS}->>'#{key}')::int), 0)") }
         rows = posts.reorder(nil).group(:platform).pluck(
           :platform, Arel.sql("COUNT(*)"),
           Arel.sql("COUNT(*) FILTER (WHERE #{METRICS}->>'synced_at' IS NOT NULL)"),
           Arel.sql("COALESCE(SUM(#{REACH_SQL}), 0)"),
-          sum.call("likes"), sum.call("comments"), sum.call("shares"), sum.call("clicks"),
+          *SUM_SQL, # likes, comments, shares, clicks
           Arel.sql("MAX(#{METRICS}->>'synced_at')")
         )
 
