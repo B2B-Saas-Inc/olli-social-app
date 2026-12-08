@@ -6,6 +6,7 @@ module Api
       class TwitterController < Api::V1::Integrations::BaseController
         skip_before_action :authenticate_user!, only: [:callback]
         before_action :require_configured_provider, only: [:authorize]
+        before_action :require_x_plan, only: [:authorize]
         before_action :require_integration, only: [:disconnect]
 
         # GET /api/v1/workspaces/:workspace_id/integrations/twitter/authorize
@@ -36,6 +37,7 @@ module Api
         # GET /api/v1/integrations/twitter/callback
         def callback
           complete_oauth do |state, user, workspace|
+            ::Social::XAccess.check!(workspace)
             token = ::Twitter::OAuthService.new.exchange_code(code: params[:code], code_verifier: state[:code_verifier])
 
             if state[:mailbox_account_id]
@@ -77,6 +79,13 @@ module Api
         end
 
         private
+
+        def require_x_plan
+          return if ::Social::XAccess.allowed?(current_workspace)
+
+          render json: { error: ::Social::XAccess::MESSAGE, code: "feature_not_available",
+                         feature: "x_publishing", upgrade_url: "/billing" }, status: :forbidden
+        end
 
         def dm_reconnect_allowed?(account, user, workspace)
           flags = FeatureFlagService.flags_for(workspace: workspace, user: user)

@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Twitter::ApiClient do
+RSpec.describe Twitter::ApiClient, :x_on_plan do
   include ActiveJob::TestHelper
 
   let(:workspace) { create(:workspace) }

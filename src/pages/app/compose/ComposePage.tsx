@@ -255,6 +255,7 @@ export default function ComposePage() {
                 state={state}
                 accountsQuery={accountsQuery}
                 campaignId={activeCampaignId}
+                xLocked={plan.workspaceData?.features.x_publishing === false}
                 onPublished={(scheduled, published) => {
                   track(scheduled ? 'post_scheduled' : 'post_published', { platforms: published, method: scheduled ? 'schedule' : 'post_now' })
                   handleClear()

@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "An X connection that needs reconnecting" do
+RSpec.describe "An X connection that needs reconnecting", :x_on_plan do
   let(:workspace) { create(:workspace) }
   let(:member) { member_of(workspace) }
   let(:base) { "/v1/workspaces/#{workspace.slug}" }

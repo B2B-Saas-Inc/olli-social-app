@@ -7,6 +7,7 @@ class PlanFeatureService
       avatar_chat: false,
       pixel_tracking: false,
       linkedin_messaging: false,
+      x_publishing: false, # X bills Olli for every API call
       api_access: false,
       max_members: 1,
       max_ai_requests_per_month: 100,
@@ -18,6 +19,7 @@ class PlanFeatureService
       avatar_chat: true,
       pixel_tracking: true,
       linkedin_messaging: true,
+      x_publishing: true,
       api_access: true,
       max_members: 3, # plus the seats Stripe bills beyond these
       max_ai_requests_per_month: 5_000,
@@ -29,6 +31,7 @@ class PlanFeatureService
       avatar_chat: true,
       pixel_tracking: true,
       linkedin_messaging: true,
+      x_publishing: true,
       api_access: true,
       max_members: nil, # unlimited
       max_ai_requests_per_month: nil, # unlimited

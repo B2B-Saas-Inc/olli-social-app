@@ -374,7 +374,7 @@ RSpec.shared_examples "the avatar publish tools" do
   end
 end
 
-RSpec.describe Ai::AvatarToolRegistry do
+RSpec.describe Ai::AvatarToolRegistry, :x_on_plan do
   it_behaves_like "the avatar publish tools" do
     def run_tool(name, **args)
       described_class.registry_for(user: user, workspace: workspace, conversation: conversation, turn: turn)

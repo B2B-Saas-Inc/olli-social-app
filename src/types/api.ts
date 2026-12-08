@@ -524,6 +524,7 @@ export interface PlanFeatures {
   avatar_chat: boolean
   pixel_tracking: boolean
   linkedin_messaging: boolean
+  x_publishing?: boolean
   advanced_analytics: boolean
   bulk_operations: boolean
   custom_integrations: boolean

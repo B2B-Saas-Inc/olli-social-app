@@ -48,6 +48,7 @@ const FEATURE_PLAN_MAP: Record<string, string> = {
   avatar_chat: 'team',
   pixel_tracking: 'team',
   linkedin_messaging: 'team',
+  x_publishing: 'team',
   api_access: 'team',
   advanced_analytics: 'team',
   bulk_operations: 'custom',
