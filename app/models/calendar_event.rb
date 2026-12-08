@@ -17,6 +17,8 @@ class CalendarEvent < ApplicationRecord
   # Without one it is a planning entry only.
   belongs_to :social_account, optional: true
   belongs_to :media_asset, class_name: "Asset", optional: true
+  # The draft this post was made from, when it was published through the API.
+  belongs_to :draft, optional: true
 
   AUTHOR_TYPES = %w[personal organization].freeze
   validates :author_type, inclusion: { in: AUTHOR_TYPES }, allow_nil: true
