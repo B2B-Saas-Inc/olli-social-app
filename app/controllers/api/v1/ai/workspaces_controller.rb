@@ -28,6 +28,8 @@ module Api
         # Frontend: GeneratePostResult { content: string, tokens_used: number }
         def generate
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+          return generate_from_compose_prompt if params[:compose_prompt_id].present?
+
           result = content_service.generate_post(
             platform: ai_params[:platform], topic: ai_params[:topic],
             tone: ai_params[:tone] || "professional", length: ai_params[:length] || "medium",
@@ -122,6 +124,48 @@ module Api
         end
 
         private
+
+        MAX_CONTEXT_BYTES = 8 * 1024
+        MAX_ARTICLE_URL_LENGTH = 2048
+
+        # The prompt must be a system one or belong to this workspace; anything
+        # else answers 404 so another workspace's prompt ids are not revealed.
+        def generate_from_compose_prompt
+          prompt = ComposePrompt.system_prompts.or(ComposePrompt.for_workspace(current_workspace.id))
+                                .find(params[:compose_prompt_id])
+          context = generation_context
+          return if performed?
+
+          article_url = (params[:article_url].presence || context["article_url"]).to_s
+          if article_url.length > MAX_ARTICLE_URL_LENGTH || (article_url.present? && !article_url.match?(%r{\Ahttps?://}i))
+            return render_error("article_url must be an http(s) URL under #{MAX_ARTICLE_URL_LENGTH} characters", code: "invalid_article_url")
+          end
+
+          result = content_service.generate_from_prompt(
+            prompt_body: prompt.body, context: context, article_url: article_url,
+            platform: ai_params[:platform], workspace: current_workspace, user: current_user
+          )
+          render json: { content: result[:content], tokens_used: result[:tokens_used] }
+        end
+
+        # The structured context as a plain hash; renders 422 when it is not an
+        # object or is larger than MAX_CONTEXT_BYTES serialized.
+        def generation_context
+          raw = params[:context]
+          return {} if raw.nil?
+
+          unless raw.is_a?(ActionController::Parameters)
+            render_error("context must be an object", code: "invalid_context")
+            return {}
+          end
+
+          context = raw.permit!.to_h
+          if context.to_json.bytesize > MAX_CONTEXT_BYTES
+            render_error("context must be at most #{MAX_CONTEXT_BYTES / 1024} KB", code: "context_too_large")
+            return {}
+          end
+          context
+        end
 
         def content_service
           @content_service ||= ::Ai::ContentGenerationService.new
