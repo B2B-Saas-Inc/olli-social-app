@@ -10,6 +10,10 @@ module Api
   module V1
     module Ai
       class WorkspacesController < BaseController
+        # Largest structured context accepted by /generate with a compose prompt.
+        MAX_CONTEXT_BYTES = 8 * 1024
+        MAX_ARTICLE_URL_LENGTH = 2048
+
         before_action :rate_limit_ai!
 
         # Rescue known AI / provider / quota / config errors.
@@ -124,9 +128,6 @@ module Api
         end
 
         private
-
-        MAX_CONTEXT_BYTES = 8 * 1024
-        MAX_ARTICLE_URL_LENGTH = 2048
 
         # The prompt must be a system one or belong to this workspace; anything
         # else answers 404 so another workspace's prompt ids are not revealed.

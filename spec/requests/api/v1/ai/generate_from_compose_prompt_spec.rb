@@ -16,8 +16,8 @@ RSpec.describe "POST /ai/generate with a compose prompt", type: :request do
 
   before do
     allow(Ai::ContentGenerationService).to receive(:new).and_return(service)
-    allow(service).to receive(:generate_from_prompt).and_return(content: "Post", tokens_used: 77)
-    allow(service).to receive(:generate_post).and_return(content: "Plain", tokens_used: 1)
+    allow(service).to receive_messages(generate_from_prompt: { content: "Post", tokens_used: 77 },
+                                       generate_post: { content: "Plain", tokens_used: 1 })
   end
 
   def generate(params)

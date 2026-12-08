@@ -32,7 +32,7 @@ RSpec.describe Ai::ContentGenerationService, "#generate_from_prompt" do
     expect(result).to eq(content: "Post naming #{mention}.", tokens_used: 150)
   end
 
-  it "puts the prompt body in the system prompt and the context, fenced, in the input" do
+  it "puts the prompt body in the system prompt and the context, fenced, in the input", :aggregate_failures do
     call
 
     expect(provider).to have_received(:generate_text) do |prompt:, system_prompt:, **|
