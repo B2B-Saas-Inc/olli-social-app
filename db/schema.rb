@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -74,6 +74,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_200000) do
 
   create_table "ai_messages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "ai_conversation_id", null: false
+    t.string "client_turn_id"
     t.text "content"
     t.datetime "created_at", null: false
     t.integer "input_tokens"
@@ -83,6 +84,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_200000) do
     t.string "tool_name"
     t.jsonb "tool_result"
     t.datetime "updated_at", null: false
+    t.index ["ai_conversation_id", "client_turn_id"], name: "index_ai_messages_on_ai_conversation_id_and_client_turn_id", unique: true, where: "(client_turn_id IS NOT NULL)"
     t.index ["ai_conversation_id"], name: "index_ai_messages_on_ai_conversation_id"
     t.index ["role"], name: "index_ai_messages_on_role"
   end

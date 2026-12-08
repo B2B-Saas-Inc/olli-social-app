@@ -46,6 +46,11 @@ production:
     queue: default
     schedule: every 3 hours
     description: "Enqueue LinkedIn metric sync for all connected workspaces"
+  expire_ai_conversations:
+    class: Recurring::ExpireAiConversationsJob
+    queue: low_priority
+    schedule: at 4am every day
+    description: "Mark avatar conversations past their plan's retention window as deleted"
   cleanup_expired_tokens:
     class: Recurring::CleanupExpiredTokensJob
     queue: default

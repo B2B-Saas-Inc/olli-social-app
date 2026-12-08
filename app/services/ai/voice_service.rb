@@ -1,10 +1,14 @@
 # frozen_string_literal: true
 
+require "net/http"
+
 module Ai
   class VoiceService
     ELEVENLABS_API_URL = "https://api.elevenlabs.io/v1"
     DEFAULT_VOICE_ID = ENV.fetch("ELEVENLABS_OLLI_VOICE_ID") { ENV.fetch("ELEVENLABS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM") }
     MODEL_ID = "eleven_turbo_v2_5"
+    # scribe_v1 is deprecated; scribe_v2 takes the same request.
+    STT_MODEL_ID = ENV.fetch("ELEVENLABS_STT_MODEL_ID", "scribe_v2")
 
     class VoiceServiceError < StandardError; end
     class ConfigurationError < VoiceServiceError; end
@@ -49,40 +53,43 @@ module Ai
       }
     end
 
-    # Convert speech audio to text using ElevenLabs STT API
+    # Convert speech audio to text using ElevenLabs STT API. The provider takes
+    # the recording as the multipart field "file", with its real format.
     # Returns: { text: "transcribed content", language: "en" }
-    def transcribe(audio_data:, filename: "audio.webm")
-      # Use ElevenLabs speech-to-text endpoint
-      response = connection.post("speech-to-text") do |req|
-        req.headers["xi-api-key"] = @api_key
-        req.headers["Content-Type"] = "multipart/form-data"
+    def transcribe(audio_data:, content_type:, filename:)
+      uri = URI("#{ELEVENLABS_API_URL}/speech-to-text")
+      request = Net::HTTP::Post.new(uri)
+      request["xi-api-key"] = @api_key
+      request["Accept"] = "application/json"
+      request.set_form(
+        [
+          ["model_id", STT_MODEL_ID],
+          ["file", StringIO.new(audio_data), { filename: filename, content_type: content_type }]
+        ],
+        "multipart/form-data"
+      )
 
-        payload = {}
-        payload[:audio] = Faraday::Multipart::FilePart.new(
-          StringIO.new(audio_data),
-          "audio/webm",
-          filename
-        )
-        payload[:model_id] = "scribe_v1"
-
-        req.body = payload
+      response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 60) do |http|
+        http.request(request)
       end
 
-      unless response.success?
+      unless response.is_a?(Net::HTTPSuccess)
         error_body = begin
-          JSON.parse(response.body)
+          JSON.parse(response.body.to_s)
         rescue JSON::ParserError
           { "detail" => response.body }
         end
-        raise VoiceServiceError, "ElevenLabs STT failed (#{response.status}): #{error_body["detail"] || error_body}"
+        raise VoiceServiceError, "ElevenLabs STT failed (#{response.code}): #{error_body["detail"] || error_body}"
       end
 
       result = JSON.parse(response.body)
 
       {
-        text: result["text"],
+        text: result["text"].to_s.strip,
         language: result["language_code"] || "en"
       }
+    rescue Timeout::Error, SocketError, SystemCallError, IOError, OpenSSL::SSL::SSLError, JSON::ParserError => e
+      raise VoiceServiceError, "ElevenLabs STT request failed: #{e.class}"
     end
 
     # List available voices
@@ -112,7 +119,6 @@ module Ai
 
     def connection
       @connection ||= Faraday.new(url: ELEVENLABS_API_URL) do |f|
-        f.request :multipart
         f.request :url_encoded
         f.adapter Faraday.default_adapter
         f.options.timeout = 30
