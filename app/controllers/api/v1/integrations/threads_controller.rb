@@ -16,7 +16,6 @@ module Api
           complete_oauth do |_state, user, workspace|
             profile, token, expires_at = ::Threads::OAuthService.exchange(params.require(:code))
             id = profile.fetch("id").to_s
-            raise ::Social::PublishError, "This Threads profile is not approved here." unless ::Threads::OAuthService.approved?(workspace.id, id)
 
             workspace.with_lock do
               integration = workspace.integrations.where(platform: "threads", user: user)

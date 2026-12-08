@@ -31,8 +31,6 @@ module Api
             tokens = OAuth.new(pem).tokens(grant_type: "authorization_code", code: params.require(:code), code_verifier: verifier,
                                            redirect_uri: ENV.fetch("BLUESKY_REDIRECT_URI"))
             did = tokens.fetch("sub")
-            raise ::Social::PublishError, "This Bluesky account is not approved here." unless OAuth.approved?(workspace.id, did)
-
             pds, handle = OAuth.discover(did)
             workspace.with_lock do
               connections = workspace.integrations.where(platform: "bluesky", user: user)

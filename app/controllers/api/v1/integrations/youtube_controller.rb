@@ -20,7 +20,6 @@ module Api
 
             channel = OAuth.channel(tokens.fetch("access_token"))
             id = channel.fetch("id")
-            raise ::Social::PublishError, "This YouTube channel is not approved here." unless OAuth.approved?(workspace.id, id)
 
             workspace.with_lock do
               connections = workspace.integrations.where(platform: "youtube", user: user)

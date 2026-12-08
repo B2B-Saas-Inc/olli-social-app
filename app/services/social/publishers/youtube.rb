@@ -80,7 +80,7 @@ module Social
         @account.reload
         ok = @account.connected? && @account.usable_by?(@event.user) && !@event.workspace.suspended? &&
              CompanyPages.new(@event.workspace).destination?(@account) &&
-             OAuth.approved?(@event.workspace_id, @account.external_id) && @integration.reload.platform_settings["channel_id"] == @account.external_id
+             @integration.reload.platform_settings["channel_id"] == @account.external_id
         raise PublishError, OAuth::ERROR unless ok
 
         token = OAuth.access_token(@integration)
@@ -91,7 +91,7 @@ module Social
 
       def validate_metadata!
         visibility = @event.youtube_options.fetch("visibility", "private")
-        raise PublishError, "YouTube visibility is not approved for this channel." unless OAuth.visibilities(@account).include?(visibility)
+        raise PublishError, "YouTube allows only private uploads from Olli for now." unless OAuth.visibilities.include?(visibility)
       end
 
       def cipher

@@ -89,9 +89,7 @@ class CalendarEvent < ApplicationRecord
     end
     errors.add(:base, "YouTube needs an explicit made-for-kids choice.") unless [true, false].include?(options["made_for_kids"])
     visibility = options.fetch("visibility", "private")
-    unless ::Youtube::OAuthService.visibilities(social_account).include?(visibility)
-      errors.add(:base, "This YouTube channel cannot use that visibility.")
-    end
+    errors.add(:base, "YouTube allows only private uploads from Olli for now.") unless ::Youtube::OAuthService.visibilities.include?(visibility)
     return if options["thumbnail_asset_id"].blank?
 
     asset = workspace.assets.find_by(id: options["thumbnail_asset_id"])
@@ -173,10 +171,7 @@ class CalendarEvent < ApplicationRecord
     errors.add(:social_account, "belongs to another workspace") if social_account.workspace_id != workspace_id
     errors.add(:media_asset, "belongs to another workspace") if media_asset && media_asset.workspace_id != workspace_id
 
-    provider = { "threads" => Threads::OAuthService, "bluesky" => Bluesky::OAuthService, "youtube" => Youtube::OAuthService }[social_account.platform]
-    if provider && !(social_account.connected? && provider.approved?(workspace_id, social_account.external_id))
-      errors.add(:social_account, "is not connected and approved for this workspace")
-    end
+    errors.add(:social_account, "is not connected") if %w[threads bluesky youtube].include?(social_account.platform) && !social_account.connected?
 
     Social::PostRules.errors(social_account.platform, content, media_asset, replies: Array(thread_replies)).each do |message|
       errors.add(:base, message)

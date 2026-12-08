@@ -5,14 +5,12 @@ module Youtube
     TOKEN = "https://oauth2.googleapis.com/token"
     API = "https://www.googleapis.com/youtube/v3"
     SCOPES = %w[youtube.upload youtube.readonly].map { |s| "https://www.googleapis.com/auth/#{s}" }.freeze
-    ERROR = "Reconnect the approved YouTube channel."
+    ERROR = "Reconnect this YouTube channel."
 
-    def self.approved?(workspace_id, channel, key = "YOUTUBE_PUBLISH_ACCOUNTS")
-      channel.present? && ENV.fetch(key, "").split(",").include?("#{workspace_id}:#{channel}")
-    end
-
-    def self.visibilities(account)
-      approved?(account.workspace_id, account.external_id, "YOUTUBE_VERIFIED_VISIBILITY_ACCOUNTS") ? %w[private unlisted public] : ["private"]
+    # Google locks uploads from unaudited API projects to private. Turn this on
+    # once the YouTube API Services audit has passed for Olli's Google project.
+    def self.visibilities
+      ActiveModel::Type::Boolean.new.cast(ENV.fetch("YOUTUBE_PUBLIC_UPLOADS_APPROVED", "false")) ? %w[private unlisted public] : ["private"]
     end
 
     def self.authorize(state)

@@ -6,10 +6,6 @@ module Threads
     API = "#{GRAPH}/v1.0".freeze
     SCOPES = %w[threads_basic threads_content_publish].freeze
 
-    def self.approved?(workspace_id, profile_id)
-      ENV.fetch("THREADS_PUBLISH_ACCOUNTS", "").split(",").include?("#{workspace_id}:#{profile_id}")
-    end
-
     def self.authorization_url(state)
       params = { client_id: ENV.fetch("THREADS_APP_ID"), redirect_uri: ENV.fetch("THREADS_REDIRECT_URI"),
                  response_type: "code", scope: SCOPES.join(","), state: state }
@@ -28,7 +24,7 @@ module Threads
 
       [profile, token, Integer(long.fetch("expires_in")).seconds.from_now]
     rescue Faraday::Error, JSON::ParserError, KeyError, ArgumentError
-      raise Social::PublishError, "Threads sign-in failed. Reconnect the approved profile.", cause: nil
+      raise Social::PublishError, "Threads sign-in failed. Reconnect this profile.", cause: nil
     end
   end
 end

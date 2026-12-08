@@ -8,16 +8,12 @@ module Bluesky
     SCOPE = "atproto repo:app.bsky.feed.post?action=create blob:image/*"
     DID = /\Adid:plc:[a-z2-7]{24}\z/
     PDS = %r{\Ahttps://(?:[a-z0-9-]+\.)+host\.bsky\.network\z}
-    ERROR = "Bluesky could not confirm this connection. Reconnect the approved account."
+    ERROR = "Bluesky could not confirm this connection. Reconnect this account."
 
     def self.metadata
       { client_id: ENV.fetch("BLUESKY_CLIENT_ID"), client_name: "Olli Social", application_type: "web",
         grant_types: %w[authorization_code refresh_token], response_types: ["code"], redirect_uris: [ENV.fetch("BLUESKY_REDIRECT_URI")],
         scope: SCOPE, token_endpoint_auth_method: "none", dpop_bound_access_tokens: true }
-    end
-
-    def self.approved?(workspace_id, did)
-      DID.match?(did.to_s) && ENV.fetch("BLUESKY_PUBLISH_ACCOUNTS", "").split(",").include?("#{workspace_id}:#{did}")
     end
 
     def self.discover(did)

@@ -60,7 +60,6 @@ RSpec.describe "Social accounts and posting" do
     accounts = { "bluesky" => did, "youtube" => "channel" }.map do |platform, id|
       create(:social_account, workspace: workspace, user: member, platform_name: platform, external_id: id)
     end
-    stub_const("ENV", ENV.to_h.merge("BLUESKY_PUBLISH_ACCOUNTS" => "#{workspace.id}:#{did}", "YOUTUBE_PUBLISH_ACCOUNTS" => "#{workspace.id}:channel"))
     post "#{base}/social_posts", headers: auth_headers_for(member), as: :json,
                                  params: { social_account_ids: accounts.map(&:id), content: "Shared copy",
                                            versions: { youtube: { title: "Video", content: "", made_for_kids: false } } }
