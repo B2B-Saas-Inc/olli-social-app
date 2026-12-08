@@ -32,7 +32,8 @@ RSpec.describe "POST /ai/generate with a compose prompt", type: :request do
     expect(service).to have_received(:generate_from_prompt).with(
       prompt_body: "Announce the deal.", article_url: "https://example.com/a", platform: "linkedin",
       workspace: workspace, user: owner,
-      context: hash_including("facts" => ["Raised $10M"], "has_analysis" => false)
+      context: hash_including("facts" => ["Raised $10M"], "has_analysis" => false,
+                              "participants" => [{ "name" => "AEA", "mention" => "[AEA](https://www.linkedin.com/company/aea/)" }])
     )
     expect(service).not_to have_received(:generate_post)
   end

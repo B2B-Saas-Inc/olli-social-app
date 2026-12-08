@@ -1067,7 +1067,26 @@ paths:
                   description: Content length
                   default: medium
                   enum: [short, medium, long]
-              required: [topic]
+                compose_prompt_id:
+                  type: string
+                  format: uuid
+                  description: >
+                    A compose prompt of this workspace, or a system one. Its body becomes the
+                    instructions and context/article_url the input; topic, tone and length are
+                    then not used. Another workspace's prompt answers 404.
+                context:
+                  type: object
+                  description: >
+                    Structured data to write from (participants, facts, has_analysis,
+                    article_url, other keys). At most 8 KB serialized, else 422. It is passed
+                    as data, never as instructions. Markdown mention links in it, such as
+                    [Name](https://www.linkedin.com/company/name/), are kept exactly.
+                  additionalProperties: true
+                article_url:
+                  type: string
+                  format: uri
+                  description: Article the post is about (http or https, at most 2048 characters)
+              description: Send either topic, or compose_prompt_id with an optional context
       responses:
         "200":
           description: Generated content
@@ -1468,6 +1487,17 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: >
+            1 to 255 characters, unique per workspace. A repeat with the same key returns the
+            event the first request created and queues nothing new; the same key with another
+            draft or account answers 409 idempotency_key_conflict.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
       requestBody:
         required: true
         content:
@@ -1482,7 +1512,19 @@ paths:
                 author_type:
                   type: string
                   description: Author type for the post
-              required: [integration_id]
+                social_account_id:
+                  type: string
+                  format: uuid
+                  description: Account to post to (use this instead of integration_id)
+                media_asset_id:
+                  type: string
+                  format: uuid
+                enforce_min_gap:
+                  type: boolean
+                  description: >
+                    Refuse with 409 min_gap (and next_allowed_at) when another scheduled,
+                    publishing or published post to the account is closer than the account's
+                    gap (60 minutes by default). Always on for API-key requests.
       responses:
         "201":
           description: Publishing initiated
@@ -1490,6 +1532,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublishResponse"
+        "409":
+          description: >
+            idempotency_key_conflict (the key was used for another draft or account), or
+            min_gap with error.next_allowed_at (ISO 8601)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
 
@@ -1506,6 +1556,17 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: >
+            1 to 255 characters, unique per workspace. A repeat with the same key returns the
+            event the first request created and queues nothing new; the same key with another
+            draft or account answers 409 idempotency_key_conflict.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
       requestBody:
         required: true
         content:
@@ -1523,7 +1584,20 @@ paths:
                   description: Future datetime to publish (must be in the future)
                 author_type:
                   type: string
-              required: [integration_id, scheduled_for]
+                social_account_id:
+                  type: string
+                  format: uuid
+                  description: Account to post to (use this instead of integration_id)
+                media_asset_id:
+                  type: string
+                  format: uuid
+                enforce_min_gap:
+                  type: boolean
+                  description: >
+                    Refuse with 409 min_gap (and next_allowed_at) when another scheduled,
+                    publishing or published post to the account is closer than the account's
+                    gap (60 minutes by default). Always on for API-key requests.
+              required: [scheduled_for]
       responses:
         "201":
           description: Post scheduled
@@ -1531,6 +1605,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ScheduleResponse"
+        "409":
+          description: >
+            idempotency_key_conflict (the key was used for another draft or account), or
+            min_gap with error.next_allowed_at (ISO 8601)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
 

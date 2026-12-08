@@ -160,7 +160,7 @@ module Api
             return {}
           end
 
-          context = raw.permit!.to_h
+          context = params.permit(context: {}).to_h.fetch(:context, {})
           if context.to_json.bytesize > MAX_CONTEXT_BYTES
             render_error("context must be at most #{MAX_CONTEXT_BYTES / 1024} KB", code: "context_too_large")
             return {}

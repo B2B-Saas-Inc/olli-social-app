@@ -22,10 +22,15 @@ module Social
 
     # scheduled_for: nil publishes now. versions holds what differs for one
     # network, keyed by platform: any of :content, :replies and :media_asset.
-    def call(account_ids:, content:, scheduled_for: nil, media_asset: nil, campaign: nil, versions: {}, engagements: [], slack_amplification: nil)
+    # attributes are set on every event before it is saved, for what the caller keeps
+    # beside it (the draft, an idempotency key). A post to publish now is queued only
+    # once every enclosing transaction has committed.
+    def call(account_ids:, content:, scheduled_for: nil, media_asset: nil, campaign: nil, versions: {}, engagements: [], slack_amplification: nil,
+             attributes: {})
       time = scheduled_for ? parse_time(scheduled_for) : Time.current
       events = check(account_ids: account_ids, content: content, time: time,
                      media_asset: media_asset, campaign: campaign, versions: versions)
+      events.each { |event| event.assign_attributes(attributes) }
 
       if engagements.any?
         raise Invalid, ["Engagements require a scheduled post"] unless scheduled_for
@@ -40,7 +45,7 @@ module Social
           event.save!
         end
       end
-      events.each { |event| Dispatcher.publish_now(event) } unless scheduled_for
+      events.each { |event| ActiveRecord.after_all_transactions_commit { Dispatcher.publish_now(event) } } unless scheduled_for
       events.each(&:reload)
     end
 
