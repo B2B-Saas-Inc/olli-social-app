@@ -7,6 +7,8 @@ class CompanyInboxSyncJob < ApplicationJob
   def perform(id)
     box = CompanyMailbox.find_by(id: id)
     return unless box && !box.retry_at&.future?
+    # X bills every call. The mailbox is kept for when the plan includes X again.
+    return if box.platform == "twitter" && !Social::XAccess.allowed?(box.workspace)
 
     8.times do
       return unless box.reload.enabled?

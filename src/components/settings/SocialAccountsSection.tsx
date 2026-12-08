@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { AtSign, Cloud, Youtube, Facebook, Instagram, Linkedin, RefreshCw, Twitter, type LucideIcon } from 'lucide-react'
+import { AtSign, Cloud, Youtube, Facebook, Instagram, Linkedin, Lock, RefreshCw, Twitter, type LucideIcon } from 'lucide-react'
 import { socialAccountsApi } from '@/api/socialAccounts'
 import { CompanyPagePicker } from '@/components/settings/CompanyPagePicker'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -11,9 +11,12 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { usePlanFeatures } from '@/hooks/usePlanFeatures'
+import { useWorkspace } from '@/hooks/useWorkspace'
 import { PLATFORM_NAMES, accountKind } from '@/lib/social'
 import { getInitials } from '@/lib/utils'
 import { apiErrorMessage } from '@/utils/apiError'
+import { BILLING_PATH } from '@/utils/subscription'
 import type { SocialAccount, SocialPlatform } from '@/types'
 
 interface PlatformSetup {
@@ -82,6 +85,10 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
   const [searchParams, setSearchParams] = useSearchParams()
   const [disconnecting, setDisconnecting] = useState<SocialAccount[] | null>(null)
   const [busy, setBusy] = useState(false)
+  const { workspaceSlug } = useWorkspace()
+  const plan = usePlanFeatures(workspaceSlug)
+  // X bills Olli for every call, so only the Team plan and up can use it.
+  const xLocked = plan.workspaceData?.features.x_publishing === false
 
   // Outcome of the OAuth round trip.
   useEffect(() => {
@@ -153,6 +160,7 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
         const name = PLATFORM_NAMES[platform.key]
         const accounts = query.data?.accounts.filter((a) => a.platform === platform.key) ?? []
         const configured = query.data?.configured[platform.key] ?? false
+        const locked = platform.key === 'twitter' && xLocked
         const connections = Object.values(
           accounts.reduce<Record<string, SocialAccount[]>>((groups, account) => {
             ;(groups[account.integration_id] ||= []).push(account)
@@ -170,11 +178,22 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
                   </div>
                   <div className="min-w-0">
                     <h3 className="font-semibold">{name}</h3>
-                    <p className="max-w-prose text-sm text-muted-foreground">{platform.note}</p>
+                    <p className="max-w-prose text-sm text-muted-foreground">
+                      {locked && configured
+                        ? `Posting to X is part of the Team plan.${accounts.length ? ' Your X accounts stay connected but will not post until you upgrade.' : ''}`
+                        : platform.note}
+                    </p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {query.isLoading ? null : configured ? (
+                  {query.isLoading ? null : locked && configured ? (
+                    <Button size="sm" asChild>
+                      <Link to={BILLING_PATH}>
+                        <Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                        Upgrade to connect X
+                      </Link>
+                    </Button>
+                  ) : configured ? (
                     platform.buttons.map((button) => (
                       <Button
                         key={button.label}

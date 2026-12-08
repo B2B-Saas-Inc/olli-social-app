@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "Per-network post versions" do
+RSpec.describe "Per-network post versions", :x_on_plan do
   let(:workspace) { create(:workspace) }
   let(:member) { member_of(workspace) }
   let(:base) { "/v1/workspaces/#{workspace.slug}" }

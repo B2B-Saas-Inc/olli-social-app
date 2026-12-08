@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "Social OAuth connections" do
+RSpec.describe "Social OAuth connections", :x_on_plan do
   let(:workspace) { create(:workspace) }
   let(:member) { member_of(workspace) }
   let(:base) { "/v1/workspaces/#{workspace.slug}/integrations" }

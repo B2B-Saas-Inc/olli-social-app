@@ -48,6 +48,7 @@ const FEATURE_LABELS: Record<string, string> = {
   advanced_ai: 'Advanced AI',
   white_label: 'White Label',
   compose: 'Compose',
+  x_publishing: 'Posting to X',
   social_inbox: 'Social Inbox',
   incentives: 'Incentives',
   influencers: 'Influencers',
@@ -644,6 +645,7 @@ export default function BillingPage() {
                   <LimitRow label="Drafts/Month" field="drafts" plans={plans} />
                   <LimitRow label="Assets" field="assets" plans={plans} />
                   <LimitRow label="Integrations" field="integrations" plans={plans} />
+                  <FeatureRow label="Posting to X" feature="x_publishing" plans={plans} />
                 </TableBody>
               </Table>
             </CardContent>
@@ -818,6 +820,29 @@ function UsageRow({
         </div>
       )}
     </div>
+  )
+}
+
+function FeatureRow({
+  label,
+  feature,
+  plans,
+}: {
+  label: string
+  feature: string
+  plans: SubscriptionPlan[]
+}) {
+  return (
+    <TableRow>
+      <TableCell className="font-medium">{label}</TableCell>
+      {plans.map(plan => (
+        <TableCell key={plan.id}>
+          {plan.features.includes(feature)
+            ? <CheckCircle2 className="h-4 w-4 text-primary" aria-label="Included" />
+            : <span aria-label="Not included">{'\u2014'}</span>}
+        </TableCell>
+      ))}
+    </TableRow>
   )
 }
 

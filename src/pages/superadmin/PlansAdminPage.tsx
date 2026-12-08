@@ -23,6 +23,7 @@ const KNOWN_FEATURES = [
   'prospecting_basic', 'prospecting_advanced', 'custom_domain',
   'priority_support', 'api_access', 'sso', 'advanced_ai',
   'white_label', 'compose', 'social_inbox', 'incentives', 'influencers',
+  'x_publishing',
 ]
 
 const FEATURE_LABELS: Record<string, string> = {
@@ -46,6 +47,7 @@ const FEATURE_LABELS: Record<string, string> = {
   advanced_ai: 'Advanced AI',
   white_label: 'White Label',
   compose: 'Compose',
+  x_publishing: 'Posting to X',
   social_inbox: 'Social Inbox',
   incentives: 'Incentives',
   influencers: 'Influencers',

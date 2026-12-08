@@ -40,6 +40,7 @@ class CalendarEvent < ApplicationRecord
   validate :posted_part_of_thread_is_kept, if: :partly_posted_thread?
   validate :social_post_is_valid, if: :social_post_changed?
   validate :x_post_is_not_repeated, if: :x_post_queued_or_changed?
+  validate :x_is_in_plan, if: :x_post_planned?
   # Checked only while the assignee is being set, so that an event whose
   # assignee has since left can still be edited and published.
   validate :assignee_must_be_active_member, if: :setting_assignee?
@@ -161,6 +162,16 @@ class CalendarEvent < ApplicationRecord
   def x_post_queued_or_changed?
     social_account&.platform == "twitter" && !status_failed? && scheduled_for.present? &&
       (new_record? || changed.intersect?(%w[content social_account_id scheduled_for status]))
+  end
+
+  # Checked only when an X post is first planned or moved to X, so that a
+  # workspace that leaves the Team plan can still edit and delete its X posts.
+  def x_post_planned?
+    social_account&.platform == "twitter" && (new_record? || social_account_id_changed?)
+  end
+
+  def x_is_in_plan
+    errors.add(:base, Social::XAccess::MESSAGE) unless Social::XAccess.allowed?(workspace)
   end
 
   def x_post_is_not_repeated

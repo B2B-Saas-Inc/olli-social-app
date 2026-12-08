@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Social::XDuplicate do
+RSpec.describe Social::XDuplicate, :x_on_plan do
   include ActiveJob::TestHelper
 
   let(:workspace) { create(:workspace) }

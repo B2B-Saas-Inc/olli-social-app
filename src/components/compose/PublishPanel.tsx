@@ -17,12 +17,15 @@ import { PLATFORM_NAMES, accountKind, fromLocalInput, selectionProblem, toLocalI
 import type { SocialAccount } from '@/types'
 import { cn } from '@/lib/utils'
 import { apiErrorMessage } from '@/utils/apiError'
+import { BILLING_PATH } from '@/utils/subscription'
 
 interface Props {
   workspaceId: string
   state: ComposerState
   accountsQuery: UseQueryResult<SocialAccountsResponse>
   campaignId: string | null
+  /** The plan leaves X out: X accounts show but cannot be chosen. */
+  xLocked?: boolean
   onPublished: (scheduled: boolean, platforms: string[]) => void
 }
 
@@ -32,7 +35,7 @@ function shape(state: ComposerState, account: SocialAccount): string {
   return count > 1 ? `thread of ${count}` : '1 post'
 }
 
-export function PublishPanel({ workspaceId, state, accountsQuery: query, campaignId, onPublished }: Props) {
+export function PublishPanel({ workspaceId, state, accountsQuery: query, campaignId, xLocked = false, onPublished }: Props) {
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<string[]>([])
   const [mode, setMode] = useState<'now' | 'later' | null>(null)
@@ -40,7 +43,9 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
 
   const [engagements, setEngagements] = useState<EngagementInput[]>([])
   const accounts = query.data?.accounts ?? []
-  const eligible = accounts.filter(account => !account.needs_reconnect)
+  const planLocked = (account: SocialAccount) => xLocked && account.platform === 'twitter'
+  const unusable = (account: SocialAccount) => account.needs_reconnect || planLocked(account)
+  const eligible = accounts.filter(account => !unusable(account))
   const slack = query.data?.slackAmplification
   const [amplify, setAmplify] = useState(false)
   const [channelId, setChannelId] = useState('')
@@ -55,7 +60,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
   const message = customMessage ?? slack?.default_message ?? ''
   const needed = (query.data?.companyPagesNeeded ?? []).map((platform) => PLATFORM_NAMES[platform])
   // An account that has stopped working cannot stay chosen.
-  const chosen = accounts.filter((a) => !a.needs_reconnect && selected.includes(a.id))
+  const chosen = accounts.filter((a) => !unusable(a) && selected.includes(a.id))
   const started = !!state.text.trim() || !!state.media || Object.keys(state.versions).length > 0
   const problems = [...new Set([
     selectionProblem(chosen),
@@ -130,11 +135,11 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
           <ul className="grid gap-2 sm:grid-cols-2">
             {accounts.map((account) => (
               <li key={account.id}>
-                <label className={cn('flex items-start gap-3 rounded-md border p-3', account.needs_reconnect ? 'opacity-60' : 'cursor-pointer hover:bg-accent')}>
+                <label className={cn('flex items-start gap-3 rounded-md border p-3', unusable(account) ? 'opacity-60' : 'cursor-pointer hover:bg-accent')}>
                   <Checkbox
                     className="mt-0.5"
-                    disabled={account.needs_reconnect}
-                    checked={!account.needs_reconnect && selected.includes(account.id)}
+                    disabled={unusable(account)}
+                    checked={!unusable(account) && selected.includes(account.id)}
                     onCheckedChange={(on) => toggle(account.id, on === true)}
                   />
                   <span className="min-w-0">
@@ -142,6 +147,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
                     <span className="block text-xs text-muted-foreground">
                       {PLATFORM_NAMES[account.platform]} · {accountKind(account)}
                       {account.needs_reconnect && ' · Reconnect needed'}
+                      {!account.needs_reconnect && planLocked(account) && ' · Team plan'}
                     </span>
                   </span>
                 </label>
@@ -188,6 +194,13 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
           <p className="text-sm text-muted-foreground">
             No {needed.join(' or ')} company page is chosen for this workspace.{' '}
             <Link to="/settings?tab=integrations" className="text-primary underline">Choose one in Settings.</Link>
+          </p>
+        )}
+
+        {accounts.some(planLocked) && (
+          <p className="text-sm text-muted-foreground">
+            Posting to X is part of the Team plan.{' '}
+            <Link to={BILLING_PATH} className="text-primary underline">Upgrade to post to X.</Link>
           </p>
         )}
 

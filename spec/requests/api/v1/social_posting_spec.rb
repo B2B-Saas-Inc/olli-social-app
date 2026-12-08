@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "Social accounts and posting" do
+RSpec.describe "Social accounts and posting", :x_on_plan do
   include ActiveJob::TestHelper
 
   let(:workspace) { create(:workspace) }
