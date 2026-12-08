@@ -3,7 +3,7 @@ import { useAvatarConversations, useDeleteAvatarConversation } from '@/hooks/use
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { MessageSquarePlus, Trash2, MessageCircle } from 'lucide-react'
+import { MessageSquarePlus, Trash2, MessageCircle, AlertCircle, RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { AvatarConversation } from '@/types'
 
@@ -11,6 +11,7 @@ interface ConversationListProps {
   activeConversationId: string | null
   onSelectConversation: (conversationId: string) => void
   onNewConversation: () => void
+  onConversationDeleted?: (conversationId: string) => void
 }
 
 function formatRelativeDate(dateString: string): string {
@@ -32,8 +33,9 @@ export function ConversationList({
   activeConversationId,
   onSelectConversation,
   onNewConversation,
+  onConversationDeleted,
 }: ConversationListProps) {
-  const { data, isLoading } = useAvatarConversations()
+  const { data, isLoading, isError, refetch, isFetching } = useAvatarConversations()
   const deleteMutation = useDeleteAvatarConversation()
   const [deleteTarget, setDeleteTarget] = useState<AvatarConversation | null>(null)
 
@@ -41,8 +43,12 @@ export function ConversationList({
 
   const handleDelete = () => {
     if (deleteTarget) {
-      deleteMutation.mutate(deleteTarget.id, {
-        onSuccess: () => setDeleteTarget(null),
+      const deletedId = deleteTarget.id
+      deleteMutation.mutate(deletedId, {
+        onSuccess: () => {
+          setDeleteTarget(null)
+          onConversationDeleted?.(deletedId)
+        },
       })
     }
   }
@@ -71,6 +77,23 @@ export function ConversationList({
                 <Skeleton className="h-3 w-20" />
               </div>
             ))}
+          </div>
+        ) : isError ? (
+          <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+            <AlertCircle className="h-8 w-8 text-red-500 mb-2" />
+            <p className="text-xs text-muted-foreground">
+              Couldn't load your conversations.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-3 h-7 text-xs"
+              onClick={() => refetch()}
+              disabled={isFetching}
+            >
+              <RefreshCw className={cn('h-3 w-3 mr-1', isFetching && 'animate-spin')} />
+              Try again
+            </Button>
           </div>
         ) : conversations.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 px-4 text-center">

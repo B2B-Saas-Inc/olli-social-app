@@ -20,7 +20,11 @@ module Api
         # Required for the SSE chat_stream endpoint.
         include ActionController::Live
 
-        before_action :check_avatar_access!
+        # Plans without avatar chat (Free) are refused before any turn is saved
+        # or any model is called.
+        require_feature :avatar_chat
+
+        CLIENT_TURN_ID = /\A[A-Za-z0-9_-]{8,64}\z/
 
         rescue_from UsageEnforcementService::QuotaExceededError do |e|
           render json: { error: "ai_quota_exceeded", message: e.message }, status: :too_many_requests
@@ -38,11 +42,19 @@ module Api
         # Params:
         #   message          [String]  (required) the user's message text
         #   conversation_id  [String]  (optional) UUID of an existing conversation
+        #   client_turn_id   [String]  (optional) the client's id for this turn; a
+        #                              retry with the same id reuses the saved prompt
+        #                              and returns its reply if one was recorded
         #
         # Returns:
         #   { data: { message: AiMessage, conversation: AiConversation } }
         def chat
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+
+          client_turn_id = params[:client_turn_id].presence
+          if client_turn_id && !CLIENT_TURN_ID.match?(client_turn_id.to_s)
+            return render_error("client_turn_id is not valid.", status: :unprocessable_entity)
+          end
 
           service = ::Ai::AvatarService.new(
             workspace: current_workspace,
@@ -51,7 +63,8 @@ module Api
 
           result = service.chat(
             conversation_id: params[:conversation_id],
-            message: params.require(:message)
+            message: params.require(:message),
+            client_turn_id: client_turn_id
           )
 
           render json: { data: result }
@@ -140,10 +153,7 @@ module Api
         def conversations
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
 
-          convos = current_user.ai_conversations
-                               .where(workspace: current_workspace)
-                               .order(updated_at: :desc)
-                               .limit(50)
+          convos = visible_conversations.order(updated_at: :desc).limit(50)
 
           render json: { data: convos.map { |c| serialize_conversation(c) } }
         end
@@ -160,7 +170,7 @@ module Api
         def show_conversation
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
 
-          conversation = current_user.ai_conversations.find(params[:id])
+          conversation = visible_conversations.find(params[:id])
 
           render json: { data: serialize_conversation(conversation, include_messages: true) }
         end
@@ -177,7 +187,7 @@ module Api
         def destroy_conversation
           authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
 
-          conversation = current_user.ai_conversations.find(params[:id])
+          conversation = visible_conversations.find(params[:id])
           conversation.destroy!
 
           render json: { message: "Conversation deleted." }
@@ -185,10 +195,10 @@ module Api
 
         private
 
-        # Checks whether the current user has access to the avatar feature.
-        # Currently a placeholder — can be extended with plan/feature-flag checks.
-        def check_avatar_access!
-          # Avatar access check — placeholder for plan-based gating
+        # The same user, workspace, status and retention scope for list, open
+        # and delete, so a thread hidden from History cannot be opened by ID.
+        def visible_conversations
+          ::Ai::ConversationService.new(workspace: current_workspace, user: current_user).visible_conversations
         end
 
         # Serializes a conversation record for JSON response.
@@ -218,8 +228,22 @@ module Api
             role: message.role,
             content: message.content,
             tool_name: message.tool_name,
+            outcome: (tool_outcome(message) if message.tool_message?),
             created_at: message.created_at
           }.compact
+        end
+
+        # A tool's recorded result, reduced to whether it worked. The raw result
+        # can hold workspace data the card does not need, so it is not sent.
+        # "unknown" when nothing says either way, rather than claiming success.
+        def tool_outcome(message)
+          result = message.tool_result
+          success = result.is_a?(Hash) ? result.fetch("success", result[:success]) : nil
+          case success
+          when true then "succeeded"
+          when false then "failed"
+          else "unknown"
+          end
         end
       end
     end

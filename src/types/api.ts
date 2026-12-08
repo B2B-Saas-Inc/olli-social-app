@@ -479,9 +479,7 @@ export interface Message {
 
 export interface AvatarConversation {
   id: string
-  title: string
-  status: 'active' | 'archived'
-  created_at: string
+  title: string | null
   updated_at: string
 }
 
@@ -491,6 +489,8 @@ export interface AvatarMessage {
   content: string
   tool_name?: string
   tool_result?: unknown
+  /** Recorded tool outcome; history sends this instead of the raw result. */
+  outcome?: 'succeeded' | 'failed' | 'unknown'
   created_at: string
 }
 

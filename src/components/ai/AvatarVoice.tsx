@@ -1,15 +1,20 @@
 import { useRef, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
-import { Mic, MicOff, Volume2, VolumeX, Loader2 } from 'lucide-react'
+import { Mic, MicOff, Volume2, VolumeX, Loader2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface AvatarVoiceProps {
   isRecording: boolean
+  isStarting?: boolean
   onStartRecording: () => void
   onStopRecording: () => void
+  /** Stops recording and throws the audio away. */
+  onCancelRecording?: () => void
   audioUrl: string | null
   isSynthesizing: boolean
   isTranscribing: boolean
+  /** The mic can't start while a reply or an earlier recording is pending. */
+  recordDisabled?: boolean
   voiceEnabled: boolean
   onToggleVoice: () => void
 }
@@ -34,23 +39,32 @@ function WaveformIndicator() {
 
 export function AvatarVoice({
   isRecording,
+  isStarting = false,
   onStartRecording,
   onStopRecording,
+  onCancelRecording,
   audioUrl,
   isSynthesizing,
   isTranscribing,
+  recordDisabled = false,
   voiceEnabled,
   onToggleVoice,
 }: AvatarVoiceProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
-  // Auto-play synthesized audio when voice is enabled
+  // Play a new reply when voice is on; stop as soon as it is muted or cleared.
   useEffect(() => {
-    if (audioUrl && voiceEnabled && audioRef.current) {
-      audioRef.current.src = audioUrl
-      audioRef.current.play().catch(() => {
+    const audio = audioRef.current
+    if (!audio) return
+    if (audioUrl && voiceEnabled) {
+      audio.src = audioUrl
+      audio.play().catch(() => {
         // Autoplay might be blocked by browser
       })
+    } else {
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
     }
   }, [audioUrl, voiceEnabled])
 
@@ -72,10 +86,15 @@ export function AvatarVoice({
         variant={isRecording ? 'destructive' : 'outline'}
         size="sm"
         onClick={handleRecordToggle}
-        disabled={isTranscribing}
+        disabled={isTranscribing || isStarting || (!isRecording && recordDisabled)}
         className={cn('h-8 gap-1.5', isRecording && 'animate-pulse')}
       >
-        {isTranscribing ? (
+        {isStarting ? (
+          <>
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <span className="text-xs">Starting...</span>
+          </>
+        ) : isTranscribing ? (
           <>
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             <span className="text-xs">Transcribing...</span>
@@ -95,6 +114,19 @@ export function AvatarVoice({
 
       {/* Waveform while recording */}
       {isRecording && <WaveformIndicator />}
+
+      {isRecording && onCancelRecording && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onCancelRecording}
+          className="h-8 gap-1 text-xs"
+          title="Cancel recording"
+        >
+          <X className="h-3.5 w-3.5" />
+          Cancel
+        </Button>
+      )}
 
       {/* Synthesizing indicator */}
       {isSynthesizing && (

@@ -248,6 +248,71 @@ RSpec.describe Ai::AvatarService do
     end
   end
 
+  describe "an interrupted turn" do
+    it "keeps an unanswered prompt in the next call's context" do
+      create(:ai_message, ai_conversation: conversation, role: "user", content: "First question")
+      create(:ai_message, :assistant, ai_conversation: conversation, content: "First answer")
+      create(:ai_message, ai_conversation: conversation, role: "user", content: "Interrupted question")
+
+      messages = service.send(:build_messages, conversation)
+
+      expect(messages).to eq([
+                               { role: "user", content: "First question" },
+                               { role: "assistant", content: "First answer" },
+                               { role: "user", content: "Interrupted question" },
+                               { role: "assistant", content: described_class::UNANSWERED_TURN_NOTE }
+                             ])
+    end
+
+    it "separates two unanswered prompts instead of merging them" do
+      create(:ai_message, ai_conversation: conversation, role: "user", content: "One")
+      create(:ai_message, ai_conversation: conversation, role: "user", content: "Two")
+
+      messages = service.send(:build_messages, conversation)
+
+      expect(messages.pluck(:role)).to eq(%w[user assistant user assistant])
+      expect(messages.pluck(:content)).to include("One", "Two")
+    end
+  end
+
+  describe "retrying a turn by client turn id" do
+    let(:fake_agent) do
+      Object.new.tap do |agent|
+        def agent.run(_)
+          RubyPi::Agent::Result.new(content: "Answer", messages: [], usage: { input_tokens: 1, output_tokens: 1 },
+                                    stop_reason: :complete)
+        end
+      end
+    end
+
+    it "reuses the saved prompt and its conversation when the first reply was lost" do
+      first = create(:ai_conversation, user: user, workspace: workspace)
+      create(:ai_message, ai_conversation: first, role: "user", content: "Plan my week", client_turn_id: "turn-abcdefgh")
+      allow(service).to receive(:build_agent).and_return(fake_agent)
+
+      result = nil
+      expect do
+        result = service.chat(conversation_id: nil, message: "Plan my week", client_turn_id: "turn-abcdefgh")
+      end.not_to change(AiConversation, :count)
+
+      expect(result[:conversation]).to eq(first)
+      expect(first.ai_messages.where(role: "user").count).to eq(1)
+      expect(first.ai_messages.chronological.pluck(:role)).to eq(%w[user assistant])
+      expect(service).to have_received(:build_agent).with(hash_including(messages: []))
+    end
+
+    it "does not reuse a turn from another workspace" do
+      other = create(:ai_conversation, user: user, workspace: create(:workspace))
+      create(:ai_message, ai_conversation: other, role: "user", content: "Elsewhere", client_turn_id: "turn-abcdefgh")
+      allow(service).to receive(:build_agent).and_return(fake_agent)
+
+      result = service.chat(conversation_id: nil, message: "Here", client_turn_id: "turn-abcdefgh")
+
+      expect(result[:conversation].workspace).to eq(workspace)
+      expect(result[:conversation].ai_messages.where(role: "user").pluck(:content)).to eq(["Here"])
+    end
+  end
+
   describe "#classify_api_error" do
     it "identifies billing failures so operators see the actual cause" do
       # Regression: the production /avatar 503 was misreported as 'message format issue'
