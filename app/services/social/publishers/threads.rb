@@ -37,8 +37,7 @@ module Social
         @integration.reload
         ok = !@event.workspace.suspended? && @account.connected? && @account.usable_by?(@event.user) &&
              @account.external_id == @integration.platform_settings["user_id"] &&
-             CompanyPages.new(@event.workspace).destination?(@account) &&
-             ::Threads::OAuthService.approved?(@event.workspace_id, @account.external_id)
+             CompanyPages.new(@event.workspace).destination?(@account)
         raise PublishError, "The Threads profile is no longer available for this post." unless ok
         raise PublishError, "Reconnect this Threads profile before publishing." if @integration.token_expires_at.to_i <= Time.current.to_i
       end

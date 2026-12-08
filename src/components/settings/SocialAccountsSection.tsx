@@ -34,18 +34,18 @@ const PLATFORMS: PlatformSetup[] = [
   },
   {
     key: 'youtube', icon: Youtube, color: 'text-red-600',
-    note: 'Upload a video to an approved YouTube channel.', buttons: [{ label: 'Connect YouTube' }],
+    note: 'Upload videos to a YouTube channel you manage.', buttons: [{ label: 'Connect YouTube' }],
   },
   {
     key: 'bluesky', icon: Cloud, color: 'text-sky-600',
-    note: 'Publish text and images from an approved Bluesky-hosted account.',
+    note: 'Publish text and images from a Bluesky-hosted account.',
     buttons: [{ label: 'Connect Bluesky' }],
   },
   {
     key: 'threads',
     icon: AtSign,
     color: 'text-foreground',
-    note: 'Connect an approved Threads profile to publish text and images.',
+    note: 'Connect your Threads profile to publish text and images.',
     buttons: [{ label: 'Connect Threads' }],
   },
   {

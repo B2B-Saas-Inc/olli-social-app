@@ -71,9 +71,8 @@ RSpec.describe "Social OAuth connections" do
     Rack::Utils.parse_query(URI(response.parsed_body.dig("data", "authorize_url")).query)
   end
 
-  it "binds a Google grant to the approved YouTube channel, not the Google identity" do
-    ENV.merge!("YOUTUBE_CLIENT_ID" => "client", "YOUTUBE_CLIENT_SECRET" => "fixture", "YOUTUBE_REDIRECT_URI" => "https://api.test/v1/integrations/youtube/callback",
-               "YOUTUBE_PUBLISH_ACCOUNTS" => "#{workspace.id}:channel")
+  it "binds a Google grant to the YouTube channel the user picked, not the Google identity" do
+    ENV.merge!("YOUTUBE_CLIENT_ID" => "client", "YOUTUBE_CLIENT_SECRET" => "fixture", "YOUTUBE_REDIRECT_URI" => "https://api.test/v1/integrations/youtube/callback")
     query = authorize_params("youtube")
     expect(query.fetch("scope").split).to match_array(Youtube::OAuthService::SCOPES)
     stub_request(:post, Youtube::OAuthService::TOKEN)
@@ -85,15 +84,15 @@ RSpec.describe "Social OAuth connections" do
     expect(SocialAccount.last).to have_attributes(external_id: "channel", name: "Test Channel", user: member)
   end
 
-  it "does not connect a Threads profile outside the workspace allowlist" do
-    ENV.merge!("THREADS_APP_ID" => "tid", "THREADS_APP_SECRET" => "fixture", "THREADS_REDIRECT_URI" => "https://api.test/v1/integrations/threads/callback",
-               "THREADS_PUBLISH_ACCOUNTS" => "#{workspace.id}:approved")
+  it "connects whichever Threads profile the user signs in with, with no operator allowlist" do
+    ENV.merge!("THREADS_APP_ID" => "tid", "THREADS_APP_SECRET" => "fixture", "THREADS_REDIRECT_URI" => "https://api.test/v1/integrations/threads/callback")
+    ENV.delete("THREADS_PUBLISH_ACCOUNTS")
     query = authorize_params("threads")
     expect(query.fetch("scope").split(",")).to match_array(Threads::OAuthService::SCOPES)
-    allow(Threads::OAuthService).to receive(:exchange).with("code").and_return([{ "id" => "other" }, "t", 1.day.from_now])
+    allow(Threads::OAuthService).to receive(:exchange).with("code").and_return([{ "id" => "42", "username" => "someone" }, "t", 1.day.from_now])
     get "/v1/integrations/threads/callback", params: { state: query.fetch("state"), code: "code" }
-    expect(response.location).to include("status=error")
-    expect(SocialAccount.count).to be_zero
+    expect(response.location).to include("status=connected")
+    expect(SocialAccount.last).to have_attributes(platform: "threads", external_id: "42", handle: "someone", user: member)
   end
 
   it "completes Bluesky PAR with the same proof key and PKCE verifier and binds the issuer to the DID" do
@@ -101,7 +100,7 @@ RSpec.describe "Social OAuth connections" do
     did = "did:plc:#{"a" * 24}"
     pds = "https://fixture.us-east.host.bsky.network"
     ENV.merge!("BLUESKY_CLIENT_ID" => "https://api.test/v1/integrations/bluesky/client-metadata",
-               "BLUESKY_REDIRECT_URI" => "https://api.test/v1/integrations/bluesky/callback", "BLUESKY_PUBLISH_ACCOUNTS" => "#{workspace.id}:#{did}")
+               "BLUESKY_REDIRECT_URI" => "https://api.test/v1/integrations/bluesky/callback")
     get "/v1/integrations/bluesky/client-metadata"
     expect(response.parsed_body).to include("dpop_bound_access_tokens" => true)
     stub_bluesky_metadata(issuer)

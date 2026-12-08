@@ -43,7 +43,7 @@ module Social
         @account.reload
         ok = !@event.workspace.suspended? && @account.connected? && @account.usable_by?(@event.user) &&
              CompanyPages.new(@event.workspace).destination?(@account) &&
-             @integration.reload.platform_settings["did"] == @account.external_id && OAuth.approved?(@event.workspace_id, @account.external_id)
+             @integration.reload.platform_settings["did"] == @account.external_id
         raise PublishError, "This Bluesky account is no longer available for this post." unless ok
       end
 

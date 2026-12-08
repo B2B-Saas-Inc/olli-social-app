@@ -15,9 +15,8 @@ RSpec.describe Social::Publisher do
     create(:social_account, workspace: workspace, user: user, platform_name: platform, **attributes)
   end
 
-  def approved_bluesky_account(did, pds)
+  def connected_bluesky_account(did, pds)
     account = account_for("bluesky", external_id: did)
-    stub_const("ENV", ENV.to_h.merge("BLUESKY_PUBLISH_ACCOUNTS" => "#{workspace.id}:#{did}"))
     account.integration.update!(platform_settings: { did: did }, refresh_token: [Bluesky::OAuthService.new.private_pem, "refresh"].to_json,
                                 token_expires_at: 1.day.from_now)
     allow(Bluesky::OAuthService).to receive(:discover).with(did).and_return([pds, "renamed.bsky.social"])
@@ -27,7 +26,6 @@ RSpec.describe Social::Publisher do
   it "reconciles the original Threads container without resending when publication times out" do
     account = account_for("threads", external_id: "123")
     account.integration.update!(platform_settings: { user_id: "123" }, token_expires_at: 40.days.from_now)
-    stub_const("ENV", ENV.to_h.merge("THREADS_PUBLISH_ACCOUNTS" => "#{workspace.id}:123"))
     api = Threads::OAuthService::API
     container = stub_request(:post, "#{api}/123/threads").to_return(body: { id: "456" }.to_json)
     stub_request(:get, "#{api}/456").with(query: hash_including("fields" => "status"))
@@ -45,7 +43,7 @@ RSpec.describe Social::Publisher do
     expect(send_post).to have_been_requested.once
   end
 
-  context "with an approved YouTube channel" do
+  context "with a connected YouTube channel" do
     let(:account) { account_for("youtube", external_id: "channel") }
     let(:api) { Youtube::OAuthService::API }
     let(:upload) { Social::Publishers::Youtube::UPLOAD }
@@ -56,7 +54,6 @@ RSpec.describe Social::Publisher do
 
     before do
       account.integration.update!(platform_settings: { channel_id: "channel" }, token_expires_at: 1.day.from_now)
-      stub_const("ENV", ENV.to_h.merge("YOUTUBE_PUBLISH_ACCOUNTS" => "#{workspace.id}:channel"))
       stub_request(:get, "#{api}/channels").with(query: { mine: "true", part: "snippet" }).to_return(body: '{"items":[{"id":"channel"}]}')
     end
 
@@ -100,7 +97,7 @@ RSpec.describe Social::Publisher do
   it "recovers a Bluesky create timeout by DID and stable record key, with byte-indexed link facets" do
     did = "did:plc:#{"a" * 24}"
     pds = "https://demo.us-east.host.bsky.network"
-    account = approved_bluesky_account(did, pds)
+    account = connected_bluesky_account(did, pds)
     event = claimed_event(account, content: "🌱 https://example.com")
     rpc = "#{pds}/xrpc/com.atproto.repo"
     read = stub_request(:get, "#{rpc}.getRecord").with(query: hash_including("repo" => did)).to_return(status: 400,
