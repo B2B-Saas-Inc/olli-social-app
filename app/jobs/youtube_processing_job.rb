@@ -7,6 +7,6 @@ class YoutubeProcessingJob < ApplicationJob
 
     Social::Publishers::Youtube.new(event).poll
   rescue Social::PublishError => e
-    Social::Publisher.new(event).fail!(e.message, from: :processing)
+    Social::Publisher.new(event).fail!(e.message, from: :processing, code: "processing_failed")
   end
 end

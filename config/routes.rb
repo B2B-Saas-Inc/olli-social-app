@@ -164,6 +164,10 @@ Rails.application.routes.draw do
         post :refresh, on: :member
       end
       resources :social_posts, only: [:create]
+      # Outbound calls when a post is published or fails (docs/webhooks.md)
+      resources :webhook_endpoints, only: %i[index show create update destroy] do
+        post :test, on: :member
+      end
       resource  :plan_features, only: [:show], controller: "plan_features"
 
       # Notifications

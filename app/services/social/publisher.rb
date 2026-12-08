@@ -21,8 +21,8 @@ module Social
 
     def call
       account = @event.social_account
-      blocked = blocked_reason(account)
-      return fail!(blocked, from: :publishing) if blocked
+      blocked_code, blocked = blocked_reason(account)
+      return fail!(blocked, from: :publishing, code: blocked_code) if blocked
 
       result = ADAPTERS.fetch(account.platform).constantize.new(@event).publish
       return true if @event.status_processing?
@@ -33,32 +33,44 @@ module Social
       message += " Check the account before retrying, the post may already be live." if e.is_a?(Faraday::TimeoutError)
       Rails.logger.error("[Social::Publisher] CalendarEvent #{@event.id}: #{e.class}: #{message}")
       Rails.error.report(e, handled: true, context: { user_id: @event.user_id, feature: "social_publish" })
-      fail!(message, from: :publishing)
+      fail!(message, from: :publishing, code: error_code_for(e))
     end
 
-    def fail!(message, from:)
+    # code: a short machine-readable reason sent in the post.failed webhook.
+    def fail!(message, from:, code: "publish_failed")
       changed = CalendarEvent.where(id: @event.id, status: from)
                              .update_all(status: CalendarEvent.statuses[:failed], publish_error: message,
                                          updated_at: Time.current)
       if changed == 1
         announce
         notify_failure(message)
+        Webhooks::Emitter.post_event("post.failed", @event, error_code: code)
       end
       false
     end
 
     private
 
+    # [code, message] for the first reason this post cannot be sent, or nil.
     def blocked_reason(account)
-      return "The social account for this post was removed." unless account
-      return "#{account.name} is disconnected. Reconnect it, then retry." unless account.connected?
-      return "You no longer have permission to post as #{account.name}." unless account.usable_by?(@event.user)
-      return "This workspace is suspended." if @event.workspace.suspended?
+      return ["account_removed", "The social account for this post was removed."] unless account
+      return ["account_disconnected", "#{account.name} is disconnected. Reconnect it, then retry."] unless account.connected?
+      return ["permission_denied", "You no longer have permission to post as #{account.name}."] unless account.usable_by?(@event.user)
+      return ["workspace_suspended", "This workspace is suspended."] if @event.workspace.suspended?
 
       problems = PostRules.errors(account.platform, @event.content, @event.media_asset, replies: @event.thread_replies)
-      return problems.join(" ") if problems.any?
+      return ["invalid_post", problems.join(" ")] if problems.any?
 
-      XDuplicate::MESSAGE if account.platform == "twitter" && XDuplicate.sent_elsewhere?(@event)
+      ["duplicate_post", XDuplicate::MESSAGE] if account.platform == "twitter" && XDuplicate.sent_elsewhere?(@event)
+    end
+
+    def error_code_for(error)
+      case error
+      when PublishError then "publish_rejected"
+      when Faraday::TimeoutError, Faraday::ConnectionFailed then "network_timeout"
+      when Faraday::Error then "provider_rejected"
+      else "unexpected_error"
+      end
     end
 
     def record_success(result)
@@ -67,9 +79,12 @@ module Social
                      updated_at: Time.current }
       attributes[:linkedin_post_id] = result[:id] if @event.platform == "linkedin"
       # update_all: the post is live, so no validation may undo recording it.
-      CalendarEvent.where(id: @event.id).update_all(attributes)
+      # A post already recorded as published has nothing new to announce.
+      changed = CalendarEvent.where(id: @event.id).where.not(status: CalendarEvent.statuses[:published])
+                             .update_all(attributes)
       announce
       after_success
+      Webhooks::Emitter.post_event("post.published", @event) if changed == 1
       true
     end
 

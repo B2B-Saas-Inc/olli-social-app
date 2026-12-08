@@ -56,9 +56,10 @@ module Social
 
         thumbnail = apply_thumbnail if @event.youtube_options["thumbnail_asset_id"].present?
         confirmed = state.merge("actual_visibility" => actual, "processing" => "Processed", "thumbnail" => thumbnail)
-        CalendarEvent.where(id: @event.id, status: :processing, publishing_state: state)
-                     .update_all(status: :published, publishing_state: confirmed, published_at: Time.current,
-                                 updated_at: Time.current, publish_error: nil)
+        changed = CalendarEvent.where(id: @event.id, status: :processing, publishing_state: state)
+                               .update_all(status: :published, publishing_state: confirmed, published_at: Time.current,
+                                           updated_at: Time.current, publish_error: nil)
+        Webhooks::Emitter.post_event("post.published", @event) if changed == 1
         BroadcastService.announce_activity(workspace_id: @event.workspace_id, event_type: "calendar_event_updated", id: @event.id)
       rescue Faraday::Error, JSON::ParserError
         raise PublishError, "Could not confirm YouTube processing. Retry to check the existing video.", cause: nil

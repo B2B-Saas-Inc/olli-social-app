@@ -40,7 +40,7 @@ module Social
       due = CalendarEvent.status_scheduled.where.not(social_account_id: nil).where(scheduled_for: ..now)
       due.find_each do |event|
         if event.scheduled_for < now - MISSED_AFTER
-          Publisher.new(event).fail!(MISSED_MESSAGE, from: :scheduled)
+          Publisher.new(event).fail!(MISSED_MESSAGE, from: :scheduled, code: "missed_schedule")
         else
           publish_now(event)
         end
@@ -58,7 +58,7 @@ module Social
       publishing = CalendarEvent.status_publishing.where.not(social_account_id: nil)
 
       publishing.where(publish_started_at: ...(now - STUCK_AFTER)).find_each do |event|
-        Publisher.new(event).fail!(STUCK_MESSAGE, from: :publishing)
+        Publisher.new(event).fail!(STUCK_MESSAGE, from: :publishing, code: "interrupted")
       end
 
       publishing.where(publish_started_at: nil, updated_at: ...(now - REQUEUE_AFTER)).find_each do |event|
