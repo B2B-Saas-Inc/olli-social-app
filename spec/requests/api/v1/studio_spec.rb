@@ -259,6 +259,53 @@ RSpec.describe "Studio" do
         expect(workspace.assets).to be_empty
       end
 
+      describe "a stack of every size" do
+        let(:template) { make_template }
+        let(:main) { template.studio_renders.sole.asset }
+
+        before do
+          files = [blank_png(1080, 1080), blank_png(1080, 1350), blank_png(1080, 1920), blank_png(1920, 1080)]
+          post "#{base}/templates/#{template.id}/renders",
+               params: { files: files, values: { headline: "New line" }.to_json, caption: "Launch day!", compose: "true" },
+               headers: auth_headers_for(member)
+        end
+
+        it "keeps every size as one Library stack, the template's own size listed first" do
+          expect(response).to have_http_status(:created)
+          expect(main.rendition_of_id).to be_nil
+          expect(main.group.map { |asset| asset.dimensions.values_at(:width, :height) })
+            .to eq([[1080, 1080], [1080, 1350], [1080, 1920], [1920, 1080]])
+          expect(main.sizes).to all(have_attributes(asset_type: "image", tags: ["studio"]))
+          expect(workspace.assets.main.count).to eq(1)
+        end
+
+        it "names each size by its shape" do
+          expect(main.group.map(&:name)).to all(match(/\ALaunch \d{4}-\d{2}-\d{2} \d{2}\.\d{2} · (1:1|4:5|9:16|16:9)\z/))
+        end
+
+        it "puts the stack in the Compose draft, so each network gets the size that fits it" do
+          draft = workspace.drafts.find(response.parsed_body.dig("meta", "draft_id"))
+          expect(draft.media_asset).to eq(main)
+          expect(Assets::SizeChoice.pick("instagram", main).dimensions.values_at(:width, :height)).to eq([1080, 1350])
+          expect(Assets::SizeChoice.pick("twitter", main).dimensions.values_at(:width, :height)).to eq([1920, 1080])
+        end
+      end
+
+      it "refuses a stack whose sizes are not the template's shapes, and keeps nothing" do
+        template = make_template
+
+        [[blank_png(1080, 1350), blank_png(1080, 1080)],
+         [blank_png(1080, 1080), blank_png(1080, 1080)],
+         [blank_png(1080, 1080), blank_png(1200, 628)]].each do |files|
+          post "#{base}/templates/#{template.id}/renders", params: { files: files }, headers: auth_headers_for(member)
+
+          expect(response).to have_http_status(:unprocessable_entity)
+          expect(response.parsed_body.dig("error", "code")).to eq("INVALID_SIZE")
+        end
+        expect(workspace.assets).to be_empty
+        expect(template.studio_renders).to be_empty
+      end
+
       it "lists what was made from a template" do
         template = make_template
         post "#{base}/templates/#{template.id}/renders", params: { file: png }, headers: auth_headers_for(member)

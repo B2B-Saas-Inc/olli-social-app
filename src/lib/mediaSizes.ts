@@ -1,4 +1,4 @@
-// The sizes of a merged video, and which one each network gets.
+// The sizes of a merged video or a Studio image, and which one each network gets.
 // app/services/assets/size_choice.rb makes the same choice for drafts sent
 // from the server; keep the two in step.
 import type { SocialPlatform } from '@/types'
@@ -24,6 +24,19 @@ export const TARGET_RATIOS: Partial<Record<SocialPlatform, number>> = {
   twitter: 16 / 9,
   linkedin: 1,
   facebook: 1,
+}
+
+/**
+ * The same for a picture in the feed. Instagram takes images from 4:5 to
+ * 1.91:1 only, so its 9:16 is for videos (Reels) alone.
+ */
+export const IMAGE_TARGET_RATIOS: Partial<Record<SocialPlatform, number>> = {
+  instagram: 4 / 5,
+  facebook: 4 / 5,
+  threads: 4 / 5,
+  twitter: 16 / 9,
+  linkedin: 1,
+  bluesky: 1,
 }
 
 const NAMED_RATIOS: [string, number][] = [
@@ -53,7 +66,7 @@ const measured = (size: MediaSize) => !!size.width && !!size.height
  * when the network has no preferred shape or no size has been measured.
  */
 export function bestFit(platform: SocialPlatform, sizes: MediaSize[]): MediaSize | undefined {
-  const target = TARGET_RATIOS[platform]
+  const target = (sizes[0]?.type?.startsWith('image/') ? IMAGE_TARGET_RATIOS : TARGET_RATIOS)[platform]
   if (!target) return undefined
   let best: MediaSize | undefined
   let bestKey: [number, number] = [Infinity, 0]

@@ -10,9 +10,10 @@ class Asset < ApplicationRecord
   # A video's first frame, a cover someone uploaded, or a link's og:image.
   has_one_attached :thumbnail
 
-  # A video can hold the same content in several sizes. The main asset is the
-  # one the Library lists; each other size names it in rendition_of_id. A post
-  # points at the exact size it sends.
+  # A video or an image can hold the same content in several sizes: videos
+  # merged in the Library, or the sizes Studio makes of one design. The main
+  # asset is the one the Library lists; each other size names it in
+  # rendition_of_id. A post points at the exact size it sends.
   MAX_SIZES = 6
   THUMBNAIL_KINDS = %w[first_frame cover og_image].freeze
   PREVIEW_STATUSES = %w[pending ready none failed].freeze
@@ -36,7 +37,7 @@ class Asset < ApplicationRecord
   validates :asset_type, presence: true
   validates :thumbnail_kind, inclusion: { in: THUMBNAIL_KINDS }, allow_nil: true
   validates :preview_status, inclusion: { in: PREVIEW_STATUSES }, allow_nil: true
-  validate :size_belongs_to_a_main_video, if: :rendition_of_id
+  validate :size_belongs_to_a_main_asset, if: :rendition_of_id
 
   # Scopes
   scope :by_type, ->(type) { where(asset_type: type) }
@@ -94,17 +95,21 @@ class Asset < ApplicationRecord
 
   private
 
-  def size_belongs_to_a_main_video
+  def size_belongs_to_a_main_asset
     return errors.add(:rendition_of_id, "can't be the asset itself") if rendition_of_id == id
 
     main = main_asset
-    errors.add(:rendition_of_id, "must be a video in this workspace") unless main&.workspace_id == workspace_id && main.asset_type_video?
-    errors.add(:rendition_of_id, "must be a main video, not another size") if main&.rendition_of_id
-    errors.add(:base, "Only videos can be sizes of a video") unless asset_type_video?
-    errors.add(:base, "A video with other sizes can't become a size itself") if persisted? && sizes.exists?
+    kind = asset_type_image? ? "image" : "video"
+    errors.add(:base, "Only videos and images can have sizes") unless asset_type_video? || asset_type_image?
+    unless main&.workspace_id == workspace_id && main.asset_type == asset_type
+      errors.add(:rendition_of_id,
+                 "must be #{kind == "image" ? "an" : "a"} #{kind} in this workspace")
+    end
+    errors.add(:rendition_of_id, "must be a main #{kind}, not another size") if main&.rendition_of_id
+    errors.add(:base, "A #{kind} with other sizes can't become a size itself") if persisted? && sizes.exists?
   end
 
-  # Removing a main video removes its sizes too, so any of them on a waiting
+  # Removing a main asset removes its sizes too, so any of them on a waiting
   # post keeps the whole group.
   def keep_while_posts_are_waiting
     return if destroyed_by_association
@@ -115,7 +120,11 @@ class Asset < ApplicationRecord
     thumbnails = workspace.calendar_events.where(platform: "youtube", status: waiting).where("youtube_options->>'thumbnail_asset_id' IN (?)", ids)
     return unless posts.exists? || thumbnails.exists?
 
-    what = ids.one? ? "This file is" : "A size of this video is"
+    what = if ids.one?
+             "This file is"
+           else
+             "A size of this #{asset_type_image? ? "image" : "video"} is"
+           end
     errors.add(:base, "#{what} attached to a scheduled post. Remove it from the post first.")
     throw :abort
   end

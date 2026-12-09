@@ -75,7 +75,7 @@ export function AssetDetailsDialog({ workspaceId, asset: listed, onOpenChange }:
     onSuccess: (next, { action }) => {
       refresh(next)
       if (action === 'main') queryClient.setQueryData(['asset', workspaceId, listed?.id], next)
-      toast.success(action === 'split' ? 'That size is its own video again.' : 'Main size changed.')
+      toast.success(action === 'split' ? `That size is its own ${asset?.asset_type === 'image' ? 'image' : 'video'} again.` : 'Main size changed.')
     },
     onError: (error) => toast.error(apiErrorMessage(error, 'The sizes were not changed.')),
   })

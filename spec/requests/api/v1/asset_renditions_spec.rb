@@ -108,6 +108,26 @@ RSpec.describe "Asset sizes", type: :request do
     expect { delete "#{base}/#{wide.id}", headers: auth_headers_for(owner) }.to change(Asset, :count).by(-2)
   end
 
+  describe "a Studio image stack" do
+    let(:image) { image_asset(workspace, owner) }
+    let!(:story) { image_asset(workspace, owner).tap { |asset| asset.update!(rendition_of_id: image.id) } }
+
+    it "keeps images as sizes of an image, never of a video" do
+      expect(image.reload.group).to eq([image, story])
+      expect(story.update(rendition_of_id: wide.id)).to be(false)
+      expect(story.errors[:rendition_of_id]).to include("must be an image in this workspace")
+      expect(square.update(rendition_of_id: image.id)).to be(false)
+      expect(square.errors[:rendition_of_id]).to include("must be a video in this workspace")
+    end
+
+    it "can make another image size the main one" do
+      patch "#{base}/#{image.id}/renditions/#{story.id}", params: { main: true }, headers: auth_headers_for(owner)
+
+      expect(body.dig("data", "id")).to eq(story.id)
+      expect(image.reload.rendition_of_id).to eq(story.id)
+    end
+  end
+
   describe "covers" do
     let(:cover) { Rack::Test::UploadedFile.new(Rails.root.join("extension/icons/icon-16.png"), "image/png") }
 

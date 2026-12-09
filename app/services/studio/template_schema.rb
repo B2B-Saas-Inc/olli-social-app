@@ -56,6 +56,7 @@ module Studio
     extend Layers
     extend FillValues
     extend FeedBinding
+    extend Sizes
 
     module_function
 
@@ -73,8 +74,11 @@ module Studio
       raise Invalid, "No layers could be read from the template." if layers.empty?
 
       give_bound_layers_fields(layers)
+      sizes = normalize_sizes(raw["sizes"], canvas, layers)
+      all_layers = layers + sizes.flat_map { |size| size["layers"] }
       caption = normalize_caption(raw["caption"])
-      fields = normalize_fields(raw["fields"], layers, caption)
+      fields = normalize_fields(raw["fields"], all_layers, caption)
+      drop_mismatched_fields(all_layers, fields)
 
       {
         "schema_version" => VERSION,
@@ -83,7 +87,8 @@ module Studio
         "fonts" => normalize_fonts(raw["fonts"]),
         "caption" => caption,
         "layers" => layers,
-        "fields" => fields
+        "fields" => fields,
+        "sizes" => sizes.presence
       }.compact
     end
 

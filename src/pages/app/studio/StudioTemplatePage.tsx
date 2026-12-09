@@ -29,6 +29,8 @@ import { captionFor, imagesNeeded, initialValues, normalizeValues } from '@/lib/
 import { feedValues, hasTokens } from '@/lib/studio/feed'
 import type { FeedFill } from '@/lib/studio/feed'
 import { ensureFonts } from '@/lib/studio/fonts'
+import { mainKey, resetSize, sizesOf, viewOf, withAllSizes, withEveryLayer, writeView } from '@/lib/studio/sizes'
+import type { SizeView } from '@/lib/studio/sizes'
 import { fontsUsed, themeFor } from '@/lib/studio/style'
 import type {
   FillValue, FillValues, ImageLayer, StudioDefinition, StudioFeedItem, StudioField, StudioTemplate,
@@ -112,7 +114,9 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
   const [mode, setMode] = useState<'fill' | 'design'>('fill')
   const [draft, setDraft] = useState<StudioDefinition | null>(null)
   const definition = draft ?? template.definition
-  const [values, setValues] = useState<FillValues>(() => initialValues(template.definition))
+  const [values, setValues] = useState<FillValues>(() => initialValues(withEveryLayer(template.definition)))
+  // Which size is shown and edited. Fill-in values are shared by every size.
+  const [sizeKey, setSizeKey] = useState(() => mainKey(template.definition))
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null)
   const [sourceOpacity, setSourceOpacity] = useState(0)
   const [fontsVersion, setFontsVersion] = useState(0)
@@ -123,20 +127,26 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
   const [name, setName] = useState(template.name)
   const [filledFrom, setFilledFrom] = useState<{ item: StudioFeedItem; missing: FeedFill['missing'] } | null>(null)
 
+  const sizes = useMemo(() => sizesOf(definition), [definition])
+  const active = sizes.find((size) => size.key === sizeKey) ?? sizes[0]!
+  const view = active.definition
+  // Every size's layers, for finding fields, fonts and pictures.
+  const everyLayer = useMemo(() => withEveryLayer(definition), [definition])
+
   const theme = useMemo(
     () => themeFor(definition, kitQuery.data, template.use_brand_kit),
     [definition, kitQuery.data, template.use_brand_kit],
   )
-  const imageIds = useMemo(() => imagesNeeded(definition, values, theme), [definition, values, theme])
+  const imageIds = useMemo(() => imagesNeeded(everyLayer, values, theme), [everyLayer, values, theme])
   const { images, loading: imagesLoading, failed: imagesFailed } = useStudioImages(workspaceId, imageIds)
   const sourceQuery = useStudioSource(workspaceId, mode === 'design' ? template : undefined)
   const source = useMemo(
     () => (sourceQuery.data ? { image: sourceQuery.data, box: template.source_box, opacity: sourceOpacity } : undefined),
     [sourceQuery.data, template.source_box, sourceOpacity],
   )
-  const families = useMemo(() => fontsUsed(definition, theme.fonts), [definition, theme.fonts])
-  const samples = useMemo(() => initialValues(definition), [definition])
-  const hasFeedLayers = definition.layers.some((l) => l.type !== 'shape' && hasTokens(l.bind))
+  const families = useMemo(() => fontsUsed(everyLayer, theme.fonts), [everyLayer, theme.fonts])
+  const samples = useMemo(() => initialValues(everyLayer), [everyLayer])
+  const hasFeedLayers = everyLayer.layers.some((l) => l.type !== 'shape' && hasTokens(l.bind))
   const logo = useLibraryAsset(workspaceId, kitQuery.data?.logo_asset_id)
 
   // Text drawn before its font arrives uses a fallback face; draw again once it is here.
@@ -151,7 +161,7 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
   }, [])
 
   const cutList = cut.map((id) => {
-    const layer = definition.layers.find((l) => l.id === id)
+    const layer = view.layers.find((l) => l.id === id)
     const key = layer && layer.type !== 'shape' ? layer.field ?? null : null
     const field = definition.fields.find((f) => f.key === key)
     return { key, label: field?.label ?? layer?.name ?? 'Text' }
@@ -169,7 +179,7 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
   }, [canEdit, imagesLoading, fontsVersion, dirty, definition, theme, images, update])
 
   function fillFromFeed(item: StudioFeedItem) {
-    const fill = feedValues(definition, item, values)
+    const fill = feedValues(everyLayer, item, values)
     setValues(fill.values)
     setFilledFrom({ item, missing: fill.missing })
     toast.success(fill.filled.length ? 'Filled in from the feed. Change anything you like.' : 'This item had nothing for the feed layers.')
@@ -184,24 +194,32 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
     })
   }
 
+  // Draws one size at full resolution.
+  async function drawSize(size: SizeView) {
+    const { blob } = await renderPng({ definition: size.definition, values, theme, images })
+    return blob
+  }
+
   async function exportImage(action: ExportAction) {
     setExporting(action)
     try {
       await ensureFonts(families, [400, 500, 600, 700, 800, 900])
-      const { blob } = await renderPng({ definition, values, theme, images })
       if (action === 'download') {
-        downloadBlob(blob, pngName(template.name))
+        downloadBlob(await drawSize(active), pngName(sizes.length > 1 ? `${template.name} ${active.key}` : template.name))
         return
       }
+      // Every size, the template's own first: saved as one Library stack.
+      const files: Blob[] = []
+      for (const size of sizes) files.push(await drawSize(size))
       const caption = captionFor(definition, values)
       const { draftId } = await saveRender.mutateAsync({
-        file: blob, values: normalizeValues(definition, values), caption, compose: action === 'compose',
+        files, values: normalizeValues(definition, values), caption, compose: action === 'compose',
         feedItemId: filledFrom?.item.id,
       })
       if (action === 'compose' && draftId) {
         navigate(`/compose?draft=${draftId}`)
       } else {
-        toast.success('Saved to the Library')
+        toast.success(`Saved ${files.length} sizes to the Library as one stack`)
       }
     } catch (error) {
       toast.error(apiErrorMessage(error, 'The image could not be made.'))
@@ -210,14 +228,27 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
     }
   }
 
+  // An edit to the size on show: its own canvas and layers, the shared rest.
+  function editView(change: (view: StudioDefinition) => StudioDefinition) {
+    setDraft((d) => {
+      const current = d ?? template.definition
+      return writeView(current, active.key, change(viewOf(current, active.key)))
+    })
+  }
+
   function saveDesign() {
     if (!draft) return
-    renderPng({ definition: draft, values: initialValues(draft), theme, images }, 480)
+    // Saving stores every size, so each changes only when it is edited from now on.
+    const toSave = withAllSizes(draft)
+    renderPng({ definition: toSave, values: initialValues(withEveryLayer(toSave)), theme, images }, 480)
       .catch(() => null)
-      .then((thumbnail) => update.mutateAsync({ definition: draft, thumbnail: thumbnail?.blob }))
+      .then((thumbnail) => update.mutateAsync({ definition: toSave, thumbnail: thumbnail?.blob }))
       .then((saved) => {
         setDraft(null)
-        if (saved.definition) setValues((current) => ({ ...initialValues(saved.definition!), ...normalizeValues(saved.definition!, current) }))
+        if (saved.definition) {
+          const every = withEveryLayer(saved.definition)
+          setValues((current) => ({ ...initialValues(every), ...normalizeValues(every, current) }))
+        }
         toast.success('Design saved')
       })
       .catch((error) => toast.error(apiErrorMessage(error, 'The design could not be saved.')))
@@ -284,26 +315,31 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
 
       <div className="grid flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-h-[320px] flex-col items-center justify-start gap-2">
-          <div className="flex max-h-[calc(100vh-12rem)] w-full items-start justify-center">
+          <SizePicker
+            sizes={sizes}
+            active={active.key}
+            onPick={setSizeKey}
+            design={mode === 'design'}
+            onReset={() => setDraft((d) => resetSize(d ?? template.definition, active.key))}
+          />
+          <div className="flex max-h-[calc(100vh-14rem)] w-full items-start justify-center">
             <StudioCanvas
-              definition={definition}
+              definition={view}
               values={values}
               theme={theme}
               images={images}
               fontsVersion={fontsVersion}
-              source={mode === 'design' ? source : undefined}
+              source={mode === 'design' && active.main ? source : undefined}
               selectedLayerId={mode === 'design' ? selectedLayerId : null}
               onSelectLayer={mode === 'design' ? setSelectedLayerId : undefined}
-              onMoveLayer={mode === 'design'
-                ? (id, dx, dy) => setDraft((d) => moveLayer(d ?? template.definition, id, dx, dy))
-                : undefined}
+              onMoveLayer={mode === 'design' ? (id, dx, dy) => editView((v) => moveLayer(v, id, dx, dy)) : undefined}
               onDrawn={onDrawn}
               guides={mode === 'design'}
-              className="max-h-[calc(100vh-12rem)]"
+              className="max-h-[calc(100vh-14rem)]"
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            {definition.canvas.width} × {definition.canvas.height}
+            {view.canvas.width} × {view.canvas.height}
             {imagesLoading && ' · loading images…'}
             {imagesFailed > 0 && ` · ${imagesFailed} image${imagesFailed === 1 ? '' : 's'} could not be loaded`}
           </p>
@@ -312,8 +348,8 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
         <aside className="min-w-0 lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto lg:pr-1">
           {mode === 'design' && canEdit ? (
             <DesignPanel
-              definition={definition}
-              onChange={setDraft}
+              definition={view}
+              onChange={(next) => editView(() => next)}
               shownPalette={theme.palette}
               usingBrandKit={template.use_brand_kit && !!kitQuery.data?.configured}
               selectedLayerId={selectedLayerId}
@@ -364,11 +400,13 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
                 exporting={exporting}
                 exportDisabled={dirty || imagesLoading}
                 cut={cutList}
+                sizeCount={sizes.length}
+                shownSize={active.key === 'main' ? 'original' : active.key}
               />
               <RecentRenders
                 renders={renders.data ?? []}
                 onUse={(renderValues) => {
-                  setValues({ ...initialValues(definition), ...normalizeValues(definition, renderValues) })
+                  setValues({ ...initialValues(everyLayer), ...normalizeValues(definition, renderValues) })
                   setFilledFrom(null)
                   toast.success('Filled in from an earlier image')
                 }}
@@ -386,7 +424,7 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
           if (pickTarget?.kind === 'field') changeValue(pickTarget.field.key, { asset_id: asset.id })
           if (pickTarget?.kind === 'layer') {
             const id = pickTarget.layer.id
-            setDraft((d) => updateLayer(d ?? template.definition, id, (l) => ({ ...l, asset_id: asset.id }) as ImageLayer))
+            editView((v) => updateLayer(v, id, (l) => ({ ...l, asset_id: asset.id }) as ImageLayer))
           }
         }}
       />
@@ -398,6 +436,49 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
         logoThumbnail={logo.data ? logo.data.thumbnail_url || logo.data.file_url || logo.data.url : null}
         canEdit={isAdmin}
       />
+    </div>
+  )
+}
+
+/** The sizes a template comes in; the one picked is shown and edited. */
+function SizePicker({ sizes, active, onPick, design, onReset }: {
+  sizes: SizeView[]; active: string; onPick: (key: string) => void; design: boolean; onReset: () => void
+}) {
+  const current = sizes.find((size) => size.key === active)
+  return (
+    <div className="flex w-full flex-col items-center gap-1">
+      <div role="radiogroup" aria-label="Size" className="flex flex-wrap justify-center gap-1.5">
+        {sizes.map((size) => {
+          const { width, height } = size.definition.canvas
+          const scale = 18 / Math.max(width, height)
+          return (
+            <button
+              key={size.key}
+              type="button"
+              role="radio"
+              aria-checked={size.key === active}
+              onClick={() => onPick(size.key)}
+              className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-colors ${size.key === active ? 'border-primary bg-primary/5 font-medium text-primary' : 'hover:bg-muted'}`}
+            >
+              <span aria-hidden className="flex h-[18px] w-[18px] items-center justify-center">
+                <span className="rounded-[2px] border border-current" style={{ width: width * scale, height: height * scale }} />
+              </span>
+              {size.label}
+            </button>
+          )
+        })}
+      </div>
+      <p className="text-center text-xs text-muted-foreground">
+        {design && current && !current.main ? (
+          current.stored ? (
+            <>
+              This size has its own layout; changes here apply to it alone.{' '}
+              <button type="button" className="underline" onClick={onReset}>Lay it out again from the main design</button>
+            </>
+          ) : 'Laid out from the main design until you change it or save. Changes here apply to this size alone.'
+        ) : design ? 'The main design. Changes here apply to this size alone.'
+          : `Saving makes all ${sizes.length} sizes as one stack in the Library. The words and pictures are the same in each.`}
+      </p>
     </div>
   )
 }
