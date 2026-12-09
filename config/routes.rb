@@ -164,6 +164,12 @@ Rails.application.routes.draw do
         post :refresh, on: :member
       end
       resources :social_posts, only: [:create]
+      resources :mentions, only: %i[index create] do
+        collection do
+          get :suggestions
+          get :bluesky
+        end
+      end
       resource  :plan_features, only: [:show], controller: "plan_features"
 
       # Notifications

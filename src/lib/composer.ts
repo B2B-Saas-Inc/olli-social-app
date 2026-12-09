@@ -2,6 +2,7 @@
 // its own. Editing a version never changes the original or another network.
 import type { SocialPlatform } from '@/types'
 import { PLATFORM_NAMES, PLATFORM_TEXT_LIMITS, graphemes, postLength } from './social.ts'
+import { parseMentions, renderMentions, untaggedMentions } from './mentions.ts'
 
 export const COMPOSER_PLATFORMS: SocialPlatform[] = ['linkedin', 'twitter', 'facebook', 'instagram', 'threads', 'bluesky', 'youtube']
 export const MAX_THREAD_REPLIES = 24
@@ -89,24 +90,37 @@ export function hasText(state: ComposerState): boolean {
 
 // ── X threads ──
 
-const fits = (text: string, limit: number) => postLength('twitter', text.trimEnd()) <= limit
+// Length as X counts it, with each tag written as X will show it.
+const xLength = (text: string) => postLength('twitter', renderMentions('twitter', text))
+const fits = (text: string, limit: number) => xLength(text.trimEnd()) <= limit
+// A break never falls inside a tag's token.
+const insideTag = (text: string, at: number) => parseMentions(text).some((m) => at > m.start && at < m.end)
 
 /** The last place matched by pattern that leaves a first post within the limit. */
 function lastBreak(text: string, pattern: RegExp, limit: number, atLeast: number): number {
   let found = 0
   for (const match of text.matchAll(pattern)) {
     const end = match.index + match[0].length
+    if (insideTag(text, match.index)) continue
     if (!fits(text.slice(0, end), limit)) break
-    if (postLength('twitter', text.slice(0, end).trimEnd()) >= atLeast) found = end
+    if (xLength(text.slice(0, end).trimEnd()) >= atLeast) found = end
   }
   return found
 }
 
 function hardBreak(text: string, limit: number): number {
+  // Each tag is one piece, like a grapheme.
+  const pieces: string[] = []
+  let last = 0
+  for (const m of parseMentions(text)) {
+    pieces.push(...graphemes(text.slice(last, m.start)), text.slice(m.start, m.end))
+    last = m.end
+  }
+  pieces.push(...graphemes(text.slice(last)))
   let end = 0
-  for (const cluster of graphemes(text)) {
-    if (end > 0 && !fits(text.slice(0, end + cluster.length), limit)) break
-    end += cluster.length
+  for (const piece of pieces) {
+    if (end > 0 && !fits(text.slice(0, end + piece.length), limit)) break
+    end += piece.length
   }
   return end
 }
@@ -116,11 +130,11 @@ function hardBreak(text: string, limit: number): number {
  * then of a sentence, then of a word. Text that already fits is left as it is.
  */
 export function splitThread(text: string, limit = PLATFORM_TEXT_LIMITS.twitter): string[] {
-  if (postLength('twitter', text) <= limit) return [text]
+  if (xLength(text) <= limit) return [text]
 
   const posts: string[] = []
   let rest = text.trim()
-  while (postLength('twitter', rest) > limit) {
+  while (xLength(rest) > limit) {
     const cut =
       lastBreak(rest, /\n[^\S\n]*\n\s*/g, limit, limit / 2) ||
       lastBreak(rest, /[.!?…]["'”’)\]]*\s+/g, limit, limit / 3) ||
@@ -186,7 +200,7 @@ export const MEDIA_RULES: Record<SocialPlatform, { image: ImageRule; video: Vide
 export const MAX_UPLOAD_BYTES = 500 * MB
 
 export interface Requirement {
-  label: 'Text' | 'Thread' | 'Image' | 'Video' | 'Media'
+  label: 'Text' | 'Thread' | 'Image' | 'Video' | 'Media' | 'Tags'
   status: 'ok' | 'problem' | 'note'
   detail: string
 }
@@ -306,8 +320,29 @@ function mediaRequirements(platform: SocialPlatform, media: ComposerMedia | null
   }]
 }
 
+/** posts: as stored, with tag tokens. They are checked as the network will receive them. */
 export function requirementsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null): Requirement[] {
-  return [...textRequirements(platform, posts, media), ...mediaRequirements(platform, media)]
+  const sent = posts.map((post) => renderMentions(platform, post))
+  return [...textRequirements(platform, sent, media), ...tagRequirements(platform, posts), ...mediaRequirements(platform, media)]
+}
+
+const TAGGED_BY_NAME: Partial<Record<SocialPlatform, string>> = {
+  facebook: 'Facebook posts show tagged people by name; Facebook does not let apps tag them.',
+  youtube: 'YouTube descriptions show tagged people by name.',
+}
+
+function tagRequirements(platform: SocialPlatform, posts: string[]): Requirement[] {
+  if (!posts.some((post) => parseMentions(post).length > 0)) return []
+  const byName = TAGGED_BY_NAME[platform]
+  if (byName) return [{ label: 'Tags', status: 'note', detail: byName }]
+  const untagged = [...new Set(posts.flatMap((post) => untaggedMentions(platform, post)))]
+  if (untagged.length === 0) return [{ label: 'Tags', status: 'ok', detail: `Everyone mentioned is tagged on ${PLATFORM_NAMES[platform]}.` }]
+  const names = untagged.join(', ')
+  return [{
+    label: 'Tags',
+    status: 'note',
+    detail: `${names} ${untagged.length === 1 ? 'has' : 'have'} no ${PLATFORM_NAMES[platform]} account saved, so ${untagged.length === 1 ? 'the name shows' : 'their names show'} as plain text.`,
+  }]
 }
 
 export function problemsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null): string[] {

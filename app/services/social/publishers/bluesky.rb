@@ -72,6 +72,10 @@ module Social
       end
 
       def facets
+        (mentions.bluesky[:facets] + links).sort_by { |facet| facet.dig(:index, :byteStart) }
+      end
+
+      def links
         text.to_enum(:scan, %r{https?://[^\s<>]+}i).filter_map do
           match = Regexp.last_match
           link = match[0].sub(/[.,;:!?]+\z/, "")

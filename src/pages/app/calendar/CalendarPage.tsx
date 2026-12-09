@@ -16,6 +16,9 @@ import { workspacesApi } from '@/api/workspaces'
 import { socialAccountsApi } from '@/api/socialAccounts'
 import { MediaAttachment } from '@/components/compose/MediaAttachment'
 import { ThreadEditor } from '@/components/compose/ThreadEditor'
+import { MentionTextarea } from '@/components/compose/MentionTextarea'
+import { useMentionDirectory } from '@/hooks/useMentionDirectory'
+import { displayText } from '@/lib/mentions'
 import type { ComposerMedia } from '@/lib/composer'
 import { accountLabel, fromLocalInput, toLocalInput } from '@/lib/social'
 import { apiErrorMessage } from '@/utils/apiError'
@@ -161,6 +164,7 @@ export default function CalendarPage() {
 
   const createForm = useForm<EventForm>({ resolver: zodResolver(eventSchema), defaultValues: { status: 'scheduled' } })
   const editForm = useForm<EventForm>({ resolver: zodResolver(eventSchema) })
+  useMentionDirectory(workspaceId, [selectedEvent?.content ?? '', ...(selectedEvent?.thread_replies ?? [])])
 
   const createMutation = useMutation({
     mutationFn: (data: EventForm) => {
@@ -715,7 +719,7 @@ export default function CalendarPage() {
                 {selectedEvent.content && (
                   <div>
                     <p className="text-sm text-muted-foreground">Content</p>
-                    <p className="text-sm whitespace-pre-wrap">{selectedEvent.content}</p>
+                    <p className="text-sm whitespace-pre-wrap">{displayText(selectedEvent.content)}</p>
                   </div>
                 )}
                 {!!selectedEvent.thread_replies?.length && (
@@ -723,7 +727,7 @@ export default function CalendarPage() {
                     <p className="text-sm text-muted-foreground">Replies in the thread</p>
                     <ol className="mt-1 space-y-2">
                       {selectedEvent.thread_replies.map((reply, index) => (
-                        <li key={index} className="whitespace-pre-wrap border-l-2 pl-3 text-sm">{reply}</li>
+                        <li key={index} className="whitespace-pre-wrap border-l-2 pl-3 text-sm">{displayText(reply)}</li>
                       ))}
                     </ol>
                   </div>
@@ -779,7 +783,12 @@ export default function CalendarPage() {
                   <>
                     <div className="space-y-2">
                       <Label>Content</Label>
-                      <Textarea {...editForm.register('content')} readOnly={(selectedEvent.thread_posted_count ?? 0) > 0} />
+                      <MentionTextarea
+                        aria-label="Content"
+                        value={editForm.watch('content') ?? ''}
+                        onChange={(content) => editForm.setValue('content', content, { shouldDirty: true })}
+                        readOnly={(selectedEvent.thread_posted_count ?? 0) > 0}
+                      />
                     </div>
                     {accountPlatform(editForm.watch('social_account_id')) === 'youtube' && <YoutubeOptions workspaceId={workspaceId} value={youtube} change={patch => setYoutube(current => ({ ...current, ...patch }))}
                       visibilities={accounts.find(a => a.id === editForm.watch('social_account_id'))?.youtube_visibilities ?? ['private']} />}

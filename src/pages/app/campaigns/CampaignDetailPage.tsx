@@ -47,6 +47,7 @@ import { CampaignForm } from './CampaignForm'
 import type { MessagingSnippet, UpdateCampaignInput } from '@/types'
 import type { CampaignMetrics, MemberContribution } from '@/types/analytics'
 import { RequireAdmin } from '@/components/shared/RequireAdmin'
+import { displayText } from '@/lib/mentions'
 
 // -- Helpers (shared with CampaignForm) --
 
@@ -626,7 +627,7 @@ export default function CampaignDetailPage() {
                       {drafts.slice(0, 10).map((draft) => (
                         <div key={draft.id} className="flex items-center justify-between rounded border p-3">
                           <div className="min-w-0">
-                            <p className="text-sm line-clamp-1">{draft.content}</p>
+                            <p className="text-sm line-clamp-1">{displayText(draft.content ?? '')}</p>
                             <p className="text-xs text-muted-foreground">{formatDate(draft.scheduled_for)}</p>
                           </div>
                           <Badge variant="secondary" className={platformColor(draft.platform ?? '')}>

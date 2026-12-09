@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -454,6 +454,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000000) do
     t.datetime "exp", null: false
     t.string "jti", null: false
     t.index ["jti"], name: "index_jwt_denylists_on_jti", unique: true
+  end
+
+  create_table "mention_profiles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.uuid "created_by_id"
+    t.string "source_key", null: false
+    t.string "name", null: false
+    t.string "kind", default: "person", null: false
+    t.string "avatar_url"
+    t.string "linkedin_urn"
+    t.string "linkedin_name"
+    t.string "twitter_handle"
+    t.string "bluesky_handle"
+    t.string "bluesky_did"
+    t.string "threads_username"
+    t.string "instagram_username"
+    t.datetime "last_used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workspace_id", "last_used_at"], name: "index_mention_profiles_on_workspace_id_and_last_used_at"
+    t.index ["workspace_id", "source_key"], name: "index_mention_profiles_on_workspace_id_and_source_key", unique: true
   end
 
   create_table "notification_preferences", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1275,6 +1296,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000000) do
   add_foreign_key "follower_snapshots", "integrations"
   add_foreign_key "follower_snapshots", "workspaces"
   add_foreign_key "incentive_rewards", "workspaces"
+  add_foreign_key "mention_profiles", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "mention_profiles", "workspaces"
   add_foreign_key "point_redemptions", "incentive_rewards"
   add_foreign_key "point_redemptions", "users"
   add_foreign_key "point_redemptions", "users", column: "approved_by_id"

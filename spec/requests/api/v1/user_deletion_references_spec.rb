@@ -61,6 +61,9 @@ module UserReferenceRows
     "compose_prompts.created_by_id" => lambda {
       ComposePrompt.create!(workspace: workspace, created_by: user, title: "t", body: "b")
     },
+    "mention_profiles.created_by_id" => lambda {
+      workspace.mention_profiles.create!(created_by: user, source_key: "linkedin:urn:li:person:x", name: "X")
+    },
     "tracked_profiles.added_by_id" => lambda {
       workspace.tracked_profiles.create!(added_by: user, profile_type: "vip", display_name: "V")
     },

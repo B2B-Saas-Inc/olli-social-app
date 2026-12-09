@@ -19,9 +19,12 @@ module Social
     TWITTER_URL_LENGTH = 23
     URL_PATTERN = %r{https?://\S+}
 
-    def self.errors(platform, content, media_asset, replies: [])
+    # content and replies are checked as the network receives them, with each
+    # tag written out (Mentions::Renderer), so workspace names whose tags count.
+    def self.errors(platform, content, media_asset, replies: [], workspace: nil)
       name = NAMES.fetch(platform)
-      text = content.to_s
+      text = ::Mentions::Renderer.text(workspace, content, platform)
+      replies = Array(replies).map { |reply| ::Mentions::Renderer.text(workspace, reply, platform) }
       problems = []
 
       if platform == "youtube"

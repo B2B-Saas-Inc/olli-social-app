@@ -26,10 +26,13 @@ module Linkedin
     end
 
     # Create a post on behalf of user or organization
-    def create_post(text:, author_urn:, visibility: "PUBLIC", media_ids: [], image_urn: nil, video_urn: nil, video_title: nil)
+    # commentary: text already in LinkedIn's format, such as one with tags in it
+    # (Mentions::Renderer#linkedin_commentary). Otherwise text is escaped.
+    def create_post(text:, author_urn:, commentary: nil, visibility: "PUBLIC", media_ids: [], image_urn: nil, video_urn: nil,
+                    video_title: nil)
       body = {
         author: author_urn,
-        commentary: self.class.escape_commentary(text),
+        commentary: commentary || self.class.escape_commentary(text),
         visibility: visibility,
         distribution: {
           feedDistribution: "MAIN_FEED",

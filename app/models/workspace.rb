@@ -14,6 +14,7 @@ class Workspace < ApplicationRecord
   # Associations are destroyed in the order declared here. These rows have
   # foreign keys to campaigns or assets, so they go first.
   has_many :tracked_profiles, dependent: :destroy
+  has_many :mention_profiles, dependent: :delete_all
   has_many :compose_prompts, dependent: :destroy
   has_many :rss_feeds, dependent: :destroy
   has_many :rss_feed_items, dependent: :destroy
