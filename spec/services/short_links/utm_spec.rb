@@ -13,9 +13,23 @@ RSpec.describe ShortLinks::Utm do
     tagged = described_class.tag("https://example.com/p", settings, values)
 
     expect(Rack::Utils.parse_query(URI.parse(tagged).query)).to eq(
-      "utm_source" => "meta", "utm_medium" => "social", "utm_campaign" => "spring-launch", "utm_content" => "e1",
+      "utm_source" => "meta", "utm_medium" => "organic", "utm_campaign" => "spring-launch", "utm_content" => "e1",
       "utm_source_platform" => "instagram"
     )
+  end
+
+  it "fills utm_id with the link's own UUID" do
+    tagged = described_class.tag("https://example.com/p", settings, values.merge("link_id" => "0b5d6f5e-1c1a-4a59-9b1e-2f6c3f0f9a11"))
+
+    expect(Rack::Utils.parse_query(URI.parse(tagged).query)["utm_id"]).to eq("0b5d6f5e-1c1a-4a59-9b1e-2f6c3f0f9a11")
+  end
+
+  it "puts a post's own values over the workspace's, ignoring unknown parameters" do
+    effective = ShortLinks::PostUtm.effective(settings, { "utm_campaign" => { "value" => "black-friday", "override" => "true" },
+                                                          "utm_nope" => { "value" => "x" } })
+
+    expect(effective["utm_campaign"]).to eq("value" => "black-friday", "override" => true)
+    expect(effective.keys).to eq(described_class::PARAMETERS)
   end
 
   it "keeps a value already in the link unless that parameter overrides it", :aggregate_failures do

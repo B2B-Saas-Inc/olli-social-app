@@ -10,6 +10,7 @@ class Draft < ApplicationRecord
   belongs_to :media_asset, class_name: "Asset", optional: true
 
   before_validation { self.link_settings = ShortLinks::Plan.normalize(link_settings) }
+  validate { ShortLinks::Utm.errors(link_settings.to_h.fetch("utm", {})).each { |problem| errors.add(:link_settings, problem) } }
 
   # Active Storage
   has_many_attached :files

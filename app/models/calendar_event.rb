@@ -42,6 +42,7 @@ class CalendarEvent < ApplicationRecord
 
   before_validation :follow_social_account
   before_validation { self.link_settings = ShortLinks::Plan.normalize(link_settings) }
+  validate { ShortLinks::Utm.errors(link_settings.to_h.fetch("utm", {})).each { |problem| errors.add(:link_settings, problem) } }
   validate :youtube_fields, if: -> { social_account && (platform == "youtube" || youtube_options.present?) }
   validate :threads_container_content_is_kept
   validate :thread_replies_are_text, if: :thread_replies_changed?

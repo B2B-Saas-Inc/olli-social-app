@@ -11,6 +11,19 @@ export const UTM_PARAMETERS = [
 export type UtmParameter = (typeof UTM_PARAMETERS)[number]
 export interface UtmSetting { value: string; override: boolean }
 
+/** What each parameter is for, in Settings and Compose. */
+export const UTM_HINTS: Record<UtmParameter, string> = {
+  utm_source: 'Who sent the visit, such as meta or linkedin',
+  utm_medium: 'The kind of traffic, such as organic or paid',
+  utm_campaign: 'The campaign',
+  utm_term: 'A keyword',
+  utm_content: 'Which post, to tell posts apart',
+  utm_marketing_tactic: 'The tactic, such as organic or prospecting',
+  utm_source_platform: 'The network, such as instagram or threads',
+  utm_creative_format: 'The format, such as video or carousel',
+  utm_id: 'An id for each link; {link_id} gives every short link its own UUID',
+}
+
 /** The workspace's settings, as GET /short_link_settings returns them. */
 export interface ShortLinkSettings {
   enabled: boolean
@@ -23,8 +36,11 @@ export interface ShortLinkSettings {
   branded_domains_allowed: boolean
 }
 
-/** One post's choice: shorten at all (unset follows the workspace), and links left long. */
-export interface LinkChoice { shorten?: boolean; skip: string[] }
+/**
+ * One post's choice: shorten at all (unset follows the workspace), links left
+ * long, and its own values for some UTM parameters.
+ */
+export interface LinkChoice { shorten?: boolean; skip: string[]; utm?: Partial<Record<UtmParameter, UtmSetting>> }
 export const emptyLinkChoice = (): LinkChoice => ({ skip: [] })
 
 const PATTERN = /https?:\/\/[^\s<>"]+/gi
@@ -132,6 +148,16 @@ export function countedText(text: string, plan: LinkPlan): string {
 export function linksIn(posts: string[], plan: LinkPlan): { url: string; reason: LongReason | null }[] {
   const urls = [...new Set(posts.flatMap((post) => findLinks(post).map((link) => link.url)))]
   return urls.map((url) => ({ url, reason: plan.reason(url) }))
+}
+
+/** The workspace's UTM parameters with the post's own values over them. */
+export function effectiveUtm(settings: ShortLinkSettings, choice?: LinkChoice): Record<UtmParameter, UtmSetting> {
+  return { ...settings.utm, ...choice?.utm }
+}
+
+/** Fields in braces that the server does not know. */
+export function unknownFields(value: string, fields: Record<string, string>): string[] {
+  return [...value.matchAll(/\{([a-z_]+)\}/g)].map((m) => m[1] ?? '').filter((field) => !(field in fields))
 }
 
 const TOKEN = /\{([a-z_]+)\}/g

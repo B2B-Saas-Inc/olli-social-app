@@ -16,22 +16,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { rememberShortLinkSettings, taggedUrl, UTM_PARAMETERS, type ShortLinkSettings, type UtmParameter, type UtmSetting } from '@/lib/shortLinks'
+import { rememberShortLinkSettings, taggedUrl, UTM_HINTS, UTM_PARAMETERS, type ShortLinkSettings, type UtmParameter, type UtmSetting } from '@/lib/shortLinks'
 import { apiErrorMessage } from '@/utils/apiError'
 
-const PARAMETER_HINTS: Record<UtmParameter, string> = {
-  utm_source: 'Who sent the visit, such as meta or linkedin',
-  utm_medium: 'The kind of traffic, such as social',
-  utm_campaign: 'The campaign',
-  utm_term: 'A keyword',
-  utm_content: 'Which post, to tell posts apart',
-  utm_marketing_tactic: 'The tactic, such as organic or prospecting',
-  utm_source_platform: 'The network, such as instagram or threads',
-  utm_creative_format: 'The format, such as video or carousel',
-  utm_id: 'A campaign id your analytics tool uses',
-}
-
-const SAMPLE = { network: 'instagram', network_company: 'meta', account: 'Acme', campaign: 'Spring launch', post_id: '0f8fad5b', author: 'jane', publish_date: '2026-12-09', workspace: 'acme' }
+const SAMPLE = { network: 'instagram', network_company: 'meta', account: 'Acme', campaign: 'Spring launch', post_id: '0f8fad5b', author: 'jane', publish_date: '2026-12-09', workspace: 'acme', link_id: '0b5d6f5e-1c1a-4a59-9b1e-2f6c3f0f9a11' }
 
 export function LinksTab() {
   const { workspace } = useWorkspace()
@@ -108,7 +96,7 @@ function UtmCard({ settings, editable, saving, onSave }: { settings: ShortLinkSe
           <div key={name} className="grid gap-2 sm:grid-cols-[13rem_1fr_auto] sm:items-center">
             <Label htmlFor={`utm-${name}`} className="font-mono text-xs">
               {name}
-              <span className="block font-sans text-[11px] font-normal text-muted-foreground">{PARAMETER_HINTS[name]}</span>
+              <span className="block font-sans text-[11px] font-normal text-muted-foreground">{UTM_HINTS[name]}</span>
             </Label>
             <div className="flex gap-1">
               <Input id={`utm-${name}`} value={utm[name].value} disabled={!editable} maxLength={200} onChange={(e) => change(name, { value: e.target.value })} className="font-mono text-xs" />

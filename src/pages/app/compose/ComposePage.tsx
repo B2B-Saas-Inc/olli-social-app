@@ -59,11 +59,13 @@ export default function ComposePage() {
   // Only networks with a connection that works get a tab.
   const working = (accountsQuery.data?.accounts ?? []).filter((a) => !a.needs_reconnect)
   const platforms = COMPOSER_PLATFORMS.filter((p) => working.some((a) => a.platform === p))
-  const tab: EditorTab = selectedTab !== 'original' && platforms.includes(selectedTab) ? selectedTab : 'original'
+  const tab: EditorTab = selectedTab === 'advanced' || (selectedTab !== 'original' && platforms.includes(selectedTab)) ? selectedTab : 'original'
+  // The text AI tools read and write: the Advanced tab has none of its own.
+  const textTab: 'original' | SocialPlatform = tab === 'advanced' ? 'original' : tab
   // What AI tools write for when the original is open.
-  const platform: SocialPlatform = tab === 'original' ? (platforms[0] ?? 'linkedin') : tab
+  const platform: SocialPlatform = textTab === 'original' ? (platforms[0] ?? 'linkedin') : textTab
   // Tags read as names in the original, and as each network shows them in its tab.
-  const currentContent = tab === 'original' ? displayText(state.text) : renderMentions(tab, resolvePost(state, tab).posts.join('\n\n'))
+  const currentContent = textTab === 'original' ? displayText(state.text) : renderMentions(textTab, resolvePost(state, textTab).posts.join('\n\n'))
   useShortLinkSettings(workspace?.id)
   useMentionDirectory(workspace?.id, [state.text, ...Object.values(state.versions).flatMap((own) => [own?.text ?? '', ...(own?.replies ?? [])])])
 
@@ -139,27 +141,27 @@ export default function ComposePage() {
   const writeToTab = useCallback(
     (update: (current: string) => string) => {
       setState((current) => {
-        if (tab === 'original') return { ...current, text: update(current.text) }
-        const { posts } = resolvePost(current, tab)
+        if (textTab === 'original') return { ...current, text: update(current.text) }
+        const { posts } = resolvePost(current, textTab)
         const text = update(posts.join('\n\n'))
-        return setPlatformPosts(current, tab, tab === 'twitter' ? splitThread(text) : [text])
+        return setPlatformPosts(current, textTab, textTab === 'twitter' ? splitThread(text) : [text])
       })
     },
-    [tab]
+    [textTab]
   )
 
   const handleInsertContent = useCallback(
     (newContent: string, draftId?: string, campaignId?: string) => {
       writeToTab(() => newContent)
       // A draft made for one network's tab is not the one holding the original.
-      if (draftId && tab === 'original') {
+      if (draftId && textTab === 'original') {
         setActiveDraftId(draftId)
         setDraftStatus('saved')
       }
       if (campaignId) setActiveCampaignId(campaignId)
       track('ai_feature_used', { feature: 'generate_post', platform })
     },
-    [writeToTab, tab, track, platform]
+    [writeToTab, textTab, track, platform]
   )
 
   const handleAppendContent = useCallback(
@@ -173,7 +175,7 @@ export default function ComposePage() {
   const handleCopy = () => {
     navigator.clipboard.writeText(currentContent)
     toast.success('Copied to clipboard')
-    track('compose_copied', { platform: tab, length: currentContent.length })
+    track('compose_copied', { platform: textTab, length: currentContent.length })
   }
 
   const handleClear = () => {

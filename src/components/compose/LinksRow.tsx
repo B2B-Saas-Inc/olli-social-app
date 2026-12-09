@@ -1,6 +1,6 @@
 import { Link2 } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
-import { emptyLinkChoice, LONG_REASONS, linkPlan, linksIn, taggedUrl, UTM_COMPANIES, UTM_NETWORKS, type LinkChoice, type ShortLinkSettings } from '@/lib/shortLinks'
+import { effectiveUtm, emptyLinkChoice, LONG_REASONS, linkPlan, linksIn, taggedUrl, UTM_COMPANIES, UTM_NETWORKS, type LinkChoice, type ShortLinkSettings } from '@/lib/shortLinks'
 import { PLATFORM_NAMES } from '@/lib/social'
 import type { SocialPlatform } from '@/types'
 
@@ -22,6 +22,7 @@ export function LinksRow({ platform, posts, settings, links = emptyLinkChoice(),
 
   const postOff = links.shorten === false || (links.shorten === undefined && !settings.shorten_by_default)
   const values = platform ? { network: UTM_NETWORKS[platform], network_company: UTM_COMPANIES[platform] } : {}
+  const utm = effectiveUtm(settings, links)
   const toggle = (url: string, on: boolean) =>
     onChange({ ...links, skip: on ? links.skip.filter((skipped) => skipped !== url) : [...links.skip, url] })
 
@@ -50,9 +51,9 @@ export function LinksRow({ platform, posts, settings, links = emptyLinkChoice(),
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-mono" title={url}>{url}</span>
-                  <span className="block truncate text-muted-foreground" title={reason === null ? taggedUrl(url, settings.utm, values) : undefined}>
+                  <span className="block truncate text-muted-foreground" title={reason === null ? taggedUrl(url, utm, values) : undefined}>
                     {reason === null
-                      ? `Goes to ${taggedUrl(url, settings.utm, values)}`
+                      ? `Goes to ${taggedUrl(url, utm, values)}`
                       : LONG_REASONS[reason]}
                   </span>
                 </span>

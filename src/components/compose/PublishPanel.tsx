@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { youtubeProblems, problemsFor, resolvePost, toSentVersions, type ComposerState } from '@/lib/composer'
 import { renderMentions } from '@/lib/mentions'
-import { knownShortLinkSettings, type LinkChoice } from '@/lib/shortLinks'
+import { knownShortLinkSettings, unknownFields, type LinkChoice } from '@/lib/shortLinks'
 import { PLATFORM_NAMES, accountKind, fromLocalInput, selectionProblem, toLocalInput } from '@/lib/social'
 import type { SocialAccount } from '@/types'
 import { cn } from '@/lib/utils'
@@ -66,8 +66,11 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
   // An account that has stopped working cannot stay chosen.
   const chosen = accounts.filter((a) => !unusable(a) && selected.includes(a.id))
   const started = !!state.text.trim() || !!state.media || Object.keys(state.versions).length > 0
+  const utmProblem = shortLinks && Object.values(state.links?.utm ?? {}).some((own) => own && unknownFields(own.value, shortLinks.utm_fields).length > 0)
+    ? 'Fix the UTM values on the Advanced tab.' : null
   const problems = [...new Set([
     selectionProblem(chosen),
+    utmProblem,
     ...chosen.flatMap((a) => {
       const { posts, media } = resolvePost(state, a.platform)
       return [...problemsFor(a.platform, posts, media, state.links), ...(a.platform === 'youtube' ? [...youtubeProblems(state.versions.youtube), ...((a.youtube_visibilities ?? ['private']).includes(state.versions.youtube?.visibility ?? 'private') ? [] : [`${a.name} does not allow the selected visibility.`])] : [])]
