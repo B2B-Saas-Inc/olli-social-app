@@ -15,4 +15,21 @@ FactoryBot.define do
     target_url { "https://example.com/pricing?utm_source=linkedin" }
     network { "linkedin" }
   end
+
+  factory :bio_page do
+    workspace
+    sequence(:handle) { |n| "brand#{n}" }
+    display_name { "Brand" }
+    status { "published" }
+    published_at { 10.days.ago }
+  end
+
+  factory :bio_item do
+    bio_page
+    workspace { bio_page.workspace }
+    kind { "link" }
+    sequence(:title) { |n| "Link #{n}" }
+    sequence(:url) { |n| "https://example.com/page#{n}" }
+    sequence(:position) { |n| n }
+  end
 end

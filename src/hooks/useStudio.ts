@@ -6,14 +6,13 @@ import type { SaveRenderInput, TemplateChanges } from '@/api/studio'
 import { decodeImage } from '@/lib/studio/canvas'
 import { feedItemIdOf } from '@/lib/studio/fill'
 import type { LoadedImage } from '@/lib/studio/draw'
-import type { StudioBrandKit, StudioTemplate } from '@/lib/studio/types'
+import type { StudioTemplate } from '@/lib/studio/types'
 import type { Asset } from '@/types'
 
 const keys = {
   templates: (workspaceId: string) => ['studio-templates', workspaceId] as const,
   template: (workspaceId: string, id: string) => ['studio-template', workspaceId, id] as const,
   renders: (workspaceId: string, id: string) => ['studio-renders', workspaceId, id] as const,
-  brandKit: (workspaceId: string) => ['studio-brand-kit', workspaceId] as const,
   image: (workspaceId: string, id: string) => ['studio-image', workspaceId, id] as const,
   source: (workspaceId: string, id: string) => ['studio-source', workspaceId, id] as const,
   feedItems: (workspaceId: string, feedId: string | null) => ['studio-feed-items', workspaceId, feedId] as const,
@@ -46,15 +45,6 @@ export function useStudioRenders(workspaceId: string, id: string, enabled: boole
     queryKey: keys.renders(workspaceId, id),
     queryFn: () => studioApi.renders(workspaceId, id),
     enabled: !!workspaceId && !!id && enabled,
-  })
-}
-
-export function useStudioBrandKit(workspaceId: string, enabled = true) {
-  return useQuery({
-    queryKey: keys.brandKit(workspaceId),
-    queryFn: () => studioApi.brandKit(workspaceId),
-    enabled: !!workspaceId && enabled,
-    staleTime: 1000 * 60 * 5,
   })
 }
 
@@ -173,14 +163,6 @@ export function useSaveStudioRender(workspaceId: string, id: string) {
       queryClient.invalidateQueries({ queryKey: keys.templates(workspaceId) })
       queryClient.invalidateQueries({ queryKey: ['assets', workspaceId] })
     },
-  })
-}
-
-export function useUpdateStudioBrandKit(workspaceId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (kit: Parameters<typeof studioApi.updateBrandKit>[1]) => studioApi.updateBrandKit(workspaceId, kit),
-    onSuccess: (kit: StudioBrandKit) => queryClient.setQueryData(keys.brandKit(workspaceId), kit),
   })
 }
 

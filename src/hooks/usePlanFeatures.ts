@@ -52,6 +52,7 @@ const FEATURE_PLAN_MAP: Record<string, string> = {
   branded_short_links: 'team',
   studio: 'team',
   remove_olli_signoff: 'team',
+  bio_scheduling: 'team',
   api_access: 'team',
   advanced_analytics: 'team',
   bulk_operations: 'custom',

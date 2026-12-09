@@ -25,7 +25,7 @@ class Rack::Attack
 
   # A request on a short-link host (ShortLinkRedirectsController).
   def self.short_link?(req)
-    ShortLinks::Hosts.serves?(req.host)
+    ShortLinks::Hosts.serves?(req.host) || BioPages::Config.serves?(req.host)
   end
 
   def self.account_deletion?(req)
@@ -63,6 +63,16 @@ class Rack::Attack
   # address), and the limit also slows anyone guessing codes.
   throttle("short_links/ip", limit: 300, period: 1.minute) do |req|
     client_ip(req) if short_link?(req)
+  end
+
+  # Reports about a Link in bio page, which anyone can send.
+  throttle("bio_reports/ip", limit: 5, period: 1.hour) do |req|
+    client_ip(req) if req.post? && short_link?(req) && req.path.end_with?("/report")
+  end
+
+  # Checking whether a handle is free, so nobody can list every handle.
+  throttle("bio_handles/ip", limit: 60, period: 1.minute) do |req|
+    client_ip(req) if req.get? && req.path.end_with?("/bio_page/handle_check")
   end
 
   # Limit login attempts by visitor (5 per 20 seconds)

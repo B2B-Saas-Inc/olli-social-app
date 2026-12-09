@@ -57,6 +57,9 @@ gem "faraday-retry", ">= 2.2"
 # CSV import (a bundled gem since Ruby 3.4)
 gem "csv"
 
+# Reads the IP-to-country database that Link in bio and short links use for country
+gem "maxmind-db", ">= 1.2"
+
 # RSS feed parsing
 gem "feedjira", "~> 3.2"
 

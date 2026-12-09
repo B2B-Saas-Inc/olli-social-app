@@ -4,6 +4,24 @@
 # New routes are marked with comments.
 
 Rails.application.routes.draw do
+  # Link in bio pages: on BIO_PAGE_DOMAIN (/:handle), and at the root of a
+  # workspace's own domain that has a page. Before the short-link routes, which
+  # share those domains' roots.
+  constraints(BioPages::DomainConstraint) do
+    get "/", to: "public_bio_pages#home", format: false, as: :bio_pages_home
+    get "/robots.txt", to: "public_bio_pages#robots", format: false, as: :bio_pages_robots
+    get ":handle/report", to: "public_bio_pages#report_form", format: false, as: :bio_page_report_form
+    post ":handle/report", to: "public_bio_pages#report", format: false, as: :bio_page_report
+    get ":handle", to: "public_bio_pages#show", format: false, as: :bio_page
+    get ":handle/:code", to: "short_link_redirects#show", format: false, as: :bio_link_redirect
+    match "*path", to: "public_bio_pages#missing", via: :all, format: false
+  end
+  constraints(BioPages::RootConstraint) do
+    get "/", to: "public_bio_pages#root", format: false, as: :bio_page_root
+    get "/report", to: "public_bio_pages#report_form", format: false, as: :bio_page_root_report_form
+    post "/report", to: "public_bio_pages#report", format: false, as: :bio_page_root_report
+  end
+
   # Short links, on Olli's short domain and workspaces' own domains only. First,
   # so that nothing else in the app answers on those hosts.
   constraints(ShortLinks::Hosts) do
@@ -171,7 +189,9 @@ Rails.application.routes.draw do
         end
         resources :renders, controller: "studio_renders", only: %i[index create]
       end
-      resource :studio_brand_kit, path: "studio/brand_kit", only: %i[show update]
+      resource :brand_kit, only: %i[show update]
+      # The kit's old address, while open browser tabs still use it.
+      resource :studio_brand_kit, path: "studio/brand_kit", controller: "brand_kits", only: %i[show update]
       resources :studio_images, path: "studio/images", only: :show
       resources :studio_feed_items, path: "studio/feed_items", only: :index do
         get :image, on: :member
@@ -191,6 +211,13 @@ Rails.application.routes.draw do
       resources :social_posts, only: [:create]
       resource :short_link_settings, only: %i[show update]
       resources :short_links, only: :index
+      resource :bio_page, only: %i[show create update] do
+        get :handle_check
+        get :analytics
+        resources :items, only: %i[create update destroy], controller: "bio_items" do
+          post :reorder, on: :collection
+        end
+      end
       resources :short_link_domains, only: %i[index create destroy] do
         post :check, on: :member
       end
@@ -379,6 +406,14 @@ Rails.application.routes.draw do
     namespace :admin do
       resources :short_links, only: [] do
         post :disable, on: :collection
+      end
+      resources :bio_pages, only: [] do
+        get :reports, on: :collection
+        member do
+          post :disable
+          post :enable
+          patch :handle
+        end
       end
       resources :workspaces, only: %i[index show update destroy] do
         member do

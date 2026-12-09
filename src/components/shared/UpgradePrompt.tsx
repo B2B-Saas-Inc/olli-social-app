@@ -57,6 +57,7 @@ function featureLabel(feature: string): string {
     branded_short_links: 'Your Own Short-Link Domain',
     studio: 'Studio templates',
     remove_olli_signoff: 'No “Posted via Olli Social” line',
+    bio_scheduling: 'Scheduled Link in bio links',
     advanced_analytics: 'Advanced Analytics',
     bulk_operations: 'Bulk Operations',
     custom_integrations: 'Custom Integrations',

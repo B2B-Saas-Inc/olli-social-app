@@ -230,6 +230,7 @@ GEM
       net-pop
       net-smtp
     marcel (1.1.0)
+    maxmind-db (1.5.0)
     mini_mime (1.1.5)
     mini_portile2 (2.8.9)
     minitest (6.0.2)
@@ -544,6 +545,7 @@ DEPENDENCIES
   image_processing (>= 1.13)
   jsonapi-serializer (>= 2.2)
   lograge (~> 0.14)
+  maxmind-db (>= 1.2)
   multi_json (>= 1.15)
   oauth2 (~> 2.0)
   oj (>= 3.16)

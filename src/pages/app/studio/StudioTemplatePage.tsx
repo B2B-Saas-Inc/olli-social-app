@@ -6,7 +6,7 @@ import { useWorkspace } from '@/hooks/useWorkspace'
 import { useRole } from '@/hooks/useRole'
 import { useAuthStore } from '@/stores/authStore'
 import {
-  useLibraryAsset, useRetryStudioTemplate, useSaveStudioRender, useStudioBrandKit, useStudioImages, useStudioRenders,
+  useRetryStudioTemplate, useSaveStudioRender, useStudioImages, useStudioRenders,
   useStudioSource, useStudioTemplate, useSuggestStudioCopy, useUpdateStudioTemplate,
 } from '@/hooks/useStudio'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
@@ -14,7 +14,7 @@ import { StudioCanvas } from '@/components/studio/StudioCanvas'
 import { FillPanel } from '@/components/studio/FillPanel'
 import type { ExportAction } from '@/components/studio/FillPanel'
 import { DesignPanel } from '@/components/studio/DesignPanel'
-import { BrandKitDialog } from '@/components/studio/BrandKitDialog'
+import { useBrandKit } from '@/hooks/useBrandKit'
 import { LibraryImagePicker } from '@/components/studio/LibraryImagePicker'
 import { FeedFillSection } from '@/components/studio/FeedFillSection'
 import { Button } from '@/components/ui/button'
@@ -105,7 +105,7 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
   const userId = useAuthStore((s) => s.user?.id)
   const canEdit = isAdmin || (!!userId && template.created_by_id === userId)
 
-  const kitQuery = useStudioBrandKit(workspaceId)
+  const kitQuery = useBrandKit(workspaceId)
   const update = useUpdateStudioTemplate(workspaceId, template.id)
   const suggest = useSuggestStudioCopy(workspaceId, template.id)
   const saveRender = useSaveStudioRender(workspaceId, template.id)
@@ -123,7 +123,6 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
   const [cut, setCut] = useState<DrawReport['truncated']>([])
   const [exporting, setExporting] = useState<ExportAction | null>(null)
   const [pickTarget, setPickTarget] = useState<PickTarget | null>(null)
-  const [kitOpen, setKitOpen] = useState(false)
   const [name, setName] = useState(template.name)
   const [filledFrom, setFilledFrom] = useState<{ item: StudioFeedItem; missing: FeedFill['missing'] } | null>(null)
 
@@ -147,7 +146,6 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
   const families = useMemo(() => fontsUsed(everyLayer, theme.fonts), [everyLayer, theme.fonts])
   const samples = useMemo(() => initialValues(everyLayer), [everyLayer])
   const hasFeedLayers = everyLayer.layers.some((l) => l.type !== 'shape' && hasTokens(l.bind))
-  const logo = useLibraryAsset(workspaceId, kitQuery.data?.logo_asset_id)
 
   // Text drawn before its font arrives uses a fallback face; draw again once it is here.
   useEffect(() => {
@@ -294,8 +292,8 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
             />
             Use my brand
           </label>
-          <Button variant="outline" size="sm" onClick={() => setKitOpen(true)}>
-            <PaletteIcon className="mr-2 h-4 w-4" /> Brand kit
+          <Button asChild variant="outline" size="sm">
+            <Link to="/settings?tab=brand"><PaletteIcon className="mr-2 h-4 w-4" /> Brand kit</Link>
           </Button>
           {canEdit && (
             <Tabs value={mode} onValueChange={(v) => setMode(v as 'fill' | 'design')}>
@@ -311,7 +309,7 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
       {template.use_brand_kit && kitQuery.data && !kitQuery.data.configured && (
         <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
           "Use my brand" is on, but no brand kit is set up yet, so the template's own colours are shown.
-          {isAdmin ? ' Open Brand kit to set it up.' : ' Ask a workspace admin to set it up.'}
+          {isAdmin ? ' Set it up under Settings, Brand.' : ' Ask a workspace admin to set it up under Settings, Brand.'}
         </p>
       )}
 
@@ -429,14 +427,6 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
             editView((v) => updateLayer(v, id, (l) => ({ ...l, asset_id: asset.id }) as ImageLayer))
           }
         }}
-      />
-
-      <BrandKitDialog
-        open={kitOpen}
-        onOpenChange={setKitOpen}
-        kit={kitQuery.data}
-        logoThumbnail={logo.data ? logo.data.thumbnail_url || logo.data.file_url || logo.data.url : null}
-        canEdit={isAdmin}
       />
     </div>
   )

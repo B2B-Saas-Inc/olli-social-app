@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { User, Bell, CreditCard, Users, Link2, Building2, Package, Target, Rss, Chrome, Scissors } from 'lucide-react'
+import { User, Bell, CreditCard, Users, Link2, Building2, Package, Target, Rss, Chrome, Scissors, Palette } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { NotificationPreferencesTab } from './NotificationPreferencesTab'
 import { CompanyTab } from './CompanyTab'
+import { BrandTab } from './BrandTab'
 import { IntegrationsTab } from './IntegrationsTab'
 import { BillingTab } from './BillingTab'
 import { TeamTab } from './TeamTab'
@@ -19,6 +20,7 @@ import { useIsSubscriptionBlocked } from '@/hooks/useSubscriptionBlock'
 const TABS = [
   { value: 'profile', label: 'Profile', icon: User },
   { value: 'company', label: 'Company', icon: Building2 },
+  { value: 'brand', label: 'Brand', icon: Palette },
   { value: 'team', label: 'Team', icon: Users },
   { value: 'products', label: 'Products', icon: Package },
   { value: 'integrations', label: 'Integrations', icon: Link2 },
@@ -78,6 +80,9 @@ export default function SettingsPage() {
         </TabsContent>
         <TabsContent value="company" className="mt-6">
           <CompanyTab />
+        </TabsContent>
+        <TabsContent value="brand" className="mt-6">
+          <BrandTab />
         </TabsContent>
         <TabsContent value="team" className="mt-6">
           <TeamTab />

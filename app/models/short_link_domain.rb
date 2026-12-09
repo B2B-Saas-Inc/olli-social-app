@@ -16,6 +16,7 @@ class ShortLinkDomain < ApplicationRecord
                   failed: "failed", retired: "retired" }, prefix: true
 
   has_many :short_links, dependent: :restrict_with_error
+  has_one :bio_page, dependent: :nullify
 
   before_validation :normalize_hostname
   before_validation :generate_token, on: :create

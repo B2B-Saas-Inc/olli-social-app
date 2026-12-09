@@ -25,6 +25,7 @@ const DraftsPage = lazy(() => import('@/pages/app/drafts/DraftsPage'))
 const CalendarPage = lazy(() => import('@/pages/app/calendar/CalendarPage'))
 const LibraryPage = lazy(() => import('@/pages/app/library/LibraryPage'))
 const StudioPage = lazy(() => import('@/pages/app/studio/StudioPage'))
+const LinkInBioPage = lazy(() => import('@/pages/app/bio/LinkInBioPage'))
 const StudioTemplatePage = lazy(() => import('@/pages/app/studio/StudioTemplatePage'))
 const AnalyticsPage = lazy(() => import('@/pages/app/analytics/AnalyticsPage'))
 const AmplificationPage = lazy(() => import('@/pages/app/amplification/AmplificationPage'))
@@ -107,6 +108,9 @@ export default function App() {
             } />
             <Route path="studio/:templateId" element={
               <FlaggedRoute flag="studio"><AppSuspense><StudioTemplatePage /></AppSuspense></FlaggedRoute>
+            } />
+            <Route path="link-in-bio" element={
+              <FlaggedRoute flag="link_in_bio"><AppSuspense><LinkInBioPage /></AppSuspense></FlaggedRoute>
             } />
             <Route path="analytics" element={
               <FlaggedRoute flag="analytics"><AppSuspense><AnalyticsPage /></AppSuspense></FlaggedRoute>

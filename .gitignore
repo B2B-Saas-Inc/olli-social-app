@@ -104,3 +104,6 @@ docker-compose.override.yml
 "src/App.tsx (superadmin routes addition)"
 .vercel
 AWSCLIV2.pkg
+
+# IP-to-country database, downloaded in the Docker build
+/db/geo/*.mmdb

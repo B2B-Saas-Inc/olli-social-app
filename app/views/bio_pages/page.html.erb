@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= h(title) %></title>
+<meta name="description" content="<%= h(description) %>">
+<% if noindex? -%>
+<meta name="robots" content="noindex">
+<% end -%>
+<% if canonical -%>
+<link rel="canonical" href="<%= h(canonical) %>">
+<meta property="og:url" content="<%= h(canonical) %>">
+<% end -%>
+<meta property="og:type" content="profile">
+<meta property="og:title" content="<%= h(title) %>">
+<meta property="og:description" content="<%= h(description) %>">
+<% if og_image -%>
+<meta property="og:image" content="<%= h(og_image) %>">
+<meta name="twitter:card" content="summary">
+<% else -%>
+<meta name="twitter:card" content="summary">
+<% end -%>
+<style>
+:root{--bg:<%= colors[:bg] %>;--text:<%= colors[:text] %>;--muted:<%= colors[:muted] %>;--btn:<%= colors[:button_bg] %>;--btn-text:<%= colors[:button_text] %>;--border:<%= colors[:border] %>;--hi:<%= colors[:highlight_bg] %>;--hi-text:<%= colors[:highlight_text] %>;--r:<%= radius %>;--fill:<%= button[:fill] %>;--fill-text:<%= button[:text] %>;--edge:<%= button[:edge] %>;--bw:<%= button[:width] %>;--shadow:<%= button[:shadow] %>;--tint:<%= tint %>;--head:<%= heading_font %>;--body:<%= body_font %>}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 var(--body);-webkit-text-size-adjust:100%}
+main{max-width:34rem;margin:0 auto;padding:2.5rem 1.25rem 2rem;min-height:100vh;display:flex;flex-direction:column}
+header{text-align:center}
+.avatar{width:96px;height:96px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 1rem;background:var(--btn)}
+.logo{display:block;margin:0 auto 1rem;max-width:min(14rem,70%);max-height:4.5rem;width:auto;height:auto;object-fit:contain}
+h1{font-family:var(--head);font-size:1.375rem;line-height:1.25;margin:0 0 .5rem}
+.bio{margin:0 auto;max-width:28rem;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}
+.socials{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin:1.25rem 0 0;padding:0;list-style:none}
+.socials a{display:inline-flex;align-items:center;justify-content:center;width:2.75rem;height:2.75rem;border-radius:min(var(--r),50%);color:var(--text);text-decoration:none}
+.socials.outline a{border:2px solid var(--text)}
+.socials.filled a{background:var(--btn);color:var(--btn-text);border:1px solid var(--border)}
+.socials.brand a{box-shadow:0 0 0 1px var(--border)}
+<%= brand_icon_css %>
+nav{margin-top:1.75rem;display:flex;flex-direction:column;gap:.75rem}
+h2{font-family:var(--head);font-size:.8125rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:1rem 0 0;text-align:center}
+.link{display:flex;align-items:center;gap:.75rem;min-height:3.25rem;padding:.75rem 1rem;background:var(--fill);color:var(--fill-text);border:var(--bw) solid var(--edge);box-shadow:var(--shadow);border-radius:var(--r);text-decoration:none;font-weight:600;overflow-wrap:anywhere}
+.link span{flex:1;text-align:center}
+.link.hi{background:var(--hi);color:var(--hi-text);border-color:var(--hi)}
+.link.hi.shadow{border-color:var(--text)}
+.thumb{width:2.5rem;height:2.5rem;border-radius:calc(var(--r) / 2);object-fit:cover;flex:none}
+a:focus-visible{outline:3px solid var(--text);outline-offset:3px}
+@media (hover:hover){.link:hover{filter:brightness(.96)}.link.outline:hover{background:var(--tint);filter:none}.socials a:hover{opacity:.8}}
+footer{margin-top:auto;padding-top:2.5rem;text-align:center;font-size:.8125rem;color:var(--muted)}
+footer a{color:var(--muted)}
+footer p{margin:.25rem 0}
+</style>
+<script type="application/ld+json"><%= json_ld %></script>
+</head>
+<body>
+<main>
+<header>
+<% if avatar_url -%>
+<img class="avatar" src="<%= h(avatar_url) %>" alt="" width="96" height="96">
+<% elsif logo_url -%>
+<img class="logo" src="<%= h(logo_url) %>" alt="">
+<% end -%>
+<h1><%= h(title) %></h1>
+<% if page.bio.present? -%>
+<p class="bio"><%= h(page.bio) %></p>
+<% end -%>
+<% if socials.any? -%>
+<ul class="socials <%= icon_style %>" aria-label="Profiles">
+<% socials.each do |entry| -%>
+<li><a<%= brand_class(entry) %> href="<%= h(entry.href) %>" rel="noopener nofollow ugc" aria-label="<%= h(network_name(entry.item.network)) %>" title="<%= h(network_name(entry.item.network)) %>"><%= icon(entry.item.network) %></a></li>
+<% end -%>
+</ul>
+<% end -%>
+</header>
+<nav aria-label="Links">
+<% groups.each do |entry| -%>
+<% if entry.item.kind_header? -%>
+<h2><%= h(entry.item.title) %></h2>
+<% else -%>
+<a class="link <%= page.theme_button_style %><%= " hi" if entry.item.highlighted %>" href="<%= h(entry.href) %>" rel="noopener nofollow ugc">
+<% if entry.thumb_url -%>
+<img class="thumb" src="<%= h(entry.thumb_url) %>" alt="" width="40" height="40" loading="lazy">
+<% end -%>
+<span><%= h(entry.item.title) %></span>
+</a>
+<% end -%>
+<% end -%>
+</nav>
+<footer>
+<% if footer? -%>
+<p><a href="<%= h(footer_url) %>">Made with Olli Social</a></p>
+<% end -%>
+<p><a href="<%= h(report_path) %>">Report this page</a> · <a href="<%= h(privacy_url) %>">Privacy</a></p>
+</footer>
+</main>
+</body>
+</html>
