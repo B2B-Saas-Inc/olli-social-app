@@ -111,6 +111,17 @@ export interface StudioField {
   max_chars?: number
 }
 
+/**
+ * The design at another of the standard post shapes ("1:1", "4:5", "9:16",
+ * "16:9"), with its own canvas and layers. Fields, palette, fonts and the
+ * post text are shared with the main design. See src/lib/studio/sizes.ts.
+ */
+export interface StudioSize {
+  key: string
+  canvas: StudioCanvas
+  layers: StudioLayer[]
+}
+
 export interface StudioDefinition {
   schema_version: number
   canvas: StudioCanvas
@@ -119,6 +130,8 @@ export interface StudioDefinition {
   caption?: { text: string; field: 'caption'; bind?: string }
   layers: StudioLayer[]
   fields: StudioField[]
+  /** The other standard shapes. A shape not listed follows the main design until it is saved. */
+  sizes?: StudioSize[]
 }
 
 export interface StudioBrandKit {

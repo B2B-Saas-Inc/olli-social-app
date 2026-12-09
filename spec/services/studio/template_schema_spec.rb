@@ -135,6 +135,77 @@ RSpec.describe Studio::TemplateSchema do
     end
   end
 
+  describe "sizes" do
+    let(:square) do
+      {
+        canvas: { width: 1080, height: 1080 },
+        layers: [
+          { id: "headline", type: "text", x: 60, y: 600, width: 960, height: 300, text: "Ship faster", field: "headline" },
+          { id: "photo", type: "image", x: 0, y: 0, width: 1080, height: 540, field: "photo" }
+        ]
+      }
+    end
+
+    def size(width, height, layers = [{ id: "headline", type: "text", x: 60, y: 900, width: 960, height: 300, text: "Ship", field: "headline" }])
+      { canvas: { width: width, height: height }, layers: layers }
+    end
+
+    it "keeps each other standard shape once, with its own canvas and layers" do
+      definition = described_class.normalize(square.merge(sizes: [size(1080, 1920), size(1920, 1080), size(1600, 900)]))
+
+      expect(definition["sizes"].pluck("key")).to eq(%w[9:16 16:9])
+      story = definition["sizes"].first
+      expect(story["canvas"]).to include("width" => 1080, "height" => 1920)
+      expect(story["layers"].sole).to include("id" => "headline", "y" => 900, "field" => "headline")
+      expect(definition["layers"].pluck("id")).to eq(%w[headline photo])
+    end
+
+    it "drops the main design's own shape, other shapes and sizes without layers" do
+      definition = described_class.normalize(square.merge(sizes: [size(1080, 1080), size(1200, 628), size(1080, 1350, []), "x"]))
+
+      expect(definition).not_to have_key("sizes")
+    end
+
+    it "keeps a field while any size shows it" do
+      kicker = { id: "kicker", type: "text", x: 60, y: 300, width: 960, height: 80, text: "NEW", field: "kicker" }
+      definition = described_class.normalize(square.merge(sizes: [size(1080, 1920, [kicker])],
+                                                          fields: [{ key: "kicker", label: "Kicker" }]))
+
+      expect(definition["fields"].pluck("key")).to eq(%w[headline photo kicker])
+      expect(definition["fields"].last).to include("label" => "Kicker", "kind" => "text")
+    end
+
+    it "gives a bound layer in a size the field its main counterpart has" do
+      bound = { id: "headline", type: "text", x: 60, y: 900, width: 960, height: 300, text: "Ship", bind: "{{title}}" }
+      definition = described_class.normalize(square.merge(sizes: [size(1080, 1920, [bound])]))
+
+      expect(definition["sizes"].first["layers"].sole["field"]).to eq("headline")
+    end
+
+    it "shows a layer whose field is the other kind as fixed design" do
+      text_on_photo = { id: "photo", type: "text", x: 0, y: 0, width: 500, height: 100, text: "Not a photo", field: "photo" }
+      definition = described_class.normalize(square.merge(sizes: [size(1080, 1920, [text_on_photo])]))
+
+      expect(definition["sizes"].first["layers"].sole).not_to have_key("field")
+      expect(definition["layers"].last["field"]).to eq("photo")
+    end
+
+    it "lists pictures used in any size" do
+      id = SecureRandom.uuid
+      logo = { id: "logo", type: "image", x: 0, y: 0, width: 100, height: 100, asset_id: id }
+      definition = described_class.normalize(square.merge(sizes: [size(1920, 1080, [logo])]))
+
+      expect(described_class.asset_ids(definition)).to eq([id])
+    end
+
+    it "knows the standard shapes within 2%" do
+      expect(described_class.shape_key(1600, 900)).to eq("16:9")
+      expect(described_class.shape_key(1080, 1350)).to eq("4:5")
+      expect(described_class.shape_key(1200, 628)).to be_nil
+      expect(described_class.shape_key(0, 100)).to be_nil
+    end
+  end
+
   describe ".canvas_size_for" do
     it "snaps to the nearest social size" do
       expect(described_class.canvas_size_for(800, 1000)).to eq([1080, 1350])

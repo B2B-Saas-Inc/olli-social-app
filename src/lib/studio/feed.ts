@@ -65,18 +65,53 @@ export interface FilledText {
   text: string
   /** Tokens that were unknown or empty for this item. */
   missing: string[]
+  /** How many tokens had a value. Zero means nothing came from the item. */
+  filled: number
 }
 
-/** Replaces every {{token}} with the item's value. */
+// Text between tokens with no letters or digits, such as " • " or ", ".
+const SEPARATOR = /^[^\p{L}\p{N}]*$/u
+
+type Part = { kind: 'text'; text: string } | { kind: 'token'; name: string; value: string }
+
+/**
+ * Replaces every {{token}} with the item's value. An empty token is left out
+ * with what joins it to the rest: a label in words before it ("by {{author}}")
+ * and one separator (" • "): the one before it, or after it when nothing
+ * before it was kept. So
+ * "{{published_at}} • {{author}}" gives "Dec 9, 2026" when there is no author.
+ */
 export function fillTokens(bind: string, item: StudioFeedItem, options: FeedFillOptions = {}): FilledText {
+  const parts: Part[] = []
+  let last = 0
+  for (const match of bind.matchAll(TOKEN)) {
+    const name = (match[1] ?? '').toLowerCase()
+    parts.push({ kind: 'text', text: bind.slice(last, match.index) })
+    parts.push({ kind: 'token', name, value: KNOWN.has(name) ? tokenText(item, name, options) : '' })
+    last = (match.index ?? 0) + match[0].length
+  }
+  parts.push({ kind: 'text', text: bind.slice(last) })
+
   const missing: string[] = []
-  const text = bind.replace(TOKEN, (_whole, name: string) => {
-    const token = name.toLowerCase()
-    const value = KNOWN.has(token) ? tokenText(item, token, options) : ''
-    if (!value) missing.push(token)
-    return value
-  })
-  return { text: text.trim(), missing }
+  let filled = 0
+  // Parts alternate text, token, text, ...: tokens sit at odd indexes.
+  for (let i = 1; i < parts.length; i += 2) {
+    const token = parts[i] as Extract<Part, { kind: 'token' }>
+    if (token.value) {
+      filled += 1
+      continue
+    }
+    missing.push(token.name)
+    const before = parts[i - 1] as Extract<Part, { kind: 'text' }>
+    const after = parts[i + 1] as Extract<Part, { kind: 'text' }>
+    const label = !SEPARATOR.test(before.text)
+    if (label || filled > 0) before.text = ''
+    // Nothing kept before it: the separator after it would lead the line.
+    if (filled === 0 && i + 2 < parts.length && SEPARATOR.test(after.text)) after.text = ''
+  }
+
+  const text = parts.map((part) => (part.kind === 'text' ? part.text : part.value)).join('')
+  return { text: text.replace(/\s+/g, ' ').trim(), missing, filled }
 }
 
 /**
@@ -97,7 +132,7 @@ export interface FeedFill {
   /** The values to show: the person's current values with the bound fields replaced. */
   values: FillValues
   /** Bound fields the item had nothing for, and what they show instead. */
-  missing: { key: string; label: string; tokens: string[]; shows: 'sample' | 'hidden' }[]
+  missing: { key: string; label: string; tokens: string[]; shows: 'sample' | 'hidden' | 'rest' }[]
   /** Fields the item filled. */
   filled: string[]
 }
@@ -130,8 +165,13 @@ export function feedValues(
       else missingTokens = ['image']
     } else {
       const filled = fillTokens(bind, item, options)
-      if (filled.missing.length === 0 && filled.text) value = clipText(filled.text, field.max_chars)
-      else missingTokens = filled.missing.length ? filled.missing : tokensIn(bind)
+      if (filled.filled > 0 && filled.text) {
+        value = clipText(filled.text, field.max_chars)
+        // Some tokens were empty and were left out of the text.
+        if (filled.missing.length) result.missing.push({ key: field.key, label: field.label, tokens: filled.missing, shows: 'rest' })
+      } else {
+        missingTokens = filled.missing.length ? filled.missing : tokensIn(bind)
+      }
     }
 
     if (value !== undefined) {

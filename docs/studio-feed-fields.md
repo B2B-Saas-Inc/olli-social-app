@@ -22,12 +22,21 @@ The post text (caption) uses the template's caption binding. Without one, it use
 
 ## When a value is missing
 
-A token is missing when its name is unknown or the item has no value for it. Each bound layer chooses what then happens (`if_empty`):
+A token is missing when its name is unknown or the item has no value for it.
+
+When some of a layer's tokens have values, the layer shows those and leaves the missing ones out, with what joins them to the rest:
+
+- a label in words just before the token, such as "by" in `{{published_at}} by {{author}}`;
+- one separator, such as " • " or ", ": the one before the token, or the one after it when nothing before it was kept.
+
+So `{{published_at}} • {{author}}` and `By {{author}} · {{published_at}}` both show "Dec 9, 2026" for an item without an author. Text is a separator when it has no letters or digits.
+
+When none of a layer's tokens has a value, the layer does what its `if_empty` says:
 
 - **Show the sample** (default): the layer keeps the template's own text or picture.
 - **Hide the layer**: the layer is not drawn. In Fill, the field shows as hidden, with a **Show** button that brings back the sample.
 
-Fill lists the missing tokens for each field after filling.
+After filling, Fill lists the missing tokens for each field and what it did about them.
 
 ## Fitting
 

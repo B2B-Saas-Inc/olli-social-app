@@ -1,11 +1,17 @@
 # frozen_string_literal: true
 
 module Studio
-  # Keeps an image made from a template: a Library asset tagged "studio", a
-  # render row with the values it was made from and, when asked, a draft that
-  # opens it in Compose.
+  # Keeps the images made from a template: Library assets tagged "studio", one
+  # per size, stacked under the main design's size; a render row with the
+  # values they were made from; and, when asked, a draft that opens the stack
+  # in Compose, where each network gets the size that fits it.
   class RenderSaver
     TAG = "studio"
+    PNG_SIGNATURE = "\x89PNG\r\n\x1A\n".b
+    SHAPES = TemplateSchema::Sizes::SIZE_SHAPES
+
+    # A file that is not one of the template's sizes.
+    class Refused < StandardError; end
 
     Result = Struct.new(:render, :asset, :draft, keyword_init: true)
 
@@ -15,21 +21,25 @@ module Studio
       @user = user
     end
 
-    # +file+ is an uploaded PNG the browser drew; +feed_item+ the RSS item it
-    # was filled from, whose link the draft carries. Raises
-    # ActiveRecord::RecordInvalid when the draft or asset cannot be saved.
-    def save!(file:, values:, caption: nil, compose: false, feed_item: nil)
+    # +files+ are uploaded PNGs the browser drew: the main design first, then
+    # any of the other standard shapes, each once. +feed_item+ is the RSS item
+    # they were filled from, whose link the draft carries. Raises Refused for a
+    # file of the wrong size, and ActiveRecord::RecordInvalid when the draft or
+    # an asset cannot be saved.
+    def save!(files:, values:, caption: nil, compose: false, feed_item: nil)
       clean = TemplateSchema.normalize_values(@template.definition, values)
       check_assets!(clean)
       check_feed_items!(clean)
+      sized = check_sizes!(files)
 
       ActiveRecord::Base.transaction do
-        asset = create_asset!(file)
-        render = @template.studio_renders.create!(asset: asset, created_by: @user, values: clean,
-                                                  rss_feed_item: feed_item)
-        draft = create_draft!(asset, with_link(caption, feed_item)) if compose
+        stamp = Time.current.strftime("%Y-%m-%d %H.%M")
+        main, *others = sized.map { |file, size| create_asset!(file, size, stamp, stacked: sized.size > 1) }
+        others.each { |asset| asset.update!(rendition_of_id: main.id) }
+        render = @template.studio_renders.create!(asset: main, created_by: @user, values: clean, rss_feed_item: feed_item)
+        draft = create_draft!(main, with_link(caption, feed_item)) if compose
         @template.touch_used!
-        Result.new(render: render, asset: asset, draft: draft)
+        Result.new(render: render, asset: main, draft: draft)
       end
     end
 
@@ -59,11 +69,64 @@ module Studio
       [text.presence, link].compact.join("\n\n")
     end
 
-    def create_asset!(file)
-      asset = @workspace.assets.build(uploaded_by_id: @user.id, asset_type: :image, tags: [TAG],
-                                      name: "#{@template.name} #{Time.current.strftime("%Y-%m-%d %H.%M")}".slice(0, 255))
-      asset.file.attach(io: file, filename: "#{@template.name.parameterize.presence || "studio"}.png",
+    # Each file with its [width, height, shape]. In a stack, the first has the
+    # main design's shape and each other is a different standard shape. A
+    # single file is kept as it comes.
+    def check_sizes!(files)
+      refuse "Make at least one image." if files.empty?
+      refuse "Make at most #{SHAPES.size + 1} sizes at once." if files.size > SHAPES.size + 1
+
+      sized = files.map do |file|
+        width, height = png_size(file) || refuse("An image could not be read.")
+        [file, [width, height, TemplateSchema.shape_key(width, height)]]
+      end
+      check_stack!(sized.map(&:last)) if sized.size > 1
+      sized
+    end
+
+    def check_stack!(sizes)
+      canvas = @template.definition["canvas"] || {}
+      (main_width, main_height, main_shape), *others = sizes
+      unless same_shape?(main_width, main_height, canvas["width"], canvas["height"])
+        refuse "The first image must have the template's own shape, #{canvas["width"]} × #{canvas["height"]}."
+      end
+      shapes = others.map(&:last)
+      return if shapes.none?(&:nil?) && shapes.exclude?(main_shape) && shapes.uniq.size == shapes.size
+
+      refuse "Each other size must be a different one of #{SHAPES.keys.to_sentence}."
+    end
+
+    def same_shape?(width, height, other_width, other_height)
+      return false unless other_width.to_f.positive? && other_height.to_f.positive?
+
+      (((width.to_f / height) / (other_width.to_f / other_height)) - 1).abs < 0.02
+    end
+
+    # A PNG's width and height from its header, or nil.
+    def png_size(file)
+      io = file.respond_to?(:tempfile) ? file.tempfile : file
+      io.rewind
+      head = io.read(24).to_s.b
+      io.rewind
+      return nil unless head.start_with?(PNG_SIGNATURE) && head[12, 4] == "IHDR"
+
+      head[16, 8].unpack("NN")
+    end
+
+    def refuse(message)
+      raise Refused, message
+    end
+
+    def create_asset!(file, size, stamp, stacked:)
+      width, height, shape = size
+      name = [@template.name, stamp].join(" ")
+      name = [name, shape || "#{width} × #{height}"].join(" · ") if stacked
+      asset = @workspace.assets.build(uploaded_by_id: @user.id, asset_type: :image, tags: [TAG], name: name.slice(0, 255))
+      asset.file.attach(io: file, filename: "#{@template.name.parameterize.presence || "studio"}-#{width}x#{height}.png",
                         content_type: "image/png")
+      # The size is known from the header, so Compose can fit it at once.
+      asset.file.blob.metadata = asset.file.blob.metadata.merge("width" => width, "height" => height,
+                                                                "identified" => true, "analyzed" => true)
       asset.save!
       blob = asset.file.blob
       asset.update_columns(file_size_bytes: blob.byte_size, file_format: blob.content_type)

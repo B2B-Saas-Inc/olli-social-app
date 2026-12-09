@@ -115,7 +115,7 @@ export function FeedFillSection({ workspaceId, onFill, filledFrom, onClear }: Fe
           {filledFrom.missing.map((m) => (
             <p key={m.key} className="text-amber-800">
               No {m.tokens.map((t) => `{{${t}}}`).join(', ') || 'value'} in this item: {m.label}{' '}
-              {m.shows === 'hidden' ? 'is hidden.' : 'keeps the template’s own content.'}
+              {m.shows === 'hidden' ? 'is hidden.' : m.shows === 'rest' ? 'shows the rest without it.' : 'keeps the template’s own content.'}
             </p>
           ))}
         </div>

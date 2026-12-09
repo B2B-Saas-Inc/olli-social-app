@@ -15,7 +15,8 @@ export interface TemplateChanges {
 }
 
 export interface SaveRenderInput {
-  file: Blob
+  /** One PNG per size: the template's own size first, then the other standard shapes. Saved as one Library stack. */
+  files: Blob[]
   values: FillValues
   caption: string
   compose: boolean
@@ -109,7 +110,7 @@ export const studioApi = {
     workspaceId: string, templateId: string, input: SaveRenderInput,
   ): Promise<{ render: StudioRender; draftId: string | null }> {
     const form = new FormData()
-    form.append('file', input.file, 'studio.png')
+    input.files.forEach((file, index) => form.append('files[]', file, `studio-${index + 1}.png`))
     form.append('values', JSON.stringify(input.values))
     form.append('caption', input.caption)
     form.append('compose', String(input.compose))

@@ -27,3 +27,18 @@ test('best fit picks the nearest shape, the larger on a tie, and matches the ser
   assert.equal(bestFit('bluesky', group), undefined)
   assert.equal(bestFit('linkedin', [{ id: 'u' }]), undefined)
 })
+
+test('images are fitted to feed shapes: 4:5 on Instagram, never the 9:16 it refuses', () => {
+  // Same cases as spec/services/assets/size_choice_spec.rb.
+  const image = (id, width, height) => ({ id, type: 'image/png', width, height })
+  const square = image('s', 1080, 1080)
+  const portrait = image('p', 1080, 1350)
+  const story = image('st', 1080, 1920)
+  const wide = image('w', 1920, 1080)
+  const group = [square, portrait, story, wide]
+  assert.equal(bestFit('instagram', group), portrait)
+  assert.equal(bestFit('facebook', group), portrait)
+  assert.equal(bestFit('linkedin', group), square)
+  assert.equal(bestFit('twitter', group), wide)
+  assert.equal(bestFit('youtube', group), undefined)
+})

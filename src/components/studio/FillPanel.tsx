@@ -29,12 +29,15 @@ interface FillPanelProps {
   exportDisabled: boolean
   /** Text that was cut to fit: the field it came from, if any, and a name for it. */
   cut: { key: string | null; label: string }[]
+  /** How many sizes Compose and the Library get, and the one on show, e.g. "9:16". */
+  sizeCount: number
+  shownSize: string
 }
 
 /** The form for making a new image from a template, and the ways out. */
 export function FillPanel({
   fields, values, samples, onChange, images, feedSection, onPickImage, onSuggest, suggesting, onExport, exporting,
-  exportDisabled, cut,
+  exportDisabled, cut, sizeCount, shownSize,
 }: FillPanelProps) {
   const [topic, setTopic] = useState('')
   const canvasFields = fields.filter((f) => f.key !== 'caption')
@@ -111,7 +114,7 @@ export function FillPanel({
       <section className="space-y-2 border-t pt-4">
         {cut.length > 0 && (
           <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            Some words did not fit and were cut: {cut.map((c) => c.label).join(', ')}. Shorten them to show everything.
+            Some words did not fit the {shownSize} size and were cut: {cut.map((c) => c.label).join(', ')}. Shorten them to show everything.
           </p>
         )}
         <Button
@@ -123,14 +126,19 @@ export function FillPanel({
           {exporting === 'compose' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PenSquare className="mr-2 h-4 w-4" />}
           Open in Compose
         </Button>
+        {sizeCount > 1 && (
+          <p className="text-xs text-muted-foreground">
+            Makes all {sizeCount} sizes as one stack. Compose sends each network the size that fits it, and you can change it there.
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" onClick={() => onExport('library')} disabled={exportDisabled || !!exporting}>
             {exporting === 'library' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FolderPlus className="mr-2 h-4 w-4" />}
-            Save to Library
+            {sizeCount > 1 ? `Save ${sizeCount} sizes` : 'Save to Library'}
           </Button>
           <Button variant="outline" onClick={() => onExport('download')} disabled={exportDisabled || !!exporting}>
             {exporting === 'download' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-            Download PNG
+            {sizeCount > 1 ? `Download ${shownSize}` : 'Download PNG'}
           </Button>
         </div>
       </section>

@@ -67,10 +67,28 @@ test('tokens are found whatever their case and spacing', () => {
 
 test('filling replaces each token, tidies whitespace and lists what was missing', () => {
   const filled = fillTokens('{{title}} — {{feed_name}}', item())
-  assert.deepEqual(filled, { text: 'Five ways to plan a launch — Olli Blog', missing: [] })
+  assert.deepEqual(filled, { text: 'Five ways to plan a launch — Olli Blog', missing: [], filled: 2 })
 
   const gaps = fillTokens('By {{author}} {{unknown}}', item({ author: null }))
-  assert.deepEqual(gaps.missing, ['author', 'unknown'])
+  assert.deepEqual(gaps, { text: '', missing: ['author', 'unknown'], filled: 0 })
+})
+
+test('an empty token is left out with its separator or label', () => {
+  const dated = { locale: 'en-US', timeZone: 'UTC' }
+  const noAuthor = item({ author: null })
+  const cases = [
+    ['{{published_at}} • {{author}}', 'Dec 8, 2026'],
+    ['{{author}} • {{published_at}}', 'Dec 8, 2026'],
+    ['By {{author}} · {{published_at}}', 'Dec 8, 2026'],
+    ['{{published_at}} by {{author}}', 'Dec 8, 2026'],
+    ['{{feed_name}} · {{author}} · {{published_at}}', 'Olli Blog · Dec 8, 2026'],
+    ['{{title}}, {{author}}!', 'Five ways to plan a launch!'],
+  ]
+  for (const [bind, text] of cases) {
+    const filled = fillTokens(bind, noAuthor, dated)
+    assert.equal(filled.text, text, bind)
+    assert.deepEqual(filled.missing, ['author'], bind)
+  }
 })
 
 test('the date is formatted for people, in the given locale and time zone', () => {
@@ -110,8 +128,15 @@ test('an unknown token falls back to the template sample', () => {
   assert.deepEqual(fill.missing.find((m) => m.key === 'kicker'), { key: 'kicker', label: 'Kicker', tokens: ['category'], shows: 'sample' })
 })
 
+test('a field with some tokens empty shows the rest and says what it left out', () => {
+  const fill = feedValues(template(), item({ author: '  ' }), {}, { locale: 'en-US', timeZone: 'UTC' })
+  assert.equal(fill.values.byline, 'Dec 8, 2026')
+  assert.ok(fill.filled.includes('byline'))
+  assert.deepEqual(fill.missing.find((m) => m.key === 'byline'), { key: 'byline', label: 'Byline', tokens: ['author'], shows: 'rest' })
+})
+
 test('an empty field hides the layer when the template says so', () => {
-  const fill = feedValues(template(), item({ author: '  ' }))
+  const fill = feedValues(template(), item({ author: '  ', published_at: null }))
   assert.deepEqual(fill.values.byline, { hidden: true })
   assert.equal(fill.missing.find((m) => m.key === 'byline').shows, 'hidden')
 })

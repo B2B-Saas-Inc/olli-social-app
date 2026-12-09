@@ -43,7 +43,8 @@ module Studio
 
       # Image asset ids a definition or a set of values points at.
       def asset_ids(definition, values = {})
-        from_layers = Array(definition["layers"]).filter_map { |layer| layer["asset_id"] }
+        layers = Array(definition["layers"]) + Array(definition["sizes"]).flat_map { |size| Array(size["layers"]) }
+        from_layers = layers.filter_map { |layer| layer["asset_id"] }
         from_values = values.values.grep(Hash).filter_map { |value| value["asset_id"] }
         (from_layers + from_values).uniq
       end
