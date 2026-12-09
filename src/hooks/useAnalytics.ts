@@ -33,6 +33,21 @@ export function usePostAnalytics(dateRange?: string) {
   })
 }
 
+/** X bills every read, so X numbers are synced by hand, once a day. */
+export function useSyncXMetrics() {
+  const { workspaceId } = useWorkspace()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const response = await apiClient.post(`/workspaces/${workspaceId}/analytics/sync_x`)
+      return response.data.data as { status: 'queued'; next_sync_at: string | null }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['post-analytics', workspaceId] })
+    },
+  })
+}
+
 // ── Follower Growth ──
 
 export function useFollowerGrowth() {

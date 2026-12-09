@@ -4,7 +4,7 @@ module Threads
   class OAuthService
     GRAPH = "https://graph.threads.com"
     API = "#{GRAPH}/v1.0".freeze
-    SCOPES = %w[threads_basic threads_content_publish].freeze
+    SCOPES = %w[threads_basic threads_content_publish threads_manage_insights].freeze
 
     def self.authorization_url(state)
       params = { client_id: ENV.fetch("THREADS_APP_ID"), redirect_uri: ENV.fetch("THREADS_REDIRECT_URI"),

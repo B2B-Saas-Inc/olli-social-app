@@ -21,8 +21,11 @@ module Api
               integration = workspace.integrations.where(platform: "threads", user: user)
                                      .find_by("platform_settings->>'user_id' = ?", id) ||
                             workspace.integrations.build(platform: "threads", user: user)
+              # Threads grants every permission the sign-in asks for, so the
+              # requested list is what the token holds.
               integration.update!(access_token: token, token_expires_at: expires_at, status: :active,
-                                  connected_at: Time.current, platform_settings: { user_id: id })
+                                  connected_at: Time.current, scopes: ::Threads::OAuthService::SCOPES,
+                                  platform_settings: { user_id: id })
               ::Social::AccountSync.new(integration).upsert([{ external_id: id, name: profile.fetch("username"),
                                                                handle: profile.fetch("username"), account_type: "personal" }])
             end

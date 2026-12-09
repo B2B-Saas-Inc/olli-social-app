@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   BarChart3, TrendingUp, Heart, Share2, Eye, Target,
-  FileText, Image, Cpu, DollarSign, Zap, Link2,
-  Users, Chrome, ArrowUpRight, ArrowDownRight,
+  FileText, Image, Cpu, DollarSign, Zap,
+  Users, Chrome, ArrowUpRight, ArrowDownRight, ExternalLink,
 } from 'lucide-react'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
@@ -13,6 +13,8 @@ import {
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { analyticsApi, type AnalyticsData } from '@/api/analytics'
 import { usePostAnalytics, useExtensionSnapshots, useExtensionToken } from '@/hooks/useAnalytics'
+import type { PostAnalyticsEntry, PostAnalyticsSummary } from '@/types/analytics'
+import { NetworkBreakdown, networkName } from './NetworkBreakdown'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -65,21 +67,20 @@ function OverviewCard({ title, value, icon: Icon, color, delta, deltaLabel }: {
   )
 }
 
-function PostPerformanceTable({ posts }: {
-  posts: Array<{
-    id: string
-    content_preview: string
-    platform: string
-    published_at: string | null
-    impressions: number
-    likes: number
-    comments: number
-    shares: number
-    clicks: number
-    engagement_rate: number
-  }>
+function PostPerformanceTable({ posts, unavailable }: {
+  posts: PostAnalyticsEntry[]
+  /** Metrics each network does not report, by platform. */
+  unavailable: Map<string, Set<string>>
 }) {
   if (!posts || posts.length === 0) return null
+
+  // A dash, not zero, for numbers never read or not reported by the network.
+  const figure = (post: PostAnalyticsEntry, metric: string, value: number) => {
+    const missing = unavailable.get(post.platform) ?? new Set<string>()
+    const unread = post.platform !== 'linkedin' && !post.synced_at
+    const notReported = metric === 'impressions' ? missing.has('impressions') && missing.has('views') : missing.has(metric)
+    return unread || notReported ? '—' : formatNumber(value)
+  }
 
   const sorted = [...posts].sort((a, b) => b.impressions - a.impressions)
 
@@ -94,8 +95,9 @@ function PostPerformanceTable({ posts }: {
             <thead>
               <tr className="border-b text-left">
                 <th className="pb-2 font-medium text-muted-foreground">Post</th>
+                <th className="pb-2 font-medium text-muted-foreground">Network</th>
                 <th className="pb-2 font-medium text-muted-foreground">Published</th>
-                <th className="pb-2 font-medium text-muted-foreground text-right">Impressions</th>
+                <th className="pb-2 font-medium text-muted-foreground text-right">Impressions / views</th>
                 <th className="pb-2 font-medium text-muted-foreground text-right">Likes</th>
                 <th className="pb-2 font-medium text-muted-foreground text-right">Comments</th>
                 <th className="pb-2 font-medium text-muted-foreground text-right">Shares</th>
@@ -104,16 +106,26 @@ function PostPerformanceTable({ posts }: {
             </thead>
             <tbody>
               {sorted.map((post) => (
-                <tr key={post.id} className="border-b last:border-0 hover:bg-muted/50 cursor-pointer">
-                  <td className="py-3 max-w-[250px] truncate">{post.content_preview}</td>
+                <tr key={post.id} className="border-b last:border-0 hover:bg-muted/50">
+                  <td className="py-3 max-w-[250px] truncate">
+                    {post.url ? (
+                      <a href={post.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline">
+                        <span className="truncate">{post.content_preview}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground" />
+                      </a>
+                    ) : post.content_preview}
+                  </td>
+                  <td className="py-3">
+                    <Badge variant="secondary" className="text-xs">{networkName(post.platform)}</Badge>
+                  </td>
                   <td className="py-3 text-muted-foreground whitespace-nowrap">
                     {formatDate(post.published_at)}
                   </td>
-                  <td className="py-3 text-right font-medium">{formatNumber(post.impressions)}</td>
-                  <td className="py-3 text-right">{formatNumber(post.likes)}</td>
-                  <td className="py-3 text-right">{formatNumber(post.comments)}</td>
-                  <td className="py-3 text-right">{formatNumber(post.shares)}</td>
-                  <td className="py-3 text-right">{post.engagement_rate.toFixed(2)}%</td>
+                  <td className="py-3 text-right font-medium">{figure(post, 'impressions', post.impressions)}</td>
+                  <td className="py-3 text-right">{figure(post, 'likes', post.likes)}</td>
+                  <td className="py-3 text-right">{figure(post, 'comments', post.comments)}</td>
+                  <td className="py-3 text-right">{figure(post, 'shares', post.shares)}</td>
+                  <td className="py-3 text-right">{post.impressions > 0 ? `${post.engagement_rate.toFixed(2)}%` : '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -185,50 +197,36 @@ function ExtensionMetricsSection() {
   )
 }
 
-function SocialPerformanceSection({ linkedin }: { linkedin: AnalyticsData['linkedin'] }) {
-  if (!linkedin) {
-    return (
-      <Card>
-        <CardContent className="p-8 text-center">
-          <Link2 className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
-          <h3 className="font-semibold mb-1">Connect LinkedIn to see social analytics</h3>
-          <p className="text-sm text-muted-foreground mb-4">
-            Link your LinkedIn account to track impressions, engagement, and more.
-          </p>
-          <Button variant="outline" asChild>
-            <a href="/settings?tab=integrations">Connect LinkedIn</a>
-          </Button>
-        </CardContent>
-      </Card>
-    )
-  }
-
+function SocialPerformanceSection({ totals }: { totals: PostAnalyticsSummary }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <OverviewCard
-        title="Total Impressions"
-        value={linkedin.total_impressions}
-        icon={Eye}
-        color="bg-blue-100 text-blue-600"
-      />
-      <OverviewCard
-        title="Total Engagement"
-        value={linkedin.total_likes + linkedin.total_comments + linkedin.total_shares}
-        icon={Heart}
-        color="bg-pink-100 text-pink-600"
-      />
-      <OverviewCard
-        title="Engagement Rate"
-        value={`${linkedin.engagement_rate.toFixed(2)}%`}
-        icon={BarChart3}
-        color="bg-green-100 text-green-600"
-      />
-      <OverviewCard
-        title="Total Shares"
-        value={linkedin.total_shares}
-        icon={Share2}
-        color="bg-purple-100 text-purple-600"
-      />
+    <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <OverviewCard
+          title="Impressions / views"
+          value={totals.total_impressions}
+          icon={Eye}
+          color="bg-blue-100 text-blue-600"
+        />
+        <OverviewCard
+          title="Total Engagement"
+          value={totals.total_engagement}
+          icon={Heart}
+          color="bg-pink-100 text-pink-600"
+        />
+        <OverviewCard
+          title="Engagement Rate"
+          value={`${totals.engagement_rate.toFixed(2)}%`}
+          icon={BarChart3}
+          color="bg-green-100 text-green-600"
+        />
+        <OverviewCard
+          title="Total Shares"
+          value={totals.total_shares}
+          icon={Share2}
+          color="bg-purple-100 text-purple-600"
+        />
+      </div>
+      <NetworkBreakdown networks={totals.networks ?? []} coverage={totals.coverage ?? []} />
     </div>
   )
 }
@@ -457,7 +455,7 @@ export default function AnalyticsPage() {
           {/* Section 1: Key Metrics (enhanced with EMV + follower delta) */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <OverviewCard
-              title="Total Impressions"
+              title="Impressions / views"
               value={postData?.total_impressions ?? data.linkedin?.total_impressions ?? 0}
               icon={Eye}
               color="bg-blue-100 text-blue-600"
@@ -487,15 +485,20 @@ export default function AnalyticsPage() {
             />
           </div>
 
-          {/* Section 2: Social Performance */}
-          <div className="space-y-4">
-            <h3 className="font-semibold text-lg">Social Performance</h3>
-            <SocialPerformanceSection linkedin={data.linkedin} />
-          </div>
+          {/* Section 2: Social Performance, every network */}
+          {postData && (
+            <div className="space-y-4">
+              <h3 className="font-semibold text-lg">Social Performance</h3>
+              <SocialPerformanceSection totals={postData} />
+            </div>
+          )}
 
           {/* Section 3: Post Performance Table */}
           {postData?.posts && postData.posts.length > 0 && (
-            <PostPerformanceTable posts={postData.posts} />
+            <PostPerformanceTable
+              posts={postData.posts}
+              unavailable={new Map((postData.coverage ?? []).map((c) => [c.platform, new Set(c.unavailable)]))}
+            />
           )}
 
           {/* Section 4: Content Activity */}

@@ -37,8 +37,40 @@ export interface PostAnalyticsEntry {
   comments: number
   shares: number
   clicks: number
+  /** Only YouTube, Facebook, Instagram and Threads report views. */
+  views?: number | null
+  /** The post on its network, when Olli published it. */
+  url?: string | null
+  /** When its numbers were last read; null means never. */
+  synced_at?: string | null
   engagement_rate: number
   author?: { id: string; display_name: string | null; photo_url: string | null }
+}
+
+/** Totals for one network's published posts. impressions is impressions or, where the network counts views instead, views. */
+export interface NetworkStats {
+  platform: string
+  posts: number
+  posts_with_numbers: number
+  impressions: number
+  likes: number
+  comments: number
+  shares: number
+  clicks: number
+  engagement: number
+  synced_at: string | null
+}
+
+/** What Olli can read for one connected network, and why a number may be missing. */
+export interface MetricsCoverage {
+  platform: string
+  sync: 'automatic' | 'manual'
+  status: 'ok' | 'partial' | 'needs_permission' | 'not_on_plan'
+  missing_permission: string | null
+  message: string | null
+  next_sync_at: string | null
+  /** Metrics this network does not report for this workspace. */
+  unavailable: string[]
 }
 
 export interface PostAnalyticsSummary {
@@ -52,6 +84,8 @@ export interface PostAnalyticsSummary {
   /** null when no source has reported a count. */
   follower_count: number | null
   follower_delta: number | null
+  networks: NetworkStats[]
+  coverage: MetricsCoverage[]
   posts: PostAnalyticsEntry[]
 }
 
