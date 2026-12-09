@@ -390,14 +390,28 @@ RSpec.describe "Api::V1::VisitorSessions", type: :request do
   end
 
   describe "POST /v1/workspaces/:workspace_id/visitor_sessions/:id/enrich" do
-    it "queues enrichment, which the job can then run" do
+    # No provider is connected. Enrich used to mark the visitor enriched with
+    # the data it already had, so the table reported a success that never happened.
+    it "says enrichment is unavailable and leaves the visitor unenriched" do
       session = create_visitor(company: "Analytical Engines")
 
       post "#{base_path}/#{session.id}/enrich", headers: headers
 
-      expect(response).to have_http_status(:ok)
-      expect(EnrichVisitorJob).to have_been_enqueued.with(session.id)
-      expect { perform_enqueued_jobs }.to change { session.reload.enriched? }.to(true)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"])
+        .to include("code" => "ENRICHMENT_UNAVAILABLE", "message" => /no data provider/)
+      expect(enqueued_jobs).to be_empty
+      expect(session.reload).not_to be_enriched
+    end
+
+    it "still refuses members who are not workspace admins" do
+      member = create(:user)
+      create(:workspace_membership, workspace: workspace, user: member, role: :member)
+      session = create_visitor
+
+      post "#{base_path}/#{session.id}/enrich", headers: auth_headers_for(member)
+
+      expect(response).to have_http_status(:forbidden)
     end
   end
 end

@@ -1,17 +1,16 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import {
   Mail, Building2, Briefcase, ExternalLink, Eye, Clock,
   Sparkles, Globe, Loader2,
 } from 'lucide-react'
 import { pixelApi } from '@/api/pixel'
 import type { VisitorSession, PageViewRecord } from '@/types'
-import { formatRelative, formatDateTime } from '@/lib/utils'
+import { formatRelative } from '@/lib/utils'
 import { SourceBadge } from './SourceBadge'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 
 interface VisitorDetailDialogProps {
@@ -27,20 +26,10 @@ export function VisitorDetailDialog({
   open,
   onOpenChange,
 }: VisitorDetailDialogProps) {
-  const queryClient = useQueryClient()
-
   const detailQuery = useQuery({
     queryKey: ['visitor-detail', workspaceId, visitor?.id],
     queryFn: () => pixelApi.getVisitor(workspaceId, visitor!.id),
     enabled: open && !!visitor?.id,
-  })
-
-  const enrichMutation = useMutation({
-    mutationFn: () => pixelApi.enrichVisitor(workspaceId, visitor!.id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['visitor-detail', workspaceId, visitor?.id] })
-      queryClient.invalidateQueries({ queryKey: ['visitors', workspaceId] })
-    },
   })
 
   const detail = detailQuery.data
@@ -122,23 +111,6 @@ export function VisitorDetailDialog({
                   value={String(detail.page_view_count)}
                 />
               </div>
-
-              {!detail.enriched && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full"
-                  onClick={() => enrichMutation.mutate()}
-                  disabled={enrichMutation.isPending}
-                >
-                  {enrichMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-4 w-4 mr-2" />
-                  )}
-                  Enrich Visitor
-                </Button>
-              )}
             </div>
 
             {/* Right: Activity Timeline */}
