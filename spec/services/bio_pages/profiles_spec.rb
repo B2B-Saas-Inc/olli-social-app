@@ -46,6 +46,24 @@ RSpec.describe BioPages::Profiles do
     expect(described_class.new(workspace: workspace, user: user).call).to be_empty
   end
 
+  it "offers only the company page the workspace chose, not every page the connection brought", :aggregate_failures do
+    chosen = account("linkedin", account_type: "organization", handle: "acme-co", name: "Acme")
+    account("linkedin", account_type: "organization", handle: "other-brand", name: "Someone else's brand")
+    account("facebook", account_type: "organization", external_id: "999", name: "Unchosen page")
+    Social::CompanyPages.new(workspace).choose!("linkedin", chosen)
+    Social::CompanyPages.new(workspace).choose!("facebook", nil)
+
+    names = described_class.new(workspace: workspace, user: user).call.pluck(:name)
+    expect(names).to eq(["Acme"])
+  end
+
+  it "offers no company page until the workspace has chosen one among several" do
+    account("linkedin", account_type: "organization", handle: "a", name: "A")
+    account("linkedin", account_type: "organization", handle: "b", name: "B")
+
+    expect(described_class.new(workspace: workspace, user: user).call).to be_empty
+  end
+
   it "does not put the same profile twice" do
     account("instagram", handle: "acme")
     account("instagram", handle: "acme")
