@@ -1,4 +1,4 @@
-import icons from '../../../config/bio/icons.json'
+import icons from '../../../shared/bio-icons.json'
 import { contrast } from '@/lib/bioPages'
 
 // The shapes come from the same file the server draws the page's icons from.

@@ -2,11 +2,11 @@
 
 module BioPages
   # The social icons a page draws, one line-art set in a 24 x 24 grid. The
-  # shapes live in config/bio/icons.json, which the app's preview reads too, so
+  # shapes live in shared/bio-icons.json, which the app's preview reads too, so
   # the page and its preview cannot drift apart. The markup is built here from
   # that file alone: nothing a user types ever reaches it.
   module Icons
-    DATA = JSON.parse(Rails.root.join("config/bio/icons.json").read).freeze
+    DATA = JSON.parse(Rails.root.join("shared/bio-icons.json").read).freeze
     NETWORKS = DATA.keys.freeze
     # plain: the bare glyph. outline: a ring. filled: the page's button colours.
     # brand: each network's own colour.
