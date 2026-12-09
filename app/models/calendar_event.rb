@@ -17,6 +17,8 @@ class CalendarEvent < ApplicationRecord
   # Without one it is a planning entry only.
   belongs_to :social_account, optional: true
   belongs_to :media_asset, class_name: "Asset", optional: true
+  # The database clears calendar_event_id when an event goes; its links keep working.
+  has_many :short_links, dependent: nil
 
   AUTHOR_TYPES = %w[personal organization].freeze
   validates :author_type, inclusion: { in: AUTHOR_TYPES }, allow_nil: true
@@ -39,6 +41,7 @@ class CalendarEvent < ApplicationRecord
   validates :platform, inclusion: { in: PLATFORMS }, allow_blank: true
 
   before_validation :follow_social_account
+  before_validation { self.link_settings = ShortLinks::Plan.normalize(link_settings) }
   validate :youtube_fields, if: -> { social_account && (platform == "youtube" || youtube_options.present?) }
   validate :threads_container_content_is_kept
   validate :thread_replies_are_text, if: :thread_replies_changed?
@@ -166,7 +169,7 @@ class CalendarEvent < ApplicationRecord
 
   def social_post_changed?
     social_account.present? &&
-      (new_record? || changed.intersect?(%w[content thread_replies social_account_id media_asset_id platform]))
+      (new_record? || changed.intersect?(%w[content thread_replies social_account_id media_asset_id platform link_settings]))
   end
 
   def x_post_queued_or_changed?
@@ -195,7 +198,8 @@ class CalendarEvent < ApplicationRecord
     errors.add(:social_account, "is not connected") if %w[threads bluesky youtube].include?(social_account.platform) && !social_account.connected?
 
     problems = Social::PostRules.errors(social_account.platform, content, media_asset,
-                                        replies: Array(thread_replies), workspace: workspace)
+                                        replies: Array(thread_replies), workspace: workspace,
+                                        link_settings: link_settings)
     problems.each do |message|
       errors.add(:base, message)
     end

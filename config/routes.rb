@@ -4,6 +4,14 @@
 # New routes are marked with comments.
 
 Rails.application.routes.draw do
+  # Short links, on Olli's short domain and workspaces' own domains only. First,
+  # so that nothing else in the app answers on those hosts.
+  constraints(ShortLinks::Hosts) do
+    get ":code", to: "short_link_redirects#show", format: false, as: :short_link_redirect
+    get "/", to: "short_link_redirects#missing", as: :short_link_home
+    match "*path", to: "short_link_redirects#missing", via: :all, format: false
+  end
+
   # Health check -- Rails built-in (minimal, for container probes)
   get "up" => "rails/health#show", as: :rails_health_check
 
@@ -164,6 +172,10 @@ Rails.application.routes.draw do
         post :refresh, on: :member
       end
       resources :social_posts, only: [:create]
+      resource :short_link_settings, only: %i[show update]
+      resources :short_link_domains, only: %i[index create destroy] do
+        post :check, on: :member
+      end
       resources :mentions, only: %i[index create] do
         collection do
           get :suggestions
@@ -347,6 +359,9 @@ Rails.application.routes.draw do
 
     # -- Admin --
     namespace :admin do
+      resources :short_links, only: [] do
+        post :disable, on: :collection
+      end
       resources :workspaces, only: %i[index show update destroy] do
         member do
           post  :suspend

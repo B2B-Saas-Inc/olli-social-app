@@ -28,6 +28,8 @@ export interface CreateSocialPostInput {
   campaign_id?: string
   /** What one network gets instead of content and media_asset_id. */
   versions?: Partial<Record<SocialPlatform, import('@/lib/composer').SentVersion>>
+  /** Short links for the post; shorten left out follows the workspace. */
+  link_settings?: import('@/lib/shortLinks').LinkChoice
 }
 
 export const socialAccountsApi = {

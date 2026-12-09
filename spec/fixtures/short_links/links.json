@@ -1,0 +1,13 @@
+[
+  { "text": "Read https://example.com/pricing today", "links": ["https://example.com/pricing"] },
+  { "text": "Ends a sentence: https://example.com/a.", "links": ["https://example.com/a"] },
+  { "text": "Two: http://a.example.com/x?y=1&z=2, and https://b.example.org/!", "links": ["http://a.example.com/x?y=1&z=2", "https://b.example.org/"] },
+  { "text": "(see https://example.com/page)", "links": ["https://example.com/page"] },
+  { "text": "Wiki https://en.wikipedia.org/wiki/Foo_(bar) here", "links": ["https://en.wikipedia.org/wiki/Foo_(bar)"] },
+  { "text": "Quoted \"https://example.com/q\" ok", "links": ["https://example.com/q"] },
+  { "text": "Angle <https://example.com/b> ok", "links": ["https://example.com/b"] },
+  { "text": "Line\nhttps://example.com/one\nhttps://example.com/two?", "links": ["https://example.com/one", "https://example.com/two"] },
+  { "text": "Café ☕ https://example.com/ünï", "links": ["https://example.com/ünï"] },
+  { "text": "No scheme example.com/x and ftp://example.com", "links": [] },
+  { "text": "Tagged @[Ada](mention:0f8fad5b-d9cb-469f-a165-70867728950e) at https://example.com/t", "links": ["https://example.com/t"] }
+]

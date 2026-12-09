@@ -1,0 +1,162 @@
+// Short links in Compose: which links a network's version will shorten, what
+// the post then counts as, and where each link goes. The server decides for
+// real when it publishes (app/services/short_links); this follows the same
+// rule, and spec/fixtures/short_links/links.json holds the cases both pass.
+import type { SocialPlatform } from '@/types'
+
+export const UTM_PARAMETERS = [
+  'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_marketing_tactic',
+  'utm_source_platform', 'utm_creative_format', 'utm_id',
+] as const
+export type UtmParameter = (typeof UTM_PARAMETERS)[number]
+export interface UtmSetting { value: string; override: boolean }
+
+/** The workspace's settings, as GET /short_link_settings returns them. */
+export interface ShortLinkSettings {
+  enabled: boolean
+  default_host: string | null
+  host: string | null
+  shorten_by_default: boolean
+  domain_id: string | null
+  utm: Record<UtmParameter, UtmSetting>
+  utm_fields: Record<string, string>
+  branded_domains_allowed: boolean
+}
+
+/** One post's choice: shorten at all (unset follows the workspace), and links left long. */
+export interface LinkChoice { shorten?: boolean; skip: string[] }
+export const emptyLinkChoice = (): LinkChoice => ({ skip: [] })
+
+const PATTERN = /https?:\/\/[^\s<>"]+/gi
+const TRAILING = /[.,;:!?'’”»]+$/
+export const MAX_LINK_LENGTH = 2048
+export const CODE_LENGTH = 7
+const LONG_ON: SocialPlatform[] = ['instagram']
+const PRIVATE_SUFFIXES = ['.local', '.localhost', '.internal', '.lan', '.home', '.corp', '.test', '.invalid', '.example']
+
+export const UTM_NETWORKS: Record<SocialPlatform, string> = {
+  linkedin: 'linkedin', twitter: 'x', facebook: 'facebook', instagram: 'instagram', threads: 'threads', bluesky: 'bluesky', youtube: 'youtube',
+}
+export const UTM_COMPANIES: Record<SocialPlatform, string> = {
+  linkedin: 'linkedin', twitter: 'x', facebook: 'meta', instagram: 'meta', threads: 'meta', bluesky: 'bluesky', youtube: 'google',
+}
+
+export interface FoundLink { url: string; start: number; end: number }
+
+function trim(url: string): string {
+  for (;;) {
+    let trimmed = url.replace(TRAILING, '')
+    const opens = trimmed.split('(').length, closes = trimmed.split(')').length
+    if (trimmed.endsWith(')') && opens < closes) trimmed = trimmed.slice(0, -1)
+    if (trimmed === url) return trimmed
+    url = trimmed
+  }
+}
+
+/** Each web link in text, in order. */
+export function findLinks(text: string): FoundLink[] {
+  return [...text.matchAll(PATTERN)].map((match) => {
+    const url = trim(match[0])
+    return { url, start: match.index, end: match.index + url.length }
+  })
+}
+
+export function replaceLinks(text: string, replace: (url: string) => string | null): string {
+  let out = '', last = 0
+  for (const link of findLinks(text)) {
+    out += text.slice(last, link.start) + (replace(link.url) ?? link.url)
+    last = link.end
+  }
+  return out + text.slice(last)
+}
+
+export type LongReason = 'off' | 'skipped' | 'too_long' | 'not_public' | 'already_short'
+
+export const LONG_REASONS: Record<LongReason, string> = {
+  off: 'Shortening is off for this post',
+  skipped: 'Left long',
+  too_long: 'Too long to shorten',
+  not_public: 'Not a public web address',
+  already_short: 'Already a short link',
+}
+
+function publicHost(host: string): boolean {
+  if (host === 'localhost' || !host.includes('.') || PRIVATE_SUFFIXES.some((suffix) => host.endsWith(suffix))) return false
+  if (host.startsWith('[')) return false
+  return !/^\d{1,3}(\.\d{1,3}){3}$/.test(host)
+}
+
+/** Why a link can never be shortened, or null. shortHosts: Olli's and workspaces' own domains. */
+export function refusal(url: string, shortHosts: string[] = []): LongReason | null {
+  if (url.length > MAX_LINK_LENGTH) return 'too_long'
+  let parsed: URL
+  try { parsed = new URL(url) } catch { return 'not_public' }
+  if (!/^https?:$/.test(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password) return 'not_public'
+  const host = parsed.hostname.toLowerCase()
+  if (!publicHost(host)) return 'not_public'
+  if (shortHosts.includes(host)) return 'already_short'
+  return null
+}
+
+export interface LinkPlan {
+  active: boolean
+  host: string | null
+  reason: (url: string) => LongReason | null
+}
+
+/** What one network's version does with its links. */
+export function linkPlan(settings: ShortLinkSettings | null | undefined, platform: SocialPlatform, choice: LinkChoice = emptyLinkChoice()): LinkPlan {
+  const host = settings?.enabled ? settings.host : null
+  const shorten = choice.shorten ?? settings?.shorten_by_default ?? true
+  const active = !!host && shorten && !LONG_ON.includes(platform)
+  const shortHosts = [settings?.default_host, settings?.host].filter((h): h is string => !!h)
+  return {
+    active,
+    host,
+    reason: (url) => {
+      if (!active) return 'off'
+      if (choice.skip.includes(url)) return 'skipped'
+      return refusal(url, shortHosts)
+    },
+  }
+}
+
+/** text as the network will count it: each shortened link at a short link's length. */
+export function countedText(text: string, plan: LinkPlan): string {
+  if (!plan.active || !plan.host) return text
+  const placeholder = `https://${plan.host}/${'x'.repeat(CODE_LENGTH)}`
+  return replaceLinks(text, (url) => (plan.reason(url) ? null : placeholder))
+}
+
+/** The links in posts, each once, with why it stays long (null when it is shortened). */
+export function linksIn(posts: string[], plan: LinkPlan): { url: string; reason: LongReason | null }[] {
+  const urls = [...new Set(posts.flatMap((post) => findLinks(post).map((link) => link.url)))]
+  return urls.map((url) => ({ url, reason: plan.reason(url) }))
+}
+
+const TOKEN = /\{([a-z_]+)\}/g
+const clean = (value: string) => value.trim().toLowerCase().replace(/\s+/g, '-').slice(0, 100)
+
+/**
+ * Where a short link sends people. Fields without a value yet (the post's id
+ * before it exists) are shown as {field}; the server leaves out a parameter
+ * whose value comes out empty.
+ */
+export function taggedUrl(destination: string, utm: Partial<Record<UtmParameter, UtmSetting>>, values: Record<string, string | null | undefined>): string {
+  let parsed: URL
+  try { parsed = new URL(destination) } catch { return destination }
+  for (const name of UTM_PARAMETERS) {
+    const own = utm[name]
+    if (!own) continue
+    const value = own.value.replace(TOKEN, (token, field: string) => (field in values ? clean(values[field] ?? '') : token)).trim().slice(0, 100)
+    if (!value || (parsed.searchParams.has(name) && !own.override)) continue
+    parsed.searchParams.set(name, value)
+  }
+  return parsed.toString().replace(/%7B([a-z_]+)%7D/gi, '{$1}')
+}
+
+// ── The workspace's settings, for counting outside React ──
+
+let known: ShortLinkSettings | null = null
+export function rememberShortLinkSettings(settings: ShortLinkSettings | null): void { known = settings }
+export const knownShortLinkSettings = (): ShortLinkSettings | null => known

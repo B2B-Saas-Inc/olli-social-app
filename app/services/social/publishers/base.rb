@@ -49,7 +49,12 @@ module Social
       end
 
       def mentions
-        @mentions ||= ::Mentions::Renderer.new(@event.workspace, @event.content)
+        @mentions ||= ::Mentions::Renderer.new(@event.workspace, outgoing.content)
+      end
+
+      # The post's text and replies with its links shortened (ShortLinks::Rewriter).
+      def outgoing
+        @outgoing ||= ::ShortLinks::Rewriter.new(@event).call
       end
 
       # The attached image or video, if any.

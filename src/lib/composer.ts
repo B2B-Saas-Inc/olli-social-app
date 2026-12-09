@@ -3,6 +3,7 @@
 import type { SocialPlatform } from '@/types'
 import { PLATFORM_NAMES, PLATFORM_TEXT_LIMITS, graphemes, postLength } from './social.ts'
 import { parseMentions, renderMentions, untaggedMentions } from './mentions.ts'
+import { countedText, knownShortLinkSettings, linkPlan, linksIn, type LinkChoice } from './shortLinks.ts'
 
 export const COMPOSER_PLATFORMS: SocialPlatform[] = ['linkedin', 'twitter', 'facebook', 'instagram', 'threads', 'bluesky', 'youtube']
 export const MAX_THREAD_REPLIES = 24
@@ -37,6 +38,8 @@ export interface ComposerState {
   text: string
   media: ComposerMedia | null
   versions: Partial<Record<SocialPlatform, Version>>
+  /** Short links for the whole post: on or off, and links left long. */
+  links?: LinkChoice
 }
 
 export const emptyComposer = (): ComposerState => ({ text: '', media: null, versions: {} })
@@ -200,7 +203,7 @@ export const MEDIA_RULES: Record<SocialPlatform, { image: ImageRule; video: Vide
 export const MAX_UPLOAD_BYTES = 500 * MB
 
 export interface Requirement {
-  label: 'Text' | 'Thread' | 'Image' | 'Video' | 'Media' | 'Tags'
+  label: 'Text' | 'Thread' | 'Image' | 'Video' | 'Media' | 'Tags' | 'Links'
   status: 'ok' | 'problem' | 'note'
   detail: string
 }
@@ -320,10 +323,26 @@ function mediaRequirements(platform: SocialPlatform, media: ComposerMedia | null
   }]
 }
 
-/** posts: as stored, with tag tokens. They are checked as the network will receive them. */
-export function requirementsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null): Requirement[] {
-  const sent = posts.map((post) => renderMentions(platform, post))
-  return [...textRequirements(platform, sent, media), ...tagRequirements(platform, posts), ...mediaRequirements(platform, media)]
+/**
+ * posts: as stored, with tag tokens. They are checked as the network will
+ * receive them: tags written for it, and links it shortens at a short link's length.
+ */
+export function requirementsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null, links?: LinkChoice): Requirement[] {
+  const plan = linkPlan(knownShortLinkSettings(), platform, links)
+  const sent = posts.map((post) => renderMentions(platform, countedText(post, plan)))
+  return [...textRequirements(platform, sent, media), ...tagRequirements(platform, posts), ...linkRequirements(posts, plan), ...mediaRequirements(platform, media)]
+}
+
+/** The length a network counts one post at. */
+export function sentLength(platform: SocialPlatform, post: string, links?: LinkChoice): number {
+  return postLength(platform, renderMentions(platform, countedText(post, linkPlan(knownShortLinkSettings(), platform, links))))
+}
+
+function linkRequirements(posts: string[], plan: ReturnType<typeof linkPlan>): Requirement[] {
+  if (!plan.active) return []
+  const short = linksIn(posts, plan).filter((link) => link.reason === null).length
+  if (short === 0) return []
+  return [{ label: 'Links', status: 'ok', detail: `${short} ${short === 1 ? 'link goes' : 'links go'} out as ${plan.host} short ${short === 1 ? 'link' : 'links'}, tagged with UTM.` }]
 }
 
 const TAGGED_BY_NAME: Partial<Record<SocialPlatform, string>> = {
@@ -345,8 +364,8 @@ function tagRequirements(platform: SocialPlatform, posts: string[]): Requirement
   }]
 }
 
-export function problemsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null): string[] {
-  return requirementsFor(platform, posts, media).filter((r) => r.status === 'problem').map((r) => r.detail)
+export function problemsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null, links?: LinkChoice): string[] {
+  return requirementsFor(platform, posts, media, links).filter((r) => r.status === 'problem').map((r) => r.detail)
 }
 
 // ── Saving and sending ──
@@ -364,7 +383,7 @@ export interface StoredVersion {
 
 export type StoredVersions = Partial<Record<SocialPlatform, StoredVersion>>
 
-export function toDraftFields(state: ComposerState): { content: string; media_asset_id: string | null; variants: StoredVersions } {
+export function toDraftFields(state: ComposerState): { content: string; media_asset_id: string | null; variants: StoredVersions; link_settings?: LinkChoice } {
   const variants: StoredVersions = {}
   for (const platform of COMPOSER_PLATFORMS) {
     const own = state.versions[platform]
@@ -376,12 +395,12 @@ export function toDraftFields(state: ComposerState): { content: string; media_as
       ...(own.media !== undefined && { media_asset_id: own.media?.id ?? null }),
     }
   }
-  return { content: state.text, media_asset_id: state.media?.id ?? null, variants }
+  return { content: state.text, media_asset_id: state.media?.id ?? null, variants, ...(state.links && { link_settings: state.links }) }
 }
 
 /** media holds the files the draft names that still exist, by id. */
 export function fromDraftFields(
-  draft: { content: string | null; media_asset_id?: string | null; variants?: StoredVersions | null },
+  draft: { content: string | null; media_asset_id?: string | null; variants?: StoredVersions | null; link_settings?: Partial<LinkChoice> | null },
   media: Map<string, ComposerMedia>
 ): ComposerState {
   const versions: ComposerState['versions'] = {}
@@ -408,6 +427,9 @@ export function fromDraftFields(
     text: draft.content ?? '',
     media: (draft.media_asset_id && media.get(draft.media_asset_id)) || null,
     versions,
+    ...(draft.link_settings && {
+      links: { ...(typeof draft.link_settings.shorten === 'boolean' && { shorten: draft.link_settings.shorten }), skip: draft.link_settings.skip ?? [] },
+    }),
   }
 }
 

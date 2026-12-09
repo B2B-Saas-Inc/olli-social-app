@@ -1,0 +1,52 @@
+import { apiClient } from './client'
+import type { ShortLinkSettings, UtmParameter, UtmSetting } from '@/lib/shortLinks'
+
+export interface ShortLinkDomain {
+  id: string
+  hostname: string
+  status: 'pending_dns' | 'pending_certificate' | 'active' | 'failed' | 'retired'
+  records: { type: 'CNAME' | 'TXT'; name: string; value: string }[]
+  verified_at: string | null
+  certificate_issued_at: string | null
+  last_checked_at: string | null
+  last_error: string | null
+  created_at: string
+}
+
+export interface ShortLinkSettingsInput {
+  shorten_by_default?: boolean
+  domain_id?: string | null
+  utm?: Partial<Record<UtmParameter, UtmSetting>>
+}
+
+// Short links: the workspace's settings, UTM values and own domains.
+export const shortLinksApi = {
+  async settings(workspaceId: string): Promise<ShortLinkSettings> {
+    const { data } = await apiClient.get(`/workspaces/${workspaceId}/short_link_settings`)
+    return data.data
+  },
+
+  async updateSettings(workspaceId: string, input: ShortLinkSettingsInput): Promise<ShortLinkSettings> {
+    const { data } = await apiClient.patch(`/workspaces/${workspaceId}/short_link_settings`, { short_link_settings: input })
+    return data.data
+  },
+
+  async domains(workspaceId: string): Promise<ShortLinkDomain[]> {
+    const { data } = await apiClient.get(`/workspaces/${workspaceId}/short_link_domains`)
+    return data.data
+  },
+
+  async addDomain(workspaceId: string, hostname: string): Promise<ShortLinkDomain> {
+    const { data } = await apiClient.post(`/workspaces/${workspaceId}/short_link_domains`, { hostname })
+    return data.data
+  },
+
+  async checkDomain(workspaceId: string, id: string): Promise<ShortLinkDomain> {
+    const { data } = await apiClient.post(`/workspaces/${workspaceId}/short_link_domains/${id}/check`)
+    return data.data
+  },
+
+  async removeDomain(workspaceId: string, id: string): Promise<void> {
+    await apiClient.delete(`/workspaces/${workspaceId}/short_link_domains/${id}`)
+  },
+}

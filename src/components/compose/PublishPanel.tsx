@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { youtubeProblems, problemsFor, resolvePost, toSentVersions, type ComposerState } from '@/lib/composer'
 import { renderMentions } from '@/lib/mentions'
+import { knownShortLinkSettings, type LinkChoice } from '@/lib/shortLinks'
 import { PLATFORM_NAMES, accountKind, fromLocalInput, selectionProblem, toLocalInput } from '@/lib/social'
 import type { SocialAccount } from '@/types'
 import { cn } from '@/lib/utils'
@@ -28,6 +29,7 @@ interface Props {
   /** The plan leaves X out: X accounts show but cannot be chosen. */
   xLocked?: boolean
   onPublished: (scheduled: boolean, platforms: string[]) => void
+  onLinksChange?: (links: LinkChoice) => void
 }
 
 /** How one account's post will go out: a single post or a thread. */
@@ -36,13 +38,14 @@ function shape(state: ComposerState, account: SocialAccount): string {
   return count > 1 ? `thread of ${count}` : '1 post'
 }
 
-export function PublishPanel({ workspaceId, state, accountsQuery: query, campaignId, xLocked = false, onPublished }: Props) {
+export function PublishPanel({ workspaceId, state, accountsQuery: query, campaignId, xLocked = false, onPublished, onLinksChange }: Props) {
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<string[]>([])
   const [mode, setMode] = useState<'now' | 'later' | null>(null)
   const [scheduledAt, setScheduledAt] = useState('')
 
   const [engagements, setEngagements] = useState<EngagementInput[]>([])
+  const shortLinks = knownShortLinkSettings()
   const accounts = query.data?.accounts ?? []
   const planLocked = (account: SocialAccount) => xLocked && account.platform === 'twitter'
   const unusable = (account: SocialAccount) => account.needs_reconnect || planLocked(account)
@@ -67,7 +70,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
     selectionProblem(chosen),
     ...chosen.flatMap((a) => {
       const { posts, media } = resolvePost(state, a.platform)
-      return [...problemsFor(a.platform, posts, media), ...(a.platform === 'youtube' ? [...youtubeProblems(state.versions.youtube), ...((a.youtube_visibilities ?? ['private']).includes(state.versions.youtube?.visibility ?? 'private') ? [] : [`${a.name} does not allow the selected visibility.`])] : [])]
+      return [...problemsFor(a.platform, posts, media, state.links), ...(a.platform === 'youtube' ? [...youtubeProblems(state.versions.youtube), ...((a.youtube_visibilities ?? ['private']).includes(state.versions.youtube?.visibility ?? 'private') ? [] : [`${a.name} does not allow the selected visibility.`])] : [])]
     }),
   ].filter((problem): problem is string => problem !== null))]
   const ready = chosen.length > 0 && problems.length === 0 && (!slack || !amplify || !!channel)
@@ -79,6 +82,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
         content: state.text,
         media_asset_id: state.media?.id,
         versions: toSentVersions(state, [...new Set(chosen.map((a) => a.platform))]),
+        link_settings: state.links,
         scheduled_for: mode === 'later' ? fromLocalInput(scheduledAt) : undefined,
         engagements: mode === 'later' ? engagements : undefined,
         slack_amplification: slack && amplify && channel
@@ -155,6 +159,22 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
               </li>
             ))}
           </ul>
+        )}
+
+        {shortLinks?.enabled && onLinksChange && (
+          <label className="flex cursor-pointer items-start gap-2 text-sm font-medium">
+            <Checkbox
+              className="mt-0.5"
+              checked={state.links?.shorten ?? shortLinks.shorten_by_default}
+              onCheckedChange={(on) => onLinksChange({ skip: state.links?.skip ?? [], shorten: on === true })}
+            />
+            <span>
+              Shorten links
+              <span className="block text-xs font-normal text-muted-foreground">
+                As {shortLinks.host} links that add your UTM values. Instagram keeps links as written.
+              </span>
+            </span>
+          </label>
         )}
 
         {slack && (

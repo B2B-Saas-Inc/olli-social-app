@@ -23,6 +23,11 @@ social_publishing: &social_publishing
     class: Recurring::ExpireInstagramConnectionsJob
     queue: default
     schedule: at 5am every day
+  check_short_link_domains:
+    class: Recurring::CheckShortLinkDomainsJob
+    queue: integrations
+    schedule: every 10 minutes
+    description: "Check DNS and certificates for workspaces' short-link domains"
 
 development:
   <<: *social_publishing

@@ -9,6 +9,8 @@ class Draft < ApplicationRecord
   belongs_to :user
   belongs_to :media_asset, class_name: "Asset", optional: true
 
+  before_validation { self.link_settings = ShortLinks::Plan.normalize(link_settings) }
+
   # Active Storage
   has_many_attached :files
 

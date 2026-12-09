@@ -1,0 +1,78 @@
+// Run with: npm test (Node 22.18 or later, which loads the .ts import directly)
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { countedText, findLinks, linkPlan, linksIn, refusal, rememberShortLinkSettings, taggedUrl } from './shortLinks.ts'
+import { fromDraftFields, problemsFor, requirementsFor, toDraftFields } from './composer.ts'
+
+// The same cases spec/services/short_links/links_spec.rb runs.
+const cases = JSON.parse(readFileSync(new URL('../../spec/fixtures/short_links/links.json', import.meta.url), 'utf8'))
+for (const { text, links } of cases) {
+  test(`finds ${JSON.stringify(links)} in ${JSON.stringify(text)}`, () => {
+    assert.deepEqual(findLinks(text).map((link) => link.url), links)
+  })
+}
+
+const settings = {
+  enabled: true, default_host: 'olli.link', host: 'olli.link', shorten_by_default: true, domain_id: null,
+  utm: {
+    utm_source: { value: '{network_company}', override: false }, utm_medium: { value: 'social', override: false },
+    utm_campaign: { value: '{campaign}', override: false }, utm_content: { value: '{post_id}', override: false },
+    utm_source_platform: { value: '{network}', override: false },
+  },
+  utm_fields: {}, branded_domains_allowed: false,
+}
+
+test('leaves links long that cannot be shortened', () => {
+  assert.equal(refusal('http://localhost:3000/x'), 'not_public')
+  assert.equal(refusal('http://192.168.1.10/admin'), 'not_public')
+  assert.equal(refusal('https://intranet/x'), 'not_public')
+  assert.equal(refusal('https://user:pw@example.com/'), 'not_public')
+  assert.equal(refusal('https://olli.link/abc1234', ['olli.link']), 'already_short')
+  assert.equal(refusal(`https://example.com/${'a'.repeat(2100)}`), 'too_long')
+  assert.equal(refusal('https://example.com/pricing'), null)
+})
+
+test('counts a shortened link at the short length, as the server does', () => {
+  const plan = linkPlan(settings, 'linkedin')
+  assert.equal(countedText('See https://example.com/a/very/long/path and http://localhost/x', plan),
+    'See https://olli.link/xxxxxxx and http://localhost/x')
+})
+
+test('follows the post: off, or a link left long', () => {
+  assert.equal(linkPlan(settings, 'linkedin', { shorten: false, skip: [] }).active, false)
+  const plan = linkPlan(settings, 'threads', { skip: ['https://example.com/a'] })
+  assert.deepEqual(linksIn(['https://example.com/a https://example.com/b'], plan),
+    [{ url: 'https://example.com/a', reason: 'skipped' }, { url: 'https://example.com/b', reason: null }])
+})
+
+test('leaves Instagram long, and everything when no short domain is set', () => {
+  assert.equal(linkPlan(settings, 'instagram').active, false)
+  assert.equal(linkPlan({ ...settings, enabled: false, host: null }, 'linkedin').active, false)
+})
+
+test('tags the destination, keeping UTM values already in it', () => {
+  const url = taggedUrl('https://example.com/p?utm_source=newsletter', settings.utm, { network: 'instagram', network_company: 'meta', campaign: 'Spring Launch' })
+  const params = new URL(url).searchParams
+  assert.equal(params.get('utm_source'), 'newsletter')
+  assert.equal(params.get('utm_campaign'), 'spring-launch')
+  assert.equal(params.get('utm_source_platform'), 'instagram')
+  assert.ok(url.includes('utm_content={post_id}'))
+})
+
+test('Compose checks a post at its shortened length, unless the post leaves links long', () => {
+  rememberShortLinkSettings(settings)
+  const post = `${'w'.repeat(440)} https://example.com/${'p'.repeat(60)}`
+  assert.deepEqual(problemsFor('threads', [post], null), [])
+  assert.equal(problemsFor('threads', [post], null, { shorten: false, skip: [] }).length, 1)
+  assert.ok(requirementsFor('linkedin', ['See https://example.com/a'], null)
+    .some((r) => r.label === 'Links' && r.detail.includes('olli.link')))
+  rememberShortLinkSettings(null)
+})
+
+test('a draft keeps the post\'s link choices', () => {
+  const state = { text: 'https://example.com/a', media: null, versions: {}, links: { shorten: false, skip: ['https://example.com/a'] } }
+  const fields = toDraftFields(state)
+  assert.deepEqual(fields.link_settings, state.links)
+  assert.deepEqual(fromDraftFields(fields, new Map()), state)
+})
