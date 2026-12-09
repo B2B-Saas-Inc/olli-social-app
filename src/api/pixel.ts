@@ -60,12 +60,6 @@ export const pixelApi = {
     return unwrapResource(response.data.data)
   },
 
-  async enrichVisitor(workspaceId: string, visitorId: string): Promise<void> {
-    await apiClient.post(
-      `/workspaces/${workspaceId}/visitor_sessions/${visitorId}/enrich`
-    )
-  },
-
   async getStats(workspaceId: string): Promise<VisitorStats> {
     const response = await apiClient.get(
       `/workspaces/${workspaceId}/visitor_sessions/stats`

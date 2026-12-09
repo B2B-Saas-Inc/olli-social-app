@@ -58,7 +58,6 @@ function StatCard({ title, value, icon: Icon, description }: {
 // ── Visitors Tab ──
 
 function VisitorsTab({ workspaceId }: { workspaceId: string }) {
-  const queryClient = useQueryClient()
   const [enrichedFilter, setEnrichedFilter] = useState('all')
   const [sourceFilter, setSourceFilter] = useState('all')
   const [searchInput, setSearchInput] = useState('')
@@ -85,14 +84,6 @@ function VisitorsTab({ workspaceId }: { workspaceId: string }) {
     queryKey: ['visitor-stats', workspaceId],
     queryFn: () => pixelApi.getStats(workspaceId),
     enabled: !!workspaceId,
-  })
-
-  const enrichMutation = useMutation({
-    mutationFn: (visitorId: string) => pixelApi.enrichVisitor(workspaceId, visitorId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['visitors', workspaceId] })
-      queryClient.invalidateQueries({ queryKey: ['visitor-stats', workspaceId] })
-    },
   })
 
   const visitors = visitorsQuery.data?.visitors || []
@@ -268,17 +259,6 @@ function VisitorsTab({ workspaceId }: { workspaceId: string }) {
                         <a href={visitor.linkedin_url} target="_blank" rel="noopener noreferrer">
                           LinkedIn
                         </a>
-                      </Button>
-                    )}
-                    {!visitor.enriched && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => enrichMutation.mutate(visitor.id)}
-                        disabled={enrichMutation.isPending}
-                      >
-                        <Sparkles className="h-3.5 w-3.5 mr-1" />
-                        Enrich
                       </Button>
                     )}
                   </div>
