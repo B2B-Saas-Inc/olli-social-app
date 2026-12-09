@@ -4,17 +4,19 @@ module Mentions
   # Reads the LinkedIn person or company someone pasted, as a URN or a profile
   # link, into the URN a LinkedIn tag needs.
   #
-  # LinkedIn's API does not turn a member's /in/ link into their id for an app
-  # like this one, so a person's link only works when the workspace already
-  # tracks them with their URN. Company links work by number, by the
-  # workspace's own pages, or by asking LinkedIn for the page's vanity name.
+  # A person's /in/ link or bare handle works when the workspace tracks them
+  # with their URN, or when they follow a LinkedIn page the workspace posts as:
+  # LinkedIn only looks up members by profile link among a page's followers.
+  # Company links work by number, by the workspace's own pages, or by asking
+  # LinkedIn for the page's vanity name.
   class LinkedinTarget
     class Unresolved < StandardError; end
 
     URN = /\Aurn:li:(person|organization|company):([A-Za-z0-9_-]+)\z/
     HOSTS = /\A([a-z]{2,3}\.)?linkedin\.com\z/
-    PERSON_HELP = "LinkedIn does not share a member's id from their profile link. Paste their URN " \
-                  "(urn:li:person:...) instead, or track them as a profile with their URN."
+    HANDLE = /\A@?([\p{L}\p{N}_-]{3,100})\z/
+    PERSON_HELP = "LinkedIn only finds a person from their profile link if they follow one of this workspace's " \
+                  "LinkedIn pages. Paste their URN (urn:li:person:...) instead, or track them as a profile with their URN."
 
     Result = Struct.new(:urn, :name, :kind)
 
@@ -37,6 +39,8 @@ module Mentions
         kind = match[1] == "person" ? "person" : "organization"
         return Result.new("urn:li:#{kind}:#{match[2]}", nil, kind)
       end
+
+      return person(input.match(HANDLE)[1]) if input.match?(HANDLE)
 
       uri = parse_url(input)
       raise Unresolved, "Paste a LinkedIn profile or company link, or a URN such as urn:li:person:..." unless uri
@@ -63,14 +67,34 @@ module Mentions
     def person(slug)
       raise Unresolved, PERSON_HELP if slug.blank?
 
+      tracked_person(slug) || follower(slug) || raise(Unresolved, PERSON_HELP)
+    end
+
+    def tracked_person(slug)
       tracked = @workspace.tracked_profiles.where.not(linkedin_urn: [nil, ""])
                           .where("lower(linkedin_username) = :slug OR profile_url ILIKE :link",
                                  slug: slug.downcase, link: "%/in/#{ActiveRecord::Base.sanitize_sql_like(slug)}%")
                           .first
       urn = tracked && self.class.person_urn(tracked.linkedin_urn)
-      raise Unresolved, PERSON_HELP unless urn
+      Result.new(urn, tracked.display_name, "person") if urn
+    end
 
-      Result.new(urn, tracked.display_name, "person")
+    # Asks LinkedIn, as each page the workspace posts as, for the follower
+    # with this profile link.
+    def follower(slug)
+      link = "https://www.linkedin.com/in/#{slug}"
+      @workspace.social_accounts.where(platform: "linkedin", account_type: "organization").includes(:integration)
+                .select { |page| page.integration&.status_active? }.first(3).each do |page|
+        data = ::Linkedin::ApiClient.new(page.integration).get(
+          "/rest/vanityUrl", params: { q: "vanityUrlAsOrganization", vanityUrl: link,
+                                       organization: "urn:li:organization:#{page.external_id}" }
+        )
+        urn = self.class.person_urn(Array(data["elements"]).first&.dig("member"))
+        return Result.new(urn, nil, "person") if urn
+      rescue StandardError => e
+        Rails.logger.info("[Mentions::LinkedinTarget] follower lookup failed: #{e.class}")
+      end
+      nil
     end
 
     def organization(slug)
