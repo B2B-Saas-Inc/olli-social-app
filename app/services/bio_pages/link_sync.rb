@@ -22,6 +22,18 @@ module BioPages
       items.each { |each_item| ensure_link(each_item, host) }
     end
 
+    # Gives every page's links the short links they should have. A page whose
+    # links were made before it had a host to serve from has none, and its links
+    # are left off the page until they do. Safe to run again; one page failing
+    # does not stop the rest.
+    def self.backfill
+      BioPage.find_each do |page|
+        new(page).call
+      rescue StandardError => e
+        Rails.logger.warn("[BioPages] Short links not repaired for page #{page.id}: #{e.class}")
+      end
+    end
+
     # The short link a visitor of this page reaches this item through.
     def self.for_item(item, host)
       ShortLink.where(bio_item_id: item.id, host: host, destination_url: item.url, disabled_at: nil).order(:created_at).first

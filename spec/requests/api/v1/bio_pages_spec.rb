@@ -36,6 +36,17 @@ RSpec.describe "Link in bio API", :bio_pages, :short_links do
       expect(profiles["linkedin"]).to include("url" => nil)
     end
 
+    it "repairs a link that has no short link when the page is saved", :aggregate_failures do
+      page = create(:bio_page, workspace: workspace, status: :published)
+      link = create(:bio_item, bio_page: page, workspace: workspace, title: "Old link", url: "https://example.com/old")
+      ShortLink.where(bio_item_id: link.id).delete_all
+
+      patch base, headers: auth_headers_for(admin), as: :json, params: { display_name: "Saved" }
+
+      expect(response).to have_http_status(:ok)
+      expect(ShortLink.where(bio_item_id: link.id, host: page.host, disabled_at: nil)).to exist
+    end
+
     it "lets an admin make the page, and refuses a second one", :aggregate_failures do
       post base, headers: auth_headers_for(admin), as: :json, params: { handle: "Acme-Co", display_name: "Acme" }
 
