@@ -17,7 +17,7 @@ module Api
 
         item.save!
         forget_caches
-        render json: { data: ::BioPages::Presenter.new(@page.reload).as_json }, status: :created
+        render json: { data: ::BioPages::Presenter.new(@page.reload, admin: true).as_json }, status: :created
       end
 
       # PATCH /v1/workspaces/:workspace_id/bio_page/items/:id
@@ -28,7 +28,7 @@ module Api
 
         @item.save!
         forget_caches
-        render json: { data: ::BioPages::Presenter.new(@page.reload).as_json }
+        render json: { data: ::BioPages::Presenter.new(@page.reload, admin: true).as_json }
       end
 
       # DELETE /v1/workspaces/:workspace_id/bio_page/items/:id
@@ -36,7 +36,7 @@ module Api
         authorize @page, :update?
         @item.destroy!
         forget_caches
-        render json: { data: ::BioPages::Presenter.new(@page.reload).as_json }
+        render json: { data: ::BioPages::Presenter.new(@page.reload, admin: true).as_json }
       end
 
       # POST /v1/workspaces/:workspace_id/bio_page/items/reorder { ids: [...] }
@@ -48,7 +48,7 @@ module Api
 
         BioItem.transaction { ids.each_with_index { |id, index| @page.items.where(id: id).update_all(position: index, updated_at: Time.current) } }
         forget_caches
-        render json: { data: ::BioPages::Presenter.new(@page.reload).as_json }
+        render json: { data: ::BioPages::Presenter.new(@page.reload, admin: true).as_json }
       end
 
       private

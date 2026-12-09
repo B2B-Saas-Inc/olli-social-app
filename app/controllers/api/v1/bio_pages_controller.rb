@@ -14,7 +14,7 @@ module Api
       def show
         page = current_page
         authorize page || BioPage.new(workspace: current_workspace), :show?
-        render json: { data: page && ::BioPages::Presenter.new(page).as_json,
+        render json: { data: page && ::BioPages::Presenter.new(page, admin: current_membership&.role_admin? == true).as_json,
                        domain: ::BioPages::Config.domain, suggestion: page ? nil : suggestion }
       end
 
@@ -27,7 +27,7 @@ module Api
 
         page.display_name = current_workspace.name if page.display_name.blank?
         page.save!
-        render json: { data: ::BioPages::Presenter.new(page).as_json }, status: :created
+        render json: { data: ::BioPages::Presenter.new(page, admin: true).as_json }, status: :created
       end
 
       # PATCH /v1/workspaces/:workspace_id/bio_page
@@ -38,6 +38,7 @@ module Api
         attributes = page_params
         attributes[:theme] = @page.theme.merge(theme_params) if params.key?(:theme)
         attributes[:settings] = @page.settings.merge("noindex" => ActiveModel::Type::Boolean.new.cast(params[:noindex])) if params.key?(:noindex)
+        return unless form_settings(attributes)
         return unless domain_allowed?(attributes)
         return unless publishable?(attributes)
 
@@ -45,7 +46,7 @@ module Api
         # Saving the page repairs any link that has no short link yet, so it shows.
         ::BioPages::LinkSync.new(@page).call
         forget_caches
-        render json: { data: ::BioPages::Presenter.new(@page.reload).as_json }
+        render json: { data: ::BioPages::Presenter.new(@page.reload, admin: true).as_json }
       end
 
       # GET /v1/workspaces/:workspace_id/bio_page/handle_check?handle=
@@ -91,6 +92,19 @@ module Api
           attrs[:avatar_asset_id] = valid_avatar(attrs[:avatar_asset_id]) if attrs.key?(:avatar_asset_id)
           attrs[:short_link_domain_id] = attrs[:short_link_domain_id].presence if attrs.key?(:short_link_domain_id)
         end
+      end
+
+      # The sign-up form's settings go in the page's settings. False once an
+      # error has been rendered, for a webhook address that can't be used.
+      def form_settings(attributes)
+        return true unless params.key?(:form)
+
+        input = params.require(:form).permit(:enabled, :heading, :message, :button, :thanks, :webhook_url, :rotate_secret)
+        settings, problem = ::BioPages::SignupForm.merge(attributes[:settings] || @page.settings, input)
+        return render_error(problem, code: "INVALID_WEBHOOK") && false if problem
+
+        attributes[:settings] = settings
+        true
       end
 
       def theme_params

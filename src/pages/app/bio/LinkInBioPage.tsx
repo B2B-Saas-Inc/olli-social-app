@@ -14,6 +14,7 @@ import { BioAnalyticsTab } from '@/components/bio/BioAnalyticsTab'
 import { BioDesignTab, type BioDraft } from '@/components/bio/BioDesignTab'
 import { BioLinksTab } from '@/components/bio/BioLinksTab'
 import { BioPreview, type BioPreviewTarget } from '@/components/bio/BioPreview'
+import { BioSignupsTab } from '@/components/bio/BioSignupsTab'
 import { useBioPage, useCreateBioPage, useUpdateBioPage } from '@/hooks/useBioPage'
 import { useRole } from '@/hooks/useRole'
 import { useWorkspace } from '@/hooks/useWorkspace'
@@ -130,6 +131,8 @@ function Editor({ workspaceId, page, domain }: { workspaceId: string; page: BioP
     if (target.type === 'item') {
       setTab('links')
       setReveal({ id: target.id, n: Date.now() })
+    } else if (target.type === 'form') {
+      setTab('signups')
     } else {
       setTab('design')
     }
@@ -173,12 +176,16 @@ function Editor({ workspaceId, page, domain }: { workspaceId: string; page: BioP
           <TabsList>
             <TabsTrigger value="links">Links</TabsTrigger>
             <TabsTrigger value="design">Design</TabsTrigger>
+            <TabsTrigger value="signups">Sign-ups</TabsTrigger>
             <TabsTrigger value="analytics">Numbers</TabsTrigger>
             <TabsTrigger value="address">Address</TabsTrigger>
           </TabsList>
           <TabsContent value="links" className="mt-4"><BioLinksTab workspaceId={workspaceId} page={page} canEdit={canEdit} reveal={reveal} /></TabsContent>
           <TabsContent value="design" className="mt-4">
             <BioDesignTab workspaceId={workspaceId} page={page} draft={draft} onDraft={setDraft} canEdit={canEdit} />
+          </TabsContent>
+          <TabsContent value="signups" className="mt-4">
+            <BioSignupsTab workspaceId={workspaceId} page={page} draft={draft} onDraft={setDraft} canEdit={canEdit} isAdmin={isAdmin} />
           </TabsContent>
           <TabsContent value="analytics" className="mt-4"><BioAnalyticsTab workspaceId={workspaceId} page={page} /></TabsContent>
           <TabsContent value="address" className="mt-4"><BioAddressTab workspaceId={workspaceId} page={page} domain={domain} canEdit={canEdit} /></TabsContent>
@@ -195,5 +202,9 @@ function Editor({ workspaceId, page, domain }: { workspaceId: string; page: BioP
 }
 
 function draftOf(page: BioPage): BioDraft {
-  return { display_name: page.display_name, bio: page.bio, theme: page.theme, avatar_url: page.avatar_url, avatar_asset_id: page.avatar_asset_id }
+  const { enabled, heading, message, button, thanks } = page.form
+  return {
+    display_name: page.display_name, bio: page.bio, theme: page.theme, avatar_url: page.avatar_url, avatar_asset_id: page.avatar_asset_id,
+    form: { enabled, heading, message, button, thanks },
+  }
 }

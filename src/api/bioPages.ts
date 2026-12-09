@@ -1,5 +1,7 @@
 import { apiClient } from './client'
-import type { BioAnalytics, BioItemInput, BioPage, BioPageEnvelope, BioPageInput, BioProfile } from '@/lib/bioPages'
+import type {
+  BioAnalytics, BioItemInput, BioPage, BioPageEnvelope, BioPageInput, BioProfile, BioSignup, BioSignupList,
+} from '@/lib/bioPages'
 
 // Link in bio: the workspace's page, its links, and the numbers.
 export const bioPagesApi = {
@@ -30,6 +32,32 @@ export const bioPagesApi = {
 
   async profiles(workspaceId: string): Promise<BioProfile[]> {
     const { data } = await apiClient.get(`/workspaces/${workspaceId}/bio_page/profiles`)
+    return data.data
+  },
+
+  async signups(workspaceId: string, page: number): Promise<BioSignupList> {
+    const { data } = await apiClient.get(`/workspaces/${workspaceId}/bio_page/signups`, { params: { page } })
+    return data
+  },
+
+  /** The whole list as a CSV file. */
+  async exportSignups(workspaceId: string): Promise<Blob> {
+    const { data } = await apiClient.get(`/workspaces/${workspaceId}/bio_page/signups/export`, { responseType: 'blob' })
+    return data
+  },
+
+  async removeSignup(workspaceId: string, id: string): Promise<void> {
+    await apiClient.delete(`/workspaces/${workspaceId}/bio_page/signups/${id}`)
+  },
+
+  async resendSignup(workspaceId: string, id: string): Promise<BioSignup> {
+    const { data } = await apiClient.post(`/workspaces/${workspaceId}/bio_page/signups/${id}/resend`)
+    return data.data
+  },
+
+  /** Sends a sample sign-up to the saved webhook; rejects with the reason when it is not answered. */
+  async testWebhook(workspaceId: string): Promise<{ ok: boolean; status: number }> {
+    const { data } = await apiClient.post(`/workspaces/${workspaceId}/bio_page/signups/test_webhook`)
     return data.data
   },
 

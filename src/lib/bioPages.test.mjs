@@ -1,7 +1,9 @@
 // Run with: npm test (Node 22.18 or later, which loads the .ts import directly)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BIO_PRESETS, addressFor, fromLocalInput, handleProblem, moveId, percent, scheduleState, toLocalInput } from './bioPages.ts'
+import {
+  BIO_PRESETS, addressFor, fromLocalInput, handleProblem, moveId, percent, scheduleState, signupProblems, toLocalInput, webhookProblem,
+} from './bioPages.ts'
 
 function luminance(hex) {
   const [r, g, b] = hex.replace('#', '').match(/../g).map((pair) => parseInt(pair, 16) / 255)
@@ -127,4 +129,29 @@ test('a profile is on the page when its network and address match', () => {
   assert.equal(profileOnPage(items, { network: 'x', url: 'https://x.com/acme' }), false, 'a plain link is not a profile icon')
   assert.equal(profileOnPage(items, { network: 'instagram', url: null }), true, 'no address known: the network is enough')
   assert.equal(profileOnPage(items, { network: 'linkedin', url: null }), false)
+})
+
+test('the sign-up form checks a name and email before it is sent', () => {
+  assert.deepEqual(signupProblems('Sam Visitor', 'sam@example.com'), {})
+  assert.deepEqual(signupProblems(' Sam ', ' sam@example.co.uk '), {})
+  assert.match(signupProblems('', 'sam@example.com').name, /name/i)
+  assert.match(signupProblems('   ', 'sam@example.com').name, /name/i)
+  assert.match(signupProblems('x'.repeat(101), 'sam@example.com').name, /too long/)
+  assert.match(signupProblems('Sam', '').email, /email/i)
+  for (const bad of ['sam', 'sam@', '@example.com', 'sam@example', 'sam@example.c', 'a b@example.com', 'sam@exa mple.com', 'a@b@example.com', 'sam,x@example.com']) {
+    assert.ok(signupProblems('Sam', bad).email, bad)
+  }
+  assert.ok(signupProblems('Sam', `${'a'.repeat(250)}@example.com`).email)
+})
+
+test('a webhook address must be a plain https one, and blank turns it off', () => {
+  assert.equal(webhookProblem(''), null)
+  assert.equal(webhookProblem('   '), null)
+  assert.equal(webhookProblem('https://hooks.example.com/in?key=1'), null)
+  assert.equal(webhookProblem('https://hooks.example.com:443/in'), null)
+  assert.match(webhookProblem('http://hooks.example.com/in'), /https/)
+  assert.match(webhookProblem('hooks.example.com/in'), /web address/)
+  assert.match(webhookProblem('https://user:pw@hooks.example.com/in'), /username/)
+  assert.match(webhookProblem('https://hooks.example.com:8443/in'), /port/)
+  assert.match(webhookProblem(`https://hooks.example.com/${'a'.repeat(2100)}`), /too long/)
 })

@@ -4,9 +4,11 @@ module BioPages
   # A page as the app's API shows it: the page, its items in order, where it
   # lives, and what the plan allows.
   class Presenter
-    def initialize(page, items: nil)
+    # admin: the viewer edits the page, so the form's webhook and sign-up count are included.
+    def initialize(page, items: nil, admin: false)
       @page = page
       @items = items
+      @admin = admin
     end
 
     def as_json(*)
@@ -18,7 +20,7 @@ module BioPages
         avatar_asset_id: @page.avatar_asset_id, avatar_url: avatar_url,
         short_link_domain_id: @page.short_link_domain_id, url: @page.url, custom_domain: @page.custom_domain?,
         live: @page.live?, disabled_reason: @page.disabled_reason,
-        footer: Access.footer_required?(workspace),
+        footer: Access.footer_required?(workspace), form: @page.signup_form.as_json(admin: @admin),
         limits: { max_links: Access.link_limit(workspace), scheduling: Access.scheduling?(workspace),
                   analytics_days: Access.analytics_days(workspace) },
         items: (@items || @page.items).map { |item| item_json(item) } }

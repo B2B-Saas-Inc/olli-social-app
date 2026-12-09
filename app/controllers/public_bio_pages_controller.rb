@@ -4,6 +4,8 @@
 # cookies, authentication or JSON, like the short-link redirects. It answers on
 # BIO_PAGE_DOMAIN (/:handle) and at the root of a workspace's own domain.
 #
+# The sign-up form posts here too, and is the one thing that writes.
+#
 # The rendered page is kept in memory for a minute, so an edit shows within a
 # minute, a scheduled link appears and disappears on time, and a busy page costs
 # one memory read. Every request is still counted: there is no CDN in front.
@@ -63,6 +65,23 @@ class PublicBioPagesController < ActionController::Metal
     return serve(entry) unless entry&.state == :live
 
     page(200, report_html(entry))
+  end
+
+  # POST /:handle/subscribe and POST /subscribe: the page's sign-up form.
+  def subscribe
+    entry = entry_for(request.host.downcase, params[:handle].to_s.downcase.presence)
+    return page(404, NOT_FOUND) unless entry&.state == :live
+
+    record = BioPage.includes(:workspace).find_by(id: entry.page_id)
+    return page(404, NOT_FOUND) unless record&.signup_form&.enabled?
+
+    result = BioPages::SignupIntake.new(record).call(request.request_parameters)
+    notice = BioPages::NoticePage.new(record)
+    case result.outcome
+    when :invalid then page(422, notice.problem(result.errors))
+    when :full then page(503, notice.full)
+    else page(200, notice.thanks)
+    end
   end
 
   # POST /:handle/report and POST /report

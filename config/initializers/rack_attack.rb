@@ -70,6 +70,12 @@ class Rack::Attack
     client_ip(req) if req.post? && short_link?(req) && req.path.end_with?("/report")
   end
 
+  # Someone leaving their email on a page: a shared office or phone network is
+  # one address, so this is generous, and still stops a script filling a list.
+  throttle("bio_signups/ip", limit: 20, period: 1.hour) do |req|
+    client_ip(req) if req.post? && short_link?(req) && req.path.end_with?("/subscribe")
+  end
+
   # Checking whether a handle is free, so nobody can list every handle.
   throttle("bio_handles/ip", limit: 60, period: 1.minute) do |req|
     client_ip(req) if req.get? && req.path.end_with?("/bio_page/handle_check")

@@ -33,6 +33,37 @@ export interface BioItem {
   visible: boolean
 }
 
+/** What the sign-up form says. */
+export interface BioFormText {
+  enabled: boolean
+  heading: string
+  message: string
+  button: string
+  thanks: string
+}
+
+/** The sign-up form as the API sends it. The webhook and the count are for admins only. */
+export interface BioForm extends BioFormText {
+  webhook_url?: string | null
+  webhook_secret?: string
+  signups_count?: number
+}
+
+export interface BioSignup {
+  id: string
+  name: string
+  email: string
+  created_at: string
+  webhook_status: 'pending' | 'delivered' | 'failed' | null
+  webhook_error: string | null
+  webhook_attempts: number
+}
+
+export interface BioSignupList {
+  data: BioSignup[]
+  meta: { total: number; page: number; has_more: boolean }
+}
+
 export interface BioPage {
   id: string
   handle: string
@@ -51,6 +82,7 @@ export interface BioPage {
   live: boolean
   disabled_reason: string | null
   footer: boolean
+  form: BioForm
   limits: { max_links: number | null; scheduling: boolean; analytics_days: number | null }
   items: BioItem[]
 }
@@ -103,6 +135,46 @@ export interface BioPageInput {
   avatar_asset_id?: string | null
   short_link_domain_id?: string | null
   theme?: Partial<BioTheme>
+  form?: Partial<BioFormText> & { webhook_url?: string; rotate_secret?: boolean }
+}
+
+export const BIO_FORM_LIMITS = { heading: 80, message: 300, button: 30, thanks: 200 } as const
+
+// The same shape the server accepts (BioSignup::EMAIL_FORMAT): something@something.tld, no spaces or odd marks.
+const EMAIL = /^[^@\s,;<>"()[\]\\]+@[^@\s,;<>"()[\]\\]+\.[^@\s,;<>"()[\]\\]{2,}$/
+
+/** What is wrong with a name and email, field by field. Empty when both are fine. */
+export function signupProblems(name: string, email: string): { name?: string; email?: string } {
+  const problems: { name?: string; email?: string } = {}
+  if (!name.trim()) problems.name = 'Enter your name.'
+  else if (name.trim().length > 100) problems.name = 'That name is too long.'
+  const address = email.trim()
+  if (!address) problems.email = 'Enter your email address.'
+  else if (address.length > 254 || !EMAIL.test(address)) problems.email = "That doesn't look like an email address."
+  return problems
+}
+
+/** Why a webhook address can't be used, checked before the server looks it up. Blank is fine: it turns the webhook off. */
+export function webhookProblem(raw: string): string | null {
+  const url = raw.trim()
+  if (!url) return null
+  if (url.length > 2048) return 'That address is too long.'
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return "That doesn't look like a web address."
+  }
+  if (parsed.protocol !== 'https:') return 'The address must start with https://.'
+  if (parsed.username || parsed.password) return "The address can't contain a username or password."
+  if (parsed.port && parsed.port !== '443') return 'The address must use the standard https port.'
+  return null
+}
+
+export const WEBHOOK_STATUS: Record<NonNullable<BioSignup['webhook_status']>, { label: string; variant: 'default' | 'secondary' | 'destructive' }> = {
+  pending: { label: 'Sending', variant: 'secondary' },
+  delivered: { label: 'Sent', variant: 'default' },
+  failed: { label: 'Not sent', variant: 'destructive' },
 }
 
 export interface BioAnalytics {
