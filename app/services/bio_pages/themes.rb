@@ -6,6 +6,8 @@ module BioPages
   # owner picks. Fonts are the visitor's own system fonts: nothing is fetched
   # from a third party, which would tell that party who visited.
   module Themes
+    extend ColorMath
+
     PRESETS = {
       "light" => { label: "Light", bg: "#FFFFFF", text: "#111827", muted: "#4B5563", button_bg: "#F3F4F6",
                    button_text: "#111827", border: "#D1D5DB", highlight_bg: "#111827", highlight_text: "#FFFFFF" },
@@ -27,8 +29,8 @@ module BioPages
     # shadow: a filled button with a hard offset shadow.
     BUTTON_STYLES = %w[solid outline soft shadow].freeze
     DEFAULT_BUTTON_STYLE = "solid"
-    LIGHT = "#FFFFFF"
-    DARK = "#000000"
+    LIGHT = ColorMath::LIGHT
+    DARK = ColorMath::DARK
 
     def self.preset?(value)
       PRESETS.key?(value.to_s) || value.to_s == BRAND
@@ -84,6 +86,22 @@ module BioPages
       end
     end
 
+    # How a link that "stands out" is drawn: always visibly different from the
+    # page's other buttons. It takes the highlight colour, unless that is close to
+    # what an ordinary button sits on (a brand whose accent is its button colour),
+    # and then the page's text colour, or its background (one of the two is always far enough away). It is also heavier, and the page adds a star.
+    def self.highlight(colors, style)
+      style = button_style_name(style)
+      against = %w[solid shadow].include?(style) ? colors[:button_bg] : colors[:bg]
+      fill = [colors[:highlight_bg], colors[:text], colors[:bg]].find { |candidate| contrast(candidate, against) >= 2 }
+      text = fill == colors[:highlight_bg] ? colors[:highlight_text] : on(fill)
+      if style == "shadow"
+        { fill: fill, text: text, edge: colors[:text], shadow: "4px 4px 0 #{colors[:text]}" }
+      else
+        { fill: fill, text: text, edge: fill, shadow: "0 0 0 3px #{colors[:bg]}, 0 0 0 5px #{fill}" }
+      end
+    end
+
     # A faint wash of the text colour over the page, for soft buttons and the
     # hover of outlined ones. Where the wash would leave the text under 4.5:1
     # (a mid-tone background) there is no wash.
@@ -92,56 +110,8 @@ module BioPages
       contrast(colors[:text], wash) >= 4.5 ? wash : colors[:bg]
     end
 
-    # A colour that can be read on +background+: itself, else black or white.
-    def self.readable(color, background)
-      return color if contrast(color, background) >= 4.5
-
-      on(background)
-    end
-
-    # Black or white, whichever reads better on +color+. Black, not a soft
-    # near-black: the softer shades fall under 4.5 on mid tones.
-    def self.on(color)
-      contrast(color, LIGHT) >= contrast(color, DARK) ? LIGHT : DARK
-    end
-
-    # +weight+ of the first colour with the rest of the second, as #RRGGBB.
-    def self.mix(first, second, weight)
-      one = rgb(first)
-      two = rgb(second)
-      channels = one.zip(two).map { |a, b| ((a * weight) + (b * (1 - weight))).round }
-      "##{channels.map { |channel| channel.to_s(16).rjust(2, "0") }.join.upcase}"
-    end
-
-    def self.rgb(hex)
-      hex.delete_prefix("#").scan(/../).map { |pair| pair.to_i(16) }
-    end
-
-    # #RRGGBB from the #RGB, #RRGGBB or #RRGGBBAA a kit may hold.
-    def self.hex6(value, fallback)
-      raw = value.to_s.strip
-      return fallback unless raw.match?(/\A#(?:\h{3}|\h{6}|\h{8})\z/)
-
-      raw = "##{raw[1..3].chars.map { |char| char * 2 }.join}" if raw.length == 4
-      raw[0, 7].upcase
-    end
-
     def self.radius(shape)
       RADII.fetch(shape.to_s, RADII["rounded"])
-    end
-
-    # WCAG relative luminance and contrast ratio of two #RRGGBB colours.
-    def self.contrast(first, second)
-      high, low = [luminance(first), luminance(second)].minmax.reverse
-      ((high + 0.05) / (low + 0.05)).round(2)
-    end
-
-    def self.luminance(hex)
-      red, green, blue = hex.delete_prefix("#").scan(/../).map { |pair| pair.to_i(16) / 255.0 }
-      [red, green, blue].zip([0.2126, 0.7152, 0.0722]).sum do |channel, weight|
-        linear = channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055)**2.4
-        linear * weight
-      end
     end
   end
 end

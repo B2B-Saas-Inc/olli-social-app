@@ -23,7 +23,7 @@ module ShortLinks
       id = stored["domain_id"]
       return if id.blank? || !DomainAccess.allowed?(@workspace)
 
-      @workspace.short_link_domains.status_active.find_by(id: id)
+      @workspace.short_link_domains.purpose_short_links.status_active.find_by(id: id)
     end
 
     # Where new links go: the chosen domain, or Olli's. Nil when shortening is

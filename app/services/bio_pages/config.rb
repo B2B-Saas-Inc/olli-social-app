@@ -1,19 +1,18 @@
 # frozen_string_literal: true
 
 module BioPages
-  # Where Link in bio pages are served. Pages are off everywhere until
-  # BIO_PAGE_DOMAIN is set, so this can ship before the domain exists.
+  # Where Link in bio pages are served: bio.ollisocial.com/<handle> everywhere,
+  # unless BIO_PAGE_DOMAIN names another host (a staging environment, say). The
+  # module flag, not this, decides who can build a page.
   module Config
-    def self.domain
-      ENV["BIO_PAGE_DOMAIN"].to_s.strip.downcase.delete_prefix("https://").delete_suffix("/").presence
-    end
+    DEFAULT_DOMAIN = "bio.ollisocial.com"
 
-    def self.enabled?
-      domain.present?
+    def self.domain
+      ENV["BIO_PAGE_DOMAIN"].to_s.strip.downcase.delete_prefix("https://").delete_suffix("/").presence || DEFAULT_DOMAIN
     end
 
     def self.serves?(host)
-      enabled? && host.to_s.casecmp?(domain)
+      host.to_s.casecmp?(domain)
     end
 
     def self.marketing_url

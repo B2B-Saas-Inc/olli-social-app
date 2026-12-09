@@ -2,7 +2,8 @@
 
 module Api
   module V1
-    # A workspace's own short-link domains (Team and Custom plans). Admins only.
+    # A workspace's own domains (Team and Custom plans), for short links or for its
+    # Link in bio page. Each purpose has its own list. Admins only.
     class ShortLinkDomainsController < BaseController
       MAX_DOMAINS = 5
 
@@ -11,20 +12,20 @@ module Api
       skip_after_action :verify_policy_scoped, only: :index
       before_action :set_domain, only: %i[check destroy]
 
-      # GET /api/v1/workspaces/:workspace_id/short_link_domains
+      # GET /api/v1/workspaces/:workspace_id/short_link_domains?purpose=short_links|bio_page
       def index
-        domains = current_workspace.short_link_domains.where.not(status: "retired").order(:created_at)
+        domains = current_workspace.short_link_domains.where(purpose: purpose).where.not(status: "retired").order(:created_at)
         render json: { data: domains.map { |domain| serialize(domain) } }
       end
 
-      # POST /api/v1/workspaces/:workspace_id/short_link_domains { hostname: }
+      # POST /api/v1/workspaces/:workspace_id/short_link_domains { hostname:, purpose: }
       def create
-        return plan_required unless ::ShortLinks::DomainAccess.allowed?(current_workspace)
-        if current_workspace.short_link_domains.where.not(status: "retired").count >= MAX_DOMAINS
-          return render_error("A workspace can have #{MAX_DOMAINS} short-link domains.")
+        return plan_required(purpose) unless ::ShortLinks::DomainAccess.allowed?(current_workspace)
+        if current_workspace.short_link_domains.where(purpose: purpose).where.not(status: "retired").count >= MAX_DOMAINS
+          return render_error("A workspace can have #{MAX_DOMAINS} #{purpose == "bio_page" ? "Link in bio" : "short-link"} domains.")
         end
 
-        domain = current_workspace.short_link_domains.new(hostname: params[:hostname])
+        domain = current_workspace.short_link_domains.new(hostname: params[:hostname], purpose: purpose)
         return render_error(domain.errors.full_messages.first, details: domain.errors.full_messages) unless domain.save
 
         render json: { data: serialize(domain) }, status: :created
@@ -32,7 +33,7 @@ module Api
 
       # POST /api/v1/workspaces/:workspace_id/short_link_domains/:id/check
       def check
-        return plan_required unless ::ShortLinks::DomainAccess.allowed?(current_workspace)
+        return plan_required(@domain.purpose) unless ::ShortLinks::DomainAccess.allowed?(current_workspace)
 
         ::ShortLinks::DomainCheck.new(@domain).call unless @domain.status_active?
         render json: { data: serialize(@domain) }
@@ -68,8 +69,13 @@ module Api
         @domain = current_workspace.short_link_domains.where.not(status: "retired").find(params[:id])
       end
 
-      def plan_required
-        render json: { error: { code: "plan_limit", message: ::ShortLinks::DomainAccess::MESSAGE,
+      def purpose
+        ShortLinkDomain.purposes.key?(params[:purpose].to_s) ? params[:purpose].to_s : "short_links"
+      end
+
+      def plan_required(domain_purpose)
+        message = domain_purpose == "bio_page" ? ::BioPages::Access::DOMAIN_MESSAGE : ::ShortLinks::DomainAccess::MESSAGE
+        render json: { error: { code: "plan_limit", message: message,
                                 details: { feature: "branded_short_links", upgrade_url: "/billing" } } }, status: :payment_required
       end
 
@@ -81,7 +87,7 @@ module Api
 
       def serialize(domain)
         {
-          id: domain.id, hostname: domain.hostname, status: domain.status, records: domain.dns_records,
+          id: domain.id, hostname: domain.hostname, purpose: domain.purpose, status: domain.status, records: domain.dns_records,
           verified_at: domain.verified_at, certificate_issued_at: domain.certificate_issued_at,
           last_checked_at: domain.last_checked_at, last_error: domain.last_error, created_at: domain.created_at
         }

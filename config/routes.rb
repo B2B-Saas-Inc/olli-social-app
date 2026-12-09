@@ -214,6 +214,7 @@ Rails.application.routes.draw do
       resource :bio_page, only: %i[show create update] do
         get :handle_check
         get :analytics
+        get :profiles
         resources :items, only: %i[create update destroy], controller: "bio_items" do
           post :reorder, on: :collection
         end

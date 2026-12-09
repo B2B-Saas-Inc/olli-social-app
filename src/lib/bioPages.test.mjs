@@ -32,10 +32,10 @@ test('handles are checked before the server is asked', () => {
 })
 
 test('the address for each network carries its source tag', () => {
-  const page = { url: 'https://olli.social/acme' }
-  assert.equal(addressFor(page, 'instagram'), 'https://olli.social/acme?s=ig')
-  assert.equal(addressFor(page, 'tiktok'), 'https://olli.social/acme?s=tiktok')
-  assert.equal(addressFor(page, 'whatsapp'), 'https://olli.social/acme')
+  const page = { url: 'https://bio.ollisocial.com/acme' }
+  assert.equal(addressFor(page, 'instagram'), 'https://bio.ollisocial.com/acme?s=ig')
+  assert.equal(addressFor(page, 'tiktok'), 'https://bio.ollisocial.com/acme?s=tiktok')
+  assert.equal(addressFor(page, 'whatsapp'), 'https://bio.ollisocial.com/acme')
   assert.equal(addressFor({ url: null }, 'instagram'), null)
   assert.equal(addressFor({ url: 'https://go.acme.com/' }, 'instagram'), 'https://go.acme.com/?s=ig')
 })
@@ -67,7 +67,7 @@ test('percent never divides by zero', () => {
   assert.equal(percent(1, 0), '0%')
 })
 
-import { buttonLook, contrast as contrastOf, fontStack, mix, paletteFor, tint } from './bioPages.ts'
+import { buttonLook, contrast as contrastOf, fontStack, highlightLook, mix, paletteFor, profileOnPage, tint } from './bioPages.ts'
 
 test('colour working agrees with the server', () => {
   assert.equal(contrastOf('#000000', '#FFFFFF'), 21)
@@ -99,4 +99,32 @@ test('the brand palette is used once the kit is set up, and the default look bef
 test('fonts become system stacks, never a web font', () => {
   assert.match(fontStack('Playfair Display'), /^"Playfair Display",Georgia/)
   assert.match(fontStack(undefined), /^system-ui/)
+})
+
+test('a highlighted link is always different from an ordinary one, and readable', () => {
+  for (const [name, palette] of Object.entries(BIO_PRESETS)) {
+    for (const style of ['solid', 'outline', 'soft', 'shadow']) {
+      const look = highlightLook(palette, style)
+      const against = style === 'solid' || style === 'shadow' ? palette.button_bg : palette.bg
+      assert.ok(contrastOf(look.text, look.fill) >= 4.5, `${name} ${style} text`)
+      assert.ok(contrastOf(look.fill, against) >= 2, `${name} ${style} differs`)
+    }
+  }
+})
+
+test('the accent being the button colour falls back to the text colour', () => {
+  const colors = { ...BIO_PRESETS.warm, button_bg: '#EE7755', highlight_bg: '#EE7755', text: '#222222', bg: '#F5F1EA' }
+  assert.equal(highlightLook(colors, 'solid').fill, '#222222')
+})
+
+test('a profile is on the page when its network and address match', () => {
+  const items = [
+    { kind: 'social', network: 'instagram', url: 'https://www.instagram.com/acme/' },
+    { kind: 'link', network: null, url: 'https://x.com/acme' },
+  ]
+  assert.equal(profileOnPage(items, { network: 'instagram', url: 'https://www.instagram.com/ACME' }), true)
+  assert.equal(profileOnPage(items, { network: 'instagram', url: 'https://www.instagram.com/other' }), false)
+  assert.equal(profileOnPage(items, { network: 'x', url: 'https://x.com/acme' }), false, 'a plain link is not a profile icon')
+  assert.equal(profileOnPage(items, { network: 'instagram', url: null }), true, 'no address known: the network is enough')
+  assert.equal(profileOnPage(items, { network: 'linkedin', url: null }), false)
 })

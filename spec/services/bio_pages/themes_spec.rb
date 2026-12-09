@@ -27,6 +27,42 @@ RSpec.describe BioPages::Themes do
     end
   end
 
+  describe ".highlight" do
+    def against(colors, style)
+      %w[solid shadow].include?(style) ? colors[:button_bg] : colors[:bg]
+    end
+
+    described_class::PRESETS.each do |name, colors|
+      described_class::BUTTON_STYLES.each do |style|
+        it "makes a highlighted #{style} link in #{name} readable and different from the others", :aggregate_failures do
+          look = described_class.highlight(colors, style)
+
+          expect(described_class.contrast(look[:text], look[:fill])).to be >= 4.5
+          expect(described_class.contrast(look[:fill], against(colors, style))).to be >= 2
+        end
+      end
+    end
+
+    it "falls back to the text colour when the accent is the button colour" do
+      colors = described_class.from_palette("primary" => "#EE7755", "accent" => "#EE7755", "background" => "#F5F1EA", "text" => "#222222")
+
+      expect(described_class.highlight(colors, "solid")[:fill]).to eq("#222222")
+    end
+
+    it "stays different from an ordinary button for 300 random palettes" do
+      random = Random.new(7)
+      300.times do
+        palette = Studio::TemplateSchema::PALETTE_KEYS.index_with { format("#%06X", random.rand(0x1000000)) }
+        colors = described_class.from_palette(palette)
+        described_class::BUTTON_STYLES.each do |style|
+          look = described_class.highlight(colors, style)
+          expect(described_class.contrast(look[:fill], against(colors, style))).to be >= 2
+          expect(described_class.contrast(look[:text], look[:fill])).to be >= 4.5
+        end
+      end
+    end
+  end
+
   describe "the brand palette" do
     def readable?(colors)
       [%i[text bg], %i[muted bg], %i[button_text button_bg], %i[highlight_text highlight_bg]].all? do |fore, back|

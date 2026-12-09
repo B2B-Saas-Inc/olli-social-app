@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Braces, Copy, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Braces, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { shortLinksApi, type ShortLinkDomain } from '@/api/shortLinks'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { useRole } from '@/hooks/useRole'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { DOMAIN_STATUS, DomainRecords } from '@/components/shared/DomainRecords'
 import { UpgradePrompt } from '@/components/shared/UpgradePrompt'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -137,14 +138,6 @@ function UtmCard({ settings, editable, saving, onSave }: { settings: ShortLinkSe
   )
 }
 
-const STATUS: Record<ShortLinkDomain['status'], { label: string; tone: string }> = {
-  pending_dns: { label: 'Waiting for DNS', tone: 'bg-amber-100 text-amber-800' },
-  pending_certificate: { label: 'Issuing certificate', tone: 'bg-sky-100 text-sky-800' },
-  active: { label: 'Ready', tone: 'bg-green-100 text-green-700' },
-  failed: { label: 'Not found', tone: 'bg-red-100 text-red-700' },
-  retired: { label: 'Removed', tone: '' },
-}
-
 function DomainsCard({ workspaceId, settings, editable, currentPlan, onChoose }: {
   workspaceId: string; settings: ShortLinkSettings; editable: boolean; currentPlan: string; onChoose: (domainId: string | null) => void
 }) {
@@ -200,7 +193,7 @@ function DomainsCard({ workspaceId, settings, editable, currentPlan, onChoose }:
               <div key={domain.id} className="space-y-2 rounded-md border p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-sm">{domain.hostname}</span>
-                  <Badge variant="secondary" className={STATUS[domain.status].tone}>{STATUS[domain.status].label}</Badge>
+                  <Badge variant="secondary" className={DOMAIN_STATUS[domain.status].tone}>{DOMAIN_STATUS[domain.status].label}</Badge>
                   {settings.domain_id === domain.id && <Badge>In use</Badge>}
                   <span className="ml-auto flex gap-1">
                     {domain.status === 'active' && settings.domain_id !== domain.id && <Button size="sm" variant="outline" onClick={() => onChoose(domain.id)}>Use for short links</Button>}
@@ -213,30 +206,7 @@ function DomainsCard({ workspaceId, settings, editable, currentPlan, onChoose }:
                     <Button size="icon" variant="ghost" aria-label={`Remove ${domain.hostname}`} onClick={() => setRemoving(domain)}><Trash2 className="h-4 w-4" /></Button>
                   </span>
                 </div>
-                {domain.status !== 'active' && (
-                  <>
-                    <p className="text-xs text-muted-foreground">Add these records where your DNS is managed. Olli checks every 10 minutes and issues the certificate once both are found.</p>
-                    <table className="w-full text-xs">
-                      <thead><tr className="text-left text-muted-foreground"><th className="pr-2 font-medium">Type</th><th className="pr-2 font-medium">Name</th><th className="font-medium">Value</th></tr></thead>
-                      <tbody>
-                        {domain.records.map((record) => (
-                          <tr key={record.type} className="align-top">
-                            <td className="pr-2 py-1 font-mono">{record.type}</td>
-                            <td className="pr-2 py-1 font-mono break-all">{record.name}</td>
-                            <td className="py-1 font-mono break-all">
-                              {record.value}
-                              <Button size="icon" variant="ghost" className="ml-1 h-5 w-5" aria-label={`Copy the ${record.type} value`}
-                                onClick={() => navigator.clipboard.writeText(record.value).then(() => toast.success('Copied.'))}>
-                                <Copy className="h-3 w-3" />
-                              </Button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {domain.last_error && <p className="text-xs text-muted-foreground">{domain.last_error}</p>}
-                  </>
-                )}
+                {domain.status !== 'active' && <DomainRecords domain={domain} />}
               </div>
             ))}
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (hostname.trim()) add.mutate() }}>

@@ -39,6 +39,11 @@ module BioPages
       @button ||= Themes.button(colors, page.theme_button_style)
     end
 
+    # How a link that stands out is drawn.
+    def highlight
+      @highlight ||= Themes.highlight(colors, page.theme_button_style)
+    end
+
     def icon_style
       page.theme_icon_style
     end

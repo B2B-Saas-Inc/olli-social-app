@@ -55,9 +55,30 @@ export interface BioPage {
   items: BioItem[]
 }
 
+/** A connected social account the member can put on the page as a profile icon. */
+export interface BioProfile {
+  id: string
+  network: string
+  platform: string
+  name: string
+  handle: string | null
+  account_type: 'personal' | 'organization'
+  avatar_url: string | null
+  /** The profile's address, or null where Olli can't work it out. */
+  url: string | null
+}
+
+const sameAddress = (a: string, b: string) => a.trim().toLowerCase().replace(/\/+$/, '') === b.trim().toLowerCase().replace(/\/+$/, '')
+
+/** Whether the page already has this profile: the same network, at the same address when it has one. */
+export function profileOnPage(items: Pick<BioItem, 'kind' | 'network' | 'url'>[], profile: Pick<BioProfile, 'network' | 'url'>): boolean {
+  return items.some(
+    (item) => item.kind === 'social' && item.network === profile.network && (!profile.url || (!!item.url && sameAddress(item.url, profile.url))),
+  )
+}
+
 export interface BioPageEnvelope {
   data: BioPage | null
-  enabled: boolean
   domain: string | null
   suggestion: string | null
 }
@@ -186,6 +207,27 @@ export function buttonLook(colors: BioPalette, style: BioButtonStyle): ButtonLoo
         edge: contrast(colors.button_bg, colors.bg) >= 1.5 ? colors.button_bg : colors.border,
       }
   }
+}
+
+/** Black or white, whichever reads better on `color`, as BioPages::Themes.on. */
+export function onColor(color: string): string {
+  return contrast(color, '#FFFFFF') >= contrast(color, '#000000') ? '#FFFFFF' : '#000000'
+}
+
+export interface HighlightLook { fill: string; text: string; edge: string; shadow: string }
+
+/**
+ * A link that stands out: always visibly different from the page's ordinary
+ * buttons. The highlight colour, unless that is close to what an ordinary button
+ * sits on, and then the text colour or the background. Mirrors BioPages::Themes.highlight.
+ */
+export function highlightLook(colors: BioPalette, style: BioButtonStyle): HighlightLook {
+  const against = style === 'solid' || style === 'shadow' ? colors.button_bg : colors.bg
+  const fill = [colors.highlight_bg, colors.text, colors.bg].find((candidate) => contrast(candidate, against) >= 2) ?? colors.text
+  const text = fill === colors.highlight_bg ? colors.highlight_text : onColor(fill)
+  return style === 'shadow'
+    ? { fill, text, edge: colors.text, shadow: `4px 4px 0 ${colors.text}` }
+    : { fill, text, edge: fill, shadow: `0 0 0 3px ${colors.bg}, 0 0 0 5px ${fill}` }
 }
 
 /** The system-font stack a page uses for a brand font, the same as BioPages::Fonts. */

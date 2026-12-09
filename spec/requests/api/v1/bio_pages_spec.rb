@@ -18,8 +18,22 @@ RSpec.describe "Link in bio API", :bio_pages, :short_links do
 
       expect(response).to have_http_status(:ok)
       expect(json["data"]).to be_nil
-      expect(json["enabled"]).to be(true)
       expect(json["suggestion"]).to be_present
+    end
+
+    it "lists the accounts the member can post to as profiles to add", :aggregate_failures do
+      create(:bio_page, workspace: workspace)
+      create(:social_account, platform_name: "twitter", workspace: workspace, user: admin, handle: "acme", name: "Acme on X")
+      create(:social_account, platform_name: "linkedin", workspace: workspace, user: admin, name: "Alex Doe")
+      create(:social_account, platform_name: "instagram", workspace: workspace, user: create(:user), handle: "someoneelse")
+
+      get "#{base}/profiles", headers: auth_headers_for(admin)
+
+      expect(response).to have_http_status(:ok)
+      profiles = json["data"].index_by { |profile| profile["network"] }
+      expect(profiles.keys).to contain_exactly("x", "linkedin")
+      expect(profiles["x"]).to include("url" => "https://x.com/acme", "name" => "Acme on X")
+      expect(profiles["linkedin"]).to include("url" => nil)
     end
 
     it "lets an admin make the page, and refuses a second one", :aggregate_failures do
@@ -72,14 +86,10 @@ RSpec.describe "Link in bio API", :bio_pages, :short_links do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
-    it "publishes only when pages are switched on", :aggregate_failures do
+    it "publishes a draft page" do
       page = create(:bio_page, workspace: workspace, status: "draft", published_at: nil)
-      ENV["BIO_PAGE_DOMAIN"] = nil
       patch base, headers: auth_headers_for(admin), as: :json, params: { status: "published" }
-      expect(response).to have_http_status(:service_unavailable)
 
-      ENV["BIO_PAGE_DOMAIN"] = "olli.social"
-      patch base, headers: auth_headers_for(admin), as: :json, params: { status: "published" }
       expect(response).to have_http_status(:ok)
       expect(page.reload).to be_status_published
     end
@@ -118,7 +128,7 @@ RSpec.describe "Link in bio API", :bio_pages, :short_links do
   end
 
   describe "custom domain" do
-    let(:domain) { create(:short_link_domain, workspace: workspace, hostname: "go.acme.com", status: :active) }
+    let(:domain) { create(:short_link_domain, workspace: workspace, hostname: "bio.acme.com", status: :active, purpose: :bio_page) }
 
     before { create(:bio_page, workspace: workspace) }
 
@@ -131,14 +141,14 @@ RSpec.describe "Link in bio API", :bio_pages, :short_links do
 
     it "takes the workspace's own active domain on Team, and nobody else's", :aggregate_failures do
       put_on_plan(workspace, "team")
-      other = create(:short_link_domain, hostname: "go.other.com", status: :active)
+      other = create(:short_link_domain, hostname: "bio.other.com", status: :active, purpose: :bio_page)
 
       patch base, headers: auth_headers_for(admin), as: :json, params: { short_link_domain_id: other.id }
       expect(response).to have_http_status(:unprocessable_content)
 
       patch base, headers: auth_headers_for(admin), as: :json, params: { short_link_domain_id: domain.id }
       expect(response).to have_http_status(:ok)
-      expect(json["data"]).to include("url" => "https://go.acme.com/", "custom_domain" => true)
+      expect(json["data"]).to include("url" => "https://bio.acme.com/", "custom_domain" => true)
     end
   end
 

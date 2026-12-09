@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module BioPages
-  # The name in a page's address, olli.social/<handle>. Letters, digits, - and _,
+  # The name in a page's address, bio.ollisocial.com/<handle>. Letters, digits, - and _,
   # 3 to 30 characters, starting and ending with a letter or digit. No dots, so a
   # handle can never look like a file (/favicon.ico) or a path (/.well-known).
   module Handles

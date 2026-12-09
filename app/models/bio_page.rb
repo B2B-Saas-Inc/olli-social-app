@@ -156,8 +156,9 @@ class BioPage < ApplicationRecord
   end
 
   def domain_belongs_to_workspace
-    return if short_link_domain_id.blank? || short_link_domain&.workspace_id == workspace_id
+    return if short_link_domain_id.blank?
 
-    errors.add(:short_link_domain, "is not this workspace's")
+    errors.add(:short_link_domain, "is not this workspace's") unless short_link_domain&.workspace_id == workspace_id
+    errors.add(:short_link_domain, "was not set up for Link in bio") unless short_link_domain&.purpose_bio_page?
   end
 end

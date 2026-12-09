@@ -22,7 +22,7 @@
 <meta name="twitter:card" content="summary">
 <% end -%>
 <style>
-:root{--bg:<%= colors[:bg] %>;--text:<%= colors[:text] %>;--muted:<%= colors[:muted] %>;--btn:<%= colors[:button_bg] %>;--btn-text:<%= colors[:button_text] %>;--border:<%= colors[:border] %>;--hi:<%= colors[:highlight_bg] %>;--hi-text:<%= colors[:highlight_text] %>;--r:<%= radius %>;--fill:<%= button[:fill] %>;--fill-text:<%= button[:text] %>;--edge:<%= button[:edge] %>;--bw:<%= button[:width] %>;--shadow:<%= button[:shadow] %>;--tint:<%= tint %>;--head:<%= heading_font %>;--body:<%= body_font %>}
+:root{--bg:<%= colors[:bg] %>;--text:<%= colors[:text] %>;--muted:<%= colors[:muted] %>;--btn:<%= colors[:button_bg] %>;--btn-text:<%= colors[:button_text] %>;--border:<%= colors[:border] %>;--hi:<%= highlight[:fill] %>;--hi-text:<%= highlight[:text] %>;--hi-edge:<%= highlight[:edge] %>;--hi-shadow:<%= highlight[:shadow] %>;--r:<%= radius %>;--fill:<%= button[:fill] %>;--fill-text:<%= button[:text] %>;--edge:<%= button[:edge] %>;--bw:<%= button[:width] %>;--shadow:<%= button[:shadow] %>;--tint:<%= tint %>;--head:<%= heading_font %>;--body:<%= body_font %>}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 var(--body);-webkit-text-size-adjust:100%}
 main{max-width:34rem;margin:0 auto;padding:2.5rem 1.25rem 2rem;min-height:100vh;display:flex;flex-direction:column}
@@ -41,11 +41,11 @@ nav{margin-top:1.75rem;display:flex;flex-direction:column;gap:.75rem}
 h2{font-family:var(--head);font-size:.8125rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:1rem 0 0;text-align:center}
 .link{display:flex;align-items:center;gap:.75rem;min-height:3.25rem;padding:.75rem 1rem;background:var(--fill);color:var(--fill-text);border:var(--bw) solid var(--edge);box-shadow:var(--shadow);border-radius:var(--r);text-decoration:none;font-weight:600;overflow-wrap:anywhere}
 .link span{flex:1;text-align:center}
-.link.hi{background:var(--hi);color:var(--hi-text);border-color:var(--hi)}
-.link.hi.shadow{border-color:var(--text)}
+.link.hi{background:var(--hi);color:var(--hi-text);border-color:var(--hi-edge);box-shadow:var(--hi-shadow);min-height:3.75rem;font-weight:700}
+.link b{font-weight:inherit}
 .thumb{width:2.5rem;height:2.5rem;border-radius:calc(var(--r) / 2);object-fit:cover;flex:none}
 a:focus-visible{outline:3px solid var(--text);outline-offset:3px}
-@media (hover:hover){.link:hover{filter:brightness(.96)}.link.outline:hover{background:var(--tint);filter:none}.socials a:hover{opacity:.8}}
+@media (hover:hover){.link:hover{filter:brightness(.96)}.link.outline:not(.hi):hover{background:var(--tint);filter:none}.socials a:hover{opacity:.8}}
 footer{margin-top:auto;padding-top:2.5rem;text-align:center;font-size:.8125rem;color:var(--muted)}
 footer a{color:var(--muted)}
 footer p{margin:.25rem 0}
@@ -81,7 +81,7 @@ footer p{margin:.25rem 0}
 <% if entry.thumb_url -%>
 <img class="thumb" src="<%= h(entry.thumb_url) %>" alt="" width="40" height="40" loading="lazy">
 <% end -%>
-<span><%= h(entry.item.title) %></span>
+<span><% if entry.item.highlighted %><b aria-hidden="true">&#9733; </b><% end %><%= h(entry.item.title) %></span>
 </a>
 <% end -%>
 <% end -%>

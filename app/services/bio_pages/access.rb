@@ -5,6 +5,7 @@ module BioPages
   # plan; the limits and the Team extras come from PlanFeatureService.
   module Access
     SCHEDULING_MESSAGE = "Scheduled and expiring links need the Team plan. Upgrade in Billing to use them."
+    DOMAIN_MESSAGE = "Your own domain for Link in bio needs the Team plan. Upgrade in Billing to add one."
     LIMIT_MESSAGE = "This page is at its limit of %<limit>d links. Remove one or upgrade in Billing for more."
 
     class PlanRequiredError < StandardError

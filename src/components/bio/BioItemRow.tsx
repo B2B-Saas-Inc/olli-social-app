@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { CalendarClock, ChevronDown, GripVertical, Loader2, Star, Trash2 } from 'lucide-react'
@@ -19,12 +19,16 @@ interface BioItemRowProps {
   readOnly?: boolean
   onSave: (input: BioItemInput) => void
   onRemove: () => void
+  /** A request to open this row (a click on it in the preview). n changes with every request. */
+  reveal?: { id: string; n: number } | null
 }
 
 /** One link, heading or profile icon: drag to move, switch to hide, open to edit. */
-export function BioItemRow({ item, limits, saving, readOnly, onSave, onRemove }: BioItemRowProps) {
+export function BioItemRow({ item, limits, saving, readOnly, onSave, onRemove, reveal }: BioItemRowProps) {
   const sortable = useSortable({ id: item.id })
   const [open, setOpen] = useState(false)
+  const row = useRef<HTMLLIElement | null>(null)
+  const toggle = useRef<HTMLButtonElement | null>(null)
   const [title, setTitle] = useState(item.title)
   const [url, setUrl] = useState(item.url ?? '')
   const [starts, setStarts] = useState(toLocalInput(item.starts_at))
@@ -32,6 +36,14 @@ export function BioItemRow({ item, limits, saving, readOnly, onSave, onRemove }:
   const state = scheduleState(item)
   const heading = item.kind === 'header'
   const label = item.kind === 'social' ? BIO_NETWORKS[item.network ?? ''] ?? item.network : item.title
+
+  useEffect(() => {
+    if (!reveal || reveal.id !== item.id) return
+    setOpen(true)
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    row.current?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' })
+    toggle.current?.focus({ preventScroll: true })
+  }, [reveal, item.id])
 
   const changed =
     title !== item.title || url !== (item.url ?? '') || starts !== toLocalInput(item.starts_at) || ends !== toLocalInput(item.ends_at)
@@ -45,7 +57,7 @@ export function BioItemRow({ item, limits, saving, readOnly, onSave, onRemove }:
 
   return (
     <li
-      ref={sortable.setNodeRef}
+      ref={(element) => { row.current = element; sortable.setNodeRef(element) }}
       style={{ transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition }}
       className={cn(
         'rounded-lg border border-border bg-white',
@@ -66,6 +78,7 @@ export function BioItemRow({ item, limits, saving, readOnly, onSave, onRemove }:
         </button>
         <button
           type="button"
+          ref={toggle}
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           className="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"

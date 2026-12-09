@@ -25,7 +25,7 @@ module Ai
     end
 
     def settings(_input = {})
-      domains = @workspace.short_link_domains.where.not(status: "retired").order(:created_at)
+      domains = @workspace.short_link_domains.purpose_short_links.where.not(status: "retired").order(:created_at)
       ShortLinks::Settings.new(@workspace).as_json.merge(
         domains: domains.map { |domain| { id: domain.id, hostname: domain.hostname, status: domain.status } }
       )

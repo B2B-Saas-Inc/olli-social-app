@@ -14,6 +14,13 @@ RSpec.describe "Short link domains", :short_links do
     expect(response.parsed_body["error"]).to include("code" => "plan_limit", "message" => ShortLinks::DomainAccess::MESSAGE)
   end
 
+  it "asks a Free workspace for a Link in bio domain to upgrade, in its own words" do
+    post path, headers: auth_headers_for(admin), as: :json, params: { hostname: "bio.brand.com", purpose: "bio_page" }
+
+    expect(response).to have_http_status(:payment_required)
+    expect(response.parsed_body.dig("error", "message")).to eq(BioPages::Access::DOMAIN_MESSAGE)
+  end
+
   context "with the Team plan" do
     before { put_on_plan(workspace, "team") }
 
@@ -27,6 +34,26 @@ RSpec.describe "Short link domains", :short_links do
         { "type" => "CNAME", "name" => "go.brand.com", "value" => "olli-social-api.fly.dev" },
         hash_including("type" => "TXT", "name" => "_olli-verify.go.brand.com")
       )
+    end
+
+    it "keeps short-link domains and Link in bio domains in separate lists", :aggregate_failures do
+      post path, headers: auth_headers_for(admin), as: :json, params: { hostname: "go.brand.com" }
+      post path, headers: auth_headers_for(admin), as: :json, params: { hostname: "bio.brand.com", purpose: "bio_page" }
+      expect(response.parsed_body["data"]).to include("purpose" => "bio_page")
+
+      get path, headers: auth_headers_for(admin)
+      expect(response.parsed_body["data"].pluck("hostname")).to eq(["go.brand.com"])
+
+      get path, headers: auth_headers_for(admin), params: { purpose: "bio_page" }
+      expect(response.parsed_body["data"].pluck("hostname")).to eq(["bio.brand.com"])
+    end
+
+    it "never offers a Link in bio domain for short links", :aggregate_failures do
+      domain = create(:short_link_domain, workspace: workspace, hostname: "bio.brand.com", status: :active, purpose: :bio_page)
+
+      patch "/v1/workspaces/#{workspace.slug}/short_link_settings", headers: auth_headers_for(admin), as: :json, params: { domain_id: domain.id }
+      expect(response).to have_http_status(:bad_request)
+      expect(ShortLinks::Settings.new(workspace).domain).to be_nil
     end
 
     it "refuses an apex domain and Olli's own hosts", :aggregate_failures do

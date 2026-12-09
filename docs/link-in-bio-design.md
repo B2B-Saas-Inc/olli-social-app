@@ -1,13 +1,13 @@
 # Link in bio: design proposal
 
-> **Build status (2026-12-09).** Phase 0 and Phase 1 are built on branch `ej/feat/link-in-bio`, uncommitted, behind the `link_in_bio` flag and `BIO_PAGE_DOMAIN`. Also built from Phase 2: custom-domain root and plan-gated scheduling. **Not built:** featured posts and the Instagram grid, brand-kit theme, member pages, nightly rollups and CSV, generated OG image cards, MCP/AI tools, the marketing page. Raw rows are pruned at 180 days; analytics read the raw rows. **Follow-up (2026-12-09):** the brand kit moved from Studio to Settings, Brand (`/v1/workspaces/:id/brand_kit`, open to every plan; the old Studio address still answers). Pages can be drawn in "Your brand" (the kit's colours and fonts, made readable automatically), show the company logo until a picture is chosen, and offer four button styles and four social icon styles with real line-art icons (`shared/bio-icons.json`, shared with the app's preview).
+> **Build status (2026-12-09).** Phase 0 and Phase 1 are built on branch `ej/feat/link-in-bio`, uncommitted, behind the `link_in_bio` flag and `BIO_PAGE_DOMAIN`. Also built from Phase 2: custom-domain root and plan-gated scheduling. **Not built:** featured posts and the Instagram grid, brand-kit theme, member pages, nightly rollups and CSV, generated OG image cards, MCP/AI tools, the marketing page. Raw rows are pruned at 180 days; analytics read the raw rows. **Decisions (2026-12-09, owner):** the default address is `bio.ollisocial.com/<handle>` on every plan, and a workspace's own Link in bio domain is set up in Link in bio, Address, separately from its short-link domain in Settings, Links (each has its own DNS records and list; a short-link domain no longer shows a page). **Follow-up (2026-12-09):** the brand kit moved from Studio to Settings, Brand (`/v1/workspaces/:id/brand_kit`, open to every plan; the old Studio address still answers). Pages can be drawn in "Your brand" (the kit's colours and fonts, made readable automatically), show the company logo until a picture is chosen, and offer four button styles and four social icon styles with real line-art icons (`shared/bio-icons.json`, shared with the app's preview). A link marked "stand out" is always drawn differently from the others (a star, heavier, and the text colour when the accent equals the button colour). The editor's preview is clickable, and the Links tab offers the member's connected accounts as ready-made profile icons.
 
 
 Status: scope written 2026-12-08 against `origin/main` aec408d, which already contains the link shortener (PR 252). Read-only worktree: `/Users/ejwhite/Claude/artifacts/olli-link-in-bio`.
 
 ## The recommendation in one paragraph
 
-Rails serves each page as plain server-rendered HTML on a domain of its own, such as `olli.social/acme`. Every link on the page is a short link from PR 252, served from the page's own host, so the existing redirect controller counts the click, the existing kill switch can turn it off, and the existing Web Risk check vets it. The page view is recorded when Rails renders the page, with no cookies, no JavaScript and no third-party requests. A Team workspace's own short-link domain (`go.brand.com`) shows its page at the root, using the DNS and Fly certificate flow PR 252 built. Free pages end with "Made with Olli Social", gated by the same plan feature as the Free sign-off in PR 255. The first useful version is about 8–10 engineer-days. The whole plan is about 20–26.
+Rails serves each page as plain server-rendered HTML on a domain of its own, such as `bio.ollisocial.com/acme`. Every link on the page is a short link from PR 252, served from the page's own host, so the existing redirect controller counts the click, the existing kill switch can turn it off, and the existing Web Risk check vets it. The page view is recorded when Rails renders the page, with no cookies, no JavaScript and no third-party requests. A Team workspace's own short-link domain (`go.brand.com`) shows its page at the root, using the DNS and Fly certificate flow PR 252 built. Free pages end with "Made with Olli Social", gated by the same plan feature as the Free sign-off in PR 255. The first useful version is about 8–10 engineer-days. The whole plan is about 20–26.
 
 ## Contents
 
@@ -84,33 +84,35 @@ The page and its links need a namespace that doesn't collide with short-link cod
 
 | Shape | Verdict |
 | --- | --- |
-| **`olli.social/acme` (recommended)** | Olli already owns `olli.social`. It's parked today. It reads as the brand and fits in any bio field. It keeps page reputation apart from short-link reputation |
+| **`bio.ollisocial.com/acme` (chosen by the owner, 2026-12-09)** | A subdomain of the domain Olli already runs, so there is nothing to buy and it reads as the brand. It is a different host from `app.` and `api.`, and sign-in is by token header, not a parent-domain cookie, so a page can't see anyone's session. The cost: a page reported as abusive could count against `ollisocial.com`'s reputation, which `olli.social` would have kept apart. The Web Risk recheck, the report form and the admin disable are the defence |
+| `olli.social/acme` (my first recommendation) | Owned and parked. Keeps page reputation entirely apart from the product domain, which is why I proposed it |
 | `olli.bio/acme` | Equally clean, but needs buying |
 | `olli.link/@acme` (sharing the short-link domain) | `@` gets turned into a mention or broken by some bio fields. A blocklisting of the domain would take pages and short links down together |
 | `ollisocial.com/acme` or `app.ollisocial.com/u/acme` | **No.** User-made pages must never be on a domain that carries Olli's sign-in cookies or its main reputation. One phishing page would put the product domain on blocklists |
 
-On `olli.social`:
+On `bio.ollisocial.com`:
 
 - `GET /acme`: the page.
-- `GET /acme/k3T9qPz`: a link on the page. It's a `ShortLink` row whose `host` is `olli.social`, so the redirect controller from PR 252 serves it with one change: it accepts the handle prefix and ignores it for the lookup.
+- `GET /acme/k3T9qPz`: a link on the page. It's a `ShortLink` row whose `host` is `bio.ollisocial.com`, so the redirect controller from PR 252 serves it with one change: it accepts the handle prefix and ignores it for the lookup.
 - `GET /`: redirects to the marketing site's Link in bio page.
 - `GET /robots.txt`: allows pages, disallows `/*/*` (the link redirects).
 
 Links are served from the page's own host, not from `olli.link`. Hovering a link shows the same domain as the page, which looks more trustworthy, and it works before `SHORT_LINK_DOMAIN` is set.
 
-**Per-network copies of the page URL.** The app offers "Copy for Instagram", "Copy for TikTok" and so on, each the page URL with a short source tag: `olli.social/acme?s=ig`. Instagram and TikTok in-app browsers often send no referrer, so this is the only reliable way to tell them apart (section 3). The plain URL works too.
+**Per-network copies of the page URL.** The app offers "Copy for Instagram", "Copy for TikTok" and so on, each the page URL with a short source tag: `bio.ollisocial.com/acme?s=ig`. Instagram and TikTok in-app browsers often send no referrer, so this is the only reliable way to tell them apart (section 3). The plain URL works too.
 
 ### Custom domains (Team)
 
-- A workspace's active short-link domain from PR 252 (`go.brand.com`) shows its page at **the root**: `https://go.brand.com/`. Today the root of a workspace domain returns 404 (`ShortLinkRedirectsController#missing`), so nothing changes for existing links.
-- Links on that page are `go.brand.com/<code>`, ordinary short links.
-- No new DNS records, verification or certificates: the domain is already verified and has its certificate. One domain does both jobs, which is what customers expect from Bitly or Linktree.
-- With member pages, the root is the workspace page and members are at `go.brand.com/~jane`. A tilde can't start a code, so there's no collision.
-- When a page has an active custom domain, its canonical URL is the custom domain and `olli.social/acme` redirects there with a 301.
+- A workspace adds a domain of its own for the page in Link in bio, Address, such as `bio.brand.com`. It shows the page at **the root**: `https://bio.brand.com/`.
+- It is **separate from the short-link domain** in Settings, Links (`go.brand.com`). Each has its own list, DNS records (a CNAME to `olli-social-api.fly.dev` and a `_olli-verify` TXT record) and certificate, through the same verification code. A domain has one purpose, set when it's added; a short-link domain never shows a page.
+- Links on that page are `bio.brand.com/<code>`, ordinary short links on that host.
+- With member pages, the root is the workspace page and members are at `bio.brand.com/~jane`. A tilde can't start a code, so there's no collision.
+- When a page has an active custom domain, its canonical URL is the custom domain and `bio.ollisocial.com/acme` redirects there with a 301.
+- Plan: the same as before (Team and Custom, `branded_short_links`).
 
-### What Fly needs for `olli.social`
+### What Fly needs for `bio.ollisocial.com`
 
-`fly certs add olli.social`, plus A and AAAA records at the apex pointing to the app's shared IPv4 and dedicated IPv6 (an apex can't take a CNAME). The owner runs this, as with `SHORT_LINK_DOMAIN`. Shortening isn't needed: bio links use the page's own host, so pages work whether or not `SHORT_LINK_DOMAIN` is set. I'd add a `BIO_PAGE_DOMAIN` variable and leave the feature off until it's set, the same way PR 252 works.
+`fly certs add bio.ollisocial.com`, plus a CNAME for `bio` pointing at `olli-social-api.fly.dev` (it's a subdomain, so no apex A or AAAA records are needed). The owner runs this, as with `SHORT_LINK_DOMAIN`. `BIO_PAGE_DOMAIN` is now only an override for another host (staging); without it the page host is `bio.ollisocial.com`. Who can build a page is decided by the `link_in_bio` flag alone. Shortening isn't needed: bio links use the page's own host, so pages work whether or not `SHORT_LINK_DOMAIN` is set.
 
 ### Caching, SEO and OG tags
 
@@ -216,7 +218,7 @@ The main **Analytics** page gets a "Link in bio" card (views and clicks this per
 | --- | --- |
 | `workspace_id` | Owner |
 | `workspace_membership_id` nullable | Set for a member's page; null for the workspace page |
-| `handle` citext, unique | The `olli.social/<handle>` name. Defaults to the workspace slug |
+| `handle` citext, unique | The `bio.ollisocial.com/<handle>` name. Defaults to the workspace slug |
 | `short_link_domain_id` nullable, unique where set | The custom domain whose root shows this page |
 | `status` | `draft`, `published`, `disabled` |
 | `display_name`, `bio` | Profile text |
@@ -314,7 +316,7 @@ Keeping tracking and breakdowns on Free is deliberate: analytics is what makes s
 
 **The footer** reads "Made with Olli Social" and links to `ollisocial.com/link-in-bio?utm_source=bio&utm_medium=referral&utm_campaign=free_footer`. It's part of the server-rendered HTML, so it can't be hidden with CSS, and it sits below the links in a muted style, the way the sign-off sits below the post. It's a growth loop, so the link could also carry the workspace's referral code if the owner wants that.
 
-**Leaving Team:** the page stays up. The footer comes back. The custom domain's root redirects (302) to `olli.social/<handle>`, so links already printed or in bios keep working, mirroring how PR 252 keeps custom-domain short links working. Scheduled links freeze in their current state. Member pages are unpublished, not deleted, and come back on re-subscribing. Analytics older than 30 days are hidden, not deleted.
+**Leaving Team:** the page stays up. The footer comes back. The custom domain's root redirects (302) to `bio.ollisocial.com/<handle>`, so links already printed or in bios keep working, mirroring how PR 252 keeps custom-domain short links working. Scheduled links freeze in their current state. Member pages are unpublished, not deleted, and come back on re-subscribing. Analytics older than 30 days are hidden, not deleted.
 
 ---
 
@@ -346,7 +348,7 @@ A free page on a trusted domain with links on it is exactly what phishers look f
 - New Free pages are `noindex` for their first 7 days, so a throwaway phishing page doesn't reach search results before anyone sees it.
 - Links per page capped (section 5), and handle changes limited to one a week.
 
-**Domain reputation.** Pages live on `olli.social`, short links on `SHORT_LINK_DOMAIN`, the app on `ollisocial.com`. A blocklisting of one doesn't take down the others, and no Olli sign-in cookie is ever sent to a user-made page. If the app ever moves to `olli.social`, pages must move first.
+**Domain reputation.** Pages live on `bio.ollisocial.com`, short links on `SHORT_LINK_DOMAIN`, the app on `app.ollisocial.com`. Pages share a registrable domain with the product, so an abuse listing could reach `ollisocial.com`. A blocklisting of one doesn't take down the others, and no Olli sign-in cookie is ever sent to a user-made page. If the app ever moves to `olli.social`, pages must move first.
 
 **Handles**
 
@@ -368,7 +370,7 @@ Estimates are engineer-days for one person at the pace of the last week's PRs, i
 | **3. Members and polish** | Member pages with admin-pinned company links; generated OG image cards; MCP and AI tools (`list_bio_pages`, `get_bio_analytics`); marketing page and pricing row | 5 |
 | **Total** | | **about 23, range 20–26** |
 
-**Owner steps, before phase 1 reaches anyone:** decide the domain; `fly certs add olli.social` and its A/AAAA records; set `BIO_PAGE_DOMAIN`; confirm `WEB_RISK_API_KEY` billing covers a daily recheck; approve the Terms, acceptable-use and privacy text; turn on the `link_in_bio` flag.
+**Owner steps, before phase 1 reaches anyone:** `fly certs add bio.ollisocial.com` and a CNAME for `bio` to `olli-social-api.fly.dev`; confirm `WEB_RISK_API_KEY` billing covers a daily recheck; approve the Terms, acceptable-use and privacy text; turn on the `link_in_bio` flag.
 
 **Files shared with open PRs:** `PlanFeatureService`, `db/schema.rb`, `UpgradePrompt`, `usePlanFeatures` and `BillingPage` are also changed by PRs 253, 254 and 255. Phase 1 should start after those merge, or rebase onto them. The brand kit theme depends on PR 253.
 
@@ -378,7 +380,7 @@ Estimates are engineer-days for one person at the pace of the last week's PRs, i
 
 Each has my suggested default. Answering "defaults are fine" is enough to start phase 0 and 1.
 
-1. **Domain.** `olli.social/<handle>` (owned, parked), buy `olli.bio`, or share the short-link domain? *Default: `olli.social`, kept apart from the short-link domain, never on `ollisocial.com`.*
+1. **Domain. Decided 2026-12-09: `bio.ollisocial.com/<handle>`.** Was: `olli.social/<handle>` (owned, parked), buy `olli.bio`, or share the short-link domain? *My default had been `olli.social`, kept apart from the short-link domain and from `ollisocial.com`.*
 2. **Pages per workspace or member.** *Default: one workspace page on every plan; Team adds one page per active member in phase 3, with admin-pinned company links.*
 3. **Plan split.** Is the table in section 5 right, especially keeping full tracking and the Instagram grid on Free? *Default: yes.*
 4. **Footer wording and gate.** "Made with Olli Social", removed by the same `remove_olli_signoff` feature as PR 255's sign-off, or a separate feature? *Default: that wording, same feature.*
