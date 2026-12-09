@@ -1,5 +1,6 @@
 import { apiClient, unwrapResource, unwrapResources } from './client'
 import type { PaginationMeta } from '@/types'
+import { imageName } from '@/lib/studio/encode'
 import type {
   FillValues, Palette, StudioBrandKit, StudioDefinition, StudioFeedItem, StudioFonts, StudioRender, StudioTemplate,
 } from '@/lib/studio/types'
@@ -15,7 +16,7 @@ export interface TemplateChanges {
 }
 
 export interface SaveRenderInput {
-  /** One PNG per size: the template's own size first, then the other standard shapes. Saved as one Library stack. */
+  /** One JPEG (or PNG) per size: the template's own size first, then the other standard shapes. Saved as one Library stack. */
   files: Blob[]
   values: FillValues
   caption: string
@@ -110,7 +111,7 @@ export const studioApi = {
     workspaceId: string, templateId: string, input: SaveRenderInput,
   ): Promise<{ render: StudioRender; draftId: string | null }> {
     const form = new FormData()
-    input.files.forEach((file, index) => form.append('files[]', file, `studio-${index + 1}.png`))
+    input.files.forEach((file, index) => form.append('files[]', file, imageName(`studio-${index + 1}`, file.type)))
     form.append('values', JSON.stringify(input.values))
     form.append('caption', input.caption)
     form.append('compose', String(input.compose))

@@ -291,6 +291,55 @@ RSpec.describe "Studio" do
         end
       end
 
+      describe "a stack of JPEGs, as the browser now draws it" do
+        let(:template) { make_template }
+        let(:main) { template.studio_renders.sole.asset }
+
+        before do
+          files = [blank_jpeg(1080, 1080), blank_jpeg(1080, 1350), blank_jpeg(1080, 1920), blank_jpeg(1920, 1080)]
+          post "#{base}/templates/#{template.id}/renders", params: { files: files, values: "{}" },
+                                                           headers: auth_headers_for(member)
+        end
+
+        it "keeps each size as a JPEG" do
+          expect(response).to have_http_status(:created)
+          expect(main.group.map { |asset| asset.file.blob.content_type }).to all(eq("image/jpeg"))
+          expect(main.group.map { |asset| asset.file.filename.extension }).to all(eq("jpg"))
+          expect(main.group.map(&:file_format)).to all(eq("image/jpeg"))
+          expect(main.group.map { |asset| asset.dimensions.values_at(:width, :height) })
+            .to eq([[1080, 1080], [1080, 1350], [1080, 1920], [1920, 1080]])
+        end
+
+        it "passes the publish checks of the networks that take only JPEG or small files" do
+          %w[instagram bluesky threads facebook linkedin twitter].each do |platform|
+            picked = Assets::SizeChoice.pick(platform, main)
+            expect(Social::MediaRules.errors(platform, picked)).to be_empty, "#{platform}: #{picked.file.blob.content_type}"
+          end
+        end
+      end
+
+      it "keeps a file as the type its bytes show, not the type it was sent as" do
+        template = make_template
+        sent_as_jpeg = Rack::Test::UploadedFile.new(blank_png(1080, 1080).path, "image/jpeg", true, original_filename: "a.jpg")
+
+        post "#{base}/templates/#{template.id}/renders", params: { file: sent_as_jpeg }, headers: auth_headers_for(member)
+
+        expect(response).to have_http_status(:created)
+        blob = template.studio_renders.sole.asset.file.blob
+        expect([blob.content_type, blob.filename.extension]).to eq(%w[image/png png])
+      end
+
+      it "refuses a file that is neither a JPEG nor a PNG" do
+        template = make_template
+        gif = Rack::Test::UploadedFile.new(StringIO.new("GIF89a\x01\x00\x01\x00".b), "image/gif", original_filename: "a.gif")
+
+        post "#{base}/templates/#{template.id}/renders", params: { file: gif }, headers: auth_headers_for(member)
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body.dig("error", "code")).to eq("INVALID_IMAGE")
+        expect(workspace.assets).to be_empty
+      end
+
       it "refuses a stack whose sizes are not the template's shapes, and keeps nothing" do
         template = make_template
 

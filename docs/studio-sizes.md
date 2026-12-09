@@ -30,10 +30,16 @@ A field shown in any size stays a field. Filling it in fills every size that sho
 - **Open in Compose** and **Save** draw every size and keep them in the Library as one stack: the main design's size is the asset the Library lists, and the others are its sizes (`assets.rendition_of_id`), as with merged videos. One render row records the values.
 - **Download** saves the size on show as a PNG.
 
+### File format
+
+The Library copies are JPEGs, because every network that takes images takes JPEG, and Instagram feed posts take nothing else. The browser encodes each size at quality 0.92 and steps down (0.86, 0.80, 0.74, 0.68, 0.62) until the file is at most 950,000 bytes, under Bluesky's limit of 1,000,000 bytes, the smallest of any network. If even the lowest quality is larger, the smallest file is kept and Compose names the networks that refuse it. JPEG has no transparency, so a see-through colour is laid on white. `src/lib/studio/encode.ts` holds the limit and the qualities.
+
+Nothing converts images when a post is published: each network gets the stored file, and `Social::MediaRules` checks it when the post is scheduled. So the file in the Library is the one each network receives.
+
 Compose sends each network the size that fits it best, and the person can choose another. For images the shapes are 4:5 on Instagram, Facebook and Threads (Instagram takes images from 4:5 to 1.91:1 only), 1:1 on LinkedIn and Bluesky, and 16:9 on X. `Assets::SizeChoice` and `src/lib/mediaSizes.ts` hold the same table.
 
 ## API
 
-`POST /v1/workspaces/:workspace_id/studio/templates/:template_id/renders` takes `files[]`: PNGs with the main design's shape first, then any of the other standard shapes, each once and at most five in all. A stack that breaks these rules is refused with `422 INVALID_SIZE`, and nothing is kept. A single `file` is still accepted and kept as it is.
+`POST /v1/workspaces/:workspace_id/studio/templates/:template_id/renders` takes `files[]`: JPEGs or PNGs with the main design's shape first, then any of the other standard shapes, each once and at most five in all. A stack that breaks these rules is refused with `422 INVALID_SIZE`, and nothing is kept. A single `file` is still accepted and kept as it is. Each file is stored with the type its bytes show (`Studio::ImageHeader`), not the type it was sent with.
 
 The template definition holds the stored layouts in `sizes`: `[{ key, canvas, layers }]`. `Studio::TemplateSchema.normalize` keeps standard shapes only, each once and never the main design's own shape, and keeps a field while a layer in any size shows it.
