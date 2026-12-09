@@ -68,6 +68,35 @@ RSpec.describe "Social accounts and posting", :x_on_plan do
     expect(CalendarEvent.count).to eq(0)
   end
 
+  describe "fit_media_sizes" do
+    def sized(width, height)
+      video_asset(workspace, member).tap { |asset| asset.file.blob.update!(metadata: { "width" => width, "height" => height }) }
+    end
+
+    let!(:wide) { sized(1920, 1080) }
+    let!(:square) { sized(1080, 1080).tap { |size| Assets::SizeGroup.new(wide).merge([size]) } }
+
+    def post_video(**extra)
+      post "#{base}/social_posts", headers: auth_headers_for(member), as: :json,
+                                   params: { social_account_ids: [own.id], content: "Launch film", media_asset_id: wide.id,
+                                             scheduled_for: 1.day.from_now.iso8601, **extra }
+    end
+
+    it "sends each network the size that fits it" do
+      post_video(fit_media_sizes: true)
+
+      expect(response).to have_http_status(:created)
+      expect(CalendarEvent.sole.media_asset_id).to eq(square.id)
+    end
+
+    it "sends the file as chosen by default" do
+      post_video
+
+      expect(response).to have_http_status(:created)
+      expect(CalendarEvent.sole.media_asset_id).to eq(wide.id)
+    end
+  end
+
   it "creates nothing when one account rejects the post" do
     expect do
       post "#{base}/social_posts", headers: auth_headers_for(admin),

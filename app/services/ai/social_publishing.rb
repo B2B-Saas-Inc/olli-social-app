@@ -15,6 +15,7 @@ module Ai
     include LinkedinReplies
     include DraftVersions
     include PreparedXPosts
+    include AccountChoice
 
     PLATFORMS = %w[linkedin twitter facebook instagram].freeze
     DEFAULT_DIRECT_POST_PLATFORM = "linkedin"
@@ -31,11 +32,11 @@ module Ai
                         "it has been published until confirm_publish succeeds."
 
     PUBLISH_DRAFT_DESCRIPTION = "Prepare a saved draft for publishing to a connected LinkedIn, X, Facebook " \
-                                "or Instagram account. #{CONFIRMATION_RULE} #{ACCOUNT_RULE}".freeze
+                                "or Instagram account. #{CONFIRMATION_RULE} #{ACCOUNT_RULE} #{AccountChoice::X_RULE}".freeze
 
     DIRECT_POST_DESCRIPTION = "Write a post and prepare it for publishing. Posts to LinkedIn unless " \
                               "platform says otherwise (twitter is X, plus facebook and instagram). " \
-                              "#{CONFIRMATION_RULE} #{ACCOUNT_RULE}".freeze
+                              "#{CONFIRMATION_RULE} #{ACCOUNT_RULE} #{MentionTools::TAG_RULE} #{AccountChoice::X_RULE}".freeze
 
     CONFIRM_DESCRIPTION = "Carry out what you prepared in your previous reply: publish the new post or posts, " \
                           "save the new text of a scheduled post, or send the LinkedIn reply. Call it only " \
@@ -52,7 +53,8 @@ module Ai
 
     ACCOUNT_PARAMETER = "UUID of the account to publish as, from the accounts this tool returns. " \
                         "Required when more than one account qualifies."
-    MEDIA_PARAMETER = "UUID of an image asset to attach. Instagram requires a JPEG image."
+    MEDIA_PARAMETER = "UUID of an image or video asset to attach. Instagram requires a JPEG image. For a video " \
+                      "with several sizes, pass its main asset: the size that fits the network is sent."
     PLATFORM_PARAMETER = "Network to post to (default: linkedin). twitter is X."
 
     # Whether these changes would alter what a publishing event sends.
@@ -132,6 +134,8 @@ module Ai
       account, problem = choose_account(input[:social_account_id], platform)
       return problem if problem
 
+      # A video with several sizes sends the one that fits this network, as Compose does.
+      media_asset &&= Assets::SizeChoice.pick(account.platform, media_asset, fit: draft ? draft.fit_media_sizes : true)
       post = { content: content, replies: [], media_asset: media_asset }
       post = draft_post(draft, account, media_asset) if draft
       return failure(DraftVersions::FILE_REMOVED) unless post
@@ -203,9 +207,14 @@ module Ai
 
     # Returns [account, nil] or [nil, failure].
     def choose_account(id, platform)
+      return [nil, x_refusal] if platform == "twitter" && !x_allowed?
+
       Social::AccountSync.backfill_linkedin(@workspace)
       available = SocialAccount.destinations_for(@user, @workspace).includes(:integration, :user)
                                .where(platform: PLATFORMS).order(:platform, :account_type, :name).to_a
+      available, refusal = without_x(available, id)
+      return [nil, refusal] if refusal
+
       candidates = platform ? available.select { |account| account.platform == platform } : available
       network = platform ? "#{network_name(platform)} " : ""
 
@@ -219,27 +228,6 @@ module Ai
       return [nil, failure("#{describe(account)} is disconnected. Reconnect it in Settings, then try again.")] unless account.connected?
 
       [account, nil]
-    end
-
-    def unchosen(id, platform, network, candidates)
-      message = if candidates.empty? && company_page_undecided?(platform)
-                  "A workspace admin has to choose this workspace's #{network}company page in " \
-                    "Settings > Integrations before anyone can publish to it."
-                elsif candidates.empty?
-                  "You have no #{network}account to publish to. Connect one in Settings > Integrations."
-                elsif id.present?
-                  "That account is not one of the #{network}accounts you can publish to."
-                else
-                  "More than one #{network}account is available. Ask the user which one to publish as, " \
-                    "then call again with its social_account_id."
-                end
-
-      failure(message, available_accounts: candidates.map { |account| summary(account) })
-    end
-
-    def company_page_undecided?(platform)
-      undecided = Social::CompanyPages.new(@workspace).undecided
-      platform ? undecided.include?(platform) : undecided.any?
     end
 
     def success(event, account)

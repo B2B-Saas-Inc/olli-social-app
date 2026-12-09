@@ -41,7 +41,7 @@ module Ai
 
       account = SocialAccount.find_by(id: post["account_id"], workspace_id: @workspace.id)
       name = account ? describe(account) : "Unknown account"
-      post["kind"] == "rewrite" ? rewrite_preview(post, name) : post_preview(post, name)
+      post["kind"] == "rewrite" ? rewrite_preview(post, name) : post_preview(post, name, account&.platform)
     end
 
     def reply_preview(post)
@@ -49,11 +49,21 @@ module Ai
        literal(post["content"])].join("\n\n")
     end
 
-    def post_preview(post, name)
+    # Tags are shown as the network will show them, not as the stored tokens.
+    def post_preview(post, name, platform)
       image = post["media_asset_id"] && @workspace.assets.find_by(id: post["media_asset_id"])
       label = Social::MediaRules.video?(image&.file&.blob) ? "Video" : "Image"
-      replies = Array(post["replies"]).map.with_index(1) { |reply, number| "Reply #{number}:\n\n#{literal(reply)}" }
-      ["**#{name}**", literal(post["content"]), *replies, ("#{label}: #{image.name}" if image)].compact.join("\n\n")
+      replies = Array(post["replies"]).map.with_index(1) do |reply, number|
+        "Reply #{number}:\n\n#{literal(as_sent(reply, platform))}"
+      end
+      ["**#{name}**", literal(as_sent(post["content"], platform)), *replies,
+       ("#{label}: #{image.name}" if image)].compact.join("\n\n")
+    end
+
+    def as_sent(text, platform)
+      return text if platform.blank? || Mentions::Renderer.ids(text).empty?
+
+      Mentions::Renderer.text(@workspace, text, platform)
     end
 
     def rewrite_preview(post, name)

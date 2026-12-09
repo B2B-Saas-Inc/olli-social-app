@@ -190,6 +190,7 @@ Rails.application.routes.draw do
       end
       resources :social_posts, only: [:create]
       resource :short_link_settings, only: %i[show update]
+      resources :short_links, only: :index
       resources :short_link_domains, only: %i[index create destroy] do
         post :check, on: :member
       end

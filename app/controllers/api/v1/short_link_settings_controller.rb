@@ -17,40 +17,17 @@ module Api
       def update
         authorize current_workspace, :update?
         given = params.require(:short_link_settings)
-        settings = current_workspace.settings.to_h.deep_dup
-        short_links = settings["short_links"].is_a?(Hash) ? settings["short_links"] : {}
+        result = ::ShortLinks::SettingsUpdate.new(current_workspace)
+                                             .call(given.respond_to?(:to_unsafe_h) ? given.to_unsafe_h : given)
 
-        short_links["shorten_by_default"] = ActiveModel::Type::Boolean.new.cast(given[:shorten_by_default]) if given.key?(:shorten_by_default)
-        if given.key?(:domain_id)
-          return plan_required if given[:domain_id].present? && !::ShortLinks::DomainAccess.allowed?(current_workspace)
-
-          problem = domain_problem(given[:domain_id].presence)
-          return render_error(problem) if problem
-
-          short_links["domain_id"] = given[:domain_id].presence
+        case result.status
+        when :ok then render json: { data: ::ShortLinks::Settings.new(current_workspace).as_json }
+        when :plan_required then plan_required
+        else render_error(result.message, details: result.details)
         end
-        if given.key?(:utm)
-          utm = given[:utm].respond_to?(:to_unsafe_h) ? given[:utm].to_unsafe_h : given[:utm]
-          problems = ::ShortLinks::Utm.errors(utm)
-          return render_error(problems.first, details: problems) if problems.any?
-
-          settings["utm"] = ::ShortLinks::Utm.normalize(::ShortLinks::Utm.normalize(settings["utm"]).merge(utm.transform_values do |own|
-            { "value" => own["value"].to_s, "override" => ActiveModel::Type::Boolean.new.cast(own["override"]) == true }
-          end))
-        end
-
-        settings["short_links"] = short_links
-        current_workspace.update!(settings: settings)
-        render json: { data: ::ShortLinks::Settings.new(current_workspace).as_json }
       end
 
       private
-
-      def domain_problem(id)
-        return if id.nil?
-
-        "That domain isn't ready yet." unless current_workspace.short_link_domains.status_active.exists?(id: id)
-      end
 
       def plan_required
         render json: { error: { code: "plan_limit", message: ::ShortLinks::DomainAccess::MESSAGE,
