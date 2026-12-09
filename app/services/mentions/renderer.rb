@@ -20,6 +20,12 @@ module Mentions
       text.to_s.scan(TOKEN).map { |_, id| id.downcase }.uniq
     end
 
+    # The stored token for a profile, as src/lib/mentions.ts mentionToken writes it.
+    def self.token(profile)
+      name = profile.name.to_s.gsub(/[\\\]\n]/) { |char| char == "\n" ? " " : "\\#{char}" }
+      "@[#{name}](mention:#{profile.id})"
+    end
+
     def self.unescape(name)
       name.gsub(/\\(.)/, '\1')
     end

@@ -11,8 +11,11 @@ module Ai
                                "you can publish as; an integration with none cannot be published through " \
                                "by you. Check this before attempting to publish."
 
-    ASSETS_DESCRIPTION = "List uploaded assets (images, documents, etc.) in the workspace. Use an image " \
-                         "asset's id to attach it to a post; file_format is its content type."
+    ASSETS_DESCRIPTION = "List the workspace's Library (images, videos, documents, links), as the Library " \
+                         "shows it. Use an asset's id to attach it to a post; file_format is its content type. A " \
+                         "video with several sizes lists them under sizes, with the network each fits best; " \
+                         "attach the main asset and the publish tools send each network its size. " \
+                         "thumbnail_url is the first frame, uploaded cover or link preview image."
 
     COMPOSE_PROMPTS_DESCRIPTION = "List saved compose prompt templates for content generation: the built-in " \
                                   "ones and the workspace's own, each with a category, body, instructions " \
@@ -60,9 +63,11 @@ module Ai
     end
 
     def assets(input)
-      scope = @workspace.assets
+      # The Library lists main assets; other sizes of a video come under each one.
+      scope = @workspace.assets.main
       scope = scope.by_type(input[:type]) if input[:type].present?
-      assets = scope.includes(:uploader).with_attached_file.recent.limit(input[:limit] || DEFAULT_LIMIT).to_a
+      assets = scope.includes(:uploader, :sizes).with_attached_file.with_attached_thumbnail.recent
+                    .limit(input[:limit] || DEFAULT_LIMIT).to_a
 
       {
         assets: assets.map { |asset| asset_summary(asset) },
@@ -190,9 +195,26 @@ module Ai
         has_file: blob.present?,
         url: asset.url,
         tags: asset.tags,
+        thumbnail_url: PublicBlobUrl.for(asset.thumbnail) || asset[:thumbnail_url],
+        preview_status: asset.preview_status,
+        **asset.dimensions,
+        sizes: sizes_of(asset),
         uploaded_by: name_of(asset.uploader),
         created_at: asset.created_at
       }
+    end
+
+    # Each size of a video and the networks it is the best fit for. Empty for an
+    # asset with one size.
+    def sizes_of(asset)
+      group = asset.group
+      return [] if group.one?
+
+      best = Assets::SizeChoice::TARGET_RATIOS.keys.group_by { |platform| Assets::SizeChoice.best_fit(platform, group)&.id }
+      group.map do |size|
+        { id: size.id, name: size.name, main: size.rendition_of_id.nil?, **size.dimensions,
+          best_for: best.fetch(size.id, []) }
+      end
     end
 
     def prompt_summary(prompt)

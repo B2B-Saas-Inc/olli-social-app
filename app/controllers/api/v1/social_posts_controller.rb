@@ -8,13 +8,14 @@ module Api
       def create
         authorize CalendarEvent.new(workspace: current_workspace), :create?, policy_class: CalendarEventPolicy
 
+        media_asset = params[:media_asset_id].presence && current_workspace.assets.find(params[:media_asset_id])
         events = ::Social::Composer.new(workspace: current_workspace, user: current_user).call(
           account_ids: params[:social_account_ids],
           content: params[:content],
           scheduled_for: params[:scheduled_for].presence,
-          media_asset: params[:media_asset_id].presence && current_workspace.assets.find(params[:media_asset_id]),
+          media_asset: media_asset,
           campaign: params[:campaign_id].presence && current_workspace.campaigns.find(params[:campaign_id]),
-          versions: versions, engagements: engagement_params, slack_amplification: slack_params,
+          versions: fitted(versions, media_asset), engagements: engagement_params, slack_amplification: slack_params,
           link_settings: link_settings_param
         )
         track(events)
@@ -25,6 +26,20 @@ module Api
       end
 
       private
+
+      # fit_media_sizes: true sends each network the size of the video that fits
+      # it best, as Compose does in the browser. A network whose version names
+      # its own file keeps it. Off by default: Compose sends the exact sizes.
+      def fitted(versions, media_asset)
+        return versions unless media_asset && ActiveModel::Type::Boolean.new.cast(params[:fit_media_sizes])
+
+        platforms = current_workspace.social_accounts.where(id: Array(params[:social_account_ids])).distinct.pluck(:platform)
+        platforms.each_with_object(versions.dup) do |platform, all|
+          next if all[platform]&.key?(:media_asset)
+
+          all[platform] = (all[platform] || {}).merge(media_asset: ::Assets::SizeChoice.pick(platform, media_asset))
+        end
+      end
 
       def link_settings_param
         given = params[:link_settings]

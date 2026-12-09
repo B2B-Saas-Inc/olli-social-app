@@ -17,6 +17,7 @@ require "ruby_pi"
 #   :icps       — manage Ideal Customer Profiles
 #   :linkedin   — LinkedIn-specific actions (direct post, reply, amplification)
 #   :workspace  — industries, products, team members, assets, notifications, integrations, onboarding
+#   :mentions, :links, :studio — see AvatarFeatureTools (post numbers are under :analytics)
 #
 # Usage:
 #   registry = AvatarToolRegistry.registry_for(user: user, workspace: workspace)
@@ -30,9 +31,11 @@ require "ruby_pi"
 
 module Ai
   class AvatarToolRegistry
+    include AvatarFeatureTools
+
     # Schema version — bump when tool definitions change.
     # The MCP server uses this to detect schema staleness.
-    SCHEMA_VERSION = "3.3.0"
+    SCHEMA_VERSION = "3.4.0"
 
     # Returns tool schemas in OpenAI function format for MCP consumption.
     # Does not require user/workspace context — schema only, no implementations.
@@ -81,7 +84,8 @@ module Ai
         content_tools +
         icp_tools +
         linkedin_tools +
-        workspace_tools
+        workspace_tools +
+        feature_tools
     end
 
     private
@@ -312,7 +316,7 @@ module Ai
         # Creates a new content draft with content (required) and optional metadata.
         ::RubyPi::Tool.define(
           name: "create_draft",
-          description: "Create a new content draft.",
+          description: "Create a new content draft. #{MentionTools::TAG_RULE}",
           category: :drafts,
           parameters: ::RubyPi::Schema.object(
             content: ::RubyPi::Schema.string("Draft body content", required: true),
@@ -611,7 +615,8 @@ module Ai
         # Returns workspace analytics summary including post performance and engagement metrics.
         ::RubyPi::Tool.define(
           name: "get_analytics",
-          description: "Get workspace analytics summary including post performance, engagement metrics, and activity counts.",
+          description: "Get workspace analytics summary including post performance on every network, engagement " \
+                       "metrics, and activity counts. For per-network and per-post numbers, use get_post_metrics.",
           category: :analytics,
           parameters: ::RubyPi::Schema.object(
             start_date: ::RubyPi::Schema.string("Start of analytics period (default: 30 days ago)", format: "date"),
@@ -625,17 +630,17 @@ module Ai
                             .where(status: :published)
                             .where(scheduled_for: period_start..period_end)
 
-          total_likes = posts.sum("COALESCE((linkedin_metrics->>'likes')::int, 0)")
-          total_comments = posts.sum("COALESCE((linkedin_metrics->>'comments')::int, 0)")
-          total_shares = posts.sum("COALESCE((linkedin_metrics->>'shares')::int, 0)")
+          # Every network's numbers: LinkedIn keeps its own column (CalendarEvent::METRICS_SQL).
+          totals = PostMetricsTools.totals(posts)
 
           {
             period: { start: period_start.iso8601, end: period_end.iso8601 },
-            total_posts: posts.count,
-            total_likes: total_likes,
-            total_comments: total_comments,
-            total_shares: total_shares,
-            total_engagement: total_likes + total_comments + total_shares,
+            total_posts: totals[:posts],
+            total_impressions_or_views: totals[:impressions],
+            total_likes: totals[:likes],
+            total_comments: totals[:comments],
+            total_shares: totals[:shares],
+            total_engagement: totals[:likes] + totals[:comments] + totals[:shares],
             active_campaigns: @workspace.campaigns.where(status: :active).count,
             team_members: @workspace.workspace_memberships.where(status: :active).count,
             drafts_count: @workspace.drafts.count,
@@ -647,13 +652,20 @@ module Ai
         # Returns recent website visitor sessions from the pixel tracking system (prospecting data).
         ::RubyPi::Tool.define(
           name: "get_visitor_sessions",
-          description: "Get recent website visitor sessions from the pixel tracking system (prospecting data).",
+          description: "Get recent website visitor sessions from the pixel tracking system (prospecting data). " \
+                       "Needs the Team plan. Company enrichment is not connected: a visitor shows company data " \
+                       "only if the pixel or a provider supplied it, so never say a visitor was enriched.",
           category: :analytics,
           parameters: ::RubyPi::Schema.object(
             since: ::RubyPi::Schema.string("Show sessions since this date (default: 7 days ago)", format: "date"),
             limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
         ) do |args|
+          # As VisitorSessionsController: the prospecting module and the pixel_tracking plan feature.
+          refusal = FeatureGate.new(workspace: @workspace, user: @user)
+                               .refusal(module_flag: :prospecting, plan_feature: :pixel_tracking)
+          next refusal if refusal
+
           since = args[:since].blank? ? 7.days.ago : VisitorSession.parse_since(args[:since])
           # ruby-pi reports a raise to the model as a failed tool result.
           raise ArgumentError, VisitorSession::UNREADABLE_SINCE unless since
