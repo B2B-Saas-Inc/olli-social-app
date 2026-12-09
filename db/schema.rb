@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_200100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_300100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -157,6 +157,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_200100) do
     t.uuid "uploaded_by_id"
     t.string "url"
     t.uuid "workspace_id", null: false
+    t.uuid "rendition_of_id"
+    t.string "thumbnail_kind"
+    t.string "preview_status"
+    t.datetime "preview_checked_at"
+    t.index ["rendition_of_id"], name: "index_assets_on_rendition_of_id"
     t.index ["tags"], name: "index_assets_on_tags", using: :gin
     t.index ["uploaded_by_id"], name: "index_assets_on_uploaded_by_id"
     t.index ["workspace_id", "asset_type"], name: "index_assets_on_workspace_id_and_asset_type"
@@ -338,6 +343,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_200100) do
     t.uuid "workspace_id", null: false
     t.jsonb "variants", default: {}, null: false
     t.uuid "media_asset_id"
+    t.boolean "fit_media_sizes", default: true, null: false
     t.index ["campaign_id"], name: "index_drafts_on_campaign_id"
     t.index ["media_asset_id"], name: "index_drafts_on_media_asset_id"
     t.index ["scheduled_for"], name: "index_drafts_on_scheduled_for", where: "(scheduled_for IS NOT NULL)"
@@ -1423,6 +1429,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_200100) do
   add_foreign_key "amplification_posts", "users", column: "submitted_by_id"
   add_foreign_key "amplification_posts", "workspaces"
   add_foreign_key "api_keys", "users"
+  add_foreign_key "assets", "assets", column: "rendition_of_id", on_delete: :nullify
   add_foreign_key "assets", "users", column: "uploaded_by_id"
   add_foreign_key "assets", "workspaces"
   add_foreign_key "billing_events", "workspaces"

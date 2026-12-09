@@ -31,6 +31,7 @@ RUN apt-get update -qq && \
 apt-get install --no-install-recommends -y \
 libpq5 \
 libvips42 \
+ffmpeg \
 curl && \
 rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
