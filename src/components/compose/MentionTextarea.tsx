@@ -270,7 +270,7 @@ function LinkedinForm({ saving, onSubmit, onCancel }: { saving: boolean; onSubmi
     >
       <label className="block space-y-1 text-xs font-medium">
         LinkedIn profile or company link, or URN
-        <Input autoFocus value={profile} onChange={(e) => setProfile(e.target.value)} placeholder="linkedin.com/company/acme or urn:li:person:..." />
+        <Input autoFocus value={profile} onChange={(e) => setProfile(e.target.value)} placeholder="linkedin.com/in/jane-smith, a company link or a URN" />
       </label>
       <label className="block space-y-1 text-xs font-medium">
         Name as it appears on LinkedIn {company && <span className="font-normal text-muted-foreground">(optional for a company page)</span>}
@@ -278,7 +278,7 @@ function LinkedinForm({ saving, onSubmit, onCancel }: { saving: boolean; onSubmi
       </label>
       <p className="text-xs text-muted-foreground">
         LinkedIn tags a person when this is their first, last or full name, and a company only by its full name. Any other name shows as plain text.
-        A personal profile link works once the person is a tracked profile with their URN.
+        A person's profile link or handle works when they follow one of your LinkedIn pages; otherwise paste their URN.
       </p>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>

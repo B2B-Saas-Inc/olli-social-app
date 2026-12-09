@@ -74,7 +74,31 @@ RSpec.describe Mentions::Directory do
     expect(profile).to have_attributes(linkedin_urn: "urn:li:organization:555", name: "Globex", linkedin_name: "Globex")
   end
 
-  it "reads a person's profile link only through a tracked profile with their URN" do
+  it "finds a person by profile link or handle among the followers of the workspace's LinkedIn page" do
+    account("linkedin", account_type: "organization", external_id: "77", name: "Acme Corp")
+    lookup = stub_request(:get, "https://api.linkedin.com/rest/vanityUrl")
+             .with(query: { q: "vanityUrlAsOrganization", vanityUrl: "https://www.linkedin.com/in/edwardjwhiteiii",
+                            organization: "urn:li:organization:77" })
+             .to_return(body: { elements: [{ member: "urn:li:person:Ed123" }] }.to_json,
+                        headers: { "Content-Type" => "application/json" })
+
+    from_link = directory.pick!(key: "linkedin", profile: "linkedin.com/in/edwardjwhiteiii/", name: "Edward White")
+    from_handle = directory.pick!(key: "linkedin", profile: "@edwardjwhiteiii", name: "Edward White")
+
+    expect([from_link, from_handle]).to all(have_attributes(linkedin_urn: "urn:li:person:Ed123", linkedin_name: "Edward White"))
+    expect(lookup).to have_been_requested.twice
+  end
+
+  it "explains when LinkedIn does not find the person among the page's followers" do
+    account("linkedin", account_type: "organization", external_id: "77", name: "Acme Corp")
+    empty = { body: { elements: [] }.to_json, headers: { "Content-Type" => "application/json" } }
+    stub_request(:get, "https://api.linkedin.com/rest/vanityUrl").with(query: hash_including({})).to_return(empty)
+
+    expect { directory.pick!(key: "linkedin", profile: "edwardjwhiteiii", name: "Edward White") }
+      .to raise_error(described_class::Invalid, /follow one of this workspace's LinkedIn pages/)
+  end
+
+  it "reads a person's profile link through a tracked profile with their URN" do
     expect { directory.pick!(key: "linkedin", profile: "https://www.linkedin.com/in/victor-vee", name: "Victor") }
       .to raise_error(described_class::Invalid, /urn:li:person/)
 
