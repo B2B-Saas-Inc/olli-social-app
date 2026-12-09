@@ -16,15 +16,17 @@ module ShortLinks
       "post_id" => "Post id",
       "author" => "Member who wrote the post",
       "publish_date" => "Publish date, YYYY-MM-DD (UTC)",
-      "workspace" => "Workspace"
+      "workspace" => "Workspace",
+      "link_id" => "A new UUID for each short link, so every link can be told apart"
     }.freeze
 
     DEFAULTS = {
       "utm_source" => "{network_company}",
-      "utm_medium" => "social",
+      "utm_medium" => "organic",
       "utm_campaign" => "{campaign}",
       "utm_content" => "{post_id}",
-      "utm_source_platform" => "{network}"
+      "utm_source_platform" => "{network}",
+      "utm_id" => "{link_id}"
     }.freeze
 
     NETWORKS = { "linkedin" => "linkedin", "twitter" => "x", "facebook" => "facebook", "instagram" => "instagram",

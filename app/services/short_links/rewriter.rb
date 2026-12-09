@@ -40,7 +40,7 @@ module ShortLinks
     end
 
     def utm
-      @utm ||= Settings.new(@event.workspace).utm
+      @utm ||= PostUtm.effective(Settings.new(@event.workspace).utm, @event.link_settings.to_h["utm"])
     end
 
     def link_for(url)
@@ -49,12 +49,15 @@ module ShortLinks
 
     def create(url)
       domain = Settings.new(@event.workspace).domain if @plan.host != Config.default_host
+      # The id is chosen here so that {link_id} can go into the link's own UTM values.
+      id = SecureRandom.uuid
+      target = Utm.tag(url, utm, Utm.values_for(@event).merge("link_id" => id))
       attempts = 0
       begin
         attempts += 1
-        ShortLink.create!(workspace_id: @event.workspace_id, calendar_event_id: @event.id, short_link_domain: domain,
+        ShortLink.create!(id: id, workspace_id: @event.workspace_id, calendar_event_id: @event.id, short_link_domain: domain,
                           host: @plan.host, code: Codes.generate, destination_url: url, network: Utm::NETWORKS.fetch(@platform),
-                          target_url: Utm.tag(url, utm, Utm.values_for(@event)))
+                          target_url: target)
       rescue ActiveRecord::RecordNotUnique
         retry if attempts < MAX_ATTEMPTS
         raise

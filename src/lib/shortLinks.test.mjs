@@ -16,7 +16,7 @@ for (const { text, links } of cases) {
 const settings = {
   enabled: true, default_host: 'olli.link', host: 'olli.link', shorten_by_default: true, domain_id: null,
   utm: {
-    utm_source: { value: '{network_company}', override: false }, utm_medium: { value: 'social', override: false },
+    utm_source: { value: '{network_company}', override: false }, utm_medium: { value: 'organic', override: false },
     utm_campaign: { value: '{campaign}', override: false }, utm_content: { value: '{post_id}', override: false },
     utm_source_platform: { value: '{network}', override: false },
   },
@@ -75,4 +75,22 @@ test('a draft keeps the post\'s link choices', () => {
   const fields = toDraftFields(state)
   assert.deepEqual(fields.link_settings, state.links)
   assert.deepEqual(fromDraftFields(fields, new Map()), state)
+})
+
+test('a post\'s own UTM values sit over the workspace\'s, and unknown fields are caught', async () => {
+  const { effectiveUtm, unknownFields } = await import('./shortLinks.ts')
+  const utm = effectiveUtm({ ...settings, utm: { ...settings.utm, utm_id: { value: '{link_id}', override: false } } },
+    { skip: [], utm: { utm_medium: { value: 'paid-social', override: true } } })
+  assert.equal(utm.utm_medium.value, 'paid-social')
+  assert.equal(utm.utm_source.value, '{network_company}')
+  const url = taggedUrl('https://example.com/?utm_medium=email', utm, { network: 'x', network_company: 'x', link_id: 'abc-123' })
+  assert.equal(new URL(url).searchParams.get('utm_medium'), 'paid-social')
+  assert.equal(new URL(url).searchParams.get('utm_id'), 'abc-123')
+  assert.deepEqual(unknownFields('{network}-{secret}', { network: '' }), ['secret'])
+})
+
+test('a draft keeps the post\'s own UTM values', () => {
+  const links = { skip: [], utm: { utm_campaign: { value: 'launch', override: true } } }
+  const fields = toDraftFields({ text: 'x', media: null, versions: {}, links })
+  assert.deepEqual(fromDraftFields(fields, new Map()).links, links)
 })

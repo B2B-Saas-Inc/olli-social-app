@@ -28,7 +28,7 @@ module Api
 
       def link_settings_param
         given = params[:link_settings]
-        given.permit(:shorten, skip: []).to_h if given.is_a?(ActionController::Parameters)
+        given.permit(*::ShortLinks::Plan::PERMITTED).to_h if given.is_a?(ActionController::Parameters)
       end
 
       def slack_params

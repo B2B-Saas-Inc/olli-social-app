@@ -366,7 +366,7 @@ module Api
           :title, :content, :publishing_alt_text, :platform, :scheduled_for,
           :campaign_id, :assigned_to_id, :status, :social_account_id, :media_asset_id,
           youtube_options: %i[visibility made_for_kids thumbnail_asset_id], thread_replies: [],
-          link_settings: [:shorten, { skip: [] }],
+          link_settings: ::ShortLinks::Plan::PERMITTED,
           recurrence: [:frequency, :interval, :end_type, :occurrences, :ends_on, { days_of_week: [] }]
         )
       end

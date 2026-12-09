@@ -21,6 +21,9 @@ module ShortLinks
       @host = host == :workspace ? settings&.host : host
     end
 
+    # What a request may send as a post's link_settings.
+    PERMITTED = [:shorten, { skip: [], utm: Utm::PARAMETERS.index_with { %i[value override] } }].freeze
+
     def self.normalize(value)
       value = value.to_h.stringify_keys if value.respond_to?(:to_h)
       return {} unless value.is_a?(Hash)
@@ -28,6 +31,10 @@ module ShortLinks
       out = {}
       out["shorten"] = value["shorten"] != false && value["shorten"] != "false" if value.key?("shorten")
       out["skip"] = Array(value["skip"]).map(&:to_s).compact_blank.uniq.first(100) if value.key?("skip")
+      if value.key?("utm")
+        utm = PostUtm.normalize(value["utm"])
+        out["utm"] = utm if utm.any?
+      end
       out
     end
 

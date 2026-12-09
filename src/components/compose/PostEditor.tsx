@@ -7,6 +7,7 @@ import { ThreadEditor } from '@/components/compose/ThreadEditor'
 import { MentionTextarea } from '@/components/compose/MentionTextarea'
 import { TagPreview } from '@/components/compose/TagPreview'
 import { LinksRow } from '@/components/compose/LinksRow'
+import { AdvancedLinks } from '@/components/compose/AdvancedLinks'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -21,7 +22,7 @@ import { PLATFORM_NAMES, PLATFORM_TEXT_LIMITS } from '@/lib/social'
 import { cn } from '@/lib/utils'
 import type { SocialPlatform } from '@/types'
 
-export type EditorTab = 'original' | SocialPlatform
+export type EditorTab = 'original' | 'advanced' | SocialPlatform
 
 export type DraftStatus = 'unsaved' | 'saving' | 'saved' | 'failed'
 
@@ -72,6 +73,10 @@ export function PostEditor({
                 </TabsTrigger>
               )
             })}
+            <TabsTrigger value="advanced" className="gap-1.5">
+              Advanced
+              {state.links?.utm && <span className="rounded bg-primary/10 px-1 text-[11px] font-medium text-primary">Edited</span>}
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="original" className="mt-3 space-y-3">
@@ -111,6 +116,11 @@ export function PostEditor({
                 </ul>
               </div>
             )}
+          </TabsContent>
+
+          <TabsContent value="advanced" className="mt-3">
+            <AdvancedLinks settings={knownShortLinkSettings()} links={state.links} text={state.text} platform={platforms[0] ?? 'linkedin'}
+              onChange={(links) => onChange(setLinks(links))} />
           </TabsContent>
 
           {platforms.map((platform) => (

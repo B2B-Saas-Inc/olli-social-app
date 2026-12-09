@@ -495,7 +495,11 @@ export function fromDraftFields(
     ...(draft.fit_media_sizes === false && { fitSizes: false }),
     versions,
     ...(draft.link_settings && {
-      links: { ...(typeof draft.link_settings.shorten === 'boolean' && { shorten: draft.link_settings.shorten }), skip: draft.link_settings.skip ?? [] },
+      links: {
+        ...(typeof draft.link_settings.shorten === 'boolean' && { shorten: draft.link_settings.shorten }),
+        skip: draft.link_settings.skip ?? [],
+        ...(draft.link_settings.utm && Object.keys(draft.link_settings.utm).length > 0 && { utm: draft.link_settings.utm }),
+      },
     }),
   }
 }

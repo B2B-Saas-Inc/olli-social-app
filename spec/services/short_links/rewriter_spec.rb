@@ -21,7 +21,33 @@ RSpec.describe ShortLinks::Rewriter, :short_links do
     expect(link).to have_attributes(host: "olli.link", network: "linkedin", calendar_event_id: post.id,
                                     destination_url: "https://example.com/a")
     expect(link.code).to match(/\A[A-Za-z0-9]{7}\z/)
-    expect(link.target_url).to include("utm_source=linkedin", "utm_medium=social", "utm_content=#{post.id}")
+    expect(link.target_url).to include("utm_source=linkedin", "utm_medium=organic", "utm_content=#{post.id}", "utm_id=#{link.id}")
+  end
+
+  it "gives each link its own utm_id" do
+    described_class.new(event(content: "https://example.com/a https://example.com/b")).call
+
+    ids = ShortLink.all.map { |link| Rack::Utils.parse_query(URI.parse(link.target_url).query)["utm_id"] }
+    expect(ids).to match_array(ShortLink.pluck(:id))
+  end
+
+  it "uses the post's own UTM values over the workspace's" do
+    post = event(content: "https://example.com/a?utm_medium=email",
+                 link_settings: { "utm" => { "utm_medium" => { "value" => "paid-social", "override" => true },
+                                             "utm_term" => { "value" => "{network}", "override" => false } } })
+
+    described_class.new(post).call
+
+    expect(Rack::Utils.parse_query(URI.parse(ShortLink.sole.target_url).query))
+      .to include("utm_medium" => "paid-social", "utm_term" => "linkedin", "utm_source" => "linkedin")
+  end
+
+  it "refuses a post whose own UTM values use unknown fields" do
+    post = build(:calendar_event, workspace: workspace, user: user, social_account: account, content: "x",
+                                  link_settings: { "utm" => { "utm_term" => { "value" => "{secret}" } } })
+
+    expect(post).not_to be_valid
+    expect(post.errors[:link_settings]).to include("utm_term uses unknown fields: secret")
   end
 
   it "reuses the post's links when it is sent again" do
