@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
-# A workspace's own short-link domain, such as go.brand.com. It is proven with a
-# TXT record and pointed at Olli with a CNAME, then Fly issues its certificate.
+# A workspace's own domain, proven with a TXT record and pointed at Olli with a
+# CNAME, then given a certificate by Fly. It has one purpose: short links, on a
+# domain such as go.brand.com, or the root of the workspace's Link in bio page,
+# on one such as bio.brand.com. The two are set up and listed separately.
 class ShortLinkDomain < ApplicationRecord
   include WorkspaceScoped
 
@@ -15,6 +17,8 @@ class ShortLinkDomain < ApplicationRecord
   enum :status, { pending_dns: "pending_dns", pending_certificate: "pending_certificate", active: "active",
                   failed: "failed", retired: "retired" }, prefix: true
 
+  enum :purpose, { short_links: "short_links", bio_page: "bio_page" }, prefix: true
+
   has_many :short_links, dependent: :restrict_with_error
   has_one :bio_page, dependent: :nullify
 
@@ -24,6 +28,7 @@ class ShortLinkDomain < ApplicationRecord
   validates :hostname, presence: true, uniqueness: { case_sensitive: false }
   validates :verification_token, presence: true
   validate :hostname_is_a_subdomain
+  validate :purpose_cannot_change, on: :update
 
   scope :serving, -> { where(status: %w[active retired]) }
 
@@ -51,9 +56,14 @@ class ShortLinkDomain < ApplicationRecord
   # An apex domain can't hold a CNAME, and Olli's own hosts aren't anyone's.
   def hostname_is_a_subdomain
     return if hostname.blank?
-    return errors.add(:hostname, "must be a subdomain such as go.yourbrand.com") unless hostname.match?(HOSTNAME)
+    return errors.add(:hostname, "must be a subdomain such as #{purpose_bio_page? ? "bio" : "go"}.yourbrand.com") unless hostname.match?(HOSTNAME)
 
-    olli = [ShortLinks::Config.default_host, "ollisocial.com", "olli.social", "fly.dev"].compact
+    olli = [ShortLinks::Config.default_host, BioPages::Config.domain, "ollisocial.com", "olli.social", "fly.dev"].compact
     errors.add(:hostname, "belongs to Olli") if olli.any? { |own| hostname == own || hostname.end_with?(".#{own}") }
+  end
+
+  # A domain with links or a page on it can't become the other kind.
+  def purpose_cannot_change
+    errors.add(:purpose, "can't be changed") if purpose_changed?
   end
 end

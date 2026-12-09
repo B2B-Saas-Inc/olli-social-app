@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import type { BioAnalytics, BioItemInput, BioPage, BioPageEnvelope, BioPageInput } from '@/lib/bioPages'
+import type { BioAnalytics, BioItemInput, BioPage, BioPageEnvelope, BioPageInput, BioProfile } from '@/lib/bioPages'
 
 // Link in bio: the workspace's page, its links, and the numbers.
 export const bioPagesApi = {
@@ -25,6 +25,11 @@ export const bioPagesApi = {
 
   async analytics(workspaceId: string, days: number): Promise<BioAnalytics> {
     const { data } = await apiClient.get(`/workspaces/${workspaceId}/bio_page/analytics`, { params: { days } })
+    return data.data
+  },
+
+  async profiles(workspaceId: string): Promise<BioProfile[]> {
+    const { data } = await apiClient.get(`/workspaces/${workspaceId}/bio_page/profiles`)
     return data.data
   },
 

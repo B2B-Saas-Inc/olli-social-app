@@ -13,7 +13,7 @@ import { BioAddressTab } from '@/components/bio/BioAddressTab'
 import { BioAnalyticsTab } from '@/components/bio/BioAnalyticsTab'
 import { BioDesignTab, type BioDraft } from '@/components/bio/BioDesignTab'
 import { BioLinksTab } from '@/components/bio/BioLinksTab'
-import { BioPreview } from '@/components/bio/BioPreview'
+import { BioPreview, type BioPreviewTarget } from '@/components/bio/BioPreview'
 import { useBioPage, useCreateBioPage, useUpdateBioPage } from '@/hooks/useBioPage'
 import { useRole } from '@/hooks/useRole'
 import { useWorkspace } from '@/hooks/useWorkspace'
@@ -32,9 +32,9 @@ export default function LinkInBioPage() {
       </div>
     )
   }
-  const { data: page, enabled, domain, suggestion } = query.data
+  const { data: page, domain, suggestion } = query.data
   return page ? (
-    <Editor workspaceId={workspaceId} page={page} enabled={enabled} domain={domain} />
+    <Editor workspaceId={workspaceId} page={page} domain={domain} />
   ) : (
     <Setup workspaceId={workspaceId} suggestion={suggestion} />
   )
@@ -114,7 +114,7 @@ const STATUS: Record<BioPage['status'], { label: string; variant: 'default' | 's
   disabled: { label: 'Turned off', variant: 'destructive' },
 }
 
-function Editor({ workspaceId, page, enabled, domain }: { workspaceId: string; page: BioPage; enabled: boolean; domain: string | null }) {
+function Editor({ workspaceId, page, domain }: { workspaceId: string; page: BioPage; domain: string | null }) {
   const { isAdmin } = useRole()
   const publish = useUpdateBioPage(workspaceId)
   const [draft, setDraft] = useState<BioDraft>(() => draftOf(page))
@@ -122,6 +122,18 @@ function Editor({ workspaceId, page, enabled, domain }: { workspaceId: string; p
   const canEdit = isAdmin && page.status !== 'disabled'
 
   const preview = useMemo(() => ({ ...page, ...draft }), [page, draft])
+  const [tab, setTab] = useState('links')
+  const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null)
+
+  // A click in the preview opens the thing clicked: a link in the Links tab, the picture and name in Design.
+  const onSelect = (target: BioPreviewTarget) => {
+    if (target.type === 'item') {
+      setTab('links')
+      setReveal({ id: target.id, n: Date.now() })
+    } else {
+      setTab('design')
+    }
+  }
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -140,7 +152,7 @@ function Editor({ workspaceId, page, enabled, domain }: { workspaceId: string; p
               <Button
                 size="sm"
                 variant={page.status === 'published' ? 'outline' : 'default'}
-                disabled={publish.isPending || (page.status !== 'published' && !enabled)}
+                disabled={publish.isPending}
                 onClick={() => publish.mutate({ status: page.status === 'published' ? 'draft' : 'published' })}
               >
                 {publish.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
@@ -150,11 +162,6 @@ function Editor({ workspaceId, page, enabled, domain }: { workspaceId: string; p
           </div>
         }
       />
-      {!enabled && (
-        <p className="mb-4 rounded-md border border-border bg-muted/40 p-3 text-sm" role="status">
-          Link in bio pages are not switched on for Olli yet. You can build your page now. It goes live when Olli turns them on.
-        </p>
-      )}
       {page.status === 'disabled' && (
         <p className="mb-4 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm" role="alert">
           Olli turned this page off{page.disabled_reason ? ` (${page.disabled_reason})` : ''}. Contact support if you think that is a mistake.
@@ -162,14 +169,14 @@ function Editor({ workspaceId, page, enabled, domain }: { workspaceId: string; p
       )}
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <Tabs defaultValue="links">
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
             <TabsTrigger value="links">Links</TabsTrigger>
             <TabsTrigger value="design">Design</TabsTrigger>
             <TabsTrigger value="analytics">Numbers</TabsTrigger>
             <TabsTrigger value="address">Address</TabsTrigger>
           </TabsList>
-          <TabsContent value="links" className="mt-4"><BioLinksTab workspaceId={workspaceId} page={page} canEdit={canEdit} /></TabsContent>
+          <TabsContent value="links" className="mt-4"><BioLinksTab workspaceId={workspaceId} page={page} canEdit={canEdit} reveal={reveal} /></TabsContent>
           <TabsContent value="design" className="mt-4">
             <BioDesignTab workspaceId={workspaceId} page={page} draft={draft} onDraft={setDraft} canEdit={canEdit} />
           </TabsContent>
@@ -178,8 +185,8 @@ function Editor({ workspaceId, page, enabled, domain }: { workspaceId: string; p
         </Tabs>
         <aside aria-label="Preview" className="hidden lg:block">
           <div className="sticky top-6">
-            <BioPreview page={preview} />
-            <p className="mt-3 text-center text-xs text-muted-foreground">A preview. Your page may look a little different in a browser.</p>
+            <BioPreview page={preview} onSelect={onSelect} />
+            <p className="mt-3 text-center text-xs text-muted-foreground">Select a link, icon or your name to edit it. Your page may look a little different in a browser.</p>
           </div>
         </aside>
       </div>

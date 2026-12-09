@@ -14,7 +14,7 @@ module Api
       def show
         page = current_page
         authorize page || BioPage.new(workspace: current_workspace), :show?
-        render json: { data: page && ::BioPages::Presenter.new(page).as_json, enabled: ::BioPages::Config.enabled?,
+        render json: { data: page && ::BioPages::Presenter.new(page).as_json,
                        domain: ::BioPages::Config.domain, suggestion: page ? nil : suggestion }
       end
 
@@ -62,6 +62,13 @@ module Api
         render json: { data: data.merge(limit_days: ::BioPages::Access.analytics_days(current_workspace)) }
       end
 
+      # GET /v1/workspaces/:workspace_id/bio_page/profiles
+      # The social accounts this member can post to, as profile links to put on the page.
+      def profiles
+        authorize @page, :show?
+        render json: { data: ::BioPages::Profiles.new(workspace: current_workspace, user: current_user).call }
+      end
+
       private
 
       def current_page
@@ -107,11 +114,11 @@ module Api
         return true unless attributes.key?(:short_link_domain_id) && attributes[:short_link_domain_id].present?
 
         unless ::BioPages::Access.custom_domain?(current_workspace)
-          render json: { error: { code: "plan_limit", message: ::ShortLinks::DomainAccess::MESSAGE,
+          render json: { error: { code: "plan_limit", message: ::BioPages::Access::DOMAIN_MESSAGE,
                                   details: { feature: "branded_short_links", upgrade_url: "/billing" } } }, status: :payment_required
           return false
         end
-        return true if current_workspace.short_link_domains.exists?(id: attributes[:short_link_domain_id], status: "active")
+        return true if current_workspace.short_link_domains.exists?(id: attributes[:short_link_domain_id], status: "active", purpose: "bio_page")
 
         render_error("That domain is not active for this workspace.", code: "INVALID_DOMAIN")
         false
@@ -121,10 +128,6 @@ module Api
       def publishable?(attributes)
         return true unless attributes[:status] == "published" && !@page.status_published?
 
-        unless ::BioPages::Config.enabled?
-          render_error("Link in bio pages are not switched on yet.", code: "PAGES_OFF", status: :service_unavailable)
-          return false
-        end
         return true if current_user.confirmed? || !::BioPages::Access.footer_required?(current_workspace)
 
         render_error("Confirm your email address before you publish your page.", code: "EMAIL_UNCONFIRMED")

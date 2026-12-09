@@ -11,11 +11,14 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { useAddBioItem, useRemoveBioItem, useReorderBioItems, useUpdateBioItem } from '@/hooks/useBioPage'
 import { BIO_NETWORKS, moveId, type BioItem, type BioKind, type BioPage } from '@/lib/bioPages'
 import { BioItemRow } from './BioItemRow'
+import { BioProfilesCard } from './BioProfilesCard'
 
 interface BioLinksTabProps {
   workspaceId: string
   page: BioPage
   canEdit: boolean
+  /** A request to open one item, from a click on it in the preview. */
+  reveal?: { id: string; n: number } | null
 }
 
 const ADD: { kind: BioKind; label: string; icon: typeof Link2 }[] = [
@@ -24,7 +27,7 @@ const ADD: { kind: BioKind; label: string; icon: typeof Link2 }[] = [
   { kind: 'social', label: 'Profile icon', icon: UserRound },
 ]
 
-export function BioLinksTab({ workspaceId, page, canEdit }: BioLinksTabProps) {
+export function BioLinksTab({ workspaceId, page, canEdit, reveal }: BioLinksTabProps) {
   const add = useAddBioItem(workspaceId)
   const update = useUpdateBioItem(workspaceId)
   const remove = useRemoveBioItem(workspaceId)
@@ -69,6 +72,7 @@ export function BioLinksTab({ workspaceId, page, canEdit }: BioLinksTabProps) {
 
   return (
     <div className="space-y-4">
+      <BioProfilesCard workspaceId={workspaceId} page={page} canEdit={canEdit} />
       {canEdit && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -151,6 +155,7 @@ export function BioLinksTab({ workspaceId, page, canEdit }: BioLinksTabProps) {
                   saving={update.isPending && update.variables?.id === item.id}
                   onSave={(input) => canEdit && update.mutate({ id: item.id, input })}
                   onRemove={() => setRemoving(item)}
+                  reveal={reveal}
                 />
               ))}
             </ul>

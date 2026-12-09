@@ -25,7 +25,10 @@ module ShortLinks
       if given.key?("domain_id")
         id = given["domain_id"].presence
         return failure(:plan_required, DomainAccess::MESSAGE) if id && !DomainAccess.allowed?(@workspace)
-        return failure(:invalid, "That domain isn't ready yet.") if id && !@workspace.short_link_domains.status_active.exists?(id: id)
+        if id && !@workspace.short_link_domains.purpose_short_links.status_active.exists?(id: id)
+          return failure(:invalid,
+                         "That domain isn't ready yet.")
+        end
 
         short_links["domain_id"] = id
       end

@@ -6,6 +6,7 @@ import { apiErrorMessage } from '@/utils/apiError'
 
 const keys = {
   page: (workspaceId: string) => ['bio-page', workspaceId] as const,
+  profiles: (workspaceId: string) => ['bio-profiles', workspaceId] as const,
   analytics: (workspaceId: string, days: number) => ['bio-analytics', workspaceId, days] as const,
 }
 
@@ -14,6 +15,15 @@ export function useBioPage(workspaceId: string) {
     queryKey: keys.page(workspaceId),
     queryFn: () => bioPagesApi.get(workspaceId),
     enabled: !!workspaceId,
+  })
+}
+
+/** The member's connected accounts, as profile addresses for the page. */
+export function useBioProfiles(workspaceId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.profiles(workspaceId),
+    queryFn: () => bioPagesApi.profiles(workspaceId),
+    enabled: !!workspaceId && enabled,
   })
 }
 

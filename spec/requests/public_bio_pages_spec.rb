@@ -186,9 +186,17 @@ RSpec.describe "Link in bio pages", :bio_pages, :short_links do
     expect(response.body).to include("User-agent")
   end
 
-  it "does nothing at all when no page domain is set" do
+  it "serves pages on bio.ollisocial.com unless another domain is set", :aggregate_failures do
     ENV["BIO_PAGE_DOMAIN"] = nil
-    visit "/acme"
+    expect(BioPages::Config.domain).to eq("bio.ollisocial.com")
+
+    ENV["BIO_PAGE_DOMAIN"] = "https://Pages.Example.com/"
+    expect(BioPages::Config.domain).to eq("pages.example.com")
+  end
+
+  it "does not answer on a host that is neither the page domain nor a workspace's own" do
+    host! "elsewhere.example.com"
+    get "/acme"
 
     expect(response).not_to have_http_status(:ok)
   end
@@ -216,7 +224,7 @@ RSpec.describe "Link in bio pages", :bio_pages, :short_links do
   end
 
   describe "on a workspace's own domain" do
-    let(:domain) { create(:short_link_domain, workspace: workspace, hostname: "go.acme.com", status: :active) }
+    let(:domain) { create(:short_link_domain, workspace: workspace, hostname: "bio.acme.com", status: :active, purpose: :bio_page) }
 
     before do
       put_on_plan(workspace, "team")
@@ -226,22 +234,22 @@ RSpec.describe "Link in bio pages", :bio_pages, :short_links do
     end
 
     it "shows the page at the root and sends the old Olli address there", :aggregate_failures do
-      visit "/", host: "go.acme.com"
+      visit "/", host: "bio.acme.com"
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Read our")
       expect(response.body).not_to include("Made with Olli Social")
 
       visit "/acme"
       expect(response).to have_http_status(:moved_permanently)
-      expect(response.headers["Location"]).to eq("https://go.acme.com/")
+      expect(response.headers["Location"]).to eq("https://bio.acme.com/")
     end
 
     it "puts the links on the same domain, and they work", :aggregate_failures do
-      code = ShortLink.find_by!(bio_item: link, host: "go.acme.com").code
-      visit "/", host: "go.acme.com"
+      code = ShortLink.find_by!(bio_item: link, host: "bio.acme.com").code
+      visit "/", host: "bio.acme.com"
       expect(response.body).to include(%(href="/#{code}))
 
-      visit "/#{code}?s=instagram", host: "go.acme.com"
+      visit "/#{code}?s=instagram", host: "bio.acme.com"
       expect(response).to have_http_status(:found)
       expect(ShortLinkClick.sole.source).to eq("instagram")
     end
@@ -254,6 +262,24 @@ RSpec.describe "Link in bio pages", :bio_pages, :short_links do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Made with Olli Social")
+    end
+  end
+
+  describe "a link that stands out" do
+    it "is marked with a star, heavier, and in a colour the others don't have", :aggregate_failures do
+      link.update!(highlighted: true)
+      BioPages::LinkSync.new(page).call
+      visit "/acme"
+
+      expect(response.body).to include('class="link solid hi"', '<b aria-hidden="true">&#9733; </b>')
+      expect(response.body).to match(/\.link\.hi\{[^}]*box-shadow:var\(--hi-shadow\)/)
+    end
+
+    it "is plain when the link is not highlighted" do
+      BioPages::LinkSync.new(page).call
+      visit "/acme"
+
+      expect(response.body).not_to include("&#9733;")
     end
   end
 

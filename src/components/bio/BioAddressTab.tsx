@@ -1,23 +1,26 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Check, Copy, Loader2 } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Check, Copy, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { bioPagesApi } from '@/api/bioPages'
-import { shortLinksApi } from '@/api/shortLinks'
+import { shortLinksApi, type ShortLinkDomain } from '@/api/shortLinks'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { DOMAIN_STATUS, DomainRecords } from '@/components/shared/DomainRecords'
 import { UpgradePrompt } from '@/components/shared/UpgradePrompt'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { useUpdateBioPage } from '@/hooks/useBioPage'
 import { useFeatureEnabled } from '@/hooks/usePlanFeatures'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { addressFor, BIO_NETWORKS, handleProblem, type BioPage } from '@/lib/bioPages'
+import { apiErrorMessage } from '@/utils/apiError'
 
 const NETWORK_ADDRESSES = ['instagram', 'tiktok', 'linkedin', 'x', 'facebook', 'threads', 'youtube', 'bluesky']
-const OLLI_DOMAIN = 'Olli Social address'
+const DEFAULT_DOMAIN = 'bio.ollisocial.com'
 
 interface BioAddressTabProps {
   workspaceId: string
@@ -60,13 +63,6 @@ export function BioAddressTab({ workspaceId, page, domain, canEdit }: BioAddress
   const normalized = handle.trim().replace(/^@/, '').toLowerCase()
   const changed = normalized !== page.handle
 
-  const domains = useQuery({
-    queryKey: ['short-link-domains', workspaceId],
-    queryFn: () => shortLinksApi.domains(workspaceId),
-    enabled: !!workspaceId && customDomainAllowed,
-  })
-  const active = (domains.data ?? []).filter((d) => d.status === 'active')
-
   useEffect(() => {
     setCheck(null)
     if (!changed || local) return
@@ -91,7 +87,7 @@ export function BioAddressTab({ workspaceId, page, domain, canEdit }: BioAddress
           <CardDescription>
             {page.custom_domain
               ? 'Your page lives at the root of your own domain.'
-              : `Your page lives at ${domain ?? 'the Olli page domain'}/${page.handle}.`}
+              : `Your page lives at ${domain ?? DEFAULT_DOMAIN}/${page.handle}.`}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -103,7 +99,7 @@ export function BioAddressTab({ workspaceId, page, domain, canEdit }: BioAddress
               <Label htmlFor="bio-handle">Handle</Label>
               <div className="flex gap-2">
                 <div className="flex min-w-0 flex-1 items-center rounded-md border border-input bg-white px-3 text-sm focus-within:ring-2 focus-within:ring-ring">
-                  <span className="shrink-0 text-muted-foreground">{domain ?? 'olli.social'}/</span>
+                  <span className="shrink-0 text-muted-foreground">{domain ?? DEFAULT_DOMAIN}/</span>
                   <input
                     id="bio-handle"
                     value={handle}
@@ -163,43 +159,16 @@ export function BioAddressTab({ workspaceId, page, domain, canEdit }: BioAddress
         </Card>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Your own domain</CardTitle>
-          <CardDescription>Show the page at the root of the short-link domain you set up in Settings, such as go.yourbrand.com.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {!customDomainAllowed ? (
-            <UpgradePrompt
-              variant="inline"
-              feature="branded_short_links"
-              currentPlan={workspace?.current_plan_name || 'free'}
-              requiredPlan="team"
-              message="Using your own domain for this page is part of the Team plan."
-            />
-          ) : domains.isLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-label="Loading domains" />
-          ) : active.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Add and verify a domain in Settings, Links first. Then it appears here.</p>
-          ) : (
-            <div className="space-y-1.5">
-              <Label htmlFor="bio-domain">Domain</Label>
-              <Select
-                value={page.short_link_domain_id ?? 'olli'}
-                disabled={!canEdit || save.isPending}
-                onValueChange={(value) => save.mutate({ short_link_domain_id: value === 'olli' ? null : value })}
-              >
-                <SelectTrigger id="bio-domain"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="olli">{OLLI_DOMAIN}</SelectItem>
-                  {active.map((d) => <SelectItem key={d.id} value={d.id}>{d.hostname}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">Your Olli address keeps sending visitors to the new one, so nothing you already shared breaks.</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <BioDomainCard
+        workspaceId={workspaceId}
+        page={page}
+        canEdit={canEdit}
+        allowed={customDomainAllowed}
+        currentPlan={workspace?.current_plan_name || 'free'}
+        defaultDomain={domain ?? DEFAULT_DOMAIN}
+        onUse={(id) => save.mutate({ short_link_domain_id: id })}
+        using={save.isPending}
+      />
 
       <Card>
         <CardContent className="flex items-center justify-between gap-4 p-4">
@@ -216,5 +185,129 @@ export function BioAddressTab({ workspaceId, page, domain, canEdit }: BioAddress
         </CardContent>
       </Card>
     </div>
+  )
+}
+
+interface BioDomainCardProps {
+  workspaceId: string
+  page: BioPage
+  canEdit: boolean
+  allowed: boolean
+  currentPlan: string
+  defaultDomain: string
+  onUse: (domainId: string | null) => void
+  using: boolean
+}
+
+/**
+ * A domain of the workspace's own for this page, such as bio.yourbrand.com. It is
+ * set up here and kept apart from the short-link domain in Settings, Links: the
+ * two have their own DNS records and their own list.
+ */
+function BioDomainCard({ workspaceId, page, canEdit, allowed, currentPlan, defaultDomain, onUse, using }: BioDomainCardProps) {
+  const queryClient = useQueryClient()
+  const [hostname, setHostname] = useState('')
+  const [removing, setRemoving] = useState<ShortLinkDomain | null>(null)
+  const key = ['short-link-domains', workspaceId, 'bio_page']
+  const domains = useQuery({
+    queryKey: key,
+    queryFn: () => shortLinksApi.domains(workspaceId, 'bio_page'),
+    enabled: !!workspaceId && allowed && canEdit,
+    refetchInterval: (query) => (query.state.data?.some((d) => d.status.startsWith('pending')) ? 30_000 : false),
+  })
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: key })
+    queryClient.invalidateQueries({ queryKey: ['bio-page', workspaceId] })
+  }
+  const add = useMutation({
+    mutationFn: () => shortLinksApi.addDomain(workspaceId, hostname, 'bio_page'),
+    onSuccess: () => { setHostname(''); refresh() },
+    onError: (error) => toast.error(apiErrorMessage(error, 'The domain was not added.')),
+  })
+  const check = useMutation({
+    mutationFn: (id: string) => shortLinksApi.checkDomain(workspaceId, id),
+    onSuccess: (domain) => { refresh(); if (domain.status === 'active') toast.success(`${domain.hostname} is ready.`) },
+    onError: (error) => toast.error(apiErrorMessage(error, 'The check did not run.')),
+  })
+  const remove = useMutation({
+    mutationFn: (id: string) => shortLinksApi.removeDomain(workspaceId, id),
+    onSuccess: () => { setRemoving(null); refresh() },
+    onError: (error) => toast.error(apiErrorMessage(error, 'The domain was not removed.')),
+  })
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Your own domain</CardTitle>
+        <CardDescription>
+          Show this page at the root of a subdomain of yours, such as bio.yourbrand.com, instead of {defaultDomain}/{page.handle}.
+          This is separate from the short-link domain in Settings, Links.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {!allowed ? (
+          <UpgradePrompt
+            variant="inline"
+            feature="branded_short_links"
+            currentPlan={currentPlan}
+            requiredPlan="team"
+            message="Using your own domain for this page is part of the Team plan."
+          />
+        ) : !canEdit ? (
+          <p className="text-sm text-muted-foreground">{page.custom_domain ? 'This page uses its own domain.' : `This page uses ${defaultDomain}.`} An admin can change it.</p>
+        ) : domains.isLoading ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-label="Loading domains" />
+        ) : (
+          <>
+            {(domains.data ?? []).map((domain) => {
+              const inUse = page.short_link_domain_id === domain.id
+              return (
+                <div key={domain.id} className="space-y-2 rounded-md border p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-sm">{domain.hostname}</span>
+                    <Badge variant="secondary" className={DOMAIN_STATUS[domain.status].tone}>{DOMAIN_STATUS[domain.status].label}</Badge>
+                    {inUse && <Badge>In use</Badge>}
+                    <span className="ml-auto flex gap-1">
+                      {domain.status === 'active' && !inUse && (
+                        <Button size="sm" variant="outline" disabled={using} onClick={() => onUse(domain.id)}>Use for my page</Button>
+                      )}
+                      {domain.status === 'active' && inUse && (
+                        <Button size="sm" variant="ghost" disabled={using} onClick={() => onUse(null)}>Use {defaultDomain}</Button>
+                      )}
+                      {domain.status !== 'active' && (
+                        <Button size="sm" variant="outline" disabled={check.isPending} onClick={() => check.mutate(domain.id)}>
+                          <RefreshCw className={`mr-1 h-3.5 w-3.5 ${check.isPending ? 'animate-spin' : ''}`} /> Check DNS
+                        </Button>
+                      )}
+                      <Button size="icon" variant="ghost" aria-label={`Remove ${domain.hostname}`} onClick={() => setRemoving(domain)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </span>
+                  </div>
+                  {domain.status !== 'active' && <DomainRecords domain={domain} />}
+                </div>
+              )
+            })}
+            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (hostname.trim()) add.mutate() }}>
+              <Input placeholder="bio.yourbrand.com" value={hostname} onChange={(e) => setHostname(e.target.value)} aria-label="Link in bio domain" />
+              <Button type="submit" disabled={!hostname.trim() || add.isPending}>
+                {add.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />} Add domain
+              </Button>
+            </form>
+            {page.custom_domain && (
+              <p className="text-xs text-muted-foreground">{defaultDomain}/{page.handle} keeps sending visitors to your own domain, so nothing you already shared breaks.</p>
+            )}
+          </>
+        )}
+      </CardContent>
+      <ConfirmDialog
+        open={!!removing}
+        onOpenChange={(open) => !open && setRemoving(null)}
+        title={`Remove ${removing?.hostname}?`}
+        description="Your page goes back to its Olli address. Links people already followed from this domain keep working."
+        confirmLabel="Remove"
+        onConfirm={() => removing && remove.mutate(removing.id)}
+      />
+    </Card>
   )
 }

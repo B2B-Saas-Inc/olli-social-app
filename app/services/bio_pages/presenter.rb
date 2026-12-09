@@ -17,7 +17,7 @@ module BioPages
         brand: brand, noindex: @page.noindex?,
         avatar_asset_id: @page.avatar_asset_id, avatar_url: avatar_url,
         short_link_domain_id: @page.short_link_domain_id, url: @page.url, custom_domain: @page.custom_domain?,
-        live: @page.live? && BioPages::Config.enabled?, disabled_reason: @page.disabled_reason,
+        live: @page.live?, disabled_reason: @page.disabled_reason,
         footer: Access.footer_required?(workspace),
         limits: { max_links: Access.link_limit(workspace), scheduling: Access.scheduling?(workspace),
                   analytics_days: Access.analytics_days(workspace) },
