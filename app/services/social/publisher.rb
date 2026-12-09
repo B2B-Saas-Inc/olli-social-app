@@ -56,7 +56,8 @@ module Social
       return "This workspace is suspended." if @event.workspace.suspended?
 
       problems = PostRules.errors(account.platform, @event.content, @event.media_asset,
-                                  replies: @event.thread_replies, workspace: @event.workspace)
+                                  replies: @event.thread_replies, workspace: @event.workspace,
+                                  link_settings: @event.link_settings)
       return problems.join(" ") if problems.any?
 
       XDuplicate::MESSAGE if account.platform == "twitter" && XDuplicate.sent_elsewhere?(@event)

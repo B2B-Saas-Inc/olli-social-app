@@ -14,7 +14,8 @@ module Api
           scheduled_for: params[:scheduled_for].presence,
           media_asset: params[:media_asset_id].presence && current_workspace.assets.find(params[:media_asset_id]),
           campaign: params[:campaign_id].presence && current_workspace.campaigns.find(params[:campaign_id]),
-          versions: versions, engagements: engagement_params, slack_amplification: slack_params
+          versions: versions, engagements: engagement_params, slack_amplification: slack_params,
+          link_settings: link_settings_param
         )
         track(events)
 
@@ -24,6 +25,11 @@ module Api
       end
 
       private
+
+      def link_settings_param
+        given = params[:link_settings]
+        given.permit(:shorten, skip: []).to_h if given.is_a?(ActionController::Parameters)
+      end
 
       def slack_params
         options = params[:slack_amplification]

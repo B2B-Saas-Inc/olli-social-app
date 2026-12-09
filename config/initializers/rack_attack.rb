@@ -23,6 +23,11 @@ class Rack::Attack
     (req.get? || req.head?) && req.path.start_with?("/v1/invitations/")
   end
 
+  # A request on a short-link host (ShortLinkRedirectsController).
+  def self.short_link?(req)
+    ShortLinks::Hosts.serves?(req.host)
+  end
+
   def self.account_deletion?(req)
     req.delete? && routed_to?(req, "/v1/profile")
   end
@@ -51,7 +56,13 @@ class Rack::Attack
   # proxy is left out: posthog-js sends events and session recordings often
   # enough to use up the allowance the app itself needs.
   throttle("req/ip", limit: 300, period: 5.minutes) do |req|
-    client_ip(req) unless req.path.start_with?("/ingest/")
+    client_ip(req) unless req.path.start_with?("/ingest/") || short_link?(req)
+  end
+
+  # Clicks on short links: busier than the app (a whole office can share one
+  # address), and the limit also slows anyone guessing codes.
+  throttle("short_links/ip", limit: 300, period: 1.minute) do |req|
+    client_ip(req) if short_link?(req)
   end
 
   # Limit login attempts by visitor (5 per 20 seconds)

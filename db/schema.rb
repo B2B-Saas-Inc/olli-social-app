@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_200100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -182,6 +182,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.text "content"
     t.datetime "created_at", null: false
     t.uuid "integration_id"
+    t.jsonb "link_settings", default: {}, null: false
     t.jsonb "linkedin_metrics", default: {}
     t.string "linkedin_post_id"
     t.integer "occurrence_index"
@@ -329,6 +330,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.uuid "campaign_id"
     t.text "content", null: false
     t.datetime "created_at", null: false
+    t.jsonb "link_settings", default: {}, null: false
     t.string "platform"
     t.datetime "scheduled_for"
     t.datetime "updated_at", null: false
@@ -655,6 +657,53 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.index ["actor_id"], name: "index_scheduled_engagements_on_actor_id"
     t.index ["calendar_event_id", "actor_id", "kind"], name: "idx_engagement_once", unique: true
     t.index ["status", "updated_at"], name: "index_scheduled_engagements_on_status_and_updated_at"
+  end
+
+  create_table "short_link_clicks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.boolean "bot", default: false, null: false
+    t.datetime "clicked_at", null: false
+    t.string "device", default: "other", null: false
+    t.string "network", null: false
+    t.string "referrer_host"
+    t.uuid "short_link_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["short_link_id", "clicked_at"], name: "index_short_link_clicks_on_short_link_id_and_clicked_at"
+    t.index ["workspace_id", "clicked_at"], name: "index_short_link_clicks_on_workspace_id_and_clicked_at"
+  end
+
+  create_table "short_link_domains", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "certificate_issued_at"
+    t.datetime "created_at", null: false
+    t.citext "hostname", null: false
+    t.datetime "last_checked_at"
+    t.string "last_error"
+    t.string "status", default: "pending_dns", null: false
+    t.datetime "updated_at", null: false
+    t.string "verification_token", null: false
+    t.datetime "verified_at"
+    t.uuid "workspace_id", null: false
+    t.index ["hostname"], name: "index_short_link_domains_on_hostname", unique: true
+    t.index ["status"], name: "index_short_link_domains_on_status"
+    t.index ["workspace_id"], name: "index_short_link_domains_on_workspace_id"
+  end
+
+  create_table "short_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "calendar_event_id"
+    t.string "code", null: false
+    t.datetime "created_at", null: false
+    t.text "destination_url", null: false
+    t.datetime "disabled_at"
+    t.string "disabled_reason"
+    t.string "host", null: false
+    t.string "network", null: false
+    t.uuid "short_link_domain_id"
+    t.text "target_url", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["calendar_event_id"], name: "index_short_links_on_calendar_event_id"
+    t.index ["host", "code"], name: "index_short_links_on_host_and_code", unique: true
+    t.index ["short_link_domain_id"], name: "index_short_links_on_short_link_domain_id"
+    t.index ["workspace_id", "created_at"], name: "index_short_links_on_workspace_id_and_created_at"
   end
 
   create_table "slack_amplifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1304,6 +1353,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
   add_foreign_key "point_redemptions", "workspaces"
   add_foreign_key "scheduled_engagements", "calendar_events", on_delete: :cascade
   add_foreign_key "scheduled_engagements", "social_accounts", column: "actor_id", on_delete: :nullify
+  add_foreign_key "short_link_clicks", "short_links", on_delete: :cascade
+  add_foreign_key "short_link_clicks", "workspaces"
+  add_foreign_key "short_link_domains", "workspaces"
+  add_foreign_key "short_links", "calendar_events", on_delete: :nullify
+  add_foreign_key "short_links", "short_link_domains"
+  add_foreign_key "short_links", "workspaces"
   add_foreign_key "social_accounts", "integrations", on_delete: :cascade
   add_foreign_key "social_accounts", "users"
   add_foreign_key "social_accounts", "workspaces"

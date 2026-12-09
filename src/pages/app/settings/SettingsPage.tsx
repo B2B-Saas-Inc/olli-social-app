@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { User, Bell, CreditCard, Users, Link2, Building2, Package, Target, Rss, Chrome } from 'lucide-react'
+import { User, Bell, CreditCard, Users, Link2, Building2, Package, Target, Rss, Chrome, Scissors } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { NotificationPreferencesTab } from './NotificationPreferencesTab'
@@ -12,6 +12,7 @@ import { ProductsTab } from './ProductsTab'
 import { ProfileTab } from './ProfileTab'
 import { TargetingTab } from './TargetingTab'
 import { RssFeedsTab } from './RssFeedsTab'
+import { LinksTab } from './LinksTab'
 import { ExtensionTokenCard } from '@/components/settings/ExtensionTokenCard'
 import { useIsSubscriptionBlocked } from '@/hooks/useSubscriptionBlock'
 
@@ -22,6 +23,7 @@ const TABS = [
   { value: 'products', label: 'Products', icon: Package },
   { value: 'integrations', label: 'Integrations', icon: Link2 },
   { value: 'rss-feeds', label: 'RSS Feeds', icon: Rss },
+  { value: 'links', label: 'Links', icon: Scissors },
   { value: 'notifications', label: 'Notifications', icon: Bell },
   { value: 'targeting', label: 'Targeting', icon: Target },
   { value: 'billing', label: 'Billing', icon: CreditCard },
@@ -94,6 +96,9 @@ export default function SettingsPage() {
         </TabsContent>
         <TabsContent value="rss-feeds" className="mt-6">
           <RssFeedsTab />
+        </TabsContent>
+        <TabsContent value="links" className="mt-6">
+          <LinksTab />
         </TabsContent>
         <TabsContent value="targeting" className="mt-6">
           <TargetingTab />

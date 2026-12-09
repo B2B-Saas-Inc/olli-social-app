@@ -95,9 +95,13 @@ module Social
         v != @event.public_send(k)
       end
 
-      thread_changed? || %w[content publishing_alt_text platform social_account_id media_asset_id].any? do |field|
+      thread_changed? || link_settings_changed? || %w[content publishing_alt_text platform social_account_id media_asset_id].any? do |field|
         @changes.key?(field) && @changes[field].to_s != @event.public_send(field).to_s
       end || time_changed?
+    end
+
+    def link_settings_changed?
+      @changes.key?("link_settings") && ShortLinks::Plan.normalize(@changes["link_settings"]) != @event.link_settings
     end
 
     def thread_changed?

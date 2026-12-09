@@ -32,6 +32,7 @@ import {
 import { assetMedia, measureMedia } from '@/lib/mediaInfo'
 import { displayText, renderMentions } from '@/lib/mentions'
 import { useMentionDirectory } from '@/hooks/useMentionDirectory'
+import { useShortLinkSettings } from '@/hooks/useShortLinkSettings'
 import { apiErrorMessage } from '@/utils/apiError'
 import type { RssFeedItem, SocialPlatform } from '@/types'
 
@@ -63,6 +64,7 @@ export default function ComposePage() {
   const platform: SocialPlatform = tab === 'original' ? (platforms[0] ?? 'linkedin') : tab
   // Tags read as names in the original, and as each network shows them in its tab.
   const currentContent = tab === 'original' ? displayText(state.text) : renderMentions(tab, resolvePost(state, tab).posts.join('\n\n'))
+  useShortLinkSettings(workspace?.id)
   useMentionDirectory(workspace?.id, [state.text, ...Object.values(state.versions).flatMap((own) => [own?.text ?? '', ...(own?.replies ?? [])])])
 
   // Load draft from query param (?draft=<id>) when navigating from Drafts page
@@ -260,6 +262,7 @@ export default function ComposePage() {
                 accountsQuery={accountsQuery}
                 campaignId={activeCampaignId}
                 xLocked={plan.workspaceData?.features.x_publishing === false}
+                onLinksChange={(links) => setState((current) => ({ ...current, links }))}
                 onPublished={(scheduled, published) => {
                   track(scheduled ? 'post_scheduled' : 'post_published', { platforms: published, method: scheduled ? 'schedule' : 'post_now' })
                   handleClear()

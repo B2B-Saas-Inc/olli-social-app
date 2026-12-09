@@ -49,6 +49,7 @@ const FEATURE_LABELS: Record<string, string> = {
   white_label: 'White Label',
   compose: 'Compose',
   x_publishing: 'Posting to X',
+  branded_short_links: 'Your own short-link domain',
   social_inbox: 'Social Inbox',
   incentives: 'Incentives',
   influencers: 'Influencers',
@@ -646,6 +647,7 @@ export default function BillingPage() {
                   <LimitRow label="Assets" field="assets" plans={plans} />
                   <LimitRow label="Integrations" field="integrations" plans={plans} />
                   <FeatureRow label="Posting to X" feature="x_publishing" plans={plans} />
+                  <FeatureRow label="Your own short-link domain" feature="branded_short_links" plans={plans} />
                 </TableBody>
               </Table>
             </CardContent>

@@ -167,6 +167,7 @@ export interface Draft {
   platform: string | null
   /** What differs for one network; see lib/composer.ts. */
   variants?: import('@/lib/composer').StoredVersions
+  link_settings?: Partial<import('@/lib/shortLinks').LinkChoice> | null
   media_asset_id?: string | null
   scheduled_for: string | null
   user?: User
@@ -525,6 +526,7 @@ export interface PlanFeatures {
   pixel_tracking: boolean
   linkedin_messaging: boolean
   x_publishing?: boolean
+  branded_short_links?: boolean
   advanced_analytics: boolean
   bulk_operations: boolean
   custom_integrations: boolean
@@ -733,6 +735,7 @@ export interface CreateDraftInput {
   content: string
   platform?: string
   variants?: import('@/lib/composer').StoredVersions
+  link_settings?: import('@/lib/shortLinks').LinkChoice
   media_asset_id?: string | null
   scheduled_for?: string
   campaign_id?: string

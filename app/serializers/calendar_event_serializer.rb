@@ -12,7 +12,7 @@ class CalendarEventSerializer
     event.scheduled_engagements.map { |a| a.slice(:id, :actor_name, :kind, :delay_minutes, :status) }
   end
 
-  attributes :thread_replies, :publishing_alt_text, :youtube_options
+  attributes :thread_replies, :publishing_alt_text, :youtube_options, :link_settings
 
   attribute :youtube_delivery do |event|
     event.publishing_state.slice("actual_visibility", "thumbnail", "processing") if event.platform == "youtube"

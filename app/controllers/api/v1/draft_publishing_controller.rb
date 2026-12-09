@@ -72,7 +72,8 @@ module Api
           scheduled_for: scheduled_for,
           media_asset: media_asset,
           campaign: @draft.workspace_campaign,
-          versions: platform ? { platform => version.slice(:replies, :alt_text, :title, :visibility, :made_for_kids, :thumbnail_asset_id) } : {}
+          versions: platform ? { platform => version.slice(:replies, :alt_text, :title, :visibility, :made_for_kids, :thumbnail_asset_id) } : {},
+          link_settings: @draft.link_settings.presence
         ).first
       rescue ::Social::Composer::Invalid => e
         render_error(e.message, code: "invalid_post", details: e.details)

@@ -25,7 +25,7 @@ module Social
       private
 
       def replies
-        @replies ||= Array(@event.thread_replies).map { |reply| ::Mentions::Renderer.text(@event.workspace, reply, "twitter") }
+        @replies ||= outgoing.replies.map { |reply| ::Mentions::Renderer.text(@event.workspace, reply, "twitter") }
       end
 
       def post_url(id)

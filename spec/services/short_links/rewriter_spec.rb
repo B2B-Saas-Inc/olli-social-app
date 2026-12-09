@@ -1,0 +1,61 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe ShortLinks::Rewriter, :short_links do
+  let(:workspace) { create(:workspace) }
+  let(:user) { member_of(workspace) }
+  let(:account) { create(:social_account, workspace: workspace, user: user, platform_name: "linkedin") }
+
+  def event(**attributes)
+    create(:calendar_event, workspace: workspace, user: user, social_account: account, **attributes)
+  end
+
+  it "shortens each link once, tagged for the post's network" do
+    post = event(content: "New: https://example.com/a and again https://example.com/a. Local http://localhost/x")
+
+    result = described_class.new(post).call
+
+    link = ShortLink.sole
+    expect(result.content).to eq("New: #{link.url} and again #{link.url}. Local http://localhost/x")
+    expect(link).to have_attributes(host: "olli.link", network: "linkedin", calendar_event_id: post.id,
+                                    destination_url: "https://example.com/a")
+    expect(link.code).to match(/\A[A-Za-z0-9]{7}\z/)
+    expect(link.target_url).to include("utm_source=linkedin", "utm_medium=social", "utm_content=#{post.id}")
+  end
+
+  it "reuses the post's links when it is sent again" do
+    post = event(content: "https://example.com/a")
+
+    first = described_class.new(post).call.content
+    second = described_class.new(post.reload).call.content
+
+    expect([second, ShortLink.count]).to eq([first, 1])
+  end
+
+  it "shortens links in X replies too" do
+    x = create(:social_account, workspace: workspace, user: user, platform_name: "twitter")
+    allow(Social::XAccess).to receive(:allowed?).and_return(true)
+    post = event(social_account: x, content: "Thread", thread_replies: ["More at https://example.com/r"])
+
+    result = described_class.new(post).call
+
+    expect(result.replies.first).to match(%r{\AMore at https://olli\.link/[A-Za-z0-9]{7}\z})
+    expect(ShortLink.sole.network).to eq("x")
+  end
+
+  it "changes nothing when the post turns shortening off" do
+    post = event(content: "https://example.com/a", link_settings: { "shorten" => false })
+
+    expect(described_class.new(post).call.content).to eq("https://example.com/a")
+    expect(ShortLink.count).to eq(0)
+  end
+
+  it "refuses a link Google Web Risk lists as unsafe" do
+    post = event(content: "https://bad.example.com/x")
+    allow(ShortLinks::WebRisk).to receive(:unsafe).and_return(["https://bad.example.com/x"])
+
+    expect { described_class.new(post).call }.to raise_error(described_class::UnsafeLinkError, /bad\.example\.com/)
+    expect(ShortLink.count).to eq(0)
+  end
+end

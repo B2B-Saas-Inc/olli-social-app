@@ -20,11 +20,14 @@ module Social
     URL_PATTERN = %r{https?://\S+}
 
     # content and replies are checked as the network receives them, with each
-    # tag written out (Mentions::Renderer), so workspace names whose tags count.
-    def self.errors(platform, content, media_asset, replies: [], workspace: nil)
+    # tag written out (Mentions::Renderer), so workspace names whose tags count,
+    # and each link that will be shortened at its short length (ShortLinks::Plan).
+    # link_settings: the post's own choice, or nil for the workspace default.
+    def self.errors(platform, content, media_asset, replies: [], workspace: nil, link_settings: nil)
       name = NAMES.fetch(platform)
-      text = ::Mentions::Renderer.text(workspace, content, platform)
-      replies = Array(replies).map { |reply| ::Mentions::Renderer.text(workspace, reply, platform) }
+      links = ::ShortLinks::Plan.new(workspace: workspace, platform: platform, link_settings: link_settings)
+      text = ::Mentions::Renderer.text(workspace, links.counted_text(content), platform)
+      replies = Array(replies).map { |reply| ::Mentions::Renderer.text(workspace, links.counted_text(reply), platform) }
       problems = []
 
       if platform == "youtube"
