@@ -19,6 +19,7 @@ module Studio
           "opacity" => num(raw["opacity"], 1, 0, 1),
           "field" => layer_field_key(raw["field"])
         }
+        layer.merge!(binding_keys(raw)) unless raw["type"] == "shape"
 
         case raw["type"]
         when "text" then text_layer(layer, raw)
@@ -52,7 +53,9 @@ module Studio
 
       def image_layer(layer, raw)
         asset_id = raw["asset_id"].to_s
+        focus = raw["focus"].is_a?(Hash) ? raw["focus"] : nil
         layer.merge(
+          "focus" => focus && { "x" => num(focus["x"], 0.5, 0, 1), "y" => num(focus["y"], 0.5, 0, 1) },
           "fit" => pick(raw["fit"], FITS),
           "radius" => num(raw["radius"], 0, 0, 2000),
           "asset_id" => (asset_id if asset_id.match?(UUID)),

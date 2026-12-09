@@ -1,21 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import { Download, FolderPlus, ImageIcon, Loader2, PenSquare, Sparkles, X } from 'lucide-react'
+import { Download, EyeOff, FolderPlus, ImageIcon, Loader2, PenSquare, Rss, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import type { LoadedImage } from '@/lib/studio/draw'
-import type { FillValues, StudioField } from '@/lib/studio/types'
+import { imageKey, isHidden } from '@/lib/studio/fill'
+import type { FillValue, FillValues, StudioField } from '@/lib/studio/types'
 
 export type ExportAction = 'download' | 'library' | 'compose'
 
 interface FillPanelProps {
   fields: StudioField[]
   values: FillValues
-  onChange: (key: string, value: string | { asset_id: string } | undefined) => void
-  /** Decoded Library images by asset id, for the small previews. */
+  /** The template's own words and pictures, for showing a hidden field again. */
+  samples: FillValues
+  onChange: (key: string, value: FillValue | undefined) => void
+  /** Decoded images by image key, for the small previews. */
   images: ReadonlyMap<string, LoadedImage>
+  /** "Fill from an RSS feed", when the template has feed layers. */
+  feedSection?: React.ReactNode
   onPickImage: (field: StudioField) => void
   onSuggest: (topic: string) => void
   suggesting: boolean
@@ -28,8 +33,8 @@ interface FillPanelProps {
 
 /** The form for making a new image from a template, and the ways out. */
 export function FillPanel({
-  fields, values, onChange, images, onPickImage, onSuggest, suggesting, onExport, exporting, exportDisabled,
-  cut,
+  fields, values, samples, onChange, images, feedSection, onPickImage, onSuggest, suggesting, onExport, exporting,
+  exportDisabled, cut,
 }: FillPanelProps) {
   const [topic, setTopic] = useState('')
   const canvasFields = fields.filter((f) => f.key !== 'caption')
@@ -39,6 +44,7 @@ export function FillPanel({
 
   return (
     <div className="space-y-6">
+      {feedSection}
       {hasText && (
         <section className="rounded-lg border bg-muted/30 p-4">
           <Label htmlFor="studio-topic" className="flex items-center gap-1.5">
@@ -77,6 +83,7 @@ export function FillPanel({
               field={field}
               value={values[field.key]}
               onChange={(value) => onChange(field.key, value)}
+              onShow={() => onChange(field.key, samples[field.key])}
               thumbnail={imageFor(values[field.key], images)}
               onPickImage={() => onPickImage(field)}
               cut={cut.some((c) => c.key === field.key)}
@@ -132,7 +139,8 @@ export function FillPanel({
 }
 
 function imageFor(value: FillValues[string] | undefined, images: ReadonlyMap<string, LoadedImage>): LoadedImage | null {
-  return value && typeof value === 'object' ? images.get(value.asset_id) ?? null : null
+  const key = imageKey(value)
+  return key ? images.get(key) ?? null : null
 }
 
 /** A small cover-cropped preview of a decoded image. */
@@ -150,20 +158,43 @@ function Thumb({ image }: { image: LoadedImage }) {
 interface FieldInputProps {
   field: StudioField
   value: FillValues[string] | undefined
-  onChange: (value: string | { asset_id: string } | undefined) => void
+  onChange: (value: FillValue | undefined) => void
+  /** Shows a hidden field again with the template's own content. */
+  onShow: () => void
   thumbnail: LoadedImage | null
   onPickImage: () => void
   cut: boolean
 }
 
-function FieldInput({ field, value, onChange, thumbnail, onPickImage, cut }: FieldInputProps) {
+function FieldInput({ field, value, onChange, onShow, thumbnail, onPickImage, cut }: FieldInputProps) {
   const id = `studio-field-${field.key}`
 
-  if (field.kind === 'image') {
-    const picked = value && typeof value === 'object'
+  if (isHidden(value)) {
     return (
       <div className="space-y-1.5">
         <Label>{field.label}</Label>
+        <div className="flex items-center gap-2 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+          <EyeOff className="h-4 w-4 shrink-0" />
+          <span className="flex-1">Hidden: the feed item has nothing for it.</span>
+          <Button type="button" variant="ghost" size="sm" className="h-7" onClick={onShow}>Show</Button>
+        </div>
+      </div>
+    )
+  }
+
+  if (field.kind === 'image') {
+    const picked = !!imageKey(value)
+    const fromFeed = !!value && typeof value === 'object' && 'feed_item_id' in value
+    return (
+      <div className="space-y-1.5">
+        <Label className="flex items-center gap-1.5">
+          {field.label}
+          {fromFeed && (
+            <span className="flex items-center gap-1 rounded bg-primary/10 px-1.5 text-[10px] font-medium text-primary">
+              <Rss className="h-3 w-3" /> feed item
+            </span>
+          )}
+        </Label>
         <div className="flex items-center gap-3">
           <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
             {thumbnail ? <Thumb image={thumbnail} /> : <ImageIcon className="h-5 w-5 text-muted-foreground" />}

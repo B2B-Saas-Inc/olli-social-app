@@ -23,7 +23,8 @@ module Api
       end
 
       # POST /v1/workspaces/:workspace_id/studio/templates/:template_id/renders
-      # Multipart: file (PNG), values (JSON), caption, compose ("true" for a draft).
+      # Multipart: file (PNG), values (JSON), caption, compose ("true" for a draft),
+      # feed_item_id (the RSS item it was filled from: its link goes in the draft).
       def create
         authorize @template, :render?
         return render_error("This template is not ready yet.", code: "NOT_READY") unless @template.ready?
@@ -37,8 +38,10 @@ module Api
         caption = params[:caption].to_s
         return render_error("Write the post text before opening it in Compose.", code: "CAPTION_REQUIRED") if compose && caption.blank?
 
+        feed_item = current_workspace.rss_feed_items.find(params[:feed_item_id]) if params[:feed_item_id].present?
         result = ::Studio::RenderSaver.new(template: @template, user: current_user)
-                                      .save!(file: file, values: values_param, caption: caption, compose: compose)
+                                      .save!(file: file, values: values_param, caption: caption, compose: compose,
+                                             feed_item: feed_item)
         render json: {
           data: StudioRenderSerializer.new(result.render).serializable_hash[:data],
           meta: { draft_id: result.draft&.id }

@@ -9,6 +9,8 @@ import { removeLayer, restack, setLayerEditable, updateLayer } from '@/lib/studi
 import { PALETTE_KEYS, STUDIO_FONTS } from '@/lib/studio/types'
 import type { ImageLayer, Palette, ShapeLayer, StudioDefinition, StudioLayer, TextLayer, TextStyle } from '@/lib/studio/types'
 import { Choice, ColorField, NumberField, PALETTE_LABELS, Section } from './DesignControls'
+import { FeedBindingControls, FitControls, SafeAreaSection } from './FeedBindingControls'
+import { hasTokens } from '@/lib/studio/feed'
 
 interface DesignPanelProps {
   definition: StudioDefinition
@@ -96,6 +98,8 @@ export function DesignPanel(props: DesignPanelProps) {
         </div>
       </Section>
 
+      <SafeAreaSection definition={definition} onChange={onChange} />
+
       <Section title="Layers">
         <ul className="max-h-56 space-y-1 overflow-y-auto">
           {[...definition.layers].reverse().map((layer) => {
@@ -113,6 +117,9 @@ export function DesignPanel(props: DesignPanelProps) {
                 >
                   <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate">{layerTitle(layer)}</span>
+                  {layer.type !== 'shape' && hasTokens(layer.bind) && (
+                    <span className="rounded bg-orange-100 px-1.5 text-[10px] font-medium text-orange-800">feed</span>
+                  )}
                   {field && <span className="rounded bg-primary/10 px-1.5 text-[10px] font-medium text-primary">fill in</span>}
                 </button>
               </li>
@@ -200,6 +207,13 @@ function LayerInspector({ layer, palette, definition, onChange, change, onDesele
         <NumberField label="Opacity %" value={Math.round(layer.opacity * 100)} min={0} max={100}
           onChange={(v) => set('opacity', v / 100)} />
       </div>
+
+      {layer.type !== 'shape' && (
+        <>
+          <FeedBindingControls layer={layer} definition={definition} onChange={onChange} />
+          <FitControls layer={layer} definition={definition} onChange={onChange} />
+        </>
+      )}
 
       {layer.type === 'text' && <TextControls layer={layer} palette={palette} change={change} />}
       {layer.type === 'image' && <ImageControls layer={layer} change={change} onPickImage={onPickImage} />}

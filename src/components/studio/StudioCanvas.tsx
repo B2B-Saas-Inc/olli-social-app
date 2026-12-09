@@ -19,6 +19,8 @@ interface StudioCanvasProps {
   onSelectLayer?: (id: string | null) => void
   onMoveLayer?: (id: string, dx: number, dy: number) => void
   onDrawn?: (report: DrawReport) => void
+  /** Outline the safe area (design mode). */
+  guides?: boolean
   className?: string
 }
 
@@ -27,7 +29,8 @@ interface StudioCanvasProps {
  * the export uses. In design mode, click a layer to select it and drag to move it.
  */
 export function StudioCanvas({
-  definition, values, theme, images, fontsVersion, source, selectedLayerId, onSelectLayer, onMoveLayer, onDrawn, className,
+  definition, values, theme, images, fontsVersion, source, selectedLayerId, onSelectLayer, onMoveLayer, onDrawn, guides,
+  className,
 }: StudioCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ id: string; x: number; y: number } | null>(null)
@@ -37,7 +40,7 @@ export function StudioCanvas({
   useEffect(() => {
     const ctx = canvasRef.current?.getContext('2d')
     if (!ctx) return
-    const report = drawTemplate(ctx, { definition, values, theme, images, placeholders: true })
+    const report = drawTemplate(ctx, { definition, values, theme, images, placeholders: true, guides })
 
     if (source && source.opacity > 0) {
       const [sx, sy, sw, sh] = sourceCrop(source.box, source.image.width, source.image.height)
@@ -60,7 +63,7 @@ export function StudioCanvas({
     onDrawn?.(report)
     // onDrawn is a callback for the parent, not an input to the drawing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [definition, values, theme, images, fontsVersion, source, selectedLayerId, width, height])
+  }, [definition, values, theme, images, fontsVersion, source, selectedLayerId, width, height, guides])
 
   function toCanvas(event: React.PointerEvent<HTMLCanvasElement>): [number, number] {
     const rect = event.currentTarget.getBoundingClientRect()

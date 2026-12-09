@@ -3,7 +3,7 @@
 class RssFeedItemSerializer
   include JSONAPI::Serializer
 
-  attributes :title, :description, :url, :og_image_url, :published_at, :created_at
+  attributes :title, :description, :author, :url, :og_image_url, :published_at, :created_at
 
   attribute :feed_id do |item|
     item.rss_feed_id

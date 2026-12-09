@@ -16,6 +16,7 @@ import type { ExportAction } from '@/components/studio/FillPanel'
 import { DesignPanel } from '@/components/studio/DesignPanel'
 import { BrandKitDialog } from '@/components/studio/BrandKitDialog'
 import { LibraryImagePicker } from '@/components/studio/LibraryImagePicker'
+import { FeedFillSection } from '@/components/studio/FeedFillSection'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -25,9 +26,13 @@ import { renderPng, downloadBlob, pngName } from '@/lib/studio/canvas'
 import type { DrawReport } from '@/lib/studio/draw'
 import { moveLayer, updateLayer } from '@/lib/studio/edit'
 import { captionFor, imagesNeeded, initialValues, normalizeValues } from '@/lib/studio/fill'
+import { feedValues, hasTokens } from '@/lib/studio/feed'
+import type { FeedFill } from '@/lib/studio/feed'
 import { ensureFonts } from '@/lib/studio/fonts'
 import { fontsUsed, themeFor } from '@/lib/studio/style'
-import type { FillValues, ImageLayer, StudioDefinition, StudioField, StudioTemplate } from '@/lib/studio/types'
+import type {
+  FillValue, FillValues, ImageLayer, StudioDefinition, StudioFeedItem, StudioField, StudioTemplate,
+} from '@/lib/studio/types'
 
 type PickTarget = { kind: 'field'; field: StudioField } | { kind: 'layer'; layer: ImageLayer }
 
@@ -116,6 +121,7 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
   const [pickTarget, setPickTarget] = useState<PickTarget | null>(null)
   const [kitOpen, setKitOpen] = useState(false)
   const [name, setName] = useState(template.name)
+  const [filledFrom, setFilledFrom] = useState<{ item: StudioFeedItem; missing: FeedFill['missing'] } | null>(null)
 
   const theme = useMemo(
     () => themeFor(definition, kitQuery.data, template.use_brand_kit),
@@ -129,6 +135,8 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
     [sourceQuery.data, template.source_box, sourceOpacity],
   )
   const families = useMemo(() => fontsUsed(definition, theme.fonts), [definition, theme.fonts])
+  const samples = useMemo(() => initialValues(definition), [definition])
+  const hasFeedLayers = definition.layers.some((l) => l.type !== 'shape' && hasTokens(l.bind))
   const logo = useLibraryAsset(workspaceId, kitQuery.data?.logo_asset_id)
 
   // Text drawn before its font arrives uses a fallback face; draw again once it is here.
@@ -160,7 +168,14 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
       .catch(() => { /* the screenshot stays as the thumbnail */ })
   }, [canEdit, imagesLoading, fontsVersion, dirty, definition, theme, images, update])
 
-  function changeValue(key: string, value: string | { asset_id: string } | undefined) {
+  function fillFromFeed(item: StudioFeedItem) {
+    const fill = feedValues(definition, item, values)
+    setValues(fill.values)
+    setFilledFrom({ item, missing: fill.missing })
+    toast.success(fill.filled.length ? 'Filled in from the feed. Change anything you like.' : 'This item had nothing for the feed layers.')
+  }
+
+  function changeValue(key: string, value: FillValue | undefined) {
     setValues((current) => {
       const next = { ...current }
       if (value === undefined) delete next[key]
@@ -181,6 +196,7 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
       const caption = captionFor(definition, values)
       const { draftId } = await saveRender.mutateAsync({
         file: blob, values: normalizeValues(definition, values), caption, compose: action === 'compose',
+        feedItemId: filledFrom?.item.id,
       })
       if (action === 'compose' && draftId) {
         navigate(`/compose?draft=${draftId}`)
@@ -282,6 +298,7 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
                 ? (id, dx, dy) => setDraft((d) => moveLayer(d ?? template.definition, id, dx, dy))
                 : undefined}
               onDrawn={onDrawn}
+              guides={mode === 'design'}
               className="max-h-[calc(100vh-12rem)]"
             />
           </div>
@@ -323,8 +340,17 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
               <FillPanel
                 fields={definition.fields}
                 values={values}
+                samples={samples}
                 onChange={changeValue}
                 images={images}
+                feedSection={hasFeedLayers ? (
+                  <FeedFillSection
+                    workspaceId={workspaceId}
+                    onFill={fillFromFeed}
+                    filledFrom={filledFrom}
+                    onClear={() => setFilledFrom(null)}
+                  />
+                ) : undefined}
                 onPickImage={(field) => setPickTarget({ kind: 'field', field })}
                 onSuggest={(topic) => suggest.mutate(topic, {
                   onSuccess: (suggested) => {
@@ -343,6 +369,7 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
                 renders={renders.data ?? []}
                 onUse={(renderValues) => {
                   setValues({ ...initialValues(definition), ...normalizeValues(definition, renderValues) })
+                  setFilledFrom(null)
                   toast.success('Filled in from an earlier image')
                 }}
               />

@@ -39,6 +39,13 @@ module Studio
     VERTICAL_ALIGNS = %w[top middle bottom].freeze
     TRANSFORMS = %w[none uppercase lowercase].freeze
     FITS = %w[cover contain].freeze
+    IF_EMPTY = %w[sample hide].freeze
+
+    # What a layer can be bound to from an RSS item, as {{token}}. The browser
+    # fills them (src/lib/studio/feed.ts); docs/studio-feed-fields.md lists them.
+    FEED_TOKENS = %w[title description link author published_at image feed_name].freeze
+    TOKEN_PATTERN = /\{\{\s*([a-z_]+)\s*\}\}/i
+    MAX_BIND = 500
 
     HEX = /\A#(?:\h{3}|\h{6}|\h{8})\z/
     TOKEN = /\Apalette\.(#{PALETTE_KEYS.join("|")})\z/
@@ -48,6 +55,7 @@ module Studio
     extend Values
     extend Layers
     extend FillValues
+    extend FeedBinding
 
     module_function
 
@@ -64,6 +72,7 @@ module Studio
       end
       raise Invalid, "No layers could be read from the template." if layers.empty?
 
+      give_bound_layers_fields(layers)
       caption = normalize_caption(raw["caption"])
       fields = normalize_fields(raw["fields"], layers, caption)
 
@@ -88,7 +97,10 @@ module Studio
       raw = {} unless raw.is_a?(Hash)
       width = int(raw["width"], 1080, MIN_CANVAS, MAX_CANVAS)
       height = int(raw["height"], 1080, MIN_CANVAS, MAX_CANVAS)
-      { "width" => width, "height" => height, "background" => normalize_background(raw["background"]) }
+      {
+        "width" => width, "height" => height, "background" => normalize_background(raw["background"]),
+        "safe_area" => normalize_safe_area(raw["safe_area"], width, height)
+      }.compact
     end
 
     def normalize_background(raw)
@@ -114,7 +126,7 @@ module Studio
       return nil unless raw.is_a?(Hash)
 
       text = raw["text"].to_s.strip.slice(0, MAX_TEXT)
-      { "text" => text, "field" => "caption" }
+      { "text" => text, "field" => "caption", "bind" => text_bind(raw["bind"]) }.compact
     end
   end
 end

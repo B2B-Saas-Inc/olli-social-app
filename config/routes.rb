@@ -173,6 +173,9 @@ Rails.application.routes.draw do
       end
       resource :studio_brand_kit, path: "studio/brand_kit", only: %i[show update]
       resources :studio_images, path: "studio/images", only: :show
+      resources :studio_feed_items, path: "studio/feed_items", only: :index do
+        get :image, on: :member
+      end
       resources :calendar_events, only: %i[index show create update destroy] do
         post :retry, on: :member
         post :retry_thumbnail, on: :member

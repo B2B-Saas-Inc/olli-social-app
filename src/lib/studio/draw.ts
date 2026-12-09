@@ -1,8 +1,10 @@
-import { imageFor, textFor } from './fill.ts'
+import { imageFor, layerHidden, textFor } from './fill.ts'
 import { applyTransform, cssFont, resolveColor, resolveFont } from './style.ts'
 import type { StudioTheme } from './style.ts'
 import { layoutText } from './textLayout.ts'
-import type { FillValues, ImageLayer, ShapeLayer, StudioBackground, StudioDefinition, TextLayer } from './types.ts'
+import type {
+  FillValues, ImageLayer, SafeArea, ShapeLayer, StudioBackground, StudioCanvas, StudioDefinition, TextLayer,
+} from './types.ts'
 
 /** A decoded picture the canvas can draw, with its natural size. */
 export interface LoadedImage {
@@ -18,6 +20,15 @@ export interface DrawOptions {
   images: ReadonlyMap<string, LoadedImage>
   /** Draw empty image slots as labelled boxes: on screen yes, in the export no. */
   placeholders?: boolean
+  /** Outline the safe area: in the design editor only. */
+  guides?: boolean
+}
+
+export interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
 }
 
 export interface DrawReport {
@@ -39,6 +50,7 @@ export function drawTemplate(ctx: CanvasRenderingContext2D, options: DrawOptions
   paintBackground(ctx, definition.canvas.background, width, height, theme)
 
   for (const layer of definition.layers) {
+    if (layerHidden(layer, options.values)) continue
     ctx.save()
     ctx.globalAlpha = layer.opacity
     if (layer.rotation) {
@@ -54,8 +66,51 @@ export function drawTemplate(ctx: CanvasRenderingContext2D, options: DrawOptions
     ctx.restore()
   }
 
+  if (options.guides && definition.canvas.safe_area) drawSafeArea(ctx, definition.canvas)
   ctx.restore()
   return report
+}
+
+/** The rectangle inside a canvas's safe area. */
+export function safeRect(canvas: Pick<StudioCanvas, 'width' | 'height' | 'safe_area'>): Box {
+  const area: SafeArea = canvas.safe_area ?? { top: 0, right: 0, bottom: 0, left: 0 }
+  return {
+    x: area.left,
+    y: area.top,
+    width: Math.max(0, canvas.width - area.left - area.right),
+    height: Math.max(0, canvas.height - area.top - area.bottom),
+  }
+}
+
+/**
+ * Where a text or image layer's content goes: its own box, trimmed to the
+ * canvas's safe area unless the layer opts out. Empty when the layer lies
+ * wholly outside it.
+ */
+export function contentBox(
+  layer: Box & { type: string; ignore_safe_area?: boolean },
+  canvas: Pick<StudioCanvas, 'width' | 'height' | 'safe_area'>,
+): Box {
+  const own = { x: layer.x, y: layer.y, width: layer.width, height: layer.height }
+  if (!canvas.safe_area || layer.ignore_safe_area || layer.type === 'shape') return own
+  const safe = safeRect(canvas)
+  const x = Math.max(own.x, safe.x)
+  const y = Math.max(own.y, safe.y)
+  const right = Math.min(own.x + own.width, safe.x + safe.width)
+  const bottom = Math.min(own.y + own.height, safe.y + safe.height)
+  return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) }
+}
+
+function drawSafeArea(ctx: CanvasRenderingContext2D, canvas: StudioCanvas): void {
+  const { x, y, width, height } = safeRect(canvas)
+  const line = Math.max(2, canvas.width / 400)
+  ctx.save()
+  ctx.globalAlpha = 1
+  ctx.strokeStyle = 'rgba(219, 39, 119, 0.85)'
+  ctx.lineWidth = line
+  ctx.setLineDash([line * 6, line * 4])
+  ctx.strokeRect(x, y, width, height)
+  ctx.restore()
 }
 
 function paintBackground(
@@ -129,7 +184,8 @@ function drawShape(ctx: CanvasRenderingContext2D, layer: ShapeLayer, theme: Stud
 function drawImageLayer(ctx: CanvasRenderingContext2D, layer: ImageLayer, options: DrawOptions): void {
   const id = imageFor(layer, options.values, options.theme)
   const image = id ? options.images.get(id) : undefined
-  const { x, y, width, height } = layer
+  const { x, y, width, height } = contentBox(layer, options.definition.canvas)
+  if (width <= 0 || height <= 0) return
 
   ctx.save()
   ctx.beginPath()
@@ -137,7 +193,7 @@ function drawImageLayer(ctx: CanvasRenderingContext2D, layer: ImageLayer, option
   ctx.clip()
 
   if (image && image.width > 0 && image.height > 0) {
-    const [sx, sy, sw, sh, dx, dy, dw, dh] = fitImage(layer.fit, image.width, image.height, x, y, width, height)
+    const [sx, sy, sw, sh, dx, dy, dw, dh] = fitImage(layer.fit, image.width, image.height, x, y, width, height, layer.focus)
     ctx.drawImage(image.source, sx, sy, sw, sh, dx, dy, dw, dh)
   } else if (options.placeholders) {
     // Light enough to read on any design; never part of an export.
@@ -159,21 +215,35 @@ function drawImageLayer(ctx: CanvasRenderingContext2D, layer: ImageLayer, option
   ctx.restore()
 }
 
-/** drawImage's source and destination rectangles for cover or contain. */
+/**
+ * drawImage's source and destination rectangles for cover or contain. The
+ * focal point (0 to 1 each way, centre by default) is the part of the picture
+ * kept in view when cover crops it, and where contain places it in the box.
+ */
 export function fitImage(
   fit: ImageLayer['fit'], imageWidth: number, imageHeight: number,
   x: number, y: number, width: number, height: number,
+  focus: { x: number; y: number } = { x: 0.5, y: 0.5 },
 ): [number, number, number, number, number, number, number, number] {
+  const fx = clamp01(focus.x)
+  const fy = clamp01(focus.y)
   if (fit === 'contain') {
     const scale = Math.min(width / imageWidth, height / imageHeight)
     const dw = imageWidth * scale
     const dh = imageHeight * scale
-    return [0, 0, imageWidth, imageHeight, x + (width - dw) / 2, y + (height - dh) / 2, dw, dh]
+    return [0, 0, imageWidth, imageHeight, x + (width - dw) * fx, y + (height - dh) * fy, dw, dh]
   }
   const scale = Math.max(width / imageWidth, height / imageHeight)
   const sw = width / scale
   const sh = height / scale
-  return [(imageWidth - sw) / 2, (imageHeight - sh) / 2, sw, sh, x, y, width, height]
+  // Centre the crop on the focal point, then keep it inside the picture.
+  const sx = Math.min(imageWidth - sw, Math.max(0, imageWidth * fx - sw / 2))
+  const sy = Math.min(imageHeight - sh, Math.max(0, imageHeight * fy - sh / 2))
+  return [sx, sy, sw, sh, x, y, width, height]
+}
+
+function clamp01(n: number): number {
+  return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0.5
 }
 
 // Returns true when the text had to be cut.
@@ -182,14 +252,16 @@ function drawText(ctx: CanvasRenderingContext2D, layer: TextLayer, options: Draw
   const { palette, fonts } = options.theme
   const family = resolveFont(style.font, fonts)
   const text = applyTransform(textFor(layer, options.values), style.transform)
-  const { x, y, width, height } = layer
 
   const background = resolveColor(style.background, palette)
   if (background) {
     ctx.fillStyle = background
-    ctx.fillRect(x, y, width, height)
+    ctx.fillRect(layer.x, layer.y, layer.width, layer.height)
   }
   if (!text.trim()) return false
+  // The words stay inside the safe area; a highlight behind them keeps its designed size.
+  const { x, y, width, height } = contentBox(layer, options.definition.canvas)
+  if (width <= 0 || height <= 0) return true
 
   setLetterSpacing(ctx, 0)
   const layout = layoutText({

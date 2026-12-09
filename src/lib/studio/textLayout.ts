@@ -22,23 +22,52 @@ export interface TextLayout {
 
 const ELLIPSIS = '…'
 
+/** How close the shrink search gets to the largest size that fits, in pixels. */
+const SIZE_PRECISION = 0.25
+
 /**
  * Fits text in a box the way the template's designer meant it: wrap at the
- * design size, shrink step by step to min_size until it fits the box and
- * max_lines, and only then cut the last line with an ellipsis.
+ * design size (the largest allowed); if it does not fit the box and
+ * max_lines, find the largest size down to min_size that does; and only when
+ * even min_size is too big, cut the last line with an ellipsis. Measuring is
+ * the caller's: in the browser, the canvas with the template's own fonts, so
+ * the preview and the export break lines in the same places.
  */
 export function layoutText({ text, style, width, height, measure }: TextLayoutInput): TextLayout {
   const paragraphs = text.replace(/\r\n?/g, '\n').split('\n')
   const maxLines = style.max_lines > 0 ? style.max_lines : Infinity
   const minSize = Math.min(style.min_size, style.size)
 
-  for (const size of sizesToTry(style.size, minSize)) {
+  const attempt = (size: number): TextLayout | null => {
     const spacing = spacingAt(style, size)
     const lines = wrap(paragraphs, width, (t) => measured(measure, t, size, spacing))
     const lineHeight = size * style.line_height
     if (lines.length <= maxLines && lines.length * lineHeight <= height + 0.5) {
       return { lines, size, lineHeight, letterSpacing: spacing, truncated: false }
     }
+    return null
+  }
+
+  const atDesign = attempt(style.size)
+  if (atDesign) return atDesign
+  let best = minSize < style.size ? attempt(minSize) : null
+  if (best) {
+    // Smaller text never needs more lines, so the sizes that fit run from
+    // min_size up to some limit: search for it.
+    let low = minSize
+    let high = style.size
+    while (high - low > SIZE_PRECISION) {
+      const middle = (low + high) / 2
+      const fits = attempt(middle)
+      if (fits) {
+        best = fits
+        low = middle
+      } else {
+        high = middle
+      }
+    }
+    const rounded = Math.floor(best.size / SIZE_PRECISION) * SIZE_PRECISION
+    return (rounded >= minSize && rounded !== best.size ? attempt(rounded) : null) ?? best
   }
 
   const size = minSize
@@ -52,19 +81,6 @@ export function layoutText({ text, style, width, height, measure }: TextLayoutIn
   const kept = lines.slice(0, room)
   kept[room - 1] = withEllipsis(kept[room - 1] ?? '', width, widthAt)
   return { lines: kept, size, lineHeight, letterSpacing: spacing, truncated: true }
-}
-
-/** Design size first, then about 4% smaller each step, ending exactly at min. */
-function sizesToTry(size: number, min: number): number[] {
-  const sizes: number[] = []
-  let current = size
-  while (current > min) {
-    sizes.push(current)
-    current = Math.max(min, Math.floor(current * 0.96 * 100) / 100)
-    if (sizes.length > 200) break
-  }
-  sizes.push(min)
-  return sizes
 }
 
 // Letter spacing is set at the design size and shrinks with the text.

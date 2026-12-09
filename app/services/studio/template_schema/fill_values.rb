@@ -14,13 +14,31 @@ module Studio
           value = raw[field["key"]]
           next if value.nil?
 
-          if field["kind"] == "image"
-            asset_id = value.is_a?(Hash) ? value["asset_id"].to_s : ""
-            values[field["key"]] = { "asset_id" => asset_id } if asset_id.match?(UUID)
+          if value.is_a?(Hash) && value["hidden"] == true
+            values[field["key"]] = { "hidden" => true }
+          elsif field["kind"] == "image"
+            image = image_value(value)
+            values[field["key"]] = image if image
           elsif value.is_a?(String)
             values[field["key"]] = value.slice(0, field["max_chars"] || MAX_TEXT)
           end
         end
+      end
+
+      # A Library image ({ asset_id }) or an RSS item's picture ({ feed_item_id }).
+      def image_value(value)
+        return nil unless value.is_a?(Hash)
+
+        %w[asset_id feed_item_id].each do |key|
+          id = value[key].to_s
+          return { key => id } if id.match?(UUID)
+        end
+        nil
+      end
+
+      # RSS item ids whose pictures a set of values shows.
+      def feed_item_ids(values)
+        values.values.grep(Hash).filter_map { |value| value["feed_item_id"] }.uniq
       end
 
       # Image asset ids a definition or a set of values points at.
