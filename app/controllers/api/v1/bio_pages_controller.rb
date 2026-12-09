@@ -42,6 +42,8 @@ module Api
         return unless publishable?(attributes)
 
         @page.update!(attributes)
+        # Saving the page repairs any link that has no short link yet, so it shows.
+        ::BioPages::LinkSync.new(@page).call
         forget_caches
         render json: { data: ::BioPages::Presenter.new(@page.reload).as_json }
       end
