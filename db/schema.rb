@@ -320,68 +320,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
     t.index ["workspace_id"], name: "index_checklist_items_on_workspace_id"
   end
 
-  create_table "company_conversations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "company_mailbox_id", null: false
-    t.string "external_id", null: false
-    t.string "peer", null: false
-    t.datetime "last_activity_at", null: false
-    t.datetime "last_inbound_at"
-    t.jsonb "read_through", default: {}, null: false
-    t.index ["company_mailbox_id", "external_id"], name: "idx_on_company_mailbox_id_external_id_d6b92fed5c", unique: true
-    t.index ["company_mailbox_id"], name: "index_company_conversations_on_company_mailbox_id"
-  end
-
-  create_table "company_mailboxes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "workspace_id", null: false
-    t.uuid "social_account_id", null: false
-    t.string "platform", null: false
-    t.string "external_id", null: false
-    t.uuid "readers", default: [], null: false, array: true
-    t.uuid "responders", default: [], null: false, array: true
-    t.jsonb "checkpoint", default: {}, null: false
-    t.datetime "last_sync_at"
-    t.datetime "retry_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["platform", "external_id"], name: "index_company_mailboxes_on_platform_and_external_id", unique: true
-    t.index ["social_account_id"], name: "index_company_mailboxes_on_social_account_id", unique: true
-    t.index ["workspace_id"], name: "index_company_mailboxes_on_workspace_id"
-  end
-
-  create_table "company_messages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "company_conversation_id", null: false
-    t.string "external_id"
-    t.string "request_id"
-    t.uuid "author_id"
-    t.string "direction", null: false
-    t.string "outcome", null: false
-    t.text "encrypted_body"
-    t.string "encrypted_body_iv"
-    t.datetime "occurred_at", null: false
-    t.index ["company_conversation_id", "external_id"], name: "idx_on_company_conversation_id_external_id_95c70a7922", unique: true
-    t.index ["company_conversation_id", "request_id"], name: "idx_on_company_conversation_id_request_id_08c5390f86", unique: true
-    t.index ["company_conversation_id"], name: "index_company_messages_on_company_conversation_id"
-  end
-
-  create_table "compose_prompts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.text "body", null: false
-    t.uuid "campaign_id"
-    t.string "category", default: "custom", null: false
-    t.uuid "created_by_id"
-    t.datetime "created_at", null: false
-    t.text "instructions"
-    t.boolean "is_system", default: false, null: false
-    t.integer "position", default: 0, null: false
-    t.string "title", null: false
-    t.datetime "updated_at", null: false
-    t.text "variables", default: [], array: true
-    t.uuid "workspace_id"
-    t.index ["campaign_id"], name: "index_compose_prompts_on_campaign_id"
-    t.index ["created_by_id"], name: "index_compose_prompts_on_created_by_id"
-    t.index ["is_system", "position"], name: "index_compose_prompts_on_is_system_and_position"
-    t.index ["workspace_id"], name: "index_compose_prompts_on_workspace_id"
-  end
-
   create_table "domain_verifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "domain", null: false
@@ -424,42 +362,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
     t.index ["user_id"], name: "index_email_confirmation_tokens_on_user_id"
   end
 
-  create_table "extension_analytics_snapshots", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "collected_at", null: false
-    t.datetime "created_at", null: false
-    t.jsonb "data", default: {}, null: false
-    t.string "extension_version"
-    t.uuid "extension_token_id", null: false
-    t.string "linkedin_page_url"
-    t.string "snapshot_type", null: false
-    t.datetime "updated_at", null: false
-    t.uuid "user_id", null: false
-    t.uuid "workspace_id", null: false
-    t.index ["extension_token_id"], name: "index_extension_analytics_snapshots_on_extension_token_id"
-    t.index ["user_id", "snapshot_type", "collected_at"], name: "idx_ext_analytics_user_type_collected"
-    t.index ["user_id"], name: "index_extension_analytics_snapshots_on_user_id"
-    t.index ["workspace_id", "snapshot_type"], name: "idx_ext_analytics_workspace_type"
-    t.index ["workspace_id"], name: "index_extension_analytics_snapshots_on_workspace_id"
-  end
-
-  create_table "extension_tokens", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.datetime "expires_at", null: false
-    t.string "extension_version"
-    t.datetime "last_used_at"
-    t.jsonb "metadata", default: {}, null: false
-    t.string "token"
-    t.string "token_digest"
-    t.datetime "updated_at", null: false
-    t.uuid "user_id", null: false
-    t.uuid "workspace_id", null: false
-    t.index ["token"], name: "index_extension_tokens_on_token", unique: true
-    t.index ["token_digest"], name: "index_extension_tokens_on_token_digest", unique: true
-    t.index ["user_id", "expires_at"], name: "index_extension_tokens_on_user_id_and_expires_at"
-    t.index ["user_id"], name: "index_extension_tokens_on_user_id"
-    t.index ["workspace_id"], name: "index_extension_tokens_on_workspace_id"
-  end
-
   create_table "feature_flag_overrides", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.boolean "enabled", default: true, null: false
@@ -484,22 +386,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
     t.index ["workspace_id"], name: "index_feature_usages_on_workspace_id"
   end
 
-  create_table "follower_snapshots", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.integer "connection_count"
-    t.datetime "created_at", null: false
-    t.integer "follower_count", default: 0, null: false
-    t.uuid "integration_id"
-    t.jsonb "metadata", default: {}, null: false
-    t.string "platform", default: "linkedin", null: false
-    t.date "snapshot_date", null: false
-    t.datetime "updated_at", null: false
-    t.uuid "workspace_id", null: false
-    t.index ["integration_id", "snapshot_date"], name: "index_follower_snapshots_on_integration_id_and_snapshot_date", unique: true
-    t.index ["integration_id"], name: "index_follower_snapshots_on_integration_id"
-    t.index ["workspace_id", "platform", "snapshot_date"], name: "idx_follower_snapshots_on_workspace_platform_date"
-    t.index ["workspace_id"], name: "index_follower_snapshots_on_workspace_id"
-  end
-
   create_table "icps", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.uuid "created_by_id"
@@ -511,21 +397,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
     t.index ["created_by_id"], name: "index_icps_on_created_by_id"
     t.index ["workspace_id", "name"], name: "index_icps_on_workspace_id_and_name"
     t.index ["workspace_id"], name: "index_icps_on_workspace_id"
-  end
-
-  create_table "incentive_rewards", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.boolean "active", default: true, null: false
-    t.datetime "created_at", null: false
-    t.text "description"
-    t.jsonb "metadata", default: {}, null: false
-    t.string "name", null: false
-    t.integer "point_cost", null: false
-    t.integer "quantity_available"
-    t.integer "quantity_redeemed", default: 0, null: false
-    t.string "reward_type", null: false
-    t.datetime "updated_at", null: false
-    t.uuid "workspace_id", null: false
-    t.index ["workspace_id"], name: "index_incentive_rewards_on_workspace_id"
   end
 
   create_table "industries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -697,25 +568,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
     t.index ["pixel_id"], name: "index_pixel_configs_on_pixel_id", unique: true
     t.index ["workspace_id", "domain"], name: "index_pixel_configs_on_workspace_id_and_domain"
     t.index ["workspace_id"], name: "index_pixel_configs_on_workspace_id"
-  end
-
-  create_table "point_redemptions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.text "admin_notes"
-    t.datetime "approved_at"
-    t.uuid "approved_by_id"
-    t.datetime "created_at", null: false
-    t.datetime "fulfilled_at"
-    t.uuid "incentive_reward_id", null: false
-    t.jsonb "metadata", default: {}, null: false
-    t.integer "points_spent", null: false
-    t.string "status", default: "pending", null: false
-    t.datetime "updated_at", null: false
-    t.uuid "user_id"
-    t.uuid "workspace_id", null: false
-    t.index ["approved_by_id"], name: "index_point_redemptions_on_approved_by_id"
-    t.index ["incentive_reward_id"], name: "index_point_redemptions_on_incentive_reward_id"
-    t.index ["user_id"], name: "index_point_redemptions_on_user_id"
-    t.index ["workspace_id"], name: "index_point_redemptions_on_workspace_id"
   end
 
   create_table "product_memberships", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1139,38 +991,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
     t.index ["workspace_id"], name: "index_teams_on_workspace_id"
   end
 
-  create_table "tracked_profiles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.boolean "active", default: true, null: false
-    t.uuid "added_by_id"
-    t.jsonb "cached_metrics", default: {}, null: false
-    t.uuid "campaign_id"
-    t.string "compensation_model", default: "none", null: false
-    t.decimal "compensation_rate", precision: 10, scale: 4, default: "0.0"
-    t.datetime "connected_at"
-    t.datetime "created_at", null: false
-    t.string "display_name", null: false
-    t.string "headline"
-    t.string "invite_status", default: "pending"
-    t.string "invite_token"
-    t.datetime "invited_at"
-    t.datetime "last_synced_at"
-    t.string "linkedin_urn"
-    t.string "linkedin_username"
-    t.jsonb "metadata", default: {}, null: false
-    t.string "photo_url"
-    t.string "profile_type", null: false
-    t.string "profile_url"
-    t.datetime "updated_at", null: false
-    t.uuid "user_id"
-    t.uuid "workspace_id", null: false
-    t.index ["added_by_id"], name: "index_tracked_profiles_on_added_by_id"
-    t.index ["campaign_id"], name: "index_tracked_profiles_on_campaign_id"
-    t.index ["invite_token"], name: "index_tracked_profiles_on_invite_token", unique: true, where: "(invite_token IS NOT NULL)"
-    t.index ["user_id"], name: "index_tracked_profiles_on_user_id"
-    t.index ["workspace_id", "linkedin_urn"], name: "index_tracked_profiles_on_workspace_id_and_linkedin_urn", unique: true, where: "(linkedin_urn IS NOT NULL)"
-    t.index ["workspace_id"], name: "index_tracked_profiles_on_workspace_id"
-  end
-
   create_table "usage_quotas", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.jsonb "limits", default: {}, null: false
@@ -1179,45 +999,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
     t.uuid "workspace_id", null: false
     t.index ["subscription_plan_id"], name: "index_usage_quotas_on_subscription_plan_id"
     t.index ["workspace_id"], name: "index_usage_quotas_on_workspace_id", unique: true
-  end
-
-  create_table "user_achievements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.string "achievement_type", null: false
-    t.datetime "created_at", null: false
-    t.datetime "earned_at", null: false
-    t.jsonb "metadata", default: {}, null: false
-    t.datetime "updated_at", null: false
-    t.uuid "user_id", null: false
-    t.uuid "workspace_id", null: false
-    t.index ["user_id", "workspace_id", "achievement_type"], name: "idx_user_achievements_unique", unique: true
-    t.index ["user_id"], name: "index_user_achievements_on_user_id"
-    t.index ["workspace_id"], name: "index_user_achievements_on_workspace_id"
-  end
-
-  create_table "user_point_balances", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.integer "total_earned", default: 0, null: false
-    t.integer "total_redeemed", default: 0, null: false
-    t.datetime "updated_at", null: false
-    t.uuid "user_id", null: false
-    t.uuid "workspace_id", null: false
-    t.index ["user_id", "workspace_id"], name: "index_user_point_balances_on_user_id_and_workspace_id", unique: true
-    t.index ["user_id"], name: "index_user_point_balances_on_user_id"
-    t.index ["workspace_id"], name: "index_user_point_balances_on_workspace_id"
-  end
-
-  create_table "user_streaks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.integer "current_streak", default: 0, null: false
-    t.date "last_active_date"
-    t.integer "longest_streak", default: 0, null: false
-    t.date "streak_start_date"
-    t.datetime "updated_at", null: false
-    t.uuid "user_id", null: false
-    t.uuid "workspace_id", null: false
-    t.index ["user_id", "workspace_id"], name: "index_user_streaks_on_user_id_and_workspace_id", unique: true
-    t.index ["user_id"], name: "index_user_streaks_on_user_id"
-    t.index ["workspace_id"], name: "index_user_streaks_on_workspace_id"
   end
 
   create_table "users", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1359,6 +1140,226 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
     t.index ["suspended_at"], name: "index_workspaces_on_suspended_at", where: "(suspended_at IS NOT NULL)"
   end
 
+
+  create_table "extension_analytics_snapshots", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "collected_at", null: false
+    t.datetime "created_at", null: false
+    t.jsonb "data", default: {}, null: false
+    t.string "extension_version"
+    t.uuid "extension_token_id", null: false
+    t.string "linkedin_page_url"
+    t.string "snapshot_type", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["extension_token_id"], name: "index_extension_analytics_snapshots_on_extension_token_id"
+    t.index ["user_id", "snapshot_type", "collected_at"], name: "idx_ext_analytics_user_type_collected"
+    t.index ["user_id"], name: "index_extension_analytics_snapshots_on_user_id"
+    t.index ["workspace_id", "snapshot_type"], name: "idx_ext_analytics_workspace_type"
+    t.index ["workspace_id"], name: "index_extension_analytics_snapshots_on_workspace_id"
+  end
+
+  create_table "extension_tokens", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "expires_at", null: false
+    t.string "extension_version"
+    t.datetime "last_used_at"
+    t.jsonb "metadata", default: {}, null: false
+    t.string "token"
+    t.string "token_digest"
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["token"], name: "index_extension_tokens_on_token", unique: true
+    t.index ["token_digest"], name: "index_extension_tokens_on_token_digest", unique: true
+    t.index ["user_id", "expires_at"], name: "index_extension_tokens_on_user_id_and_expires_at"
+    t.index ["user_id"], name: "index_extension_tokens_on_user_id"
+    t.index ["workspace_id"], name: "index_extension_tokens_on_workspace_id"
+  end
+
+  create_table "follower_snapshots", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "connection_count"
+    t.datetime "created_at", null: false
+    t.integer "follower_count", default: 0, null: false
+    t.uuid "integration_id"
+    t.jsonb "metadata", default: {}, null: false
+    t.string "platform", default: "linkedin", null: false
+    t.date "snapshot_date", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["integration_id", "snapshot_date"], name: "index_follower_snapshots_on_integration_id_and_snapshot_date", unique: true
+    t.index ["integration_id"], name: "index_follower_snapshots_on_integration_id"
+    t.index ["workspace_id", "platform", "snapshot_date"], name: "idx_follower_snapshots_on_workspace_platform_date"
+    t.index ["workspace_id"], name: "index_follower_snapshots_on_workspace_id"
+  end
+
+  create_table "incentive_rewards", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.jsonb "metadata", default: {}, null: false
+    t.string "name", null: false
+    t.integer "point_cost", null: false
+    t.integer "quantity_available"
+    t.integer "quantity_redeemed", default: 0, null: false
+    t.string "reward_type", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["workspace_id"], name: "index_incentive_rewards_on_workspace_id"
+  end
+
+  create_table "point_redemptions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.text "admin_notes"
+    t.datetime "approved_at"
+    t.uuid "approved_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "fulfilled_at"
+    t.uuid "incentive_reward_id", null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.integer "points_spent", null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id"
+    t.uuid "workspace_id", null: false
+    t.index ["approved_by_id"], name: "index_point_redemptions_on_approved_by_id"
+    t.index ["incentive_reward_id"], name: "index_point_redemptions_on_incentive_reward_id"
+    t.index ["user_id"], name: "index_point_redemptions_on_user_id"
+    t.index ["workspace_id"], name: "index_point_redemptions_on_workspace_id"
+  end
+
+  create_table "tracked_profiles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.boolean "active", default: true, null: false
+    t.uuid "added_by_id"
+    t.jsonb "cached_metrics", default: {}, null: false
+    t.uuid "campaign_id"
+    t.string "compensation_model", default: "none", null: false
+    t.decimal "compensation_rate", precision: 10, scale: 4, default: "0.0"
+    t.datetime "connected_at"
+    t.datetime "created_at", null: false
+    t.string "display_name", null: false
+    t.string "headline"
+    t.string "invite_status", default: "pending"
+    t.string "invite_token"
+    t.datetime "invited_at"
+    t.datetime "last_synced_at"
+    t.string "linkedin_urn"
+    t.string "linkedin_username"
+    t.jsonb "metadata", default: {}, null: false
+    t.string "photo_url"
+    t.string "profile_type", null: false
+    t.string "profile_url"
+    t.datetime "updated_at", null: false
+    t.uuid "user_id"
+    t.uuid "workspace_id", null: false
+    t.index ["added_by_id"], name: "index_tracked_profiles_on_added_by_id"
+    t.index ["campaign_id"], name: "index_tracked_profiles_on_campaign_id"
+    t.index ["invite_token"], name: "index_tracked_profiles_on_invite_token", unique: true, where: "invite_token IS NOT NULL"
+    t.index ["user_id"], name: "index_tracked_profiles_on_user_id"
+    t.index ["workspace_id", "linkedin_urn"], name: "index_tracked_profiles_on_workspace_id_and_linkedin_urn", unique: true, where: "linkedin_urn IS NOT NULL"
+    t.index ["workspace_id"], name: "index_tracked_profiles_on_workspace_id"
+  end
+
+  create_table "user_achievements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "achievement_type", null: false
+    t.datetime "created_at", null: false
+    t.datetime "earned_at", null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["user_id", "workspace_id", "achievement_type"], name: "idx_user_achievements_unique", unique: true
+    t.index ["user_id"], name: "index_user_achievements_on_user_id"
+    t.index ["workspace_id"], name: "index_user_achievements_on_workspace_id"
+  end
+
+  create_table "user_point_balances", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "total_earned", default: 0, null: false
+    t.integer "total_redeemed", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["user_id", "workspace_id"], name: "index_user_point_balances_on_user_id_and_workspace_id", unique: true
+    t.index ["user_id"], name: "index_user_point_balances_on_user_id"
+    t.index ["workspace_id"], name: "index_user_point_balances_on_workspace_id"
+  end
+
+  create_table "user_streaks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "current_streak", default: 0, null: false
+    t.date "last_active_date"
+    t.integer "longest_streak", default: 0, null: false
+    t.date "streak_start_date"
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["user_id", "workspace_id"], name: "index_user_streaks_on_user_id_and_workspace_id", unique: true
+    t.index ["user_id"], name: "index_user_streaks_on_user_id"
+    t.index ["workspace_id"], name: "index_user_streaks_on_workspace_id"
+  end
+
+  create_table "company_conversations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "company_mailbox_id", null: false
+    t.string "external_id", null: false
+    t.string "peer", null: false
+    t.datetime "last_activity_at", null: false
+    t.datetime "last_inbound_at"
+    t.jsonb "read_through", default: {}, null: false
+    t.index ["company_mailbox_id", "external_id"], name: "idx_on_company_mailbox_id_external_id_d6b92fed5c", unique: true
+    t.index ["company_mailbox_id"], name: "index_company_conversations_on_company_mailbox_id"
+  end
+
+  create_table "company_mailboxes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.uuid "social_account_id", null: false
+    t.string "platform", null: false
+    t.string "external_id", null: false
+    t.uuid "readers", default: [], null: false, array: true
+    t.uuid "responders", default: [], null: false, array: true
+    t.jsonb "checkpoint", default: {}, null: false
+    t.datetime "last_sync_at"
+    t.datetime "retry_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["platform", "external_id"], name: "index_company_mailboxes_on_platform_and_external_id", unique: true
+    t.index ["social_account_id"], name: "index_company_mailboxes_on_social_account_id", unique: true
+    t.index ["workspace_id"], name: "index_company_mailboxes_on_workspace_id"
+  end
+
+  create_table "company_messages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "company_conversation_id", null: false
+    t.string "external_id"
+    t.string "request_id"
+    t.uuid "author_id"
+    t.string "direction", null: false
+    t.string "outcome", null: false
+    t.text "encrypted_body"
+    t.string "encrypted_body_iv"
+    t.datetime "occurred_at", null: false
+    t.index ["company_conversation_id", "external_id"], name: "idx_on_company_conversation_id_external_id_95c70a7922", unique: true
+    t.index ["company_conversation_id", "request_id"], name: "idx_on_company_conversation_id_request_id_08c5390f86", unique: true
+    t.index ["company_conversation_id"], name: "index_company_messages_on_company_conversation_id"
+  end
+
+  create_table "compose_prompts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.text "body", null: false
+    t.uuid "campaign_id"
+    t.string "category", default: "custom", null: false
+    t.uuid "created_by_id"
+    t.datetime "created_at", null: false
+    t.text "instructions"
+    t.boolean "is_system", default: false, null: false
+    t.integer "position", default: 0, null: false
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.text "variables", default: [], array: true
+    t.uuid "workspace_id"
+    t.index ["campaign_id"], name: "index_compose_prompts_on_campaign_id"
+    t.index ["created_by_id"], name: "index_compose_prompts_on_created_by_id"
+    t.index ["is_system", "position"], name: "index_compose_prompts_on_is_system_and_position"
+    t.index ["workspace_id"], name: "index_compose_prompts_on_workspace_id"
+  end
+
   create_table "writing_samples", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.text "content", null: false
     t.datetime "created_at", null: false
@@ -1370,6 +1371,51 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
     t.index ["user_id", "workspace_id"], name: "index_writing_samples_on_user_id_and_workspace_id"
   end
 
+
+  add_foreign_key "calendar_events", "assets", column: "media_asset_id", on_delete: :nullify
+  add_foreign_key "calendar_events", "slack_amplifications", on_delete: :nullify
+  add_foreign_key "calendar_events", "social_accounts", on_delete: :nullify
+  add_foreign_key "drafts", "assets", column: "media_asset_id", on_delete: :nullify
+  add_foreign_key "extension_analytics_snapshots", "extension_tokens"
+  add_foreign_key "extension_analytics_snapshots", "users"
+  add_foreign_key "extension_analytics_snapshots", "workspaces"
+  add_foreign_key "extension_tokens", "users"
+  add_foreign_key "extension_tokens", "workspaces"
+  add_foreign_key "follower_snapshots", "integrations"
+  add_foreign_key "follower_snapshots", "workspaces"
+  add_foreign_key "incentive_rewards", "workspaces"
+  add_foreign_key "mention_profiles", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "mention_profiles", "workspaces"
+  add_foreign_key "point_redemptions", "incentive_rewards"
+  add_foreign_key "point_redemptions", "users"
+  add_foreign_key "point_redemptions", "users", column: "approved_by_id"
+  add_foreign_key "point_redemptions", "workspaces"
+  add_foreign_key "scheduled_engagements", "calendar_events", on_delete: :cascade
+  add_foreign_key "scheduled_engagements", "social_accounts", column: "actor_id", on_delete: :nullify
+  add_foreign_key "short_link_clicks", "short_links", on_delete: :cascade
+  add_foreign_key "short_link_clicks", "workspaces"
+  add_foreign_key "short_link_domains", "workspaces"
+  add_foreign_key "short_links", "calendar_events", on_delete: :nullify
+  add_foreign_key "short_links", "short_link_domains"
+  add_foreign_key "short_links", "workspaces"
+  add_foreign_key "social_accounts", "integrations", on_delete: :cascade
+  add_foreign_key "social_accounts", "users"
+  add_foreign_key "social_accounts", "workspaces"
+  add_foreign_key "studio_renders", "assets", on_delete: :cascade
+  add_foreign_key "studio_renders", "studio_templates", on_delete: :cascade
+  add_foreign_key "studio_renders", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "studio_templates", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "studio_templates", "workspaces", on_delete: :cascade
+  add_foreign_key "tracked_profiles", "campaigns"
+  add_foreign_key "tracked_profiles", "users"
+  add_foreign_key "tracked_profiles", "users", column: "added_by_id"
+  add_foreign_key "tracked_profiles", "workspaces"
+  add_foreign_key "user_achievements", "users"
+  add_foreign_key "user_achievements", "workspaces"
+  add_foreign_key "user_point_balances", "users"
+  add_foreign_key "user_point_balances", "workspaces"
+  add_foreign_key "user_streaks", "users"
+  add_foreign_key "user_streaks", "workspaces"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "admin_audit_logs", "users", column: "admin_id"
@@ -1387,12 +1433,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
   add_foreign_key "assets", "users", column: "uploaded_by_id"
   add_foreign_key "assets", "workspaces"
   add_foreign_key "billing_events", "workspaces"
-  add_foreign_key "calendar_events", "assets", column: "media_asset_id", on_delete: :nullify
   add_foreign_key "calendar_events", "campaigns"
   add_foreign_key "calendar_events", "integrations"
   add_foreign_key "calendar_events", "recurrence_series"
-  add_foreign_key "calendar_events", "slack_amplifications", on_delete: :nullify
-  add_foreign_key "calendar_events", "social_accounts", on_delete: :nullify
   add_foreign_key "calendar_events", "users"
   add_foreign_key "calendar_events", "users", column: "assigned_to_id"
   add_foreign_key "calendar_events", "workspaces"
@@ -1420,31 +1463,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
   add_foreign_key "compose_prompts", "users", column: "created_by_id"
   add_foreign_key "compose_prompts", "workspaces"
   add_foreign_key "domain_verifications", "workspaces"
-  add_foreign_key "drafts", "assets", column: "media_asset_id", on_delete: :nullify
   add_foreign_key "drafts", "campaigns"
   add_foreign_key "drafts", "users"
   add_foreign_key "drafts", "workspaces"
   add_foreign_key "email_confirmation_tokens", "users"
-  add_foreign_key "extension_analytics_snapshots", "extension_tokens"
-  add_foreign_key "extension_analytics_snapshots", "users"
-  add_foreign_key "extension_analytics_snapshots", "workspaces"
-  add_foreign_key "extension_tokens", "users"
-  add_foreign_key "extension_tokens", "workspaces"
   add_foreign_key "feature_flag_overrides", "workspaces"
   add_foreign_key "feature_usages", "users"
   add_foreign_key "feature_usages", "workspaces"
-  add_foreign_key "follower_snapshots", "integrations"
-  add_foreign_key "follower_snapshots", "workspaces"
   add_foreign_key "icps", "users", column: "created_by_id"
   add_foreign_key "icps", "workspaces"
-  add_foreign_key "incentive_rewards", "workspaces"
   add_foreign_key "industries", "users", column: "created_by_id"
   add_foreign_key "industries", "workspaces"
   add_foreign_key "integrations", "users"
   add_foreign_key "integrations", "workspaces"
   add_foreign_key "invoices", "workspaces"
-  add_foreign_key "mention_profiles", "users", column: "created_by_id", on_delete: :nullify
-  add_foreign_key "mention_profiles", "workspaces"
   add_foreign_key "notification_preferences", "users"
   add_foreign_key "notification_preferences", "workspaces"
   add_foreign_key "notifications", "users"
@@ -1454,10 +1486,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
   add_foreign_key "onboarding_states", "workspaces"
   add_foreign_key "page_views", "workspaces"
   add_foreign_key "pixel_configs", "workspaces"
-  add_foreign_key "point_redemptions", "incentive_rewards"
-  add_foreign_key "point_redemptions", "users"
-  add_foreign_key "point_redemptions", "users", column: "approved_by_id"
-  add_foreign_key "point_redemptions", "workspaces"
   add_foreign_key "product_memberships", "products"
   add_foreign_key "product_memberships", "users"
   add_foreign_key "products", "users", column: "created_by_id"
@@ -1470,25 +1498,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
   add_foreign_key "rss_feed_items", "workspaces"
   add_foreign_key "rss_feeds", "users", column: "creator_id"
   add_foreign_key "rss_feeds", "workspaces"
-  add_foreign_key "scheduled_engagements", "calendar_events", on_delete: :cascade
-  add_foreign_key "scheduled_engagements", "social_accounts", column: "actor_id", on_delete: :nullify
-  add_foreign_key "short_link_clicks", "short_links", on_delete: :cascade
-  add_foreign_key "short_link_clicks", "workspaces"
-  add_foreign_key "short_link_domains", "workspaces"
-  add_foreign_key "short_links", "calendar_events", on_delete: :nullify
-  add_foreign_key "short_links", "short_link_domains"
-  add_foreign_key "short_links", "workspaces"
   add_foreign_key "slack_amplifications", "users", on_delete: :cascade
   add_foreign_key "slack_amplifications", "workspaces", on_delete: :cascade
   add_foreign_key "slack_channel_links", "workspaces", on_delete: :cascade
-  add_foreign_key "social_accounts", "integrations", on_delete: :cascade
-  add_foreign_key "social_accounts", "users"
-  add_foreign_key "social_accounts", "workspaces"
-  add_foreign_key "studio_renders", "assets", on_delete: :cascade
-  add_foreign_key "studio_renders", "studio_templates", on_delete: :cascade
-  add_foreign_key "studio_renders", "users", column: "created_by_id", on_delete: :nullify
-  add_foreign_key "studio_templates", "users", column: "created_by_id", on_delete: :nullify
-  add_foreign_key "studio_templates", "workspaces", on_delete: :cascade
   add_foreign_key "support_ticket_messages", "support_tickets"
   add_foreign_key "support_ticket_messages", "users"
   add_foreign_key "support_tickets", "users"
@@ -1497,18 +1509,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
   add_foreign_key "team_memberships", "users"
   add_foreign_key "teams", "users", column: "created_by_id"
   add_foreign_key "teams", "workspaces"
-  add_foreign_key "tracked_profiles", "campaigns"
-  add_foreign_key "tracked_profiles", "users"
-  add_foreign_key "tracked_profiles", "users", column: "added_by_id"
-  add_foreign_key "tracked_profiles", "workspaces"
   add_foreign_key "usage_quotas", "subscription_plans"
   add_foreign_key "usage_quotas", "workspaces"
-  add_foreign_key "user_achievements", "users"
-  add_foreign_key "user_achievements", "workspaces"
-  add_foreign_key "user_point_balances", "users"
-  add_foreign_key "user_point_balances", "workspaces"
-  add_foreign_key "user_streaks", "users"
-  add_foreign_key "user_streaks", "workspaces"
   add_foreign_key "users", "users", column: "referred_by_id", on_delete: :nullify
   add_foreign_key "visitor_sessions", "workspaces"
   add_foreign_key "workspace_invitations", "users", column: "invited_by_id"
@@ -1522,3 +1524,4 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
   add_foreign_key "writing_samples", "users"
   add_foreign_key "writing_samples", "workspaces"
 end
+
