@@ -80,7 +80,13 @@ module UserReferenceRows
     "point_redemptions.user_id" => -> { redemption_by(user, status: :fulfilled) },
     "point_redemptions.approved_by_id" => -> { redemption_by(owner, status: :approved, approved_by: user) },
     "feature_usages.user_id" => -> { FeatureUsage.increment_usage!(workspace_id: workspace.id, feature: "drafts", user_id: user.id) },
-    "users.referred_by_id" => -> { owner.tap { |o| o.update_column(:referred_by_id, user.id) } }
+    "users.referred_by_id" => -> { owner.tap { |o| o.update_column(:referred_by_id, user.id) } },
+    "studio_templates.created_by_id" => -> { studio_template_by(user) },
+    "studio_renders.created_by_id" => lambda {
+      studio_template_by(owner).studio_renders.create!(
+        created_by: user, asset: workspace.assets.create!(name: "r", asset_type: :image, uploader: owner)
+      )
+    }
   }.freeze
 
   # Refuses the deletion, see below.
@@ -124,6 +130,10 @@ RSpec.describe "Deleting a user with rows in other tables", type: :request do
 
   def redemption_by(redeemer, **attributes)
     workspace.point_redemptions.create!(user: redeemer, incentive_reward: reward, points_spent: 10, **attributes)
+  end
+
+  def studio_template_by(author)
+    workspace.studio_templates.create!(created_by: author, name: "T", status: "failed")
   end
 
   def extension_snapshot_by(author)

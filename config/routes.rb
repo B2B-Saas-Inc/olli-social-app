@@ -159,6 +159,19 @@ Rails.application.routes.draw do
       resources :assets, only: %i[index show create update destroy] do
         post :link_image, on: :collection
       end
+
+      # Studio: post screenshots read into templates, filled in and exported
+      resources :studio_templates, path: "studio/templates", only: %i[index show create update destroy] do
+        member do
+          post :duplicate
+          post :retry
+          get :source
+          post :suggest_copy
+        end
+        resources :renders, controller: "studio_renders", only: %i[index create]
+      end
+      resource :studio_brand_kit, path: "studio/brand_kit", only: %i[show update]
+      resources :studio_images, path: "studio/images", only: :show
       resources :calendar_events, only: %i[index show create update destroy] do
         post :retry, on: :member
         post :retry_thumbnail, on: :member

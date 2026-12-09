@@ -1,0 +1,195 @@
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { assetsApi } from '@/api/assets'
+import { studioApi } from '@/api/studio'
+import type { SaveRenderInput, TemplateChanges } from '@/api/studio'
+import { decodeImage } from '@/lib/studio/canvas'
+import type { LoadedImage } from '@/lib/studio/draw'
+import type { StudioBrandKit, StudioTemplate } from '@/lib/studio/types'
+import type { Asset } from '@/types'
+
+const keys = {
+  templates: (workspaceId: string) => ['studio-templates', workspaceId] as const,
+  template: (workspaceId: string, id: string) => ['studio-template', workspaceId, id] as const,
+  renders: (workspaceId: string, id: string) => ['studio-renders', workspaceId, id] as const,
+  brandKit: (workspaceId: string) => ['studio-brand-kit', workspaceId] as const,
+  image: (workspaceId: string, id: string) => ['studio-image', workspaceId, id] as const,
+  source: (workspaceId: string, id: string) => ['studio-source', workspaceId, id] as const,
+}
+
+const POLL_MS = 3000
+
+/** The workspace's templates; polls while any screenshot is still being read. */
+export function useStudioTemplates(workspaceId: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.templates(workspaceId),
+    queryFn: () => studioApi.list(workspaceId),
+    enabled: !!workspaceId && enabled,
+    refetchInterval: (query) =>
+      query.state.data?.templates.some((t) => t.status === 'extracting') ? POLL_MS : false,
+  })
+}
+
+export function useStudioTemplate(workspaceId: string, id: string) {
+  return useQuery({
+    queryKey: keys.template(workspaceId, id),
+    queryFn: () => studioApi.get(workspaceId, id),
+    enabled: !!workspaceId && !!id,
+    refetchInterval: (query) => (query.state.data?.status === 'extracting' ? POLL_MS : false),
+  })
+}
+
+export function useStudioRenders(workspaceId: string, id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.renders(workspaceId, id),
+    queryFn: () => studioApi.renders(workspaceId, id),
+    enabled: !!workspaceId && !!id && enabled,
+  })
+}
+
+export function useStudioBrandKit(workspaceId: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.brandKit(workspaceId),
+    queryFn: () => studioApi.brandKit(workspaceId),
+    enabled: !!workspaceId && enabled,
+    staleTime: 1000 * 60 * 5,
+  })
+}
+
+type IdentifiedImage = LoadedImage & { id: string }
+type ImageResult = { data?: IdentifiedImage; isLoading: boolean; isError: boolean }
+
+// Module level, so TanStack keeps the combined value while no image changes
+// and drawing does not repeat on every render.
+function combineImages(results: ImageResult[]) {
+  const images = new Map<string, LoadedImage>()
+  for (const result of results) if (result.data) images.set(result.data.id, result.data)
+  return {
+    images,
+    loading: results.some((r) => r.isLoading),
+    failed: results.filter((r) => r.isError).length,
+  }
+}
+
+/** Decoded Library images by asset id, fetched through the API so the canvas can export. */
+export function useStudioImages(workspaceId: string, assetIds: string[]) {
+  return useQueries({
+    queries: assetIds.map((id) => ({
+      queryKey: keys.image(workspaceId, id),
+      queryFn: async (): Promise<IdentifiedImage> => ({
+        id, ...(await decodeImage(await studioApi.libraryImage(workspaceId, id))),
+      }),
+      enabled: !!workspaceId,
+      staleTime: Infinity,
+      gcTime: 1000 * 60 * 10,
+      retry: 1,
+    })),
+    combine: combineImages,
+  })
+}
+
+/** The screenshot a template was read from, decoded for drawing behind the editor. */
+export function useStudioSource(workspaceId: string, template: StudioTemplate | undefined) {
+  return useQuery({
+    queryKey: keys.source(workspaceId, template?.id ?? ''),
+    queryFn: async () => decodeImage(await studioApi.sourceImage(workspaceId, template!.id)),
+    enabled: !!workspaceId && !!template?.source_image_url,
+    staleTime: Infinity,
+  })
+}
+
+export function useCreateStudioTemplate(workspaceId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    // A Library image is sent as a new upload: the template keeps its own copy.
+    mutationFn: async (input: { file: File; onProgress?: (fraction: number) => void } | { asset: Asset }) => {
+      if ('file' in input) return studioApi.create(workspaceId, input.file, input.onProgress)
+      const blob = await studioApi.libraryImage(workspaceId, input.asset.id)
+      const file = new File([blob], input.asset.name || 'library-image', { type: blob.type || 'image/png' })
+      return studioApi.create(workspaceId, file)
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.templates(workspaceId) }),
+  })
+}
+
+function useTemplateMutation<TInput>(
+  workspaceId: string,
+  mutationFn: (input: TInput) => Promise<StudioTemplate>,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSuccess: (template) => {
+      queryClient.setQueryData(keys.template(workspaceId, template.id), template)
+      queryClient.invalidateQueries({ queryKey: keys.templates(workspaceId) })
+    },
+  })
+}
+
+export function useUpdateStudioTemplate(workspaceId: string, id: string) {
+  return useTemplateMutation(workspaceId, (changes: TemplateChanges) => studioApi.update(workspaceId, id, changes))
+}
+
+export function useRetryStudioTemplate(workspaceId: string) {
+  return useTemplateMutation(workspaceId, (id: string) => studioApi.retry(workspaceId, id))
+}
+
+export function useDuplicateStudioTemplate(workspaceId: string) {
+  return useTemplateMutation(workspaceId, (id: string) => studioApi.duplicate(workspaceId, id))
+}
+
+export function useDeleteStudioTemplate(workspaceId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => studioApi.destroy(workspaceId, id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.templates(workspaceId) }),
+  })
+}
+
+export function useSuggestStudioCopy(workspaceId: string, id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (topic: string) => studioApi.suggestCopy(workspaceId, id, topic),
+    // One AI request was counted.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['plan-features'] }),
+  })
+}
+
+export function useSaveStudioRender(workspaceId: string, id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: SaveRenderInput) => studioApi.saveRender(workspaceId, id, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: keys.renders(workspaceId, id) })
+      queryClient.invalidateQueries({ queryKey: keys.templates(workspaceId) })
+      queryClient.invalidateQueries({ queryKey: ['assets', workspaceId] })
+    },
+  })
+}
+
+export function useUpdateStudioBrandKit(workspaceId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (kit: Parameters<typeof studioApi.updateBrandKit>[1]) => studioApi.updateBrandKit(workspaceId, kit),
+    onSuccess: (kit: StudioBrandKit) => queryClient.setQueryData(keys.brandKit(workspaceId), kit),
+  })
+}
+
+/** Images in the Library, for picking into a template. */
+export function useLibraryImages(workspaceId: string, search: string, enabled: boolean) {
+  const filters = { asset_type: 'image', per_page: 48, ...(search && { search }) }
+  return useQuery({
+    queryKey: ['assets', workspaceId, filters],
+    queryFn: () => assetsApi.list(workspaceId, filters),
+    enabled: !!workspaceId && enabled,
+  })
+}
+
+/** One Library asset's details, for showing its thumbnail. */
+export function useLibraryAsset(workspaceId: string, assetId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['asset', workspaceId, assetId],
+    queryFn: () => assetsApi.get(workspaceId, assetId!),
+    enabled: !!workspaceId && !!assetId,
+    staleTime: 1000 * 60 * 5,
+  })
+}

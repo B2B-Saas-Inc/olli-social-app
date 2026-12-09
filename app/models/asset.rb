@@ -11,6 +11,7 @@ class Asset < ApplicationRecord
   has_many :scheduled_posts, class_name: "CalendarEvent", foreign_key: :media_asset_id,
                              inverse_of: :media_asset, dependent: nil
   before_destroy :keep_while_posts_are_waiting, prepend: true
+  has_many :studio_renders, dependent: :delete_all
 
   # Enums
   # An unknown type is a validation error rather than an ArgumentError on

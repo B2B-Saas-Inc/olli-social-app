@@ -50,6 +50,7 @@ const FEATURE_PLAN_MAP: Record<string, string> = {
   linkedin_messaging: 'team',
   x_publishing: 'team',
   branded_short_links: 'team',
+  studio: 'team',
   api_access: 'team',
   advanced_analytics: 'team',
   bulk_operations: 'custom',

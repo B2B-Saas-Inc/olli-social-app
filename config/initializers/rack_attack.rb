@@ -129,6 +129,14 @@ class Rack::Attack
     client_ip(req) if routed_to?(req, "/v1/auth/google_oauth2/callback")
   end
 
+  # Studio's AI calls (reading a screenshot, writing copy): 30 per 10 minutes
+  # per session. The plan's monthly allowance caps the rest.
+  throttle("studio_ai/token", limit: 30, period: 10.minutes) do |req|
+    next unless req.post? && req.path.match?(%r{/studio/templates(?:/[^/]+/(?:retry|suggest_copy))?\z})
+
+    session_token_digest(req)
+  end
+
   # Custom Responses
   self.throttled_responder = lambda do |request|
     retry_after = (request.env["rack.attack.match_data"] || {})[:period]
