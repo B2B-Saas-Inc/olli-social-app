@@ -23,7 +23,7 @@ const KNOWN_FEATURES = [
   'prospecting_basic', 'prospecting_advanced', 'custom_domain',
   'priority_support', 'api_access', 'sso', 'advanced_ai',
   'white_label', 'compose', 'social_inbox', 'incentives', 'influencers',
-  'x_publishing', 'branded_short_links', 'remove_olli_signoff',
+  'x_publishing', 'branded_short_links', 'remove_olli_signoff', 'bio_scheduling',
 ]
 
 const FEATURE_LABELS: Record<string, string> = {
@@ -50,6 +50,7 @@ const FEATURE_LABELS: Record<string, string> = {
   x_publishing: 'Posting to X',
   branded_short_links: 'Own short-link domain',
   remove_olli_signoff: 'No “Posted via Olli Social” line',
+  bio_scheduling: 'Scheduled Link in bio links',
   social_inbox: 'Social Inbox',
   incentives: 'Incentives',
   influencers: 'Influencers',

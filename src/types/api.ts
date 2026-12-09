@@ -553,6 +553,9 @@ export interface PlanFeatures {
   branded_short_links?: boolean
   studio?: boolean
   remove_olli_signoff?: boolean
+  bio_scheduling?: boolean
+  max_bio_links?: number | null
+  bio_analytics_days?: number | null
   advanced_analytics: boolean
   bulk_operations: boolean
   custom_integrations: boolean
@@ -579,6 +582,7 @@ export type ModuleFlags = {
   referrals: boolean
   social_inbox: boolean
   studio: boolean
+  link_in_bio: boolean
 }
 
 export interface PlanFeaturesResponse {

@@ -2,7 +2,7 @@ import { apiClient, unwrapResource, unwrapResources } from './client'
 import type { PaginationMeta } from '@/types'
 import { imageName } from '@/lib/studio/encode'
 import type {
-  FillValues, Palette, StudioBrandKit, StudioDefinition, StudioFeedItem, StudioFonts, StudioRender, StudioTemplate,
+  FillValues, StudioDefinition, StudioFeedItem, StudioRender, StudioTemplate,
 } from '@/lib/studio/types'
 
 const base = (workspaceId: string) => `/workspaces/${workspaceId}/studio`
@@ -118,17 +118,5 @@ export const studioApi = {
     if (input.feedItemId) form.append('feed_item_id', input.feedItemId)
     const response = await apiClient.post(`${base(workspaceId)}/templates/${templateId}/renders`, form, multipart)
     return { render: unwrapResource(response.data.data), draftId: response.data.meta?.draft_id ?? null }
-  },
-
-  async brandKit(workspaceId: string): Promise<StudioBrandKit> {
-    const response = await apiClient.get(`${base(workspaceId)}/brand_kit`)
-    return response.data.data
-  },
-
-  async updateBrandKit(
-    workspaceId: string, kit: { palette?: Partial<Palette>; fonts?: Partial<StudioFonts>; logo_asset_id?: string | null },
-  ): Promise<StudioBrandKit> {
-    const response = await apiClient.patch(`${base(workspaceId)}/brand_kit`, { brand_kit: kit })
-    return response.data.data
   },
 }

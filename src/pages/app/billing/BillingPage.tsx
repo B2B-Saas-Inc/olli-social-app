@@ -51,6 +51,7 @@ const FEATURE_LABELS: Record<string, string> = {
   x_publishing: 'Posting to X',
   branded_short_links: 'Your own short-link domain',
   remove_olli_signoff: 'No “Posted via Olli Social” line',
+  bio_scheduling: 'Scheduled Link in bio links',
   social_inbox: 'Social Inbox',
   incentives: 'Incentives',
   influencers: 'Influencers',
@@ -650,6 +651,7 @@ export default function BillingPage() {
                   <FeatureRow label="Posting to X" feature="x_publishing" plans={plans} />
                   <FeatureRow label="Your own short-link domain" feature="branded_short_links" plans={plans} />
                   <FeatureRow label="No “Posted via Olli Social” line" feature="remove_olli_signoff" plans={plans} />
+                  <FeatureRow label="Scheduled Link in bio links" feature="bio_scheduling" plans={plans} />
                 </TableBody>
               </Table>
             </CardContent>

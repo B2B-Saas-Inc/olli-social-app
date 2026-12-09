@@ -138,6 +138,8 @@ export interface StudioBrandKit {
   palette: Palette
   fonts: StudioFonts
   logo_asset_id: string | null
+  /** The kit's logo, else the company logo from Company settings. */
+  logo_url: string | null
   configured: boolean
 }
 
