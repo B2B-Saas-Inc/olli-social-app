@@ -169,6 +169,7 @@ export interface Draft {
   variants?: import('@/lib/composer').StoredVersions
   link_settings?: Partial<import('@/lib/shortLinks').LinkChoice> | null
   media_asset_id?: string | null
+  fit_media_sizes?: boolean
   scheduled_for: string | null
   user?: User
   campaign?: Campaign
@@ -189,6 +190,29 @@ export interface Asset {
   user?: User
   created_at: string
   updated_at: string
+  /** Where thumbnail_url came from: a video's first frame, an uploaded cover or a link's og:image. */
+  thumbnail_kind?: 'first_frame' | 'cover' | 'og_image' | null
+  preview_status?: 'pending' | 'ready' | 'none' | 'failed' | null
+  /** The main video this one is a size of. */
+  rendition_of_id?: string | null
+  width?: number | null
+  height?: number | null
+  duration?: number | null
+  /** Every size of a merged video, main first. Empty for a file with one size. */
+  renditions?: AssetRendition[]
+}
+
+export interface AssetRendition {
+  id: string
+  name: string
+  main: boolean
+  file_format: string | null
+  file_size_bytes: number | null
+  file_url: string | null
+  thumbnail_url: string | null
+  width: number | null
+  height: number | null
+  duration: number | null
 }
 
 export interface RecurrenceRule {
@@ -739,6 +763,7 @@ export interface CreateDraftInput {
   variants?: import('@/lib/composer').StoredVersions
   link_settings?: import('@/lib/shortLinks').LinkChoice
   media_asset_id?: string | null
+  fit_media_sizes?: boolean
   scheduled_for?: string
   campaign_id?: string
 }

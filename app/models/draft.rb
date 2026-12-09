@@ -19,7 +19,7 @@ class Draft < ApplicationRecord
   MAX_LENGTH = 10_000
   # The fields a network's version may replace. One that is absent follows the
   # draft itself.
-  VERSION_FIELDS = %w[content replies media_asset_id].freeze
+  VERSION_FIELDS = %w[content replies media_asset_id size_asset_id].freeze
 
   # Validations
   validates :content, presence: true, unless: :written_for_a_network?
@@ -43,11 +43,20 @@ class Draft < ApplicationRecord
     {
       content: own.fetch("content", content),
       replies: Array(own["replies"]),
-      media_asset_id: own.fetch("media_asset_id", media_asset_id)
+      media_asset_id: sized_media_id(platform, own.fetch("media_asset_id", media_asset_id), own["size_asset_id"])
     }.merge(own.slice("alt_text", "title", "visibility", "made_for_kids", "thumbnail_asset_id").symbolize_keys)
   end
 
   private
+
+  # The size of a merged video this network gets: the one its version names,
+  # else the best fit or the size the draft names.
+  def sized_media_id(platform, media_id, size_id)
+    asset = media_id.presence && workspace.assets.find_by(id: media_id)
+    return media_id unless asset
+
+    Assets::SizeChoice.pick(platform, asset, size_id: size_id, fit: fit_media_sizes).id
+  end
 
   def written_for_a_network?
     variants.is_a?(Hash) && variants.any? do |platform, own|
@@ -93,6 +102,6 @@ class Draft < ApplicationRecord
   def file_ids(versions)
     return [] unless versions.is_a?(Hash)
 
-    versions.values.grep(Hash).flat_map { |own| own.values_at("media_asset_id", "thumbnail_asset_id").compact_blank }
+    versions.values.grep(Hash).flat_map { |own| own.values_at("media_asset_id", "size_asset_id", "thumbnail_asset_id").compact_blank }
   end
 end

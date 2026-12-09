@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Copy, Info, RotateCcw, Save, Undo2 } from 'lucide-react'
 import { MediaAttachment } from '@/components/compose/MediaAttachment'
+import { MediaSizeChoice } from '@/components/compose/MediaSizeChoice'
 import { YoutubeOptions } from './YoutubeOptions'
 import { ThreadEditor } from '@/components/compose/ThreadEditor'
 import { MentionTextarea } from '@/components/compose/MentionTextarea'
@@ -90,8 +91,9 @@ export function PostEditor({
             <MediaAttachment
               workspaceId={workspaceId}
               value={state.media}
-              onChange={(media) => onChange((current) => ({ ...current, media }))}
+              onChange={(media) => onChange((current) => ({ ...current, media, fitSizes: undefined }))}
             />
+            <MediaSizeChoice state={state} onChange={onChange} />
 
             {accountsLoaded && platforms.length === 0 && (
               <p className="text-sm text-muted-foreground">
@@ -224,6 +226,7 @@ function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibil
         value={media}
         onChange={(next) => onChange((current) => setPlatformMedia(current, platform, next))}
       />
+      <MediaSizeChoice state={state} platform={platform} onChange={onChange} />
 
       {platform === 'youtube' && <YoutubeOptions workspaceId={workspaceId} value={state.versions.youtube ?? {}} change={changeYoutube} visibilities={youtubeVisibilities} />}
       {['threads', 'bluesky'].includes(platform) && media && !media.type?.startsWith('video/') && (

@@ -51,6 +51,10 @@ jobs:
           ruby-version: "3.4.1"
           bundler-cache: true
 
+      # The Library reads video frames with ffmpeg and re-encodes images with libvips, as production does.
+      - name: Install ffmpeg and libvips
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg libvips42t64
+
       - name: Create database and load schema
         run: |
           bin/rails db:create db:schema:load

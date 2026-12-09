@@ -4,6 +4,7 @@ import type { SocialPlatform } from '@/types'
 import { PLATFORM_NAMES, PLATFORM_TEXT_LIMITS, graphemes, postLength } from './social.ts'
 import { parseMentions, renderMentions, untaggedMentions } from './mentions.ts'
 import { countedText, knownShortLinkSettings, linkPlan, linksIn, type LinkChoice } from './shortLinks.ts'
+import { bestFit, type MediaSize } from './mediaSizes.ts'
 
 export const COMPOSER_PLATFORMS: SocialPlatform[] = ['linkedin', 'twitter', 'facebook', 'instagram', 'threads', 'bluesky', 'youtube']
 export const MAX_THREAD_REPLIES = 24
@@ -19,6 +20,8 @@ export interface ComposerMedia {
   height?: number
   /** Seconds, for a video. */
   duration?: number
+  /** Every size of a merged video, main first. Absent for a file with one size. */
+  sizes?: MediaSize[]
 }
 
 /** What one network changes. A field that is absent follows the original. */
@@ -32,11 +35,18 @@ export interface Version {
   /** X only: the posts replying under the first, in order. Set with text. */
   replies?: string[]
   media?: ComposerMedia | null
+  /** Which size of a merged video this network gets, by id. Absent follows the original. */
+  size?: string
 }
 
 export interface ComposerState {
   text: string
   media: ComposerMedia | null
+  /**
+   * For a merged video: false sends the original's size to every network that
+   * did not choose one. Absent or true sends each network its best fit.
+   */
+  fitSizes?: boolean
   versions: Partial<Record<SocialPlatform, Version>>
   /** Short links for the whole post: on or off, and links left long. */
   links?: LinkChoice
@@ -50,6 +60,29 @@ export interface ResolvedPost {
   media: ComposerMedia | null
   customText: boolean
   customMedia: boolean
+  /** How the size of a merged video was chosen; absent for a file with one size. */
+  sizeChoice?: 'chosen' | 'best_fit' | 'original'
+}
+
+const hasSizes = (media: ComposerMedia | null | undefined): media is ComposerMedia & { sizes: MediaSize[] } =>
+  !!media?.sizes && media.sizes.length > 1
+
+/** The same merged video at another of its sizes. */
+export function atSize(media: ComposerMedia, size: MediaSize): ComposerMedia {
+  return {
+    id: size.id, name: size.name ?? media.name, type: size.type, bytes: size.bytes, url: size.url,
+    width: size.width, height: size.height, duration: size.duration, sizes: media.sizes,
+  }
+}
+
+/** The size of a merged video this network gets: its own choice, else the best fit or the original's. */
+function sizedMedia(state: ComposerState, platform: SocialPlatform, media: ComposerMedia | null): Pick<ResolvedPost, 'media' | 'sizeChoice'> {
+  if (!hasSizes(media)) return { media }
+  const chosen = media.sizes.find((size) => size.id === state.versions[platform]?.size)
+  if (chosen) return { media: atSize(media, chosen), sizeChoice: 'chosen' }
+  const fit = state.fitSizes !== false && bestFit(platform, media.sizes)
+  if (fit) return { media: atSize(media, fit), sizeChoice: 'best_fit' }
+  return { media, sizeChoice: 'original' }
 }
 
 /** What this network would receive. */
@@ -60,7 +93,25 @@ export function resolvePost(state: ComposerState, platform: SocialPlatform): Res
   const posts = customText
     ? [own.text as string, ...(own.replies ?? [])]
     : platform === 'twitter' ? splitThread(state.text) : [state.text]
-  return { posts, media: customMedia ? (own.media ?? null) : state.media, customText, customMedia }
+  const sized = sizedMedia(state, platform, customMedia ? (own.media ?? null) : state.media)
+  return { posts, ...sized, customText, customMedia }
+}
+
+/** Chooses one size of the original's merged video for every network, or best fit when size is null. */
+export function setOriginalSize(state: ComposerState, sizeId: string | null): ComposerState {
+  const media = state.media
+  if (!hasSizes(media)) return state
+  if (sizeId === null) {
+    const main = media.sizes[0] as MediaSize
+    return { ...state, media: atSize(media, main), fitSizes: true }
+  }
+  const size = media.sizes.find((item) => item.id === sizeId)
+  return size ? { ...state, media: atSize(media, size), fitSizes: false } : state
+}
+
+/** Chooses one size for this network, or follows the original again when sizeId is null. */
+export function setPlatformSize(state: ComposerState, platform: SocialPlatform, sizeId: string | null): ComposerState {
+  return { ...state, versions: { ...state.versions, [platform]: { ...state.versions[platform], size: sizeId ?? undefined } } }
 }
 
 export function isCustomized(state: ComposerState, platform: SocialPlatform): boolean {
@@ -379,11 +430,21 @@ export interface StoredVersion {
   alt_text?: string
   replies?: string[]
   media_asset_id?: string | null
+  size_asset_id?: string | null
 }
 
 export type StoredVersions = Partial<Record<SocialPlatform, StoredVersion>>
 
-export function toDraftFields(state: ComposerState): { content: string; media_asset_id: string | null; variants: StoredVersions; link_settings?: LinkChoice } {
+export interface DraftFields {
+  content: string
+  media_asset_id: string | null
+  variants: StoredVersions
+  link_settings?: LinkChoice
+  /** Sent only while a merged video is attached; see ComposerState.fitSizes. */
+  fit_media_sizes?: boolean
+}
+
+export function toDraftFields(state: ComposerState): DraftFields {
   const variants: StoredVersions = {}
   for (const platform of COMPOSER_PLATFORMS) {
     const own = state.versions[platform]
@@ -393,14 +454,18 @@ export function toDraftFields(state: ComposerState): { content: string; media_as
       ...(own.altText !== undefined && { alt_text: own.altText }),
       ...(own.text !== undefined && { content: own.text, replies: own.replies ?? [] }),
       ...(own.media !== undefined && { media_asset_id: own.media?.id ?? null }),
+      ...(own.size !== undefined && { size_asset_id: own.size }),
     }
   }
-  return { content: state.text, media_asset_id: state.media?.id ?? null, variants, ...(state.links && { link_settings: state.links }) }
+  const fields: DraftFields = { content: state.text, media_asset_id: state.media?.id ?? null, variants, ...(state.links && { link_settings: state.links }) }
+  const merged = hasSizes(state.media) || Object.values(state.versions).some((own) => hasSizes(own?.media))
+  if (merged) fields.fit_media_sizes = state.fitSizes !== false
+  return fields
 }
 
 /** media holds the files the draft names that still exist, by id. */
 export function fromDraftFields(
-  draft: { content: string | null; media_asset_id?: string | null; variants?: StoredVersions | null; link_settings?: Partial<LinkChoice> | null },
+  draft: { content: string | null; media_asset_id?: string | null; variants?: StoredVersions | null; link_settings?: Partial<LinkChoice> | null; fit_media_sizes?: boolean },
   media: Map<string, ComposerMedia>
 ): ComposerState {
   const versions: ComposerState['versions'] = {}
@@ -421,11 +486,13 @@ export function fromDraftFields(
       // A file removed since leaves the network following the original again.
       if (file !== undefined) own.media = file
     }
+    if (stored.size_asset_id) own.size = stored.size_asset_id
     versions[platform] = own
   }
   return {
     text: draft.content ?? '',
     media: (draft.media_asset_id && media.get(draft.media_asset_id)) || null,
+    ...(draft.fit_media_sizes === false && { fitSizes: false }),
     versions,
     ...(draft.link_settings && {
       links: { ...(typeof draft.link_settings.shorten === 'boolean' && { shorten: draft.link_settings.shorten }), skip: draft.link_settings.skip ?? [] },

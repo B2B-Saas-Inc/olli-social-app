@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   emptyComposer, fileIdsIn, followOriginal, fromDraftFields, problemsFor, resolvePost,
-  setPlatformMedia, setPlatformPosts, splitThread, toDraftFields, toSentVersions,
+  setOriginalSize, setPlatformMedia, setPlatformPosts, setPlatformSize, splitThread, toDraftFields, toSentVersions,
 } from './composer.ts'
 import { postLength } from './social.ts'
 
@@ -141,4 +141,57 @@ test('a file that is gone leaves its network following the original', () => {
   const loaded = fromDraftFields({ content: 'x', media_asset_id: 'gone', variants: { instagram: { media_asset_id: 'gone2' } } }, new Map())
   assert.equal(loaded.media, null)
   assert.equal(resolvePost(loaded, 'instagram').customMedia, false)
+})
+
+// ── Sizes of a merged video ──
+
+const wide = { id: 'w', name: 'wide.mp4', main: true, type: 'video/mp4', bytes: 3_000_000, width: 1920, height: 1080, duration: 12 }
+const square = { id: 's', name: 'square.mp4', type: 'video/mp4', bytes: 2_000_000, width: 1080, height: 1080, duration: 12 }
+const tall = { id: 't', name: 'tall.mp4', type: 'video/mp4', bytes: 1_000_000, width: 1080, height: 1920, duration: 12 }
+const merged = { ...wide, sizes: [wide, square, tall] }
+const sentIds = (state, platforms) => Object.fromEntries(Object.entries(toSentVersions(state, platforms)).map(([p, v]) => [p, v.media_asset_id]))
+
+test('each network gets the size of a merged video that fits it best', () => {
+  const state = { ...written('Launch'), media: merged }
+  assert.deepEqual(sentIds(state, ['linkedin', 'instagram', 'youtube', 'twitter']), { linkedin: 's', instagram: 't', youtube: 'w', twitter: 'w' })
+  assert.equal(resolvePost(state, 'instagram').sizeChoice, 'best_fit')
+  assert.equal(resolvePost(state, 'instagram').media.height, 1920)
+})
+
+test('a size chosen on the original goes everywhere, and a network can choose its own', () => {
+  let state = setOriginalSize({ ...written('Launch'), media: merged }, 's')
+  assert.equal(state.fitSizes, false)
+  assert.deepEqual(sentIds(state, ['instagram', 'youtube']), { instagram: 's', youtube: 's' })
+
+  state = setPlatformSize(state, 'instagram', 't')
+  assert.equal(resolvePost(state, 'instagram').sizeChoice, 'chosen')
+  assert.deepEqual(sentIds(state, ['instagram', 'youtube']), { instagram: 't', youtube: 's' })
+
+  state = setPlatformSize(state, 'instagram', null)
+  assert.equal(resolvePost(state, 'instagram').sizeChoice, 'original')
+
+  state = setOriginalSize(state, null)
+  assert.equal(state.media.id, 'w')
+  assert.deepEqual(sentIds(state, ['instagram', 'linkedin']), { instagram: 't', linkedin: 's' })
+})
+
+test('the requirement rows check the size a network gets', () => {
+  const huge = { ...tall, id: 'h', width: 2160, height: 3840 }
+  const state = setPlatformSize({ ...written('Launch'), media: { ...wide, sizes: [wide, huge] } }, 'instagram', 'h')
+  const { posts, media } = resolvePost(state, 'instagram')
+  assert.match(problemsFor('instagram', posts, media).join(), /1920 pixels wide at most/)
+})
+
+test('a draft keeps the size choices of a merged video', () => {
+  const state = setPlatformSize(setOriginalSize({ ...written('Launch'), media: merged }, 's'), 'instagram', 't')
+  const fields = toDraftFields(state)
+  assert.deepEqual(fields, { content: 'Launch', media_asset_id: 's', fit_media_sizes: false, variants: { instagram: { size_asset_id: 't' } } })
+  const loaded = fromDraftFields(fields, new Map([['s', { ...merged, ...square, sizes: merged.sizes }]]))
+  assert.deepEqual(sentIds(loaded, ['instagram', 'youtube']), { instagram: 't', youtube: 's' })
+  assert.equal(toDraftFields({ ...written('Plain'), media: jpeg }).fit_media_sizes, undefined)
+})
+
+test('a size that belongs to another video is ignored', () => {
+  const state = setPlatformSize({ ...written('Launch'), media: merged }, 'linkedin', 'elsewhere')
+  assert.equal(sentIds(state, ['linkedin']).linkedin, 's')
 })

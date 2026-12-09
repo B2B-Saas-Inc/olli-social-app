@@ -158,6 +158,7 @@ Rails.application.routes.draw do
       end
       resources :assets, only: %i[index show create update destroy] do
         post :link_image, on: :collection
+        resources :renditions, only: %i[create update destroy], controller: "asset_renditions"
       end
 
       # Studio: post screenshots read into templates, filled in and exported
