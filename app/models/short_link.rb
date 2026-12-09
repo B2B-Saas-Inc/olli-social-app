@@ -7,6 +7,7 @@ class ShortLink < ApplicationRecord
 
   belongs_to :calendar_event, optional: true
   belongs_to :short_link_domain, optional: true
+  belongs_to :bio_item, optional: true
   has_many :clicks, class_name: "ShortLinkClick", dependent: :delete_all
 
   validates :host, :code, :destination_url, :target_url, :network, presence: true

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_400000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_000100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -166,6 +166,82 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_400000) do
     t.index ["uploaded_by_id"], name: "index_assets_on_uploaded_by_id"
     t.index ["workspace_id", "asset_type"], name: "index_assets_on_workspace_id_and_asset_type"
     t.index ["workspace_id"], name: "index_assets_on_workspace_id"
+  end
+
+  create_table "bio_items", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "bio_page_id", null: false
+    t.uuid "workspace_id", null: false
+    t.uuid "thumbnail_asset_id"
+    t.string "kind", default: "link", null: false
+    t.integer "position", default: 0, null: false
+    t.string "title", default: "", null: false
+    t.text "url"
+    t.string "network"
+    t.boolean "enabled", default: true, null: false
+    t.boolean "highlighted", default: false, null: false
+    t.datetime "starts_at"
+    t.datetime "ends_at"
+    t.string "disabled_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bio_page_id", "position"], name: "index_bio_items_on_bio_page_id_and_position"
+    t.index ["thumbnail_asset_id"], name: "index_bio_items_on_thumbnail_asset_id"
+    t.index ["workspace_id"], name: "index_bio_items_on_workspace_id"
+  end
+
+  create_table "bio_page_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "bio_page_id", null: false
+    t.string "reason", null: false
+    t.text "details"
+    t.datetime "resolved_at"
+    t.datetime "created_at", null: false
+    t.index ["bio_page_id"], name: "index_bio_page_reports_on_bio_page_id"
+  end
+
+  create_table "bio_page_views", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "bio_page_id", null: false
+    t.uuid "workspace_id", null: false
+    t.datetime "viewed_at", null: false
+    t.string "source", default: "direct", null: false
+    t.string "referrer_host"
+    t.string "utm_source"
+    t.string "utm_medium"
+    t.string "utm_campaign"
+    t.string "country", limit: 2
+    t.string "device", default: "other", null: false
+    t.string "in_app"
+    t.string "visitor_hash"
+    t.boolean "bot", default: false, null: false
+    t.index ["bio_page_id", "viewed_at"], name: "index_bio_page_views_on_bio_page_id_and_viewed_at"
+    t.index ["workspace_id", "viewed_at"], name: "index_bio_page_views_on_workspace_id_and_viewed_at"
+  end
+
+  create_table "bio_pages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.uuid "workspace_membership_id"
+    t.uuid "short_link_domain_id"
+    t.uuid "avatar_asset_id"
+    t.citext "handle", null: false
+    t.string "previous_handle"
+    t.datetime "handle_changed_at"
+    t.string "status", default: "draft", null: false
+    t.string "display_name", default: "", null: false
+    t.text "bio", default: "", null: false
+    t.jsonb "theme", default: {}, null: false
+    t.jsonb "settings", default: {}, null: false
+    t.datetime "published_at"
+    t.datetime "disabled_at"
+    t.string "disabled_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["avatar_asset_id"], name: "index_bio_pages_on_avatar_asset_id"
+    t.index ["handle"], name: "index_bio_pages_on_handle", unique: true
+    t.index ["previous_handle"], name: "index_bio_pages_on_previous_handle"
+    t.index ["short_link_domain_id"], name: "index_bio_pages_on_short_link_domain_id"
+    t.index ["short_link_domain_id"], name: "index_bio_pages_one_per_domain", unique: true, where: "(short_link_domain_id IS NOT NULL)"
+    t.index ["workspace_id"], name: "index_bio_pages_on_workspace_id"
+    t.index ["workspace_id"], name: "index_bio_pages_one_per_workspace", unique: true, where: "(workspace_membership_id IS NULL)"
+    t.index ["workspace_membership_id"], name: "index_bio_pages_on_workspace_membership_id"
   end
 
   create_table "billing_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -674,6 +750,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_400000) do
     t.string "referrer_host"
     t.uuid "short_link_id", null: false
     t.uuid "workspace_id", null: false
+    t.string "country", limit: 2
+    t.string "source"
+    t.string "visitor_hash"
     t.index ["short_link_id", "clicked_at"], name: "index_short_link_clicks_on_short_link_id_and_clicked_at"
     t.index ["workspace_id", "clicked_at"], name: "index_short_link_clicks_on_workspace_id_and_clicked_at"
   end
@@ -707,6 +786,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_400000) do
     t.text "target_url", null: false
     t.datetime "updated_at", null: false
     t.uuid "workspace_id", null: false
+    t.uuid "bio_item_id"
+    t.index ["bio_item_id"], name: "index_short_links_on_bio_item_id"
     t.index ["calendar_event_id"], name: "index_short_links_on_calendar_event_id"
     t.index ["host", "code"], name: "index_short_links_on_host_and_code", unique: true
     t.index ["short_link_domain_id"], name: "index_short_links_on_short_link_domain_id"
@@ -1398,6 +1479,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_400000) do
   add_foreign_key "short_link_clicks", "short_links", on_delete: :cascade
   add_foreign_key "short_link_clicks", "workspaces"
   add_foreign_key "short_link_domains", "workspaces"
+  add_foreign_key "short_links", "bio_items", on_delete: :nullify
   add_foreign_key "short_links", "calendar_events", on_delete: :nullify
   add_foreign_key "short_links", "short_link_domains"
   add_foreign_key "short_links", "workspaces"
@@ -1436,6 +1518,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_400000) do
   add_foreign_key "assets", "assets", column: "rendition_of_id", on_delete: :nullify
   add_foreign_key "assets", "users", column: "uploaded_by_id"
   add_foreign_key "assets", "workspaces"
+  add_foreign_key "bio_items", "assets", column: "thumbnail_asset_id", on_delete: :nullify
+  add_foreign_key "bio_items", "bio_pages", on_delete: :cascade
+  add_foreign_key "bio_items", "workspaces"
+  add_foreign_key "bio_page_reports", "bio_pages", on_delete: :cascade
+  add_foreign_key "bio_page_views", "bio_pages", on_delete: :cascade
+  add_foreign_key "bio_page_views", "workspaces"
+  add_foreign_key "bio_pages", "assets", column: "avatar_asset_id", on_delete: :nullify
+  add_foreign_key "bio_pages", "short_link_domains", on_delete: :nullify
+  add_foreign_key "bio_pages", "workspace_memberships", on_delete: :cascade
+  add_foreign_key "bio_pages", "workspaces"
   add_foreign_key "billing_events", "workspaces"
   add_foreign_key "calendar_events", "campaigns"
   add_foreign_key "calendar_events", "integrations"

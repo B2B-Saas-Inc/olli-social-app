@@ -50,8 +50,19 @@ RAILS_SERVE_STATIC_FILES=false \
 BUNDLE_DEPLOYMENT=1 \
 BUNDLE_WITHOUT="development:test"
 
-RUN mkdir -p tmp/pids tmp/cache tmp/sockets log storage && \
+RUN mkdir -p tmp/pids tmp/cache tmp/sockets log storage db/geo && \
 chown -R rails:rails tmp log storage db
+
+# IP-to-country database for Link in bio and short-link reports (DB-IP Lite,
+# CC BY 4.0: the Privacy page credits DB-IP). Looked up in memory; addresses are
+# never stored. A failed download does not fail the build: without the file,
+# countries are reported as unknown. Set GEOIP_DATABASE_PATH to use another file.
+RUN for month in "$(date -u +%Y-%m)" "$(date -u -d '-1 month' +%Y-%m)"; do \
+  curl -fsSL --max-time 60 "https://download.db-ip.com/free/dbip-country-lite-${month}.mmdb.gz" -o /tmp/geo.mmdb.gz \
+  && gunzip -c /tmp/geo.mmdb.gz > db/geo/country.mmdb && break; \
+  done; \
+  rm -f /tmp/geo.mmdb.gz; \
+  if [ -s db/geo/country.mmdb ]; then chown rails:rails db/geo/country.mmdb; else rm -f db/geo/country.mmdb; echo "No country database downloaded; countries will show as unknown."; fi
 
 USER rails:rails
 

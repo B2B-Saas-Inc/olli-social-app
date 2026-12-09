@@ -28,6 +28,16 @@ social_publishing: &social_publishing
     queue: integrations
     schedule: every 10 minutes
     description: "Check DNS and certificates for workspaces' short-link domains"
+  prune_click_and_view_rows:
+    class: Recurring::AnalyticsPruneJob
+    queue: low_priority
+    schedule: at 3:30am every day
+    description: "Delete short-link clicks and Link in bio views older than 180 days"
+  recheck_bio_link_safety:
+    class: BioPages::SafetyRecheckJob
+    queue: integrations
+    schedule: at 4:30am every day
+    description: "Ask Web Risk again about every enabled Link in bio destination"
 
 development:
   <<: *social_publishing

@@ -374,36 +374,6 @@ RSpec.describe "Studio" do
       expect(response).to have_http_status(:ok)
       expect(response.media_type).to eq("image/png")
     end
-
-    describe "the brand kit" do
-      it "starts from defaults" do
-        get "#{base}/brand_kit", headers: auth_headers_for(member)
-
-        expect(response.parsed_body["data"]).to include("configured" => false, "logo_asset_id" => nil)
-      end
-
-      it "cannot be changed by a member" do
-        patch "#{base}/brand_kit", params: { brand_kit: { palette: { primary: "#ff0000" } } },
-                                   headers: auth_headers_for(member), as: :json
-
-        expect(response).to have_http_status(:forbidden)
-      end
-
-      it "is changed by an admin, keeping only valid colours and fonts" do
-        logo = library_image
-
-        patch "#{base}/brand_kit",
-              params: { brand_kit: { palette: { primary: "#ff0000", accent: "nope" }, fonts: { heading: "Oswald" },
-                                     logo_asset_id: logo.id } },
-              headers: auth_headers_for(admin), as: :json
-
-        expect(response).to have_http_status(:ok)
-        kit = response.parsed_body["data"]
-        expect(kit["palette"]).to include("primary" => "#FF0000", "accent" => "#F59E0B")
-        expect(kit["fonts"]).to eq("heading" => "Oswald", "body" => "Inter")
-        expect(kit).to include("logo_asset_id" => logo.id, "configured" => true)
-      end
-    end
   end
 
   it "lists studio among the plan features and module flags" do

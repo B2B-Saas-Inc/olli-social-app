@@ -11,6 +11,7 @@ class Notification < ApplicationRecord
     content_published content_failed
     mention_detected
     billing_alert
+    bio_link_disabled
     system_announcement
     support_ticket_reply
   ].freeze
