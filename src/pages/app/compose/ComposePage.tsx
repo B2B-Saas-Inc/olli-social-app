@@ -257,6 +257,7 @@ export default function ComposePage() {
                 onSaveDraft={saveDraft}
                 onCopy={handleCopy}
                 onClear={handleClear}
+                signoff={plan.workspaceData?.features.remove_olli_signoff === false}
               />
               <PublishPanel key={workspace.id}
                 workspaceId={workspace.id}
@@ -265,6 +266,7 @@ export default function ComposePage() {
                 campaignId={activeCampaignId}
                 xLocked={plan.workspaceData?.features.x_publishing === false}
                 onLinksChange={(links) => setState((current) => ({ ...current, links }))}
+                signoff={plan.workspaceData?.features.remove_olli_signoff === false}
                 onPublished={(scheduled, published) => {
                   track(scheduled ? 'post_scheduled' : 'post_published', { platforms: published, method: scheduled ? 'schedule' : 'post_now' })
                   handleClear()

@@ -273,6 +273,16 @@ export function formatDuration(seconds: number): string {
   return whole % 60 ? `${Math.floor(whole / 60)} min ${whole % 60} s` : `${whole / 60} min`
 }
 
+/** The line the Free plan adds to the end of every post (Social::Signoff). */
+export const OLLI_SIGNOFF = 'Posted via Olli Social'
+
+/** A post's text as it goes out on a plan that signs posts. */
+export function signText(text: string): string {
+  const body = text.trimEnd()
+  if (body.endsWith(OLLI_SIGNOFF)) return body
+  return body ? `${body}\n\n${OLLI_SIGNOFF}` : OLLI_SIGNOFF
+}
+
 function textProblems(platform: SocialPlatform, posts: string[], media: ComposerMedia | null): string[] {
   const name = PLATFORM_NAMES[platform]
   const limit = PLATFORM_TEXT_LIMITS[platform]
@@ -302,16 +312,21 @@ function textProblems(platform: SocialPlatform, posts: string[], media: Composer
   return problems
 }
 
-function textRequirements(platform: SocialPlatform, posts: string[], media: ComposerMedia | null): Requirement[] {
+function textRequirements(platform: SocialPlatform, posts: string[], media: ComposerMedia | null, signoff: boolean): Requirement[] {
   const thread = posts.length > 1
   const label = thread ? 'Thread' : 'Text'
   const problems = textProblems(platform, posts, media)
+  const signed = signoff ? [signText(posts[0] ?? ''), ...posts.slice(1)] : posts
+  // Only the line can add a problem: a length the text alone already breaks.
+  if (signoff && textProblems(platform, signed, media).length > problems.length) {
+    problems.push(`The Free plan adds “${OLLI_SIGNOFF}” to every post, which makes this ${PLATFORM_NAMES[platform]} post too long. Shorten it, or upgrade to the Team plan to remove the line.`)
+  }
   if (problems.length) return problems.map((detail) => ({ label, status: 'problem', detail }))
 
   const limit = PLATFORM_TEXT_LIMITS[platform].toLocaleString('en-US')
   const detail = thread
     ? `${posts.length} posts, sent as a post and ${posts.length - 1} ${posts.length === 2 ? 'reply' : 'replies'}.`
-    : `${postLength(platform, posts[0] ?? '').toLocaleString('en-US')} of ${limit} characters.`
+    : `${postLength(platform, signed[0] ?? '').toLocaleString('en-US')} of ${limit} characters${signoff ? `, including “${OLLI_SIGNOFF}”` : ''}.`
   return [{ label, status: 'ok', detail }]
 }
 
@@ -376,17 +391,19 @@ function mediaRequirements(platform: SocialPlatform, media: ComposerMedia | null
 
 /**
  * posts: as stored, with tag tokens. They are checked as the network will
- * receive them: tags written for it, and links it shortens at a short link's length.
+ * receive them: tags written for it, links it shortens at a short link's length,
+ * and, when signoff (the plan signs posts), OLLI_SIGNOFF at the end.
  */
-export function requirementsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null, links?: LinkChoice): Requirement[] {
+export function requirementsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null, links?: LinkChoice, signoff = false): Requirement[] {
   const plan = linkPlan(knownShortLinkSettings(), platform, links)
   const sent = posts.map((post) => renderMentions(platform, countedText(post, plan)))
-  return [...textRequirements(platform, sent, media), ...tagRequirements(platform, posts), ...linkRequirements(posts, plan), ...mediaRequirements(platform, media)]
+  return [...textRequirements(platform, sent, media, signoff), ...tagRequirements(platform, posts), ...linkRequirements(posts, plan), ...mediaRequirements(platform, media)]
 }
 
 /** The length a network counts one post at. */
-export function sentLength(platform: SocialPlatform, post: string, links?: LinkChoice): number {
-  return postLength(platform, renderMentions(platform, countedText(post, linkPlan(knownShortLinkSettings(), platform, links))))
+export function sentLength(platform: SocialPlatform, post: string, links?: LinkChoice, signoff = false): number {
+  const sent = renderMentions(platform, countedText(post, linkPlan(knownShortLinkSettings(), platform, links)))
+  return postLength(platform, signoff ? signText(sent) : sent)
 }
 
 function linkRequirements(posts: string[], plan: ReturnType<typeof linkPlan>): Requirement[] {
@@ -415,8 +432,8 @@ function tagRequirements(platform: SocialPlatform, posts: string[]): Requirement
   }]
 }
 
-export function problemsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null, links?: LinkChoice): string[] {
-  return requirementsFor(platform, posts, media, links).filter((r) => r.status === 'problem').map((r) => r.detail)
+export function problemsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null, links?: LinkChoice, signoff = false): string[] {
+  return requirementsFor(platform, posts, media, links, signoff).filter((r) => r.status === 'problem').map((r) => r.detail)
 }
 
 // ── Saving and sending ──

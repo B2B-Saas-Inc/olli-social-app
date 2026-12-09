@@ -35,7 +35,7 @@ team_plan.assign_attributes(
     basic_campaigns basic_drafts basic_calendar asset_library
     advanced_campaigns team_management analytics integrations
     amplification leaderboard ai_content_generation prospecting_basic
-    compose social_inbox incentives influencers x_publishing branded_short_links
+    compose social_inbox incentives influencers x_publishing branded_short_links remove_olli_signoff
   ],
   limits: {
     "members" => 3,
@@ -63,7 +63,7 @@ custom_plan.assign_attributes(
     amplification leaderboard ai_content_generation prospecting_basic
     prospecting_advanced custom_domain priority_support api_access
     sso advanced_ai white_label compose social_inbox
-    incentives influencers x_publishing branded_short_links
+    incentives influencers x_publishing branded_short_links remove_olli_signoff
   ],
   limits: {
     "members" => -1,

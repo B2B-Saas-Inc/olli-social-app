@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "Publishing posts with tags", :x_on_plan do # rubocop:disable RSpec/DescribeClass
+RSpec.describe "Publishing posts with tags", :without_signoff, :x_on_plan do # rubocop:disable RSpec/DescribeClass
   let(:workspace) { create(:workspace) }
   let(:user) { member_of(workspace) }
   let(:jane) do

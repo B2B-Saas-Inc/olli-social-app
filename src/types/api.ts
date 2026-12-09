@@ -552,6 +552,7 @@ export interface PlanFeatures {
   x_publishing?: boolean
   branded_short_links?: boolean
   studio?: boolean
+  remove_olli_signoff?: boolean
   advanced_analytics: boolean
   bulk_operations: boolean
   custom_integrations: boolean

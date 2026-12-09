@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "Publishing posts with short links", :short_links, :x_on_plan do # rubocop:disable RSpec/DescribeClass
+RSpec.describe "Publishing posts with short links", :short_links, :without_signoff, :x_on_plan do # rubocop:disable RSpec/DescribeClass
   let(:workspace) { create(:workspace) }
   let(:user) { member_of(workspace) }
   let(:short) { %r{https://olli\.link/[A-Za-z0-9]{7}} }

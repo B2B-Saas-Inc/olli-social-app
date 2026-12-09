@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Mentions::Renderer do
+RSpec.describe Mentions::Renderer, :without_signoff do
   let(:workspace) { create(:workspace) }
   let(:jane) do
     create(:mention_profile, workspace: workspace, name: "Jane Smith", linkedin_urn: "urn:li:person:abc123", linkedin_name: "Jane Smith",

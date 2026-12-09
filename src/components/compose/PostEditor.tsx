@@ -13,13 +13,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import {
-  youtubeProblems, type Version, followOriginal, hasText, isCustomized, problemsFor, requirementsFor, resolvePost,
+  youtubeProblems, type Version, followOriginal, OLLI_SIGNOFF, hasText, isCustomized, problemsFor, requirementsFor, resolvePost,
   sentLength, setPlatformMedia, setPlatformPosts, type ComposerState, type Requirement,
 } from '@/lib/composer'
 import { displayText } from '@/lib/mentions'
 import { knownShortLinkSettings, type LinkChoice } from '@/lib/shortLinks'
 import { PLATFORM_NAMES, PLATFORM_TEXT_LIMITS } from '@/lib/social'
 import { cn } from '@/lib/utils'
+import { BILLING_PATH } from '@/utils/subscription'
 import type { SocialPlatform } from '@/types'
 
 export type EditorTab = 'original' | 'advanced' | SocialPlatform
@@ -40,11 +41,13 @@ interface Props {
   onSaveDraft: () => void
   onCopy: () => void
   onClear: () => void
+  /** The plan adds OLLI_SIGNOFF to every post. */
+  signoff?: boolean
 }
 
 export function PostEditor({
   workspaceId, state, onChange, platforms, youtubeVisibilities, accountsLoaded, tab, onTabChange,
-  draftStatus, onSaveDraft, onCopy, onClear,
+  draftStatus, onSaveDraft, onCopy, onClear, signoff = false,
 }: Props) {
   const started = hasText(state) || !!state.media
   const empty = !started && Object.keys(state.versions).length === 0
@@ -60,7 +63,7 @@ export function PostEditor({
             <TabsTrigger value="original">Original</TabsTrigger>
             {platforms.map((platform) => {
               const { posts, media } = resolvePost(state, platform)
-              const count = problemsFor(platform, posts, media, state.links).length + (platform === 'youtube' ? youtubeProblems(state.versions.youtube).length : 0)
+              const count = problemsFor(platform, posts, media, state.links, signoff).length + (platform === 'youtube' ? youtubeProblems(state.versions.youtube).length : 0)
               return (
                 <TabsTrigger key={platform} value={platform} className="gap-1.5">
                   {started && (count > 0
@@ -93,6 +96,12 @@ export function PostEditor({
             />
             <p className="text-xs text-muted-foreground">{[...displayText(state.text)].length.toLocaleString()} characters</p>
             <LinksRow platform={null} posts={[state.text]} settings={knownShortLinkSettings()} links={state.links} onChange={(links) => onChange(setLinks(links))} />
+            {signoff && (
+              <p className="text-xs text-muted-foreground">
+                Posts on the Free plan end with “{OLLI_SIGNOFF}”.{' '}
+                <Link to={BILLING_PATH} className="text-primary underline">Upgrade to remove it.</Link>
+              </p>
+            )}
             <MediaAttachment
               workspaceId={workspaceId}
               value={state.media}
@@ -111,7 +120,7 @@ export function PostEditor({
                 <h3 className="text-sm font-medium">How it fits each network</h3>
                 <ul>
                   {platforms.map((platform) => (
-                    <PlatformSummary key={platform} platform={platform} state={state} onOpen={() => onTabChange(platform)} />
+                    <PlatformSummary key={platform} platform={platform} state={state} signoff={signoff} onOpen={() => onTabChange(platform)} />
                   ))}
                 </ul>
               </div>
@@ -125,7 +134,7 @@ export function PostEditor({
 
           {platforms.map((platform) => (
             <TabsContent key={platform} value={platform} className="mt-3 space-y-3">
-              <PlatformEditor youtubeVisibilities={youtubeVisibilities} workspaceId={workspaceId} platform={platform} state={state} onChange={onChange} />
+              <PlatformEditor youtubeVisibilities={youtubeVisibilities} workspaceId={workspaceId} platform={platform} state={state} onChange={onChange} signoff={signoff} />
             </TabsContent>
           ))}
         </Tabs>
@@ -153,9 +162,9 @@ export function PostEditor({
   )
 }
 
-function PlatformSummary({ platform, state, onOpen }: { platform: SocialPlatform; state: ComposerState; onOpen: () => void }) {
+function PlatformSummary({ platform, state, signoff, onOpen }: { platform: SocialPlatform; state: ComposerState; signoff: boolean; onOpen: () => void }) {
   const { posts, media } = resolvePost(state, platform)
-  const requirements = requirementsFor(platform, posts, media, state.links)
+  const requirements = requirementsFor(platform, posts, media, state.links, signoff)
   const problems = requirements.filter((r) => r.status === 'problem')
   const summary = problems.length > 0
     ? problems.map((r) => r.detail).join(' ')
@@ -175,8 +184,9 @@ function PlatformSummary({ platform, state, onOpen }: { platform: SocialPlatform
   )
 }
 
-function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibilities }: {
+function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibilities, signoff }: {
   youtubeVisibilities: string[]
+  signoff: boolean
   workspaceId: string
   platform: SocialPlatform
   state: ComposerState
@@ -186,7 +196,7 @@ function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibil
   const { posts, media, customText, customMedia } = resolvePost(state, platform)
   const text = posts[0] ?? ''
   const limit = PLATFORM_TEXT_LIMITS[platform]
-  const length = sentLength(platform, text, state.links)
+  const length = sentLength(platform, text, state.links, signoff)
   const edited = customText || customMedia
   const changeYoutube = (patch: Partial<Version>) => onChange(current => ({ ...current, versions: { ...current.versions, youtube: { ...current.versions.youtube, ...patch } } }))
 
@@ -250,7 +260,7 @@ function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibil
       <div className="space-y-1 border-t pt-3">
         <h3 className="text-sm font-medium">{name} requirements</h3>
         <ul className="space-y-1" aria-live="polite">
-          {requirementsFor(platform, posts, media, state.links).map((requirement) => (
+          {requirementsFor(platform, posts, media, state.links, signoff).map((requirement) => (
             <RequirementRow key={requirement.label + requirement.detail} requirement={requirement} />
           ))}
         </ul>

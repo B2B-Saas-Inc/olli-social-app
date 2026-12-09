@@ -43,9 +43,10 @@ module Social
         @event.publishing_state = next_state
       end
 
-      # The post's text as this network takes it, with each tag in its format.
+      # The post's text as this network takes it, with each tag in its format,
+      # and on the Free plan Signoff::TEXT at the end.
       def text
-        mentions.text(@account.platform)
+        @text ||= Signoff.apply(mentions.text(@account.platform), @event.workspace)
       end
 
       def mentions

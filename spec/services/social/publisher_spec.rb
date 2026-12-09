@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Social::Publisher, :x_on_plan do
+RSpec.describe Social::Publisher, :without_signoff, :x_on_plan do
   let(:workspace) { create(:workspace) }
   let(:user) { member_of(workspace) }
 
