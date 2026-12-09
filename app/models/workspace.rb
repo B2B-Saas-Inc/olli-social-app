@@ -23,6 +23,7 @@ class Workspace < ApplicationRecord
   has_many :campaigns, dependent: :destroy
   has_many :drafts, dependent: :destroy
   has_many :assets, dependent: :destroy
+  has_many :studio_templates, dependent: :destroy
   has_many :calendar_events, dependent: :destroy
   # Clicks, then links, then domains: a domain refuses to go while links use it.
   has_many :short_link_clicks, dependent: :delete_all

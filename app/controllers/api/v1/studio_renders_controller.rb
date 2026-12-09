@@ -1,0 +1,63 @@
+# frozen_string_literal: true
+
+module Api
+  module V1
+    # Images made from a Studio template. The browser draws the PNG; this keeps
+    # it in the Library and, when asked, opens it in Compose as a draft.
+    class StudioRendersController < BaseController
+      include StudioUploads
+
+      require_module :studio
+      require_feature :studio
+
+      MAX_BYTES = 20.megabytes
+
+      before_action :set_template
+
+      # GET /v1/workspaces/:workspace_id/studio/templates/:template_id/renders
+      def index
+        authorize @template, :show?
+        renders = policy_scope(@template.studio_renders, policy_scope_class: StudioTemplatePolicy::Scope)
+                  .includes(asset: { file_attachment: :blob }).order(created_at: :desc)
+        render_paginated(renders, StudioRenderSerializer)
+      end
+
+      # POST /v1/workspaces/:workspace_id/studio/templates/:template_id/renders
+      # Multipart: file (PNG), values (JSON), caption, compose ("true" for a draft).
+      def create
+        authorize @template, :render?
+        return render_error("This template is not ready yet.", code: "NOT_READY") unless @template.ready?
+
+        file = params[:file]
+        if (refusal = image_refusal(file, ["image/png"], MAX_BYTES))
+          return render_error(refusal, code: "INVALID_IMAGE")
+        end
+
+        compose = ActiveModel::Type::Boolean.new.cast(params[:compose])
+        caption = params[:caption].to_s
+        return render_error("Write the post text before opening it in Compose.", code: "CAPTION_REQUIRED") if compose && caption.blank?
+
+        result = ::Studio::RenderSaver.new(template: @template, user: current_user)
+                                      .save!(file: file, values: values_param, caption: caption, compose: compose)
+        render json: {
+          data: StudioRenderSerializer.new(result.render).serializable_hash[:data],
+          meta: { draft_id: result.draft&.id }
+        }, status: :created
+      end
+
+      private
+
+      def set_template
+        @template = current_workspace.studio_templates.find(params[:studio_template_id])
+      end
+
+      def values_param
+        raw = params[:values]
+        raw = JSON.parse(raw) if raw.is_a?(String)
+        raw.is_a?(ActionController::Parameters) ? raw.to_unsafe_h : raw.to_h
+      rescue JSON::ParserError, TypeError
+        {}
+      end
+    end
+  end
+end

@@ -313,16 +313,7 @@ module Ai
     private
 
     def build_custom_instructions(workspace, user)
-      parts = []
-      company = workspace.settings&.dig("ai_instructions").presence
-      personal = user.ai_instructions.presence
-      block_list = workspace.settings&.dig("brand_block_list")
-
-      parts << "Company instructions (follow these with highest priority): #{company}" if company
-      parts << "User instructions: #{personal}" if personal
-      parts << "BLOCKED WORDS/PHRASES (never use these in generated content): #{block_list.join(", ")}" if block_list.present?
-
-      parts.any? ? parts.join("\n") : ""
+      Ai::WritingInstructions.for(workspace, user)
     end
   end
 end

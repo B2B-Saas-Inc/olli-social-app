@@ -527,6 +527,7 @@ export interface PlanFeatures {
   linkedin_messaging: boolean
   x_publishing?: boolean
   branded_short_links?: boolean
+  studio?: boolean
   advanced_analytics: boolean
   bulk_operations: boolean
   custom_integrations: boolean
@@ -552,6 +553,7 @@ export type ModuleFlags = {
   prospecting: boolean
   referrals: boolean
   social_inbox: boolean
+  studio: boolean
 }
 
 export interface PlanFeaturesResponse {

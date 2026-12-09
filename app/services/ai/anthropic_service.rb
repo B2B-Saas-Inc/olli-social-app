@@ -49,6 +49,35 @@ module Ai
       }
     end
 
+    # One user turn with an image ahead of the text. The image goes inline as
+    # base64; observability gets a placeholder instead of the bytes.
+    def generate_text_with_image(prompt:, image:, media_type:, system_prompt: nil, max_tokens: 4096, temperature: 0.2)
+      content = [
+        { type: "image", source: { type: "base64", media_type: media_type, data: Base64.strict_encode64(image) } },
+        { type: "text", text: prompt }
+      ]
+      body = {
+        model: config[:model],
+        messages: [{ role: "user", content: content }]
+      }.merge(generation_params(max_tokens: max_tokens, temperature: temperature))
+      body[:system] = system_prompt if system_prompt.present?
+
+      input_messages = []
+      input_messages << { role: "system", content: system_prompt } if system_prompt.present?
+      input_messages << { role: "user", content: "#{Ai::ImageInput.describe(image, media_type)}\n\n#{prompt}" }
+
+      response = observed_request(body, input: input_messages)
+      text = extract_text(response)
+
+      {
+        content: text,
+        input_tokens: response.dig("usage", "input_tokens"),
+        output_tokens: response.dig("usage", "output_tokens"),
+        input_messages: input_messages,
+        output_content: text
+      }
+    end
+
     # Generate a response with function calling support.
     # Returns { content:, tool_calls:, input_tokens:, output_tokens:, input_messages:, output_content: }
     # Matches the same signature and return shape as GeminiService#generate_with_tools

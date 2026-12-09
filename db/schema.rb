@@ -890,6 +890,39 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_200100) do
     t.index ["key"], name: "index_solid_queue_semaphores_on_key", unique: true
   end
 
+  create_table "studio_renders", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "studio_template_id", null: false
+    t.uuid "asset_id", null: false
+    t.uuid "created_by_id"
+    t.jsonb "values", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["asset_id"], name: "index_studio_renders_on_asset_id"
+    t.index ["created_by_id"], name: "index_studio_renders_on_created_by_id"
+    t.index ["studio_template_id", "created_at"], name: "index_studio_renders_on_studio_template_id_and_created_at"
+    t.index ["studio_template_id"], name: "index_studio_renders_on_studio_template_id"
+  end
+
+  create_table "studio_templates", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.uuid "created_by_id"
+    t.string "name", null: false
+    t.string "status", default: "extracting", null: false
+    t.jsonb "definition", default: {}, null: false
+    t.jsonb "source_box"
+    t.integer "schema_version", default: 1, null: false
+    t.boolean "use_brand_kit", default: false, null: false
+    t.string "failure_reason"
+    t.string "ai_model"
+    t.integer "renders_count", default: 0, null: false
+    t.datetime "last_used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_studio_templates_on_created_by_id"
+    t.index ["workspace_id", "created_at"], name: "index_studio_templates_on_workspace_id_and_created_at"
+    t.index ["workspace_id"], name: "index_studio_templates_on_workspace_id"
+  end
+
   create_table "subscription_plans", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.boolean "active", default: true, null: false
     t.datetime "created_at", null: false
@@ -1362,6 +1395,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_200100) do
   add_foreign_key "social_accounts", "integrations", on_delete: :cascade
   add_foreign_key "social_accounts", "users"
   add_foreign_key "social_accounts", "workspaces"
+  add_foreign_key "studio_renders", "assets", on_delete: :cascade
+  add_foreign_key "studio_renders", "studio_templates", on_delete: :cascade
+  add_foreign_key "studio_renders", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "studio_templates", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "studio_templates", "workspaces", on_delete: :cascade
   add_foreign_key "tracked_profiles", "campaigns"
   add_foreign_key "tracked_profiles", "users"
   add_foreign_key "tracked_profiles", "users", column: "added_by_id"

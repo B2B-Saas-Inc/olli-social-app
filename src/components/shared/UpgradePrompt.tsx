@@ -54,6 +54,7 @@ function featureLabel(feature: string): string {
     linkedin_messaging: 'LinkedIn Messaging',
     x_publishing: 'Posting to X',
     branded_short_links: 'Your Own Short-Link Domain',
+    studio: 'Studio templates',
     advanced_analytics: 'Advanced Analytics',
     bulk_operations: 'Bulk Operations',
     custom_integrations: 'Custom Integrations',
