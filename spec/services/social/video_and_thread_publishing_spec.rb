@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Social::Publisher, :x_on_plan do # rubocop:disable RSpec/SpecFilePathFormat
+RSpec.describe Social::Publisher, :without_signoff, :x_on_plan do # rubocop:disable RSpec/SpecFilePathFormat
   let(:workspace) { create(:workspace) }
   let(:user) { member_of(workspace) }
   let(:publisher_sleeps) { [] }

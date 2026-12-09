@@ -28,6 +28,8 @@ interface Props {
   campaignId: string | null
   /** The plan leaves X out: X accounts show but cannot be chosen. */
   xLocked?: boolean
+  /** The plan adds a closing line to every post. */
+  signoff?: boolean
   onPublished: (scheduled: boolean, platforms: string[]) => void
   onLinksChange?: (links: LinkChoice) => void
 }
@@ -38,7 +40,7 @@ function shape(state: ComposerState, account: SocialAccount): string {
   return count > 1 ? `thread of ${count}` : '1 post'
 }
 
-export function PublishPanel({ workspaceId, state, accountsQuery: query, campaignId, xLocked = false, onPublished, onLinksChange }: Props) {
+export function PublishPanel({ workspaceId, state, accountsQuery: query, campaignId, xLocked = false, signoff = false, onPublished, onLinksChange }: Props) {
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<string[]>([])
   const [mode, setMode] = useState<'now' | 'later' | null>(null)
@@ -70,7 +72,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
     selectionProblem(chosen),
     ...chosen.flatMap((a) => {
       const { posts, media } = resolvePost(state, a.platform)
-      return [...problemsFor(a.platform, posts, media, state.links), ...(a.platform === 'youtube' ? [...youtubeProblems(state.versions.youtube), ...((a.youtube_visibilities ?? ['private']).includes(state.versions.youtube?.visibility ?? 'private') ? [] : [`${a.name} does not allow the selected visibility.`])] : [])]
+      return [...problemsFor(a.platform, posts, media, state.links, signoff), ...(a.platform === 'youtube' ? [...youtubeProblems(state.versions.youtube), ...((a.youtube_visibilities ?? ['private']).includes(state.versions.youtube?.visibility ?? 'private') ? [] : [`${a.name} does not allow the selected visibility.`])] : [])]
     }),
   ].filter((problem): problem is string => problem !== null))]
   const ready = chosen.length > 0 && problems.length === 0 && (!slack || !amplify || !!channel)

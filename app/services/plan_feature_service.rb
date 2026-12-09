@@ -10,6 +10,7 @@ class PlanFeatureService
       x_publishing: false, # X bills Olli for every API call
       branded_short_links: false, # each domain needs its own certificate
       studio: false,
+      remove_olli_signoff: false, # Free posts end with Social::Signoff::TEXT
       api_access: false,
       max_members: 1,
       max_ai_requests_per_month: 100,
@@ -24,6 +25,7 @@ class PlanFeatureService
       x_publishing: true,
       branded_short_links: true,
       studio: true,
+      remove_olli_signoff: true,
       api_access: true,
       max_members: 3, # plus the seats Stripe bills beyond these
       max_ai_requests_per_month: 5_000,
@@ -38,6 +40,7 @@ class PlanFeatureService
       x_publishing: true,
       branded_short_links: true,
       studio: true,
+      remove_olli_signoff: true,
       api_access: true,
       max_members: nil, # unlimited
       max_ai_requests_per_month: nil, # unlimited

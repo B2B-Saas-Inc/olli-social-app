@@ -7,7 +7,8 @@ module Social
 
       def publish
         service = ::Linkedin::PostService.new(@integration)
-        response = service.create_post(text: text, commentary: mentions.linkedin_commentary, author_urn: author_urn, **attachment)
+        commentary = Signoff.apply(mentions.linkedin_commentary, @event.workspace)
+        response = service.create_post(text: text, commentary: commentary, author_urn: author_urn, **attachment)
         id = required(response["id"], "post id")
 
         { id: id, url: "https://www.linkedin.com/feed/update/#{id}/" }
