@@ -1,7 +1,7 @@
 import { apiClient, unwrapResource, unwrapResources } from './client'
 import type { PaginationMeta } from '@/types'
 import type {
-  FillValues, Palette, StudioBrandKit, StudioDefinition, StudioFonts, StudioRender, StudioTemplate,
+  FillValues, Palette, StudioBrandKit, StudioDefinition, StudioFeedItem, StudioFonts, StudioRender, StudioTemplate,
 } from '@/lib/studio/types'
 
 const base = (workspaceId: string) => `/workspaces/${workspaceId}/studio`
@@ -19,6 +19,8 @@ export interface SaveRenderInput {
   values: FillValues
   caption: string
   compose: boolean
+  /** The RSS item the image was filled from; its link goes in the Compose draft. */
+  feedItemId?: string | null
 }
 
 export const studioApi = {
@@ -84,6 +86,20 @@ export const studioApi = {
     return response.data
   },
 
+  /** RSS items, newest first, as a template's {{tokens}} read them. */
+  async feedItems(workspaceId: string, feedId?: string | null): Promise<StudioFeedItem[]> {
+    const response = await apiClient.get(`${base(workspaceId)}/feed_items`, {
+      params: { per_page: 20, ...(feedId && { feed_id: feedId }) },
+    })
+    return unwrapResources(response.data.data)
+  },
+
+  /** An RSS item's picture, fetched by the API from the feed's server so the canvas stays exportable. */
+  async feedImage(workspaceId: string, itemId: string): Promise<Blob> {
+    const response = await apiClient.get(`${base(workspaceId)}/feed_items/${itemId}/image`, { responseType: 'blob' })
+    return response.data
+  },
+
   async renders(workspaceId: string, templateId: string): Promise<StudioRender[]> {
     const response = await apiClient.get(`${base(workspaceId)}/templates/${templateId}/renders`, { params: { per_page: 12 } })
     return unwrapResources(response.data.data)
@@ -97,6 +113,7 @@ export const studioApi = {
     form.append('values', JSON.stringify(input.values))
     form.append('caption', input.caption)
     form.append('compose', String(input.compose))
+    if (input.feedItemId) form.append('feed_item_id', input.feedItemId)
     const response = await apiClient.post(`${base(workspaceId)}/templates/${templateId}/renders`, form, multipart)
     return { render: unwrapResource(response.data.data), draftId: response.data.meta?.draft_id ?? null }
   },

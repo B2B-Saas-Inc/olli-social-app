@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_400000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -618,6 +618,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
 
   create_table "rss_feed_items", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "asset_id"
+    t.string "author"
     t.datetime "created_at", null: false
     t.text "description"
     t.string "guid", null: false
@@ -903,8 +904,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
     t.jsonb "values", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "rss_feed_item_id"
     t.index ["asset_id"], name: "index_studio_renders_on_asset_id"
     t.index ["created_by_id"], name: "index_studio_renders_on_created_by_id"
+    t.index ["rss_feed_item_id"], name: "index_studio_renders_on_rss_feed_item_id"
     t.index ["studio_template_id", "created_at"], name: "index_studio_renders_on_studio_template_id_and_created_at"
     t.index ["studio_template_id"], name: "index_studio_renders_on_studio_template_id"
   end
@@ -1402,6 +1405,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_320000) do
   add_foreign_key "social_accounts", "users"
   add_foreign_key "social_accounts", "workspaces"
   add_foreign_key "studio_renders", "assets", on_delete: :cascade
+  add_foreign_key "studio_renders", "rss_feed_items", on_delete: :nullify
   add_foreign_key "studio_renders", "studio_templates", on_delete: :cascade
   add_foreign_key "studio_renders", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "studio_templates", "users", column: "created_by_id", on_delete: :nullify

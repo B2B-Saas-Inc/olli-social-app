@@ -80,6 +80,7 @@ class RssFeedService
       url: entry.url.to_s,
       title: entry.title.to_s.strip.presence,
       description: extract_description(entry),
+      author: extract_author(entry),
       og_image_url: extract_image(entry),
       og_fetched_at: nil,
       published_at: entry.published || entry.updated
@@ -93,6 +94,16 @@ class RssFeedService
 
   def extract_description(entry)
     (entry.summary || entry.content).to_s.then { |html| strip_html(html) }.presence
+  end
+
+  # <author>, <dc:creator> or Atom's <author><name>. RSS 2.0 <author> is often
+  # "email (Name)": keep the name when there is one.
+  def extract_author(entry)
+    return nil unless entry.respond_to?(:author)
+
+    author = entry.author.to_s.strip
+    author = Regexp.last_match(1).strip if author =~ /\A\S+@\S+\s*\((.+)\)\z/
+    author.presence&.slice(0, 255)
   end
 
   def extract_image(entry)

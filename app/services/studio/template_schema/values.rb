@@ -50,6 +50,18 @@ module Studio
         num(raw, default, min, max).round
       end
 
+      # Text with at least one {{token}}, or nil. Unknown tokens are kept: the
+      # fill-in treats them as empty, so the template's own words show.
+      def text_bind(raw)
+        value = raw.to_s.slice(0, MAX_BIND)
+        value.match?(TOKEN_PATTERN) ? value : nil
+      end
+
+      # An image layer can only take the item's picture.
+      def image_bind(raw)
+        raw.to_s.scan(TOKEN_PATTERN).flatten.map(&:downcase).include?("image") ? "{{image}}" : nil
+      end
+
       def deep_stringify(value)
         case value
         when Hash then value.to_h { |k, v| [k.to_s, deep_stringify(v)] }

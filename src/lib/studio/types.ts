@@ -20,10 +20,32 @@ export type StudioBackground =
   | { type: 'solid'; color: string }
   | { type: 'gradient'; colors: string[]; angle: number }
 
+/** Insets from each edge, in canvas pixels, that text and pictures keep inside. */
+export interface SafeArea {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+
 export interface StudioCanvas {
   width: number
   height: number
   background: StudioBackground
+  safe_area?: SafeArea
+}
+
+/**
+ * How a text or image layer takes words or a picture from an RSS item.
+ * Text: any text with {{tokens}}, e.g. "By {{author}}". Image: "{{image}}".
+ * When a token is unknown or empty, if_empty says what shows: the template's
+ * own content (sample, the default) or nothing (hide).
+ */
+export interface FeedBinding {
+  bind?: string
+  if_empty?: 'sample' | 'hide'
+  /** True lets the layer run past the safe area, e.g. a full-bleed photo. */
+  ignore_safe_area?: boolean
 }
 
 interface LayerBase {
@@ -54,15 +76,17 @@ export interface TextStyle {
   background?: string
 }
 
-export interface TextLayer extends LayerBase {
+export interface TextLayer extends LayerBase, FeedBinding {
   type: 'text'
   text: string
   style: TextStyle
 }
 
-export interface ImageLayer extends LayerBase {
+export interface ImageLayer extends LayerBase, FeedBinding {
   type: 'image'
   fit: 'cover' | 'contain'
+  /** The point of the picture kept in view when it is cropped or placed: 0 to 1, centre by default. */
+  focus?: { x: number; y: number }
   radius: number
   asset_id?: string
   brand?: 'logo'
@@ -92,7 +116,7 @@ export interface StudioDefinition {
   canvas: StudioCanvas
   palette: Palette
   fonts: StudioFonts
-  caption?: { text: string; field: 'caption' }
+  caption?: { text: string; field: 'caption'; bind?: string }
   layers: StudioLayer[]
   fields: StudioField[]
 }
@@ -135,6 +159,22 @@ export interface StudioRender {
   image_url: string | null
 }
 
-/** What the person typed or picked, by field key. */
-export type FillValue = string | { asset_id: string }
+/**
+ * What the person typed or picked, by field key: text, a Library image, an
+ * RSS item's picture, or "hidden" when a feed item had nothing for the layer.
+ */
+export type FillValue = string | { asset_id: string } | { feed_item_id: string } | { hidden: true }
 export type FillValues = Record<string, FillValue>
+
+/** An RSS item as Studio's {{tokens}} read it (GET studio/feed_items). */
+export interface StudioFeedItem {
+  id: string
+  feed_id: string
+  feed_name: string | null
+  title: string | null
+  description: string | null
+  link: string
+  author: string | null
+  published_at: string | null
+  has_image: boolean
+}

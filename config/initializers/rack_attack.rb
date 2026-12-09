@@ -137,6 +137,14 @@ class Rack::Attack
     session_token_digest(req)
   end
 
+  # Studio fetches an RSS item's picture from the feed's server the first time
+  # it is drawn: 120 per 10 minutes per session.
+  throttle("studio_feed_image/token", limit: 120, period: 10.minutes) do |req|
+    next unless req.get? && req.path.match?(%r{/studio/feed_items/[^/]+/image\z})
+
+    session_token_digest(req)
+  end
+
   # Custom Responses
   self.throttled_responder = lambda do |request|
     retry_after = (request.env["rack.attack.match_data"] || {})[:period]

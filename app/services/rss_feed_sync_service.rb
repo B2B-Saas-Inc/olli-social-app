@@ -35,6 +35,7 @@ class RssFeedSyncService
           url: item_hash[:url],
           title: item_hash[:title],
           description: item_hash[:description],
+          author: item_hash[:author],
           og_image_url: item_hash[:og_image_url],
           og_fetched_at: item_hash[:og_fetched_at],
           published_at: item_hash[:published_at]

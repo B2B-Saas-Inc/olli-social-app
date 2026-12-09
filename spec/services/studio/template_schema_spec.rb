@@ -82,6 +82,59 @@ RSpec.describe Studio::TemplateSchema do
     end
   end
 
+  describe "binding layers to RSS items" do
+    let(:bound) do
+      described_class.normalize(
+        canvas: { width: 1080, height: 1080, safe_area: { top: 120, right: 60, bottom: 9999, left: -5 } },
+        caption: { text: "Old", bind: "{{title}} {{link}}" },
+        layers: [
+          { id: "headline", type: "text", x: 0, y: 0, width: 900, height: 200, text: "Sample", field: "headline",
+            bind: "{{ Title }}", if_empty: "vanish" },
+          { id: "byline", type: "text", x: 0, y: 300, width: 900, height: 60, text: "By Ann", bind: "By {{author}}",
+            if_empty: "hide" },
+          { id: "plain", type: "text", x: 0, y: 400, width: 900, height: 60, text: "Fixed", bind: "no tokens here" },
+          { id: "photo", type: "image", x: 0, y: 500, width: 900, height: 500, bind: "{{image}}",
+            focus: { x: 2, y: "0.25" }, ignore_safe_area: true },
+          { id: "logo", type: "image", x: 0, y: 0, width: 100, height: 100, bind: "{{title}}" },
+          { id: "bar", type: "shape", x: 0, y: 0, width: 10, height: 10, bind: "{{title}}" }
+        ]
+      )
+    end
+
+    def layer(id) = bound["layers"].find { |l| l["id"] == id }
+
+    it "keeps text bindings that contain a token" do
+      expect(layer("headline")).to include("bind" => "{{ Title }}", "if_empty" => "sample")
+      expect(layer("byline")).to include("bind" => "By {{author}}", "if_empty" => "hide")
+      expect(layer("plain")).not_to include("bind", "if_empty")
+      expect(bound["caption"]).to include("bind" => "{{title}} {{link}}")
+    end
+
+    it "binds pictures only on image layers, with the picture token" do
+      expect(layer("photo")).to include("bind" => "{{image}}", "ignore_safe_area" => true)
+      expect(layer("logo")).not_to include("bind")
+      expect(layer("bar")).not_to include("bind")
+    end
+
+    it "gives every bound layer a field so feed values go through the form" do
+      expect(layer("byline")["field"]).to eq("byline")
+      expect(layer("photo")["field"]).to eq("photo")
+      expect(bound["fields"].to_h { |f| [f["key"], f["kind"]] })
+        .to include("headline" => "text", "byline" => "text", "photo" => "image")
+    end
+
+    it "clamps the focal point and the safe area" do
+      expect(layer("photo")["focus"]).to eq("x" => 1, "y" => 0.25)
+      expect(bound["canvas"]["safe_area"]).to eq("top" => 120, "right" => 60, "bottom" => 539, "left" => 0)
+    end
+
+    it "leaves out a safe area of zero and stays the same when run twice" do
+      none = described_class.normalize(canvas: { safe_area: { top: 0 } }, layers: [{ type: "text", text: "a" }])
+      expect(none["canvas"]).not_to have_key("safe_area")
+      expect(described_class.normalize(bound)).to eq(bound)
+    end
+  end
+
   describe ".canvas_size_for" do
     it "snaps to the nearest social size" do
       expect(described_class.canvas_size_for(800, 1000)).to eq([1080, 1350])
@@ -99,6 +152,14 @@ RSpec.describe Studio::TemplateSchema do
                                                 "headline" => "x" * 100, "photo" => { "asset_id" => id },
                                                 "stranger" => "no", "caption" => { "asset_id" => id })
       expect(values).to eq("headline" => "x" * 40, "photo" => { "asset_id" => id })
+    end
+
+    it "takes an RSS item's picture by id and a hidden marker on any field" do
+      id = SecureRandom.uuid
+      values = described_class.normalize_values(definition, "photo" => { "feed_item_id" => id, "asset_id" => "x" },
+                                                            "headline" => { "hidden" => true })
+      expect(values).to eq("photo" => { "feed_item_id" => id }, "headline" => { "hidden" => true })
+      expect(described_class.feed_item_ids(values)).to eq([id])
     end
 
     it "drops an image value that is not an asset id" do

@@ -1,8 +1,10 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { assetsApi } from '@/api/assets'
+import { rssFeedsApi } from '@/api/rssFeeds'
 import { studioApi } from '@/api/studio'
 import type { SaveRenderInput, TemplateChanges } from '@/api/studio'
 import { decodeImage } from '@/lib/studio/canvas'
+import { feedItemIdOf } from '@/lib/studio/fill'
 import type { LoadedImage } from '@/lib/studio/draw'
 import type { StudioBrandKit, StudioTemplate } from '@/lib/studio/types'
 import type { Asset } from '@/types'
@@ -14,6 +16,7 @@ const keys = {
   brandKit: (workspaceId: string) => ['studio-brand-kit', workspaceId] as const,
   image: (workspaceId: string, id: string) => ['studio-image', workspaceId, id] as const,
   source: (workspaceId: string, id: string) => ['studio-source', workspaceId, id] as const,
+  feedItems: (workspaceId: string, feedId: string | null) => ['studio-feed-items', workspaceId, feedId] as const,
 }
 
 const POLL_MS = 3000
@@ -70,14 +73,21 @@ function combineImages(results: ImageResult[]) {
   }
 }
 
-/** Decoded Library images by asset id, fetched through the API so the canvas can export. */
-export function useStudioImages(workspaceId: string, assetIds: string[]) {
+/**
+ * Decoded images by image key (a Library asset id, or "feed:<item id>" for an
+ * RSS item's picture), all fetched through the API so the canvas can export.
+ */
+export function useStudioImages(workspaceId: string, imageKeys: string[]) {
   return useQueries({
-    queries: assetIds.map((id) => ({
+    queries: imageKeys.map((id) => ({
       queryKey: keys.image(workspaceId, id),
-      queryFn: async (): Promise<IdentifiedImage> => ({
-        id, ...(await decodeImage(await studioApi.libraryImage(workspaceId, id))),
-      }),
+      queryFn: async (): Promise<IdentifiedImage> => {
+        const feedItemId = feedItemIdOf(id)
+        const blob = feedItemId
+          ? await studioApi.feedImage(workspaceId, feedItemId)
+          : await studioApi.libraryImage(workspaceId, id)
+        return { id, ...(await decodeImage(blob)) }
+      },
       enabled: !!workspaceId,
       staleTime: Infinity,
       gcTime: 1000 * 60 * 10,
@@ -171,6 +181,26 @@ export function useUpdateStudioBrandKit(workspaceId: string) {
   return useMutation({
     mutationFn: (kit: Parameters<typeof studioApi.updateBrandKit>[1]) => studioApi.updateBrandKit(workspaceId, kit),
     onSuccess: (kit: StudioBrandKit) => queryClient.setQueryData(keys.brandKit(workspaceId), kit),
+  })
+}
+
+/** The workspace's RSS feeds, for choosing where to fill a template from. */
+export function useStudioFeeds(workspaceId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['rss-feeds', workspaceId],
+    queryFn: () => rssFeedsApi.list(workspaceId),
+    enabled: !!workspaceId && enabled,
+    staleTime: 1000 * 60,
+  })
+}
+
+/** Recent RSS items, newest first, from one feed or all of them. */
+export function useStudioFeedItems(workspaceId: string, feedId: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.feedItems(workspaceId, feedId),
+    queryFn: () => studioApi.feedItems(workspaceId, feedId),
+    enabled: !!workspaceId && enabled,
+    staleTime: 1000 * 30,
   })
 }
 
