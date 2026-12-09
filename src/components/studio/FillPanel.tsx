@@ -138,7 +138,7 @@ export function FillPanel({
           </Button>
           <Button variant="outline" onClick={() => onExport('download')} disabled={exportDisabled || !!exporting}>
             {exporting === 'download' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-            {sizeCount > 1 ? `Download ${shownSize}` : 'Download PNG'}
+            {sizeCount > 1 ? `Download ${shownSize} PNG` : 'Download PNG'}
           </Button>
         </div>
       </section>

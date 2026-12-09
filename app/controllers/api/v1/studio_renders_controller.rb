@@ -2,9 +2,10 @@
 
 module Api
   module V1
-    # Images made from a Studio template. The browser draws a PNG of each size;
-    # this keeps them in the Library as one stack and, when asked, opens it in
-    # Compose as a draft.
+    # Images made from a Studio template. The browser draws a JPEG of each size,
+    # which every network takes; this keeps them in the Library as one stack
+    # and, when asked, opens it in Compose as a draft. PNGs are still taken
+    # from pages loaded before JPEG export.
     class StudioRendersController < BaseController
       include StudioUploads
 
@@ -12,6 +13,7 @@ module Api
       require_feature :studio
 
       MAX_BYTES = 20.megabytes
+      TYPES = %w[image/jpeg image/png].freeze
 
       before_action :set_template
 
@@ -24,7 +26,7 @@ module Api
       end
 
       # POST /v1/workspaces/:workspace_id/studio/templates/:template_id/renders
-      # Multipart: files[] (PNGs: the template's own size first, then any of the
+      # Multipart: files[] (JPEGs or PNGs: the template's own size first, then any of the
       # other standard shapes; a single file may come as file), values (JSON),
       # caption, compose ("true" for a draft), feed_item_id (the RSS item it was
       # filled from: its link goes in the draft).
@@ -34,7 +36,7 @@ module Api
 
         files = params[:files].present? ? Array(params[:files]) : [params[:file]]
         files.each do |file|
-          if (refusal = image_refusal(file, ["image/png"], MAX_BYTES))
+          if (refusal = image_refusal(file, TYPES, MAX_BYTES))
             return render_error(refusal, code: "INVALID_IMAGE")
           end
         end

@@ -7,7 +7,6 @@ module Studio
   # in Compose, where each network gets the size that fits it.
   class RenderSaver
     TAG = "studio"
-    PNG_SIGNATURE = "\x89PNG\r\n\x1A\n".b
     SHAPES = TemplateSchema::Sizes::SIZE_SHAPES
 
     # A file that is not one of the template's sizes.
@@ -21,11 +20,11 @@ module Studio
       @user = user
     end
 
-    # +files+ are uploaded PNGs the browser drew: the main design first, then
-    # any of the other standard shapes, each once. +feed_item+ is the RSS item
-    # they were filled from, whose link the draft carries. Raises Refused for a
-    # file of the wrong size, and ActiveRecord::RecordInvalid when the draft or
-    # an asset cannot be saved.
+    # +files+ are uploaded JPEGs (or PNGs) the browser drew: the main design
+    # first, then any of the other standard shapes, each once. +feed_item+ is
+    # the RSS item they were filled from, whose link the draft carries. Raises
+    # Refused for a file of the wrong size, and ActiveRecord::RecordInvalid when
+    # the draft or an asset cannot be saved.
     def save!(files:, values:, caption: nil, compose: false, feed_item: nil)
       clean = TemplateSchema.normalize_values(@template.definition, values)
       check_assets!(clean)
@@ -69,16 +68,16 @@ module Studio
       [text.presence, link].compact.join("\n\n")
     end
 
-    # Each file with its [width, height, shape]. In a stack, the first has the
-    # main design's shape and each other is a different standard shape. A
-    # single file is kept as it comes.
+    # Each file with its [width, height, shape, ImageHeader::Header]. In a
+    # stack, the first has the main design's shape and each other is a
+    # different standard shape. A single file is kept as it comes.
     def check_sizes!(files)
       refuse "Make at least one image." if files.empty?
       refuse "Make at most #{SHAPES.size + 1} sizes at once." if files.size > SHAPES.size + 1
 
       sized = files.map do |file|
-        width, height = png_size(file) || refuse("An image could not be read.")
-        [file, [width, height, TemplateSchema.shape_key(width, height)]]
+        header = ImageHeader.read(file) || refuse("An image could not be read.")
+        [file, [header.width, header.height, TemplateSchema.shape_key(header.width, header.height), header]]
       end
       check_stack!(sized.map(&:last)) if sized.size > 1
       sized
@@ -90,7 +89,7 @@ module Studio
       unless same_shape?(main_width, main_height, canvas["width"], canvas["height"])
         refuse "The first image must have the template's own shape, #{canvas["width"]} × #{canvas["height"]}."
       end
-      shapes = others.map(&:last)
+      shapes = others.map { |_width, _height, shape| shape }
       return if shapes.none?(&:nil?) && shapes.exclude?(main_shape) && shapes.uniq.size == shapes.size
 
       refuse "Each other size must be a different one of #{SHAPES.keys.to_sentence}."
@@ -102,28 +101,18 @@ module Studio
       (((width.to_f / height) / (other_width.to_f / other_height)) - 1).abs < 0.02
     end
 
-    # A PNG's width and height from its header, or nil.
-    def png_size(file)
-      io = file.respond_to?(:tempfile) ? file.tempfile : file
-      io.rewind
-      head = io.read(24).to_s.b
-      io.rewind
-      return nil unless head.start_with?(PNG_SIGNATURE) && head[12, 4] == "IHDR"
-
-      head[16, 8].unpack("NN")
-    end
-
     def refuse(message)
       raise Refused, message
     end
 
     def create_asset!(file, size, stamp, stacked:)
-      width, height, shape = size
+      width, height, shape, header = size
       name = [@template.name, stamp].join(" ")
       name = [name, shape || "#{width} × #{height}"].join(" · ") if stacked
       asset = @workspace.assets.build(uploaded_by_id: @user.id, asset_type: :image, tags: [TAG], name: name.slice(0, 255))
-      asset.file.attach(io: file, filename: "#{@template.name.parameterize.presence || "studio"}-#{width}x#{height}.png",
-                        content_type: "image/png")
+      # The type is the one the bytes show, so networks get what the Library says.
+      asset.file.attach(io: file, filename: "#{@template.name.parameterize.presence || "studio"}-#{width}x#{height}.#{header.extension}",
+                        content_type: header.content_type)
       # The size is known from the header, so Compose can fit it at once.
       asset.file.blob.metadata = asset.file.blob.metadata.merge("width" => width, "height" => height,
                                                                 "identified" => true, "analyzed" => true)

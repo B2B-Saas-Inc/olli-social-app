@@ -22,7 +22,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { apiErrorMessage } from '@/utils/apiError'
-import { renderPng, downloadBlob, pngName } from '@/lib/studio/canvas'
+import { renderJpeg, renderPng, downloadBlob, pngName } from '@/lib/studio/canvas'
 import type { DrawReport } from '@/lib/studio/draw'
 import { moveLayer, updateLayer } from '@/lib/studio/edit'
 import { captionFor, imagesNeeded, initialValues, normalizeValues } from '@/lib/studio/fill'
@@ -194,9 +194,11 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
     })
   }
 
-  // Draws one size at full resolution.
-  async function drawSize(size: SizeView) {
-    const { blob } = await renderPng({ definition: size.definition, values, theme, images })
+  // Draws one size at full resolution: a PNG to download, or a JPEG for the
+  // Library, which every network takes and which fits their size limits.
+  async function drawSize(size: SizeView, format: 'png' | 'jpeg') {
+    const render = format === 'png' ? renderPng : renderJpeg
+    const { blob } = await render({ definition: size.definition, values, theme, images })
     return blob
   }
 
@@ -205,12 +207,12 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
     try {
       await ensureFonts(families, [400, 500, 600, 700, 800, 900])
       if (action === 'download') {
-        downloadBlob(await drawSize(active), pngName(sizes.length > 1 ? `${template.name} ${active.key}` : template.name))
+        downloadBlob(await drawSize(active, 'png'), pngName(sizes.length > 1 ? `${template.name} ${active.key}` : template.name))
         return
       }
       // Every size, the template's own first: saved as one Library stack.
       const files: Blob[] = []
-      for (const size of sizes) files.push(await drawSize(size))
+      for (const size of sizes) files.push(await drawSize(size, 'jpeg'))
       const caption = captionFor(definition, values)
       const { draftId } = await saveRender.mutateAsync({
         files, values: normalizeValues(definition, values), caption, compose: action === 'compose',
