@@ -43,8 +43,13 @@ module Social
         @event.publishing_state = next_state
       end
 
+      # The post's text as this network takes it, with each tag in its format.
       def text
-        @event.content.to_s
+        mentions.text(@account.platform)
+      end
+
+      def mentions
+        @mentions ||= ::Mentions::Renderer.new(@event.workspace, @event.content)
       end
 
       # The attached image or video, if any.

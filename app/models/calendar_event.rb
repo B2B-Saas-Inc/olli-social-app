@@ -194,7 +194,9 @@ class CalendarEvent < ApplicationRecord
 
     errors.add(:social_account, "is not connected") if %w[threads bluesky youtube].include?(social_account.platform) && !social_account.connected?
 
-    Social::PostRules.errors(social_account.platform, content, media_asset, replies: Array(thread_replies)).each do |message|
+    problems = Social::PostRules.errors(social_account.platform, content, media_asset,
+                                        replies: Array(thread_replies), workspace: workspace)
+    problems.each do |message|
       errors.add(:base, message)
     end
   end

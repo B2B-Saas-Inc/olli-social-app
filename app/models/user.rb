@@ -75,6 +75,7 @@ class User < ApplicationRecord
     has_many :icps_created, class_name: "ICP", foreign_key: :created_by_id
     has_many :industries_created, class_name: "Industry", foreign_key: :created_by_id
     has_many :compose_prompts_created, class_name: "ComposePrompt", foreign_key: :created_by_id
+    has_many :mention_profiles_created, class_name: "MentionProfile", foreign_key: :created_by_id
     has_many :amplification_posts_submitted, class_name: "AmplificationPost", foreign_key: :submitted_by_id
     has_many :tracked_profiles
     has_many :tracked_profiles_added, class_name: "TrackedProfile", foreign_key: :added_by_id

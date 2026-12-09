@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { youtubeProblems, problemsFor, resolvePost, toSentVersions, type ComposerState } from '@/lib/composer'
+import { renderMentions } from '@/lib/mentions'
 import { PLATFORM_NAMES, accountKind, fromLocalInput, selectionProblem, toLocalInput } from '@/lib/social'
 import type { SocialAccount } from '@/types'
 import { cn } from '@/lib/utils'
@@ -262,7 +263,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
             </div>
           )}
           {mode === 'later' && chosen.map(target => {
-            const firstPost = resolvePost(state, target.platform).posts[0] ?? ''
+            const firstPost = renderMentions(target.platform, resolvePost(state, target.platform).posts[0] ?? '')
             const mentioned = firstPost.match(/(?<!\w)@[a-z\d_]+/gi)?.map(s => s.toLowerCase()) ?? []
             const actors = accounts.filter(a => a.platform === target.platform && !a.needs_reconnect && a.engagement_actions?.length &&
               (a.id === target.id || target.platform === 'linkedin' || (target.platform === 'twitter' && a.handle && mentioned.includes('@' + a.handle.replace(/^@/, '').toLowerCase()))))

@@ -30,6 +30,8 @@ import {
   setPlatformPosts, splitThread, toDraftFields, type ComposerState,
 } from '@/lib/composer'
 import { assetMedia, measureMedia } from '@/lib/mediaInfo'
+import { displayText, renderMentions } from '@/lib/mentions'
+import { useMentionDirectory } from '@/hooks/useMentionDirectory'
 import { apiErrorMessage } from '@/utils/apiError'
 import type { RssFeedItem, SocialPlatform } from '@/types'
 
@@ -59,7 +61,9 @@ export default function ComposePage() {
   const tab: EditorTab = selectedTab !== 'original' && platforms.includes(selectedTab) ? selectedTab : 'original'
   // What AI tools write for when the original is open.
   const platform: SocialPlatform = tab === 'original' ? (platforms[0] ?? 'linkedin') : tab
-  const currentContent = tab === 'original' ? state.text : resolvePost(state, tab).posts.join('\n\n')
+  // Tags read as names in the original, and as each network shows them in its tab.
+  const currentContent = tab === 'original' ? displayText(state.text) : renderMentions(tab, resolvePost(state, tab).posts.join('\n\n'))
+  useMentionDirectory(workspace?.id, [state.text, ...Object.values(state.versions).flatMap((own) => [own?.text ?? '', ...(own?.replies ?? [])])])
 
   // Load draft from query param (?draft=<id>) when navigating from Drafts page
   const draftParam = searchParams.get('draft')

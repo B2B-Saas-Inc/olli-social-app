@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { formatDate, platformColor, truncate } from '@/lib/utils'
+import { displayText } from '@/lib/mentions'
 
 export default function DraftsPage() {
 const { workspaceId } = useWorkspace()
@@ -69,7 +70,7 @@ action={
           <Card key={draft.id} className="hover:shadow-sm transition-shadow">  
             <CardContent className="flex items-center justify-between p-4">  
               <div className="min-w-0 flex-1 mr-4">  
-                <p className="text-sm line-clamp-2">{truncate(draft.content || Object.values(draft.variants ?? {}).find((v) => v?.content)?.content || '', 200)}</p>  
+                <p className="text-sm line-clamp-2">{truncate(displayText(draft.content || Object.values(draft.variants ?? {}).find((v) => v?.content)?.content || ''), 200)}</p>  
                 <div className="flex items-center gap-3 mt-2">  
                   <Badge variant="secondary" className={platformColor(draft.platform ?? '')}>  
                     {draft.platform ?? 'All networks'}  

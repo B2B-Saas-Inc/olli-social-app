@@ -3,6 +3,8 @@ import { AlertCircle, CheckCircle2, Copy, Info, RotateCcw, Save, Undo2 } from 'l
 import { MediaAttachment } from '@/components/compose/MediaAttachment'
 import { YoutubeOptions } from './YoutubeOptions'
 import { ThreadEditor } from '@/components/compose/ThreadEditor'
+import { MentionTextarea } from '@/components/compose/MentionTextarea'
+import { TagPreview } from '@/components/compose/TagPreview'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -11,6 +13,7 @@ import {
   youtubeProblems, type Version, followOriginal, hasText, isCustomized, problemsFor, requirementsFor, resolvePost,
   setPlatformMedia, setPlatformPosts, type ComposerState, type Requirement,
 } from '@/lib/composer'
+import { displayText, renderMentions } from '@/lib/mentions'
 import { PLATFORM_NAMES, PLATFORM_TEXT_LIMITS, postLength } from '@/lib/social'
 import { cn } from '@/lib/utils'
 import type { SocialPlatform } from '@/types'
@@ -71,15 +74,16 @@ export function PostEditor({
           <TabsContent value="original" className="mt-3 space-y-3">
             <p className="text-xs text-muted-foreground">
               What you write here goes to every network. Editing a network's tab changes only that network.
+              Type @ to tag a person or company.
             </p>
-            <Textarea
+            <MentionTextarea
               value={state.text}
               aria-label="Original post"
-              onChange={(e) => onChange((current) => ({ ...current, text: e.target.value }))}
+              onChange={(text) => onChange((current) => ({ ...current, text }))}
               placeholder="Write your post..."
               className="min-h-[220px]"
             />
-            <p className="text-xs text-muted-foreground">{[...state.text].length.toLocaleString()} characters</p>
+            <p className="text-xs text-muted-foreground">{[...displayText(state.text)].length.toLocaleString()} characters</p>
             <MediaAttachment
               workspaceId={workspaceId}
               value={state.media}
@@ -167,7 +171,7 @@ function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibil
   const { posts, media, customText, customMedia } = resolvePost(state, platform)
   const text = posts[0] ?? ''
   const limit = PLATFORM_TEXT_LIMITS[platform]
-  const length = postLength(platform, text)
+  const length = postLength(platform, renderMentions(platform, text))
   const edited = customText || customMedia
   const changeYoutube = (patch: Partial<Version>) => onChange(current => ({ ...current, versions: { ...current.versions, youtube: { ...current.versions.youtube, ...patch } } }))
 
@@ -196,17 +200,18 @@ function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibil
           {platform === 'youtube' && <div className="flex items-center justify-between"><span className="text-sm">Description</span>
             {customText && <Button type="button" variant="ghost" size="sm" onClick={() => changeYoutube({ text: undefined, replies: undefined })}>Use shared copy</Button>}
           </div>}
-          <Textarea
+          <MentionTextarea
             value={text}
             aria-label={platform === 'youtube' ? 'YouTube description' : `${name} post`}
             aria-invalid={length > limit}
-            onChange={(e) => onChange((current) => setPlatformPosts(current, platform, [e.target.value]))}
+            onChange={(next) => onChange((current) => setPlatformPosts(current, platform, [next]))}
             placeholder={`Write your ${name} post...`}
             className="min-h-[220px]"
           />
           <p className={cn('text-xs tabular-nums', length > limit ? 'font-medium text-destructive' : 'text-muted-foreground')}>
             {length.toLocaleString()} / {limit.toLocaleString()} {platform === 'youtube' ? 'bytes' : 'characters'}
           </p>
+          <TagPreview platform={platform} text={text} />
         </>
       )}
 

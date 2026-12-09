@@ -1,6 +1,8 @@
 import { Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
+import { MentionTextarea } from '@/components/compose/MentionTextarea'
+import { TagPreview } from '@/components/compose/TagPreview'
+import { renderMentions } from '@/lib/mentions'
 import { MAX_THREAD_REPLIES, splitThread } from '@/lib/composer'
 import { PLATFORM_TEXT_LIMITS, postLength } from '@/lib/social'
 import { cn } from '@/lib/utils'
@@ -17,7 +19,8 @@ interface Props {
 /** The posts of an X thread, each replying to the one above it. */
 export function ThreadEditor({ posts, onChange, firstPosition = 1, locked = 0 }: Props) {
   const limit = PLATFORM_TEXT_LIMITS.twitter
-  const tooLong = posts.some((post) => postLength('twitter', post) > limit)
+  const xLength = (post: string) => postLength('twitter', renderMentions('twitter', post))
+  const tooLong = posts.some((post) => xLength(post) > limit)
   const full = posts.length + firstPosition - 2 >= MAX_THREAD_REPLIES
 
   return (
@@ -26,7 +29,7 @@ export function ThreadEditor({ posts, onChange, firstPosition = 1, locked = 0 }:
         {posts.map((post, index) => {
           const position = index + firstPosition
           const name = position === 1 ? 'First post' : `Reply ${position - 1}`
-          const length = postLength('twitter', post)
+          const length = xLength(post)
           return (
             <li key={position} className={cn('space-y-1', position > 1 && 'border-l-2 pl-3')}>
               <div className="flex items-center justify-between gap-2">
@@ -36,12 +39,12 @@ export function ThreadEditor({ posts, onChange, firstPosition = 1, locked = 0 }:
                 </span>
               </div>
               <div className="flex items-start gap-1">
-                <Textarea
+                <MentionTextarea
                   value={post}
                   readOnly={index < locked}
                   aria-label={name}
                   aria-invalid={length > limit}
-                  onChange={(e) => onChange(posts.map((p, i) => (i === index ? e.target.value : p)))}
+                  onChange={(next) => onChange(posts.map((p, i) => (i === index ? next : p)))}
                   placeholder={position === 1 ? 'Write your X post...' : 'Write the reply...'}
                   className={cn('min-h-[96px]', index < locked && 'bg-muted')}
                 />
@@ -57,6 +60,7 @@ export function ThreadEditor({ posts, onChange, firstPosition = 1, locked = 0 }:
                   </Button>
                 )}
               </div>
+              <TagPreview platform="twitter" text={post} />
             </li>
           )
         })}

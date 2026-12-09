@@ -40,7 +40,8 @@ class DeliverSlackAmplificationJob < ApplicationJob
       first = live.first
       request.workspace.amplification_posts.create!(submitted_by: request.user, platform: first.platform,
                                                     original_post_id: first.external_post_id, post_url: first.external_post_url,
-                                                    content_preview: first.content, live_links: links)
+                                                    content_preview: Mentions::Renderer.display(first.content),
+                                                    live_links: links)
       request.update!(status: "sending")
       links
     end
