@@ -2,7 +2,10 @@
 
 module BioPages
   # The profiles a member can put on the page without typing an address: the
-  # social accounts they can post to. Each carries the link to the profile where
+  # accounts this workspace publishes as. That is the member's own personal
+  # accounts and the one company page the workspace chose for each network in
+  # Settings, Integrations. A connection brings every page its owner manages,
+  # often other brands', and those are never offered here. Each carries the link to the profile where
   # Olli can work it out, and none where it can't (a personal LinkedIn profile),
   # so the editor asks for that one.
   class Profiles
@@ -16,7 +19,7 @@ module BioPages
     end
 
     def call
-      SocialAccount.available_to(@user, @workspace).includes(:integration).order(:account_type, :created_at)
+      SocialAccount.destinations_for(@user, @workspace).includes(:integration).order(:account_type, :created_at)
                    .select { |account| NETWORKS.key?(account.platform) && account.integration&.status_active? }
                    .map { |account| serialize(account) }
                    .uniq { |profile| [profile[:network], profile[:url] || profile[:id]] }

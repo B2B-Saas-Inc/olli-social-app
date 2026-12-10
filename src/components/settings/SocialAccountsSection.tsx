@@ -227,10 +227,13 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
 
               {connections.map((group) => {
                 const first = group[0]!
+                // Company pages the workspace doesn't publish as stay out of sight; the picker above is where an admin changes the choice.
+                const shown = group.filter((account) => account.destination)
+                const hidden = group.length - shown.length
                 return (
                   <div key={first.integration_id} className="rounded-md border">
                     <ul className="divide-y">
-                      {group.map((account) => (
+                      {shown.map((account) => (
                         <li key={account.id} className="flex flex-wrap items-center gap-3 p-3">
                           <Avatar className="h-8 w-8">
                             <AvatarImage src={account.avatar_url ?? undefined} alt="" />
@@ -245,7 +248,6 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
                             </p>
                           </div>
                           {account.needs_reconnect && <Badge variant="destructive">Reconnect needed</Badge>}
-                          {!account.destination && <Badge variant="outline">Not used here</Badge>}
                           {account.mine && (platform.key === 'twitter' || platform.key === 'instagram' || platform.key === 'threads' || platform.key === 'bluesky') ? (
                             <Select
                               value={account.account_type}
@@ -270,6 +272,11 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
                         </li>
                       ))}
                     </ul>
+                    {hidden > 0 && (
+                      <p className={`${shown.length ? 'border-t ' : ''}px-3 py-2 text-xs text-muted-foreground`}>
+                        {hidden === 1 ? '1 other company page on this connection is' : `${hidden} other company pages on this connection are`} not used by this workspace.
+                      </p>
+                    )}
                     <div className="flex justify-end gap-2 border-t bg-muted/30 p-2">
                       {platform.key === 'linkedin' && (
                         <Button
