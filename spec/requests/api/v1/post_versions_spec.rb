@@ -79,8 +79,9 @@ RSpec.describe "Per-network post versions", :x_on_plan do
 
       expect(response).to have_http_status(:created)
       draft = workspace.drafts.sole
-      expect(draft.version_for("twitter")).to eq(content: "For X", replies: ["And more"], media_asset_id: image.id)
-      expect(draft.version_for("linkedin")).to eq(content: "Original", replies: [], media_asset_id: nil)
+      expect(draft.version_for("twitter")).to eq(content: "For X", replies: ["And more"], media_asset_id: image.id,
+                                                 media_items: [{ "asset_id" => image.id }])
+      expect(draft.version_for("linkedin")).to eq(content: "Original", replies: [], media_asset_id: nil, media_items: [])
 
       send_json(:patch, "#{base}/drafts/#{draft.id}", { draft: { variants: {} } })
 

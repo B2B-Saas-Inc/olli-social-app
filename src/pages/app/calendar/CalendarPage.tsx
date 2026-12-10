@@ -9,17 +9,19 @@ import {
   format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth,
   isSameDay, addMonths, subMonths, isToday, parseISO,
 } from 'date-fns'
-import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, RefreshCw, ExternalLink } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, RefreshCw, ExternalLink, Images } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { calendarApi } from '@/api/calendar'
 import { workspacesApi } from '@/api/workspaces'
 import { socialAccountsApi } from '@/api/socialAccounts'
-import { MediaAttachment } from '@/components/compose/MediaAttachment'
+import { MediaList } from '@/components/compose/MediaList'
+import { assetsApi } from '@/api/assets'
+import { assetMedia } from '@/lib/mediaInfo'
 import { ThreadEditor } from '@/components/compose/ThreadEditor'
 import { MentionTextarea } from '@/components/compose/MentionTextarea'
 import { useMentionDirectory } from '@/hooks/useMentionDirectory'
 import { displayText } from '@/lib/mentions'
-import type { ComposerMedia } from '@/lib/composer'
+import { toMediaItems, type ComposerMedia } from '@/lib/composer'
 import { accountLabel, fromLocalInput, toLocalInput } from '@/lib/social'
 import { apiErrorMessage } from '@/utils/apiError'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -42,7 +44,7 @@ import { RecurrenceScopeDialog } from '@/components/shared/RecurrenceScopeDialog
 import { cn, platformColor, formatDate, getInitials } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import type { CalendarEvent, UpdateCalendarEventInput } from '@/types'
-import type { RecurrenceRule } from '@/types'
+import type { RecurrenceRule, SocialPlatform } from '@/types'
 
 const eventSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -55,6 +57,12 @@ const eventSchema = z.object({
 })
 
 type EventForm = z.infer<typeof eventSchema>
+
+/** A post's files, in order; an older post names one. */
+function eventItems(event: CalendarEvent): { asset_id: string; alt_text?: string }[] {
+  if (event.media_items?.length) return event.media_items
+  return event.media_asset_id ? [{ asset_id: event.media_asset_id }] : []
+}
 
 function estimateOccurrences(
   endType: 'after_occurrences' | 'by_date' | 'never',
@@ -80,9 +88,12 @@ export default function CalendarPage() {
   const [currentMonth, setCurrentMonth] = useState(new Date())
   const [createOpen, setCreateOpen] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
+  // Which post is open, for answers that arrive after another was opened.
+  const selectedRef = useRef<string | null>(null)
+  useEffect(() => { selectedRef.current = selectedEvent?.id ?? null }, [selectedEvent])
   const [editMode, setEditMode] = useState(false)
-  const [createImage, setCreateImage] = useState<ComposerMedia | null>(null)
-  const [editImage, setEditImage] = useState<ComposerMedia | null>(null)
+  const [createFiles, setCreateFiles] = useState<ComposerMedia[]>([])
+  const [editFiles, setEditFiles] = useState<ComposerMedia[]>([])
   const [youtube, setYoutube] = useState<Version>({})
   const [editReplies, setEditReplies] = useState<string[]>([])
   const [deleteId, setDeleteId] = useState<string | null>(null)
@@ -188,7 +199,8 @@ export default function CalendarPage() {
         ...data,
         platform: data.social_account_id ? undefined : data.platform,
         social_account_id: data.social_account_id || undefined,
-        media_asset_id: createImage?.id,
+        media_asset_id: createFiles[0]?.id,
+        media_items: toMediaItems(createFiles),
         scheduled_for: fromLocalInput(data.scheduled_for),
         recurrence,
       })
@@ -197,7 +209,7 @@ export default function CalendarPage() {
       queryClient.invalidateQueries({ queryKey: ['calendar_events', workspaceId] })
       toast.success('Event created!')
       setCreateOpen(false)
-      setCreateImage(null)
+      setCreateFiles([])
       createForm.reset()
       setRepeatEnabled(false)
       setRecurrenceInterval(1)
@@ -317,7 +329,15 @@ export default function CalendarPage() {
     const options = selectedEvent.youtube_options
     setYoutube({ visibility: (options?.visibility ?? 'private') as Version['visibility'], made_for_kids: options?.made_for_kids, thumbnail: options?.thumbnail_asset_id ? { id: options.thumbnail_asset_id, name: 'Attached thumbnail' } : null })
     setEditReplies(selectedEvent.thread_replies ?? [])
-    setEditImage(selectedEvent.media_asset_id ? { id: selectedEvent.media_asset_id, name: 'Attached file' } : null)
+    const items = eventItems(selectedEvent)
+    const attached = items.map((item, index): ComposerMedia => ({
+      id: item.asset_id, name: items.length > 1 ? `Attached file ${index + 1}` : 'Attached file', ...(item.alt_text && { alt: item.alt_text }),
+    }))
+    setEditFiles(attached)
+    // Names and pictures follow from the Library; a file it cannot read keeps its place.
+    const eventId = selectedEvent.id
+    Promise.all(attached.map((file) => assetsApi.get(workspaceId, file.id).then((asset) => ({ ...assetMedia(asset), ...(file.alt && { alt: file.alt }) }), () => file)))
+      .then((files) => setEditFiles((current) => (selectedRef.current === eventId && current.every((file, at) => file.id === files[at]?.id) ? files : current)))
     setEditMode(true)
   }
 
@@ -401,7 +421,12 @@ export default function CalendarPage() {
                             {event.recurrence_series_id && (
                               <RefreshCw className="h-2.5 w-2.5 shrink-0 opacity-70" />
                             )}
-                            {event.title}
+                            <span className="truncate">{event.title}</span>
+                            {eventItems(event).length > 1 && (
+                              <span className="ml-auto flex shrink-0 items-center gap-0.5 opacity-70" aria-label={`${eventItems(event).length} images`}>
+                                <Images className="h-2.5 w-2.5" aria-hidden="true" />{eventItems(event).length}
+                              </span>
+                            )}
                           </span>
                         </button>
                       ))}
@@ -448,7 +473,8 @@ export default function CalendarPage() {
               {createForm.watch('social_account_id') && (
                 <>
                   <p className="text-xs text-muted-foreground">The content below is posted at the time you choose.</p>
-                  <MediaAttachment workspaceId={workspaceId} value={createImage} onChange={setCreateImage} />
+                  <MediaList workspaceId={workspaceId} files={createFiles} onChange={setCreateFiles}
+                    platforms={[accountPlatform(createForm.watch('social_account_id'))].filter((p): p is SocialPlatform => !!p)} />
                 </>
               )}
             </div>
@@ -663,6 +689,7 @@ export default function CalendarPage() {
                   {selectedEvent.social_account
                     ? `Publishes to ${selectedEvent.social_account.name}.`
                     : 'Planning entry. Nothing is posted automatically.'}
+                  {eventItems(selectedEvent).length > 1 && ` ${eventItems(selectedEvent).length} images, posted in order.`}
                 </p>
                 {selectedEvent.platform === 'youtube' && <section aria-label="YouTube delivery" className="space-y-1 text-sm">
                   <p>{selectedEvent.youtube_delivery?.processing ?? 'Upload not confirmed'}</p>
@@ -755,7 +782,8 @@ export default function CalendarPage() {
                         scheduled_for: fromLocalInput(d.scheduled_for),
                         status: publishes ? undefined : d.status,
                         social_account_id: d.social_account_id ?? '',
-                        media_asset_id: editImage?.id ?? '',
+                        media_asset_id: editFiles[0]?.id ?? '',
+                        media_items: toMediaItems(editFiles),
                         // Only a post going to X can carry a thread.
                         thread_replies: accountPlatform(d.social_account_id) === 'twitter' ? editReplies : [],
                         assigned_to_id: d.assigned_to_id || undefined,
@@ -819,7 +847,8 @@ export default function CalendarPage() {
                         </SelectContent>
                       </Select>
                       {editForm.watch('social_account_id') && (
-                        <MediaAttachment workspaceId={workspaceId} value={editImage} onChange={setEditImage} />
+                        <MediaList workspaceId={workspaceId} files={editFiles} onChange={setEditFiles}
+                          platforms={[accountPlatform(editForm.watch('social_account_id'))].filter((p): p is SocialPlatform => !!p)} />
                       )}
                     </div>
                     {!editForm.watch('social_account_id') && (

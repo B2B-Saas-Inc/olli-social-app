@@ -28,8 +28,10 @@ module Linkedin
     # Create a post on behalf of user or organization
     # commentary: text already in LinkedIn's format, such as one with tags in it
     # (Mentions::Renderer#linkedin_commentary). Otherwise text is escaped.
+    # media_ids: two to twenty image URNs for a MultiImage post, each a string or
+    # { id:, alt_text: }. image_alt: the description of image_urn.
     def create_post(text:, author_urn:, commentary: nil, visibility: "PUBLIC", media_ids: [], image_urn: nil, video_urn: nil,
-                    video_title: nil)
+                    video_title: nil, image_alt: nil)
       body = {
         author: author_urn,
         commentary: commentary || self.class.escape_commentary(text),
@@ -45,11 +47,11 @@ module Linkedin
       if video_urn
         body[:content] = { media: { id: video_urn, title: video_title.to_s } }
       elsif image_urn
-        body[:content] = { media: { id: image_urn } }
+        body[:content] = { media: { id: image_urn, altText: image_alt.presence }.compact }
       elsif media_ids.any?
         body[:content] = {
           multiImage: {
-            images: media_ids.map { |id| { id: id } }
+            images: media_ids.map { |image| image.is_a?(Hash) ? { id: image[:id], altText: image[:alt_text].presence }.compact : { id: image } }
           }
         }
       end

@@ -63,14 +63,14 @@ module Api
       def compose(scheduled_for:)
         platform = current_workspace.social_accounts.find_by(id: @social_account_id)&.platform
         version = @draft.version_for(platform)
-        media_asset = attachment(version)
+        media_items = attachments(version)
         return if performed?
 
         ::Social::Composer.new(workspace: current_workspace, user: current_user).call(
           account_ids: [@social_account_id],
           content: version[:content],
           scheduled_for: scheduled_for,
-          media_asset: media_asset,
+          media_items: media_items,
           campaign: @draft.workspace_campaign,
           versions: platform ? { platform => version.slice(:replies, :alt_text, :title, :visibility, :made_for_kids, :thumbnail_asset_id) } : {},
           link_settings: @draft.link_settings.presence
@@ -80,12 +80,14 @@ module Api
         nil
       end
 
-      def attachment(version)
-        return current_workspace.assets.find(params[:media_asset_id]) if params[:media_asset_id].present?
-        return if version[:media_asset_id].blank?
+      # The draft's files for this network, or the one file the request names.
+      def attachments(version)
+        return [{ "asset_id" => current_workspace.assets.find(params[:media_asset_id]).id }] if params[:media_asset_id].present?
 
-        current_workspace.assets.find_by(id: version[:media_asset_id]) ||
-          render_error("The file attached to this draft was removed.", code: "invalid_post")
+        items = version[:media_items]
+        return items if current_workspace.assets.where(id: ::Social::MediaList.asset_ids(items)).count == items.size
+
+        render_error("A file attached to this draft was removed.", code: "invalid_post")
       end
     end
   end

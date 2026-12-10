@@ -12,7 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { youtubeProblems, problemsFor, resolvePost, toSentVersions, type ComposerState } from '@/lib/composer'
+import { filesOf, youtubeProblems, problemsFor, resolvePost, toMediaItems, toSentVersions, type ComposerState } from '@/lib/composer'
 import { renderMentions } from '@/lib/mentions'
 import { knownShortLinkSettings, unknownFields, type LinkChoice } from '@/lib/shortLinks'
 import { PLATFORM_NAMES, accountKind, fromLocalInput, selectionProblem, toLocalInput } from '@/lib/social'
@@ -67,15 +67,15 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
   const needed = (query.data?.companyPagesNeeded ?? []).map((platform) => PLATFORM_NAMES[platform])
   // An account that has stopped working cannot stay chosen.
   const chosen = accounts.filter((a) => !unusable(a) && selected.includes(a.id))
-  const started = !!state.text.trim() || !!state.media || Object.keys(state.versions).length > 0
+  const started = !!state.text.trim() || filesOf(state).length > 0 || Object.keys(state.versions).length > 0
   const utmProblem = shortLinks && Object.values(state.links?.utm ?? {}).some((own) => own && unknownFields(own.value, shortLinks.utm_fields).length > 0)
     ? 'Fix the UTM values on the Advanced tab.' : null
   const problems = [...new Set([
     selectionProblem(chosen),
     utmProblem,
     ...chosen.flatMap((a) => {
-      const { posts, media } = resolvePost(state, a.platform)
-      return [...problemsFor(a.platform, posts, media, state.links, signoff), ...(a.platform === 'youtube' ? [...youtubeProblems(state.versions.youtube), ...((a.youtube_visibilities ?? ['private']).includes(state.versions.youtube?.visibility ?? 'private') ? [] : [`${a.name} does not allow the selected visibility.`])] : [])]
+      const { posts, files } = resolvePost(state, a.platform)
+      return [...problemsFor(a.platform, posts, files, state.links, signoff), ...(a.platform === 'youtube' ? [...youtubeProblems(state.versions.youtube), ...((a.youtube_visibilities ?? ['private']).includes(state.versions.youtube?.visibility ?? 'private') ? [] : [`${a.name} does not allow the selected visibility.`])] : [])]
     }),
   ].filter((problem): problem is string => problem !== null))]
   const ready = chosen.length > 0 && problems.length === 0 && (!slack || !amplify || !!channel)
@@ -86,6 +86,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
         social_account_ids: chosen.map((a) => a.id),
         content: state.text,
         media_asset_id: state.media?.id,
+        media_items: toMediaItems(filesOf(state)),
         versions: toSentVersions(state, [...new Set(chosen.map((a) => a.platform))]),
         link_settings: state.links,
         scheduled_for: mode === 'later' ? fromLocalInput(scheduledAt) : undefined,

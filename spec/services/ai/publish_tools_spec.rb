@@ -201,6 +201,28 @@ RSpec.shared_examples "the avatar publish tools" do
     expect_nothing_published(result)
   end
 
+  it "publishes several images, in the order given, once the user confirms" do
+    account_for(user, platform: "instagram", name: "Ada")
+    images = Array.new(3) { image }
+
+    prepared = run_tool(:linkedin_direct_post, content: content, platform: "instagram", media_asset_ids: images.map(&:id))
+
+    expect(prepared).to include(success: true, confirmation_required: true)
+    expect(show_preview).to include("3 images, in this order")
+    confirm
+
+    expect(workspace.calendar_events.sole.media_items.pluck("asset_id")).to eq(images.map(&:id))
+  end
+
+  it "refuses more images than the network takes" do
+    account_for(user, platform: "facebook")
+
+    result = run_tool(:linkedin_direct_post, content: content, platform: "facebook", media_asset_ids: Array.new(11) { image.id })
+
+    expect(result[:details]).to include(include("Facebook takes up to 10 images in one post; this post has 11."))
+    expect_nothing_published(result)
+  end
+
   it "refuses the replaced parameters instead of ignoring them" do
     account_for(user)
 
@@ -410,7 +432,7 @@ RSpec.describe Ai::AvatarToolRegistry, :x_on_plan do
   it "advertises the account parameter and assistant-supported networks" do
     schemas = described_class.schema_definitions.to_h { |tool| [tool[:function][:name], tool[:function][:parameters]] }
 
-    expect(schemas["publish_draft"][:properties].keys).to eq(%i[draft_id social_account_id media_asset_id])
+    expect(schemas["publish_draft"][:properties].keys).to eq(%i[draft_id social_account_id media_asset_id media_asset_ids])
     expect(schemas["linkedin_direct_post"][:properties][:platform][:enum]).to eq(%w[linkedin twitter facebook instagram])
   end
 

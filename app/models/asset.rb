@@ -116,7 +116,10 @@ class Asset < ApplicationRecord
 
     ids = [id, *(rendition_of_id ? [] : sizes.ids)]
     waiting = %i[scheduled publishing processing]
-    posts = workspace.calendar_events.where(media_asset_id: ids, status: waiting)
+    listed = "EXISTS (SELECT 1 FROM jsonb_array_elements(calendar_events.media_items) AS item WHERE item->>'asset_id' IN (?))"
+    posts = workspace.calendar_events.where(status: waiting).where(media_asset_id: ids).or(
+      workspace.calendar_events.where(status: waiting).where(listed, ids)
+    )
     thumbnails = workspace.calendar_events.where(platform: "youtube", status: waiting).where("youtube_options->>'thumbnail_asset_id' IN (?)", ids)
     return unless posts.exists? || thumbnails.exists?
 
