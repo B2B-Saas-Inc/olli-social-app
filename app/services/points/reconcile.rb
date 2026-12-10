@@ -46,13 +46,13 @@ module Points
     def drafts
       scope = @workspace.drafts.includes(:workspace, :user)
       scope = scope.where(created_at: since..) if since
-      uncredited(scope, "drafts", "draft:")
+      uncredited(scope, "draft:")
     end
 
     def published
       scope = @workspace.calendar_events.status_published.where.not(user_id: nil).includes(:workspace, :user)
       scope = scope.where("COALESCE(calendar_events.published_at, calendar_events.updated_at) >= ?", since) if since
-      uncredited(scope, "calendar_events", "published:")
+      uncredited(scope, "published:")
     end
 
     def linkedin
@@ -68,9 +68,15 @@ module Points
       scope
     end
 
-    def uncredited(scope, table, prefix)
-      scope.where("NOT EXISTS (SELECT 1 FROM point_entries pe WHERE pe.workspace_id = #{table}.workspace_id " \
-                  "AND pe.key = '#{prefix}' || #{table}.id::text)")
+    # Rows with no ledger entry keyed "<prefix><id>" yet.
+    def uncredited(scope, prefix)
+      rows = scope.klass.arel_table
+      entries = PointEntry.arel_table
+      id_text = Arel::Nodes::NamedFunction.new("CAST", [rows[:id].as("text")])
+      key = Arel::Nodes::NamedFunction.new("CONCAT", [Arel::Nodes.build_quoted(prefix), id_text])
+      credited = entries.project(Arel.sql("1"))
+                        .where(entries[:workspace_id].eq(rows[:workspace_id]).and(entries[:key].eq(key)))
+      scope.where(credited.exists.not)
     end
   end
 end
