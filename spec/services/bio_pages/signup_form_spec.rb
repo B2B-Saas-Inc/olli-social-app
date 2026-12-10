@@ -31,6 +31,16 @@ RSpec.describe BioPages::SignupForm do
     expect(form.text("button")).to eq("Go")
   end
 
+  it "keeps line breaks in the message but not in the other lines", :aggregate_failures do
+    settings, = described_class.merge(page.settings, heading: "A\nB", message: "One.\r\n\r\n\r\n\r\nTwo  \t here.\n  Three.", button: "Go\nnow")
+    page.update!(settings: settings)
+    form = described_class.new(page.reload)
+
+    expect(form.text("message")).to eq("One.\n\nTwo here.\nThree.")
+    expect(form.text("heading")).to eq("A B")
+    expect(form.text("button")).to eq("Go now")
+  end
+
   it "leaves the settings alone when the webhook address can't be used", :aggregate_failures do
     settings, problem = described_class.merge(page.settings, heading: "New", webhook_url: "http://hooks.example/in")
 

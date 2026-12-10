@@ -22,7 +22,14 @@ module BioPages
 
     # heading, message, button or thanks: what the owner wrote, else the default.
     def text(key)
-      @config[key].to_s.squish.presence || DEFAULTS.fetch(key)
+      self.class.clean(key, @config[key]).presence || DEFAULTS.fetch(key)
+    end
+
+    # One line, except the message, which may have line breaks (but no more than one blank line in a row).
+    def self.clean(key, value)
+      return value.to_s.squish unless key == "message"
+
+      value.to_s.delete("\r").gsub(/[[:cntrl:]&&[^\n]]/, " ").gsub(/[^\S\n]+/, " ").gsub(/ ?\n ?/, "\n").gsub(/\n{3,}/, "\n\n").strip
     end
 
     def webhook_url = @config["webhook_url"].presence
@@ -46,7 +53,7 @@ module BioPages
     def self.merge(settings, input)
       form = settings.to_h["form"].to_h.dup
       input = input.to_h.stringify_keys
-      LIMITS.each { |key, max| form[key] = input[key].to_s.squish.first(max) if input.key?(key) }
+      LIMITS.each { |key, max| form[key] = clean(key, input[key]).first(max) if input.key?(key) }
       form["enabled"] = ActiveModel::Type::Boolean.new.cast(input["enabled"]) == true if input.key?("enabled")
       if input.key?("webhook_url")
         problem = apply_webhook(form, input["webhook_url"].to_s.strip)

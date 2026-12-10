@@ -242,7 +242,7 @@ function SignupList({ workspaceId, page }: { workspaceId: string; page: BioPage 
                     <TableHead>Email</TableHead>
                     <TableHead>When</TableHead>
                     {hasWebhook && <TableHead>Webhook</TableHead>}
-                    <TableHead className="w-24"><span className="sr-only">Actions</span></TableHead>
+                    <TableHead className="w-28"><span className="sr-only">Actions</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -255,10 +255,10 @@ function SignupList({ workspaceId, page }: { workspaceId: string; page: BioPage 
                         <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(signup.created_at)}</TableCell>
                         {hasWebhook && (
                           <TableCell>
-                            {status ? <Badge variant={status.variant} title={signup.webhook_error ?? undefined}>{status.label}</Badge> : <span className="text-muted-foreground">—</span>}
+                            {status ? <Badge variant={status.variant} className="whitespace-nowrap" title={signup.webhook_error ?? undefined}>{status.label}</Badge> : <span className="text-muted-foreground">—</span>}
                           </TableCell>
                         )}
-                        <TableCell className="text-right">
+                        <TableCell className="whitespace-nowrap text-right">
                           {hasWebhook && signup.webhook_status === 'failed' && (
                             <Button variant="ghost" size="icon" aria-label={`Send ${signup.email} to the webhook again`} disabled={resend.isPending} onClick={() => resend.mutate(signup.id)}>
                               <RefreshCw className="h-4 w-4" />
