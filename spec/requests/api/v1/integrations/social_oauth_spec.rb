@@ -155,7 +155,8 @@ RSpec.describe "Social OAuth connections", :x_on_plan do
   end
 
   it "asks Facebook for permissions by name unless a login configuration is set" do
-    expect(authorize_params("facebook")).to include("scope" => "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_engagement")
+    expect(authorize_params("facebook")).to include("scope" => Meta::OAuthService::SCOPES.join(","))
+    expect(Meta::OAuthService::SCOPES).to include("pages_read_user_content")
 
     ENV["FACEBOOK_LOGIN_CONFIG_ID"] = "cfg-1"
     query = authorize_params("facebook")

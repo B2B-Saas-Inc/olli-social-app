@@ -115,6 +115,65 @@ RSpec.describe PostMetrics::Sync do
       expect(video.reload.post_metrics).to include("likes" => 3, "comments" => 1)
       expect(video.post_metrics).not_to have_key("shares")
     end
+
+    describe "when Facebook refuses part of the request" do
+      let(:account) { account_for("facebook", account_type: "organization", external_id: "page1", access_token: "page-token") }
+      let(:refusal) { { status: 403, body: { error: { message: "(#10) Requires pages_read_user_content permission" } }.to_json } }
+      let(:fields) { PostMetrics::Fetchers::Facebook }
+
+      def answer(fields, **response)
+        stub_request(:get, "#{graph}/").with(query: hash_including("fields" => fields)).to_return(**response)
+      end
+
+      it "keeps the counts it gives, and says which one it refused" do
+        post = published_post(account, "page1_99")
+        answer([fields::REACTIONS, fields::COMMENTS, fields::SHARES].join(","), **refusal)
+        answer(fields::REACTIONS, body: { "page1_99" => { reactions: { summary: { total_count: 9 } } } }.to_json)
+        answer(fields::COMMENTS, **refusal)
+        answer(fields::SHARES, body: { "page1_99" => { shares: { count: 2 } } }.to_json)
+
+        result = sync("facebook")
+
+        expect(result.synced).to eq(1)
+        expect(post.reload.post_metrics).to include("likes" => 9, "shares" => 2)
+        expect(post.post_metrics).not_to have_key("comments")
+        problem = account.integration.reload.platform_settings[described_class::PROBLEM]
+        expect(problem).to include("failed" => false)
+        expect(problem["message"]).to include("comments count", "pages_read_user_content")
+      end
+
+      it "fails the read only when every count is refused, and keeps the reason" do
+        post = published_post(account, "page1_99")
+        stub_request(:get, "#{graph}/").with(query: hash_including({})).to_return(**refusal)
+
+        expect(sync("facebook").failed).to eq(1)
+        expect(post.reload.post_metrics).to be_blank
+        expect(account.integration.reload.platform_settings[described_class::PROBLEM])
+          .to include("failed" => true, "message" => a_string_including("pages_read_user_content"))
+      end
+
+      it "does not retry field by field when the token has expired" do
+        published_post(account, "page1_99")
+        stub_request(:get, "#{graph}/").with(query: hash_including({}))
+                                       .to_return(status: 401, body: { error: { message: "Session has expired" } }.to_json)
+
+        sync("facebook")
+
+        expect(a_request(:get, "#{graph}/").with(query: hash_including({}))).to have_been_made.once
+      end
+
+      it "forgets the problem after a clean read" do
+        post = published_post(account, "page1_99")
+        account.integration.update!(platform_settings: { "keep" => 1, described_class::PROBLEM => { "message" => "old" } })
+        stub_request(:get, "#{graph}/").with(query: hash_including({}))
+                                       .to_return(body: { "page1_99" => { reactions: { summary: { total_count: 1 } } } }.to_json)
+
+        sync("facebook")
+
+        expect(post.reload.post_metrics["likes"]).to eq(1)
+        expect(account.integration.reload.platform_settings).to eq("keep" => 1)
+      end
+    end
   end
 
   describe "Instagram" do

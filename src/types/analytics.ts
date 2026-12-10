@@ -65,7 +65,7 @@ export interface NetworkStats {
 export interface MetricsCoverage {
   platform: string
   sync: 'automatic' | 'manual'
-  status: 'ok' | 'partial' | 'needs_permission' | 'not_on_plan'
+  status: 'ok' | 'partial' | 'needs_permission' | 'not_on_plan' | 'failed'
   missing_permission: string | null
   message: string | null
   next_sync_at: string | null

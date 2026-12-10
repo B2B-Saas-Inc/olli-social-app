@@ -29,6 +29,11 @@ module PostMetrics
         raise NotImplementedError
       end
 
+      # After #fetch: why some numbers were left out though the read worked, or nil.
+      def warning
+        nil
+      end
+
       private
 
       # The value of each named metric in a Graph API insights list.
