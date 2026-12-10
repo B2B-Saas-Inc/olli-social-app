@@ -237,6 +237,7 @@ module Ai
         total_points: score[:total],
         posts_published: score[:published],
         total_engagement: score.values_at(:likes, :comments, :shares).sum,
+        linkedin_impressions: score[:impressions],
         amplification_actions: score[:amplifications]
       }
     end

@@ -182,9 +182,9 @@ RSpec.shared_examples "the avatar read tools" do
       expect(result).to include(period: "month", total_participants: 2)
       expect(result[:leaderboard]).to eq(
         [{ rank: 1, user_name: "Grace", total_points: 14, posts_published: 1, total_engagement: 7,
-           amplification_actions: 0 },
+           linkedin_impressions: 0, amplification_actions: 0 },
          { rank: 2, user_name: "Ada", total_points: 1, posts_published: 0, total_engagement: 0,
-           amplification_actions: 0 }]
+           linkedin_impressions: 0, amplification_actions: 0 }]
       )
     end
 

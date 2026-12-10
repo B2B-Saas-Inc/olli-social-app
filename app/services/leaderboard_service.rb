@@ -7,6 +7,9 @@ class LeaderboardService
   PUBLISHED_POINTS = 3
   AMPLIFICATION_POINTS = 2
   ENGAGEMENT_POINTS = { likes: 1, comments: 2, shares: 3 }.freeze
+  # Reach on personal LinkedIn posts: one point per this many impressions,
+  # counted over the period's total so small posts still add up.
+  IMPRESSIONS_PER_POINT = 100
 
   # The calendar period behind each of the avatar tool's period names.
   def self.calendar_range(period)
@@ -38,7 +41,8 @@ class LeaderboardService
       .sort_by { |_user, score| -score[:total] }
   end
 
-  # => { drafts:, published:, amplifications:, likes:, comments:, shares:, total: }
+  # => { drafts:, published:, amplifications:, likes:, comments:, shares:,
+  #      impressions:, members_reached:, total: }
   def score(user, start_date, end_date)
     range = start_date..end_date
 
@@ -62,14 +66,20 @@ class LeaderboardService
 
   def linkedin_engagement(user, range)
     metrics = published_posts(user, range).where(platform: "linkedin").map { |post| post.linkedin_metrics || {} }
+    # Only numbers LinkedIn gave the author count as reach. A company page
+    # post's impressions are the page's total shared out, an estimate.
+    measured = metrics.select { |m| m["impressions_source"] == "member_analytics" }
 
-    ENGAGEMENT_POINTS.keys.index_with { |key| metrics.sum { |m| m[key.to_s].to_i } }
+    engagement = ENGAGEMENT_POINTS.keys.index_with { |key| metrics.sum { |m| m[key.to_s].to_i } }
+    reach = %i[impressions members_reached].index_with { |key| measured.sum { |m| m[key.to_s].to_i } }
+    engagement.merge(reach)
   end
 
   def total(counts)
     (counts[:drafts] * DRAFT_POINTS) +
       (counts[:published] * PUBLISHED_POINTS) +
       (counts[:amplifications] * AMPLIFICATION_POINTS) +
-      ENGAGEMENT_POINTS.sum { |key, points| counts[key] * points }
+      ENGAGEMENT_POINTS.sum { |key, points| counts[key] * points } +
+      (counts[:impressions] / IMPRESSIONS_PER_POINT)
   end
 end

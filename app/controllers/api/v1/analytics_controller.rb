@@ -7,10 +7,10 @@ module Api
     # large record sets into Ruby memory (MEDIUM-9 audit finding).
     class AnalyticsController < BaseController
       # index stays open: the dashboard reads its summary.
-      require_module :analytics, only: %i[posts sync_x]
+      require_module :analytics, only: %i[posts employees sync_x]
 
       # Skip policy_scope - analytics index is not a standard resource listing
-      skip_after_action :verify_policy_scoped, only: %i[index posts sync_x]
+      skip_after_action :verify_policy_scoped, only: %i[index posts employees sync_x]
 
       # Networks whose published posts carry numbers. Slack is not one.
       SOCIAL_PLATFORMS = PostMetrics::Coverage::NETWORKS
@@ -59,6 +59,21 @@ module Api
             end_date: end_date,
             generated_at: Time.current
           }
+        }
+      end
+
+      # GET /api/v1/workspaces/:workspace_id/analytics/employees
+      #
+      # Each member's reach on their personal LinkedIn posts in the period, read
+      # through their own LinkedIn connection (Linkedin::MemberAnalyticsSync).
+      def employees
+        authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
+        period = params[:period] || "current_month"
+        start_date, end_date = resolve_period(period)
+
+        render json: {
+          data: Linkedin::EmployeeReach.new(current_workspace).rows(start_date, end_date),
+          meta: { period: period, start_date: start_date, end_date: end_date }
         }
       end
 

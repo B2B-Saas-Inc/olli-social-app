@@ -264,6 +264,7 @@ Rails.application.routes.draw do
       # Analytics & Leaderboard
       get :analytics, to: "analytics#index"
       get "analytics/posts", to: "analytics#posts"
+      get "analytics/employees", to: "analytics#employees"
       post "analytics/sync_x", to: "analytics#sync_x"
       get :leaderboard, to: "leaderboard#index"
 
