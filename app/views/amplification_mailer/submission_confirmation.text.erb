@@ -1,18 +1,16 @@
-Hi <%= @user.display_name || @user.email %>,
+Your post is out for amplification
 
-Your post has been submitted for amplification!
+Hi <%= mail_name(@user) %>,
 
-Your team members in <%= @workspace.name %> have been notified and will be engaging with your content shortly.
+Your team in <%= @workspace.name %> has been asked to help with this post.
 
-== Post Details ==
-Platform: <%= @post.platform.capitalize %>
-<% if @post.content_preview.present? %>Content Preview: <%= @post.content_preview %><% end %>
-<% if @post.target_audience.present? %>Target Audience: <%= @post.target_audience %><% end %>
+Platform: <%= mail_platform(@post) %>
+<% if @post.content_preview.present? %>Post: <%= @post.content_preview %>
+<% end %><% if @post.target_audience.present? %>Audience: <%= @post.target_audience %>
+<% end %>
+We'll notify you when teammates take part.
 
-View Amplification Dashboard: <%= @dashboard_link %>
+View amplification dashboard:
+<%= @dashboard_link %>
 
-You will receive a notification when team members participate in your amplification.
-
----
-This email was sent by Olli Social on behalf of <%= @workspace.name %>.
-You can manage your notification preferences in your workspace settings.
+Sent by Olli Social for <%= @workspace.name %>. You can change which notifications you get in your workspace settings.

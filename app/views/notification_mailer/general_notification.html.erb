@@ -1,78 +1,12 @@
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      line-height: 1.6;
-      color: #333333;
-      margin: 0;
-      padding: 0;
-      background-color: #f5f5f5;
-    }
-    .container {
-      max-width: 600px;
-      margin: 0 auto;
-      padding: 20px;
-      background-color: #ffffff;
-    }
-    .header {
-      text-align: center;
-      padding: 20px 0;
-      border-bottom: 2px solid #4F46E5;
-    }
-    .header h1 {
-      color: #4F46E5;
-      font-size: 24px;
-      margin: 0;
-    }
-    .content {
-      padding: 24px 0;
-    }
-    .btn {
-      display: inline-block;
-      padding: 12px 24px;
-      background-color: #4F46E5;
-      color: #ffffff;
-      text-decoration: none;
-      border-radius: 6px;
-      font-weight: 600;
-      margin: 8px 4px;
-    }
-    .footer {
-      text-align: center;
-      padding: 20px 0;
-      color: #9CA3AF;
-      font-size: 12px;
-      border-top: 1px solid #E5E7EB;
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="header">
-      <h1><%= @notification.title %></h1>
-    </div>
-    <div class="content">
-      <p>Hi <%= @user.display_name || @user.email %>,</p>
-
-      <% if @notification.body.present? %>
-        <p><%= @notification.body %></p>
-      <% end %>
-
-      <% link = @notification.data&.dig("link") %>
-      <% if link.present? %>
-        <p style="text-align: center; margin: 24px 0;">
-          <a href="<%= @frontend_url %><%= link %>" class="btn">View Details</a>
-        </p>
-      <% end %>
-    </div>
-    <div class="footer">
-      <p>This email was sent by Olli Social.</p>
-      <p>You can manage your notification preferences in your workspace settings.</p>
-    </div>
-  </div>
-</body>
-</html>
+<% link = @notification.data&.dig("link") %>
+<% content_for :eyebrow, "Notification" %>
+<% content_for :preheader, @notification.body.to_s.truncate(110) %>
+<% content_for :footer_note, "You can change which notifications you get in your workspace settings." %>
+<%= mail_heading @notification.title %>
+<%= mail_paragraph "Hi #{mail_name(@user)}," %>
+<% if @notification.body.present? %>
+  <%= mail_paragraph @notification.body %>
+<% end %>
+<% if link.present? %>
+  <%= render "shared/mailer/button", label: "View details", url: "#{@frontend_url}#{link}" %>
+<% end %>

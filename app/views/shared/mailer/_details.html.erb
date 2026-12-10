@@ -1,0 +1,11 @@
+<%# locals: (rows:) %>
+<table role="presentation" class="o-panel" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="<%= MailerHelper::PANEL %>" style="margin:8px 0 24px;background-color:<%= MailerHelper::PANEL %>;border:1px solid <%= MailerHelper::BORDER %>;border-radius:12px;">
+  <% rows.each_with_index do |(label, value), index| %>
+    <tr>
+      <td style="padding:<%= index.zero? ? "18px" : "14px" %> 20px <%= index == rows.length - 1 ? "18px" : "0" %>;">
+        <p class="o-muted" style="margin:0 0 4px;font-family:<%= MailerHelper::FONT %>;font-size:12px;line-height:16px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:<%= MailerHelper::MUTED %>;"><%= label %></p>
+        <p class="o-strong" style="margin:0;font-family:<%= MailerHelper::FONT %>;font-size:16px;line-height:24px;color:<%= MailerHelper::INK %>;word-break:break-word;"><%= value %></p>
+      </td>
+    </tr>
+  <% end %>
+</table>

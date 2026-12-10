@@ -10,7 +10,8 @@ class ApplicationMailer < ActionMailer::Base
   end
 
   default from: -> { ApplicationMailer.sender_address }
-  layout false
+  layout "mailer"
+  helper MailerHelper
 
   after_action :label_for_posthog
 
