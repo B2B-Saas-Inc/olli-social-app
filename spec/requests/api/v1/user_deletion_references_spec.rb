@@ -44,6 +44,13 @@ module UserReferenceRows
     },
     "support_tickets.user_id" => -> { ticket_by(user) },
     "amplification_participants.user_id" => -> { amplification_post_by(owner).amplification_participants.create!(user: user) },
+    "amplification_actions.user_id" => lambda {
+      amplification_post_by(owner).amplification_actions.create!(workspace: workspace, user: user, platform: "facebook",
+                                                                 kind: "share", status: "self_reported")
+    },
+    "point_entries.user_id" => lambda {
+      PointEntry.create!(workspace: workspace, user: user, kind: "draft_created", points: 1, key: "draft:x", occurred_at: Time.current)
+    },
     "referrals.referrer_id" => -> { Referral.create!(referrer: user, referred_user: owner) },
     "referrals.referred_user_id" => -> { Referral.create!(referrer: owner, referred_user: user) }
   }.freeze

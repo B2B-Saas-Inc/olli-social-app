@@ -37,7 +37,7 @@ module Api
               connection = connections.find_by("platform_settings->>'did' = ?", did) || connections.build
               connection.update!(access_token: tokens.fetch("access_token"), refresh_token: [pem, tokens.fetch("refresh_token")].to_json,
                                  token_expires_at: Integer(tokens.fetch("expires_in")).seconds.from_now, status: :active, connected_at: Time.current,
-                                 platform_settings: { did: did, pds: pds })
+                                 platform_settings: { did: did, pds: pds }, scopes: tokens.fetch("scope", "").split)
               ::Social::AccountSync.new(connection).upsert([{ external_id: did, account_type: "personal", name: handle, handle: handle }])
             end
           end

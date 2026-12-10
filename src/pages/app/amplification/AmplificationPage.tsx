@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   Zap, Users, ExternalLink, Plus, Heart, MessageSquare,
-  Share2, Check, LogOut, Linkedin, Twitter, Facebook, Instagram, Loader2, AlertCircle, Link,
+  Share2, Check, LogOut, Loader2, AlertCircle, Link, Eye, BadgeCheck,
 } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { useAuthStore } from '@/stores/authStore'
@@ -17,6 +17,8 @@ import {
 import type { AmplificationPost, CreateAmplificationPostInput, OgPreview } from '@/api/amplification'
 import { amplificationApi } from '@/api/amplification'
 import { parseSocialUrl } from '@/lib/socialUrlParser'
+import { metricEntries, networkName, verificationLabel } from '@/lib/amplification'
+import { NETWORK_ICONS, OneClickActions } from '@/components/amplification/OneClickActions'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
@@ -33,19 +35,9 @@ import {
 } from '@/components/ui/dialog'
 import { cn, formatRelative, formatNumber, getInitials, platformColor } from '@/lib/utils'
 
-const PLATFORM_ICONS: Record<string, React.ElementType> = {
-  linkedin: Linkedin,
-  twitter: Twitter,
-  facebook: Facebook,
-  instagram: Instagram,
-}
+const PLATFORM_ICONS = NETWORK_ICONS
 
-const PLATFORM_LABELS: Record<string, string> = {
-  linkedin: 'LinkedIn',
-  twitter: 'Twitter / X',
-  facebook: 'Facebook',
-  instagram: 'Instagram',
-}
+const METRIC_ICONS = { impressions: Eye, likes: Heart, comments: MessageSquare, shares: Share2 } as const
 
 function StatCard({ title, value, icon: Icon, color }: {
   title: string
@@ -80,7 +72,14 @@ function ParticipantAvatars({ participants, max = 5 }: {
   return (
     <div className="flex items-center -space-x-2">
       {visible.map((p) => (
-        <Avatar key={p.id} className="h-7 w-7 border-2 border-background">
+        <Avatar
+          key={p.id}
+          title={`${p.display_name || 'Member'}: ${verificationLabel(p.verification)}`}
+          className={cn(
+            'h-7 w-7 border-2 border-background',
+            p.verification === 'verified' && 'border-green-500',
+          )}
+        >
           <AvatarImage src={p.photo_url || undefined} />
           <AvatarFallback className="text-[10px]">
             {getInitials(p.display_name || '?')}
@@ -113,6 +112,7 @@ function MetricChip({ icon: Icon, label, value }: {
 
 function AmplificationCard({
   post,
+  workspaceId,
   currentUserId,
   onJoin,
   onLeave,
@@ -120,6 +120,7 @@ function AmplificationCard({
   leaveLoading,
 }: {
   post: AmplificationPost
+  workspaceId: string
   currentUserId: string | undefined
   onJoin: (postId: string) => void
   onLeave: (postId: string, participantId: string) => void
@@ -129,6 +130,8 @@ function AmplificationCard({
   const participated = post.current_user_participated
   const participants = post.participants || []
   const currentParticipant = participants.find((p) => p.id === currentUserId)
+  const hasOptions = !!post.my_options?.length
+  const metrics = metricEntries(post.metrics)
 
   return (
     <Card className="flex flex-col">
@@ -155,11 +158,11 @@ function AmplificationCard({
           </p>
         )}
 
-        {!!post.live_links?.length && (
+        {!hasOptions && !!post.live_links?.length && (
           <ul className="mb-3 space-y-1">
             {post.live_links.map(link => <li key={link.url}>
               <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">
-                {PLATFORM_LABELS[link.platform] ?? link.platform}{link.name && ` · ${link.name}`}
+                {networkName(link.platform)}{link.name && ` · ${link.name}`}
               </a>
             </li>)}
           </ul>
@@ -199,21 +202,37 @@ function AmplificationCard({
           )}
           <span className="text-xs text-muted-foreground ml-auto">
             {post.participant_count} joined
+            {!!post.verified_action_count && ` · ${post.verified_action_count} verified`}
           </span>
         </div>
 
-        <div className="flex items-center gap-4 mb-4">
-          <MetricChip icon={Heart} label="likes" value={post.metrics?.likes} />
-          <MetricChip icon={MessageSquare} label="comments" value={post.metrics?.comments} />
-          <MetricChip icon={Share2} label="shares" value={post.metrics?.shares} />
-        </div>
+        {metrics.length > 0 && (
+          <div className="flex items-center gap-4 mb-4">
+            {metrics.map(({ key, value }) => (
+              <MetricChip key={key} icon={METRIC_ICONS[key]} label={key === 'impressions' ? 'reach' : key} value={value} />
+            ))}
+          </div>
+        )}
+
+        {hasOptions && (
+          <div className="mb-4">
+            <OneClickActions
+              postId={post.id}
+              workspaceId={workspaceId}
+              options={post.my_options}
+              actions={post.my_actions}
+            />
+          </div>
+        )}
 
         <div className="mt-auto">
           {participated ? (
             <div className="flex items-center gap-2">
               <Badge variant="secondary" className="bg-green-50 text-green-700 border-green-200">
-                <Check className="h-3 w-3 mr-1" />
-                Joined
+                {currentParticipant?.verification === 'verified'
+                  ? <BadgeCheck className="h-3 w-3 mr-1" />
+                  : <Check className="h-3 w-3 mr-1" />}
+                {verificationLabel(currentParticipant?.verification)}
               </Badge>
               <Button
                 variant="ghost"
@@ -320,7 +339,7 @@ function SubmitAmplificationModal({
     setParsed(result)
 
     if (!result) {
-      setUrlError('Unsupported URL. Paste a LinkedIn, Twitter/X, Facebook, or Instagram post link.')
+      setUrlError('Unsupported URL. Paste a LinkedIn, X, Threads, Bluesky, Facebook or Instagram post link.')
       return
     }
 
@@ -383,7 +402,7 @@ function SubmitAmplificationModal({
             <div className="flex items-center gap-2">
               <Badge variant="secondary" className={platformColor(parsed.platform)}>
                 {PlatformIcon && <PlatformIcon className="h-3 w-3 mr-1" />}
-                {PLATFORM_LABELS[parsed.platform] || parsed.platform}
+                {networkName(parsed.platform)}
               </Badge>
               <Badge variant="outline" className="font-mono text-xs">
                 ID: {parsed.postId.length > 20 ? `${parsed.postId.slice(0, 20)}...` : parsed.postId}
@@ -507,6 +526,7 @@ export default function AmplificationPage() {
             <div className="grid gap-4 md:grid-cols-2">
               <AmplificationCard
                 post={linkedQuery.data}
+                workspaceId={workspaceId}
                 currentUserId={currentUser?.id}
                 onJoin={handleJoin}
                 onLeave={handleLeave}
@@ -575,6 +595,7 @@ export default function AmplificationPage() {
             <AmplificationCard
               key={post.id}
               post={post}
+              workspaceId={workspaceId}
               currentUserId={currentUser?.id}
               onJoin={handleJoin}
               onLeave={handleLeave}

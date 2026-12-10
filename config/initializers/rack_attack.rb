@@ -161,6 +161,21 @@ class Rack::Attack
     session_token_digest(req)
   end
 
+  # One-click amplification sends on the member's own accounts: 30 actions per
+  # 10 minutes per session, under every network's own per-person limit. AI
+  # comment suggestions: 20 per 10 minutes.
+  throttle("amplification_actions/token", limit: 30, period: 10.minutes) do |req|
+    next unless req.post? && req.path.match?(%r{/amplification_posts/[^/]+/actions(?:/self_report)?\z})
+
+    session_token_digest(req)
+  end
+
+  throttle("amplification_suggest/token", limit: 20, period: 10.minutes) do |req|
+    next unless req.post? && req.path.match?(%r{/amplification_posts/[^/]+/actions/suggest_comment\z})
+
+    session_token_digest(req)
+  end
+
   # Custom Responses
   self.throttled_responder = lambda do |request|
     retry_after = (request.env["rack.attack.match_data"] || {})[:period]

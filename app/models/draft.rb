@@ -15,6 +15,8 @@ class Draft < ApplicationRecord
   # Active Storage
   has_many_attached :files
 
+  after_create_commit :credit_points
+
   PLATFORMS = %w[linkedin twitter facebook instagram threads bluesky youtube slack].freeze
 
   MAX_LENGTH = 10_000
@@ -104,5 +106,12 @@ class Draft < ApplicationRecord
     return [] unless versions.is_a?(Hash)
 
     versions.values.grep(Hash).flat_map { |own| own.values_at("media_asset_id", "size_asset_id", "thumbnail_asset_id").compact_blank }
+  end
+
+  # Points::Reconcile credits anything this misses, so a failure here only delays it.
+  def credit_points
+    Points::Ledger.new.draft_created(self)
+  rescue ActiveRecord::ActiveRecordError => e
+    Rails.error.report(e, handled: true, context: { draft_id: id })
   end
 end

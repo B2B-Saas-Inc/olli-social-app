@@ -14,5 +14,6 @@ class PostMetricsSyncJob < ApplicationJob
     result = PostMetrics::Sync.new(workspace, platforms: platforms, integration_ids: integration_ids, fresh_for: fresh_for).call
     Rails.logger.info("[PostMetricsSyncJob] workspace #{workspace_id}: #{result.synced} synced, " \
                       "#{result.skipped} skipped, #{result.failed} failed")
+    Amplification::Metrics.new(workspace).call
   end
 end

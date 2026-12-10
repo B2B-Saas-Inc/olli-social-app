@@ -63,6 +63,8 @@ module Api
             drafts: score[:drafts],
             published: score[:published],
             amplifications: score[:amplifications],
+            verified_amplifications: score[:verified_amplifications],
+            self_reported_amplifications: score[:self_reported_amplifications],
             linkedin_likes: score[:likes],
             linkedin_comments: score[:comments],
             linkedin_shares: score[:shares]

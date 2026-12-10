@@ -57,12 +57,14 @@ class User < ApplicationRecord
   has_many :referral_received, class_name: "Referral", foreign_key: :referred_user_id, dependent: :destroy, inverse_of: :referred_user
 
   has_many :amplification_participants, dependent: :destroy
+  has_many :amplification_actions, dependent: :delete_all
 
   has_many :extension_tokens, dependent: :destroy
   has_many :extension_analytics_snapshots, dependent: :delete_all
 
   has_many :user_streaks, dependent: :delete_all
   has_many :user_point_balances, dependent: :delete_all
+  has_many :point_entries, dependent: :delete_all
   has_many :user_achievements, dependent: :delete_all
   has_many :writing_samples, dependent: :delete_all
   has_many :notification_preferences, dependent: :delete_all

@@ -41,6 +41,7 @@ class Workspace < ApplicationRecord
   has_many :feature_flag_overrides, dependent: :destroy
 
   has_many :amplification_posts, dependent: :destroy
+  has_many :amplification_actions, dependent: :delete_all
   has_many :extension_analytics_snapshots, dependent: :destroy
 
   has_many :extension_tokens, dependent: :destroy
@@ -63,6 +64,7 @@ class Workspace < ApplicationRecord
   has_many :incentive_rewards, dependent: :destroy
   has_many :point_redemptions, dependent: :destroy
   has_many :user_point_balances, dependent: :destroy
+  has_many :point_entries, dependent: :delete_all
   has_many :writing_samples, dependent: :destroy
   has_many :follower_snapshots, dependent: :destroy
   has_many :user_streaks, dependent: :destroy
@@ -87,6 +89,9 @@ class Workspace < ApplicationRecord
   validates :health_score, numericality: { in: 0..100 }, allow_nil: true
 
   # Callbacks
+  # When the points ledger began for this workspace (see Points::Ledger).
+  attribute :points_started_at, :datetime, default: -> { Time.current }
+
   before_validation :generate_slug, on: :create
   before_validation :normalize_domain
   before_save :reset_domain_verification_if_domain_changed

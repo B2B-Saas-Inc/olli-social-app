@@ -5,7 +5,12 @@ module Bluesky
   # URL supplied by a handle, DID document, callback or remote metadata.
   class OAuthService
     ISSUER = "https://bsky.social"
-    SCOPE = "atproto repo:app.bsky.feed.post?action=create blob:image/*"
+    # Publishing needs only the base scope. A connection made before likes and
+    # reposts were asked for keeps working without them until it reconnects.
+    BASE_SCOPE = "atproto repo:app.bsky.feed.post?action=create blob:image/*"
+    LIKE_SCOPE = "repo:app.bsky.feed.like?action=create"
+    REPOST_SCOPE = "repo:app.bsky.feed.repost?action=create"
+    SCOPE = [BASE_SCOPE, LIKE_SCOPE, REPOST_SCOPE].join(" ")
     DID = /\Adid:plc:[a-z2-7]{24}\z/
     PDS = %r{\Ahttps://(?:[a-z0-9-]+\.)+host\.bsky\.network\z}
     ERROR = "Bluesky could not confirm this connection. Reconnect this account."
@@ -65,7 +70,7 @@ module Bluesky
 
     def tokens(params)
       response = signed(:post, "#{ISSUER}/oauth/token", body: params.merge(client_id: ENV.fetch("BLUESKY_CLIENT_ID")))
-      ok = response["token_type"].to_s.casecmp?("DPoP") && (SCOPE.split - response.fetch("scope", "").split).empty?
+      ok = response["token_type"].to_s.casecmp?("DPoP") && (BASE_SCOPE.split - response.fetch("scope", "").split).empty?
       raise Social::PublishError, ERROR unless ok
 
       response
