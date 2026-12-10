@@ -166,6 +166,44 @@ module Ai
       { content: result[:content].strip }
     end
 
+    # A short comment a colleague could leave on a teammate's post, for them to
+    # edit before anything is sent.
+    def suggest_comment(post_text:, platform:, workspace:, user:)
+      feature = "amplification_comment"
+      check_quota!(workspace: workspace)
+      Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
+
+      max_chars = platform == "bluesky" ? 300 : 600
+      custom_instructions = build_custom_instructions(workspace, user)
+      default_system = <<~SYSTEM
+        You write comments that a colleague leaves on a teammate's #{platform} post.
+        Sound like a real person: specific to the post, warm, no hashtags, no emoji strings, no sales language.
+        One to three sentences, at most #{max_chars} characters.
+        #{custom_instructions}
+      SYSTEM
+      system_prompt = PosthogPromptsService.resolve("amplification_comment_prompt", default: default_system,
+                                                                                    variables: { platform: platform, max_chars: max_chars.to_s,
+                                                                                                 custom_instructions: custom_instructions })
+      prompt = <<~PROMPT
+        Write a comment for this post.
+
+        Post:
+        #{post_text.to_s.truncate(3000)}
+
+        Write ONLY the comment. No quotation marks, labels or explanations.
+      PROMPT
+
+      result = with_fallback do |service|
+        service.generate_text(prompt: prompt, system_prompt: system_prompt, max_tokens: 300, temperature: 0.8)
+      end
+
+      log_usage(user: user, workspace: workspace, feature: feature,
+                input_tokens: result[:input_tokens] || estimate_tokens(system_prompt + prompt),
+                output_tokens: result[:output_tokens] || estimate_tokens(result[:content]))
+
+      { content: result[:content].strip.delete_prefix('"').delete_suffix('"').truncate(max_chars) }
+    end
+
     def generate_variations(content:, platform:, workspace:, user:, count: 3)
       feature = "generate_variations"
       check_quota!(workspace: workspace)

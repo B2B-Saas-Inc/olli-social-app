@@ -58,6 +58,20 @@ RSpec.describe Linkedin::MemberAnalyticsSync do
     expect(a_request(:get, /share:2\)/).with(**bearer("token-admin"))).not_to have_been_made
   end
 
+  it "credits a point per 100 impressions to the author's points, once" do
+    linkedin_post(employee, "urn:li:share:2", integration: personal)
+    linkedin_post(employee, "urn:li:share:3", integration: personal)
+
+    sync
+    workspace.calendar_events.update_all("linkedin_metrics = linkedin_metrics - 'analytics_synced_at'")
+    sync
+
+    balance = UserPointBalance.find_by(user: employee, workspace: workspace)
+    # 1,200 + 40 impressions: the small post still counts toward the next point.
+    expect(balance.total_earned).to eq(12)
+    expect(PointEntry.where(user: employee, kind: "linkedin_reach").sum(:quantity)).to eq(1240)
+  end
+
   it "reads an employee's older posts that are not tied to a connection" do
     legacy = linkedin_post(employee, "urn:li:share:3")
 

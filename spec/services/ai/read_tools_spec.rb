@@ -174,6 +174,8 @@ RSpec.shared_examples "the avatar read tools" do
       create(:draft, workspace: workspace, user: user)
       create(:calendar_event, workspace: workspace, user: teammate, status: :published,
                               linkedin_metrics: { "likes" => 4, "comments" => 2, "shares" => 1 })
+      # Scores come from the points ledger; the factory's post skips the publisher.
+      Points::Reconcile.new(workspace).call
     end
 
     it "ranks members with the leaderboard endpoint's scoring" do

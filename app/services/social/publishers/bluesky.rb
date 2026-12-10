@@ -56,18 +56,9 @@ module Social
       end
 
       def connect!
-        @integration.with_lock do
-          pem, refresh = JSON.parse(@integration.refresh_token)
-          @oauth = OAuth.new(pem)
-          if @integration.token_expires_soon?
-            tokens = @oauth.tokens(grant_type: "refresh_token", refresh_token: refresh)
-            raise PublishError, OAuth::ERROR unless tokens["sub"] == @account.external_id
-
-            @integration.update!(access_token: tokens.fetch("access_token"), refresh_token: [pem, tokens.fetch("refresh_token")].to_json,
-                                 token_expires_at: Integer(tokens.fetch("expires_in")).seconds.from_now)
-          end
-          @token = @integration.access_token
-        end
+        session = ::Bluesky::Session.new(@integration, @account.external_id).connect!
+        @oauth = session.oauth
+        @token = session.token
       end
 
       def rpc(method)

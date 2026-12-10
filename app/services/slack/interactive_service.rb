@@ -2,6 +2,9 @@
 
 module Slack
   class InteractiveService
+    AMPLIFY_OPEN = "amplify_open"
+    AMPLIFY_LINK = "amplify_link"
+
     def handle(payload)
       action_type = payload["type"]
 
@@ -36,6 +39,10 @@ module Slack
           Rails.logger.info("[SlackInteractive] Draft open button clicked")
         when /^view_draft_/
           Rails.logger.info("[SlackInteractive] Draft view button clicked")
+        when AMPLIFY_OPEN
+          open_amplify_form(payload, action)
+        when AMPLIFY_LINK
+          Rails.logger.info("[SlackInteractive] Amplification link clicked")
         when "approve_post"
           handle_approve_post(payload, action)
         when "reject_post"
@@ -54,6 +61,8 @@ module Slack
       case callback_id
       when "schedule_post_modal"
         handle_schedule_post_submission(payload)
+      when AmplifyForm::CALLBACK_ID
+        handle_amplify_submission(payload)
       else
         Rails.logger.info("[SlackInteractive] Unhandled view submission: #{callback_id}")
         {}
@@ -179,6 +188,19 @@ module Slack
       reply(payload, "Message saved as a draft in olli!")
     end
 
+    def open_amplify_form(payload, action)
+      connection = find_connection(payload)
+      return {} unless connection
+      return reply(payload, connection.refusal) if connection.refusal
+
+      AmplifyHandler.new(connection.integration).open(payload, action["value"])
+    end
+
+    def handle_amplify_submission(payload)
+      team = find_team(payload)
+      team ? AmplifyHandler.submit(team, payload) : {}
+    end
+
     # Tells only the person who acted, leaving the message they acted on alone.
     # A reply that cannot be delivered does not fail the request.
     def reply(payload, text)
@@ -213,8 +235,9 @@ module Slack
       {}
     end
 
+    # An org-wide install can send team: null; the clicker's team_id still names it.
     def find_team(payload)
-      Team.find(payload.dig("team", "id"))
+      Team.find(payload.dig("team", "id") || payload.dig("user", "team_id"))
     end
 
     def find_connection(payload)

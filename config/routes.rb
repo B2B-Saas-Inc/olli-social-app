@@ -301,6 +301,12 @@ Rails.application.routes.draw do
       resources :amplification_posts, only: %i[index show create destroy] do
         get :preview, on: :collection
         resources :participants, controller: "amplification_participants", only: %i[create destroy]
+        resources :actions, controller: "amplification_actions", only: :create do
+          collection do
+            post :self_report
+            post :suggest_comment
+          end
+        end
       end
 
       # Billing

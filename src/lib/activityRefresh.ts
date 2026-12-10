@@ -16,6 +16,8 @@ const EVENT_QUERIES = new Map(Object.entries({
   member_joined: ['memberships', 'invitations'],
   member_updated: ['memberships'],
   member_removed: ['memberships'],
+  // A one-click action was confirmed or refused; points may have changed
+  amplification_updated: ['amplification_posts', 'point-balance', 'leaderboard', 'leaderboard-enhanced'],
 }))
 
 const ALL_QUERIES = [...new Set([...EVENT_QUERIES.values()].flat())]

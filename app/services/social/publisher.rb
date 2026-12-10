@@ -83,6 +83,7 @@ module Social
     # Nothing here may turn a published post into a failed one.
     def after_success
       PosthogService.track_post_published(user: @event.user, workspace: @event.workspace, platform: @event.platform)
+      Points::Ledger.new.post_published(@event.reload)
       LinkedinSyncJob.set(wait: 5.minutes).perform_later(@event.workspace_id) if @event.platform == "linkedin"
     rescue StandardError => e
       Rails.logger.warn("[Social::Publisher] Follow-up failed for CalendarEvent #{@event.id}: #{e.class}")

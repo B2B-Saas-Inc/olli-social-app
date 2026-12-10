@@ -66,6 +66,11 @@ production:
     queue: default
     schedule: every 3 hours
     description: "Read post numbers from Bluesky, YouTube, Facebook, Instagram and Threads (X is synced by hand)"
+  points_reconcile_all:
+    class: Recurring::PointsReconcileAllJob
+    queue: low_priority
+    schedule: every hour at minute 40
+    description: "Credit points the live hooks missed (posts published outside the publisher, engagement gains)"
   expire_ai_conversations:
     class: Recurring::ExpireAiConversationsJob
     queue: low_priority

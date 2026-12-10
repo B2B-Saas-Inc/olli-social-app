@@ -7,12 +7,14 @@ class DeliverSlackAmplificationJob < ApplicationJob
     request = SlackAmplification.find_by(id: id)
     return unless request
 
-    links = claim(request)
+    links, post = claim(request)
     return unless links
 
     service = request.channel_service
-    service.post_message(channel_id: request.channel_id, text: request.rendered_message(links))
+    text = request.rendered_message(links)
+    service.post_message(channel_id: request.channel_id, text: text, blocks: request.blocks(text, post))
     request.update!(status: "sent")
+    SuggestAmplificationCommentJob.perform_later(post.id)
   rescue Social::Composer::Invalid, Slack::ApiClient::SlackApiError => e
     record_failure(request, "failed", e)
   rescue Faraday::Error, JSON::ParserError => e
@@ -36,14 +38,18 @@ class DeliverSlackAmplificationJob < ApplicationJob
         next
       end
 
-      links = live.uniq(&:external_post_url).map { |e| { platform: e.platform, name: e.social_account&.name, url: e.external_post_url } }
+      # The post id and account let members act on each network from Olli.
+      links = live.uniq(&:external_post_url).map do |e|
+        { platform: e.platform, name: e.social_account&.name, url: e.external_post_url, id: e.external_post_id,
+          account_id: e.social_account_id }
+      end
       first = live.first
-      request.workspace.amplification_posts.create!(submitted_by: request.user, platform: first.platform,
-                                                    original_post_id: first.external_post_id, post_url: first.external_post_url,
-                                                    content_preview: Mentions::Renderer.display(first.content),
-                                                    live_links: links)
+      post = request.workspace.amplification_posts.create!(submitted_by: request.user, platform: first.platform,
+                                                           original_post_id: first.external_post_id, post_url: first.external_post_url,
+                                                           content_preview: Mentions::Renderer.display(first.content),
+                                                           live_links: links)
       request.update!(status: "sending")
-      links
+      [links, post]
     end
   end
 

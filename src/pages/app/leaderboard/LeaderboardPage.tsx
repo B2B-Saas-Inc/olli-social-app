@@ -167,7 +167,9 @@ function EngagementTooltipContent({ breakdown }: { breakdown: LeaderboardEntry['
   const items = [
     { label: 'Drafts', value: breakdown.drafts, rate: 'x1pt' },
     { label: 'Published', value: breakdown.published, rate: 'x3pt' },
-    { label: 'Amplifications', value: breakdown.amplifications, rate: 'x2pt' },
+    // Verified: like 1, comment 2, repost 3. Self-reported shares: 1 per post.
+    { label: 'Verified amplifications', value: breakdown.verified_amplifications ?? 0, rate: 'x1–3pt' },
+    { label: 'Self-reported shares', value: breakdown.self_reported_amplifications ?? 0, rate: 'x1pt' },
     { label: 'LinkedIn Likes', value: breakdown.linkedin_likes, rate: 'x1pt' },
     { label: 'LinkedIn Comments', value: breakdown.linkedin_comments, rate: 'x2pt' },
     { label: 'LinkedIn Shares', value: breakdown.linkedin_shares, rate: 'x3pt' },

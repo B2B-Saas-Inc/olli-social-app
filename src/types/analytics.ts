@@ -146,6 +146,10 @@ export interface EnhancedLeaderboardEntry {
     drafts: number
     published: number
     amplifications: number
+    // Confirmed by the network (like 1, comment 2, repost 3 points)
+    verified_amplifications?: number
+    // Shares members reported by hand (1 point per post)
+    self_reported_amplifications?: number
     linkedin_likes: number
     linkedin_comments: number
     linkedin_shares: number

@@ -69,6 +69,7 @@ class LinkedinSyncJob < ApplicationJob
     # (likes + comments + shares). This gives a reasonable per-post estimate
     # while ensuring the dashboard totals are accurate.
     distribute_org_impressions(workspace, integration, post_service)
+    Amplification::Metrics.new(workspace).call
 
     integration.update(last_sync_at: Time.current)
   rescue StandardError => e
@@ -105,6 +106,7 @@ class LinkedinSyncJob < ApplicationJob
         "synced_at" => Time.current.iso8601
       )
     )
+    Points::Ledger.new.linkedin_engagement(event)
     true
   rescue StandardError => e
     Rails.logger.error("[LinkedinSyncJob] Failed to sync metrics for event #{event.id}: #{e.message}")

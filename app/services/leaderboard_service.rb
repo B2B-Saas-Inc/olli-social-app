@@ -1,15 +1,13 @@
 # frozen_string_literal: true
 
-# Ranks a workspace's active members by what they did in a period. The
-# leaderboard endpoint and the avatar's get_leaderboard tool share these scores.
+# Ranks a workspace's active members by the points they earned in a period.
+# Points come from one ledger (Points::Ledger), the same entries that make up
+# each member's redeemable balance, so an all-time score is the member's
+# total_earned. The leaderboard endpoint and the avatar's get_leaderboard tool
+# share these scores.
 class LeaderboardService
-  DRAFT_POINTS = 1
-  PUBLISHED_POINTS = 3
-  AMPLIFICATION_POINTS = 2
-  ENGAGEMENT_POINTS = { likes: 1, comments: 2, shares: 3 }.freeze
-  # Reach on personal LinkedIn posts: one point per this many impressions,
-  # counted over the period's total so small posts still add up.
-  IMPRESSIONS_PER_POINT = 100
+  AMPLIFICATION_KINDS = %w[amplification_like amplification_comment amplification_repost].freeze
+  IMPRESSIONS_PER_POINT = Points::Ledger::IMPRESSIONS_PER_POINT
 
   # The calendar period behind each of the avatar tool's period names.
   def self.calendar_range(period)
@@ -25,6 +23,7 @@ class LeaderboardService
 
   def initialize(workspace)
     @workspace = workspace
+    @periods = {}
   end
 
   def memberships(team_id: nil)
@@ -41,45 +40,49 @@ class LeaderboardService
       .sort_by { |_user, score| -score[:total] }
   end
 
-  # => { drafts:, published:, amplifications:, likes:, comments:, shares:,
+  # => { drafts:, published:, amplifications:, verified_amplifications:,
+  #      self_reported_amplifications:, likes:, comments:, shares:,
   #      impressions:, members_reached:, total: }
+  # Counts are how many things earned points; total is the points.
+  # impressions and members_reached are what LinkedIn gave the member as author
+  # on personal posts published in the period; their points (one per
+  # IMPRESSIONS_PER_POINT) are in the ledger, credited as the numbers arrive.
   def score(user, start_date, end_date)
-    range = start_date..end_date
+    rows = period(start_date, end_date).fetch(user.id, {})
+    quantity = ->(kind) { rows.dig(kind, :quantity).to_i }
+    verified = AMPLIFICATION_KINDS.sum { |kind| quantity.call(kind) }
+    self_reported = quantity.call("amplification_self_reported")
 
-    counts = {
-      drafts: @workspace.drafts.where(user: user, created_at: range).count,
-      published: published_posts(user, range).count,
-      amplifications: AmplificationParticipant.joins(:amplification_post)
-                                              .where(user: user, created_at: range,
-                                                     amplification_posts: { workspace_id: @workspace.id })
-                                              .count
-    }.merge(linkedin_engagement(user, range))
-
-    counts.merge(total: total(counts))
+    {
+      drafts: quantity.call("draft_created"),
+      published: quantity.call("post_published"),
+      amplifications: verified + self_reported,
+      verified_amplifications: verified,
+      self_reported_amplifications: self_reported,
+      likes: quantity.call("engagement_likes"),
+      comments: quantity.call("engagement_comments"),
+      shares: quantity.call("engagement_shares"),
+      total: rows.values.sum { |row| row[:points] }
+    }.merge(reach(user, start_date..end_date))
   end
 
   private
 
-  def published_posts(user, range)
-    @workspace.calendar_events.where(user: user, status: :published, created_at: range)
+  # { user_id => { kind => { quantity:, points: } } }, one query per period.
+  def period(start_date, end_date)
+    @periods[[start_date, end_date]] ||=
+      @workspace.point_entries.between(start_date..end_date).group(:user_id, :kind)
+                .pluck(:user_id, :kind, Arel.sql("SUM(quantity)"), Arel.sql("SUM(points)"))
+                .each_with_object(Hash.new { |h, k| h[k] = {} }) do |(user_id, kind, quantity, points), by_user|
+                  by_user[user_id][kind] = { quantity: quantity.to_i, points: points.to_i }
+                end
   end
 
-  def linkedin_engagement(user, range)
-    metrics = published_posts(user, range).where(platform: "linkedin").map { |post| post.linkedin_metrics || {} }
-    # Only numbers LinkedIn gave the author count as reach. A company page
-    # post's impressions are the page's total shared out, an estimate.
-    measured = metrics.select { |m| m["impressions_source"] == "member_analytics" }
-
-    engagement = ENGAGEMENT_POINTS.keys.index_with { |key| metrics.sum { |m| m[key.to_s].to_i } }
-    reach = %i[impressions members_reached].index_with { |key| measured.sum { |m| m[key.to_s].to_i } }
-    engagement.merge(reach)
-  end
-
-  def total(counts)
-    (counts[:drafts] * DRAFT_POINTS) +
-      (counts[:published] * PUBLISHED_POINTS) +
-      (counts[:amplifications] * AMPLIFICATION_POINTS) +
-      ENGAGEMENT_POINTS.sum { |key, points| counts[key] * points } +
-      (counts[:impressions] / IMPRESSIONS_PER_POINT)
+  def reach(user, range)
+    @workspace.calendar_events.where(user: user, platform: "linkedin", status: :published, created_at: range)
+              .where("calendar_events.linkedin_metrics->>'impressions_source' = 'member_analytics'")
+              .pick(Arel.sql("COALESCE(SUM((calendar_events.linkedin_metrics->>'impressions')::bigint), 0)"),
+                    Arel.sql("COALESCE(SUM((calendar_events.linkedin_metrics->>'members_reached')::bigint), 0)"))
+              .then { |impressions, reached| { impressions: impressions.to_i, members_reached: reached.to_i } }
   end
 end

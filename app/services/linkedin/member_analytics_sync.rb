@@ -58,17 +58,20 @@ module Linkedin
     def sync_connection(integration)
       service = MemberAnalyticsService.new(integration)
       stored = 0
+      authors = Set.new
 
       posts_for(integration).each do |event|
         sleep(PAUSE) if stored.positive?
         totals = service.post_totals(event.linkedin_post_id)
         store(event, totals)
         stored += 1 if totals.present?
+        authors << event.user_id if totals.present?
       rescue Faraday::ResourceNotFound
         # Deleted on LinkedIn: marked read, so it does not hold up the queue.
         store(event, {})
       end
       store_profile(integration, service) if profile_due?(integration)
+      credit_reach(authors)
 
       remember(integration, refused_message(service), failed: false)
       log(:info, integration, "stored analytics for #{stored} posts")
@@ -114,6 +117,12 @@ module Linkedin
       CalendarEvent.where(id: event.id).update_all(
         ["linkedin_metrics = COALESCE(linkedin_metrics, '{}'::jsonb) || ?::jsonb", values.to_json]
       )
+    end
+
+    # New impressions earn points (Points::Ledger#linkedin_reach).
+    def credit_reach(authors)
+      ledger = Points::Ledger.new
+      User.where(id: authors.to_a).find_each { |user| ledger.linkedin_reach(@workspace, user) }
     end
 
     def profile_due?(integration)

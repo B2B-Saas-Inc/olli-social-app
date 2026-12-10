@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_100300) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -104,6 +104,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
     t.index ["workspace_id"], name: "index_ai_usage_logs_on_workspace_id"
   end
 
+  create_table "amplification_actions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.uuid "amplification_post_id", null: false
+    t.uuid "user_id", null: false
+    t.uuid "social_account_id"
+    t.string "platform", null: false
+    t.string "kind", null: false
+    t.string "target_post_id"
+    t.text "body"
+    t.string "status", default: "pending", null: false
+    t.string "proof_id"
+    t.string "error_message"
+    t.string "source", default: "web", null: false
+    t.datetime "verified_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["amplification_post_id", "user_id", "platform", "kind"], name: "idx_amplification_actions_once", unique: true
+    t.index ["social_account_id"], name: "index_amplification_actions_on_social_account_id"
+    t.index ["status", "updated_at"], name: "index_amplification_actions_on_status_and_updated_at"
+    t.index ["user_id"], name: "index_amplification_actions_on_user_id"
+    t.index ["workspace_id"], name: "index_amplification_actions_on_workspace_id"
+  end
+
   create_table "amplification_participants", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "amplification_post_id", null: false
     t.datetime "created_at", null: false
@@ -125,6 +148,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
     t.datetime "updated_at", null: false
     t.uuid "workspace_id", null: false
     t.jsonb "live_links", default: [], null: false
+    t.text "suggested_comment"
     t.index ["original_post_id"], name: "index_amplification_posts_on_original_post_id"
     t.index ["submitted_by_id"], name: "index_amplification_posts_on_submitted_by_id"
     t.index ["workspace_id", "platform"], name: "index_amplification_posts_on_workspace_id_and_platform"
@@ -281,7 +305,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
     t.uuid "integration_id"
     t.jsonb "link_settings", default: {}, null: false
     t.jsonb "linkedin_metrics", default: {}
-    t.jsonb "media_items", default: [], null: false
     t.string "linkedin_post_id"
     t.integer "occurrence_index"
     t.string "platform"
@@ -306,6 +329,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
     t.jsonb "publishing_state", default: {}, null: false
     t.text "publishing_alt_text"
     t.jsonb "youtube_options", default: {}, null: false
+    t.jsonb "media_items", default: [], null: false
     t.index ["assigned_to_id"], name: "index_calendar_events_on_assigned_to_id"
     t.index ["campaign_id"], name: "index_calendar_events_on_campaign_id"
     t.index ["integration_id"], name: "index_calendar_events_on_integration_id"
@@ -491,7 +515,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
     t.text "content", null: false
     t.datetime "created_at", null: false
     t.jsonb "link_settings", default: {}, null: false
-    t.jsonb "media_items", default: [], null: false
     t.string "platform"
     t.datetime "scheduled_for"
     t.datetime "updated_at", null: false
@@ -500,6 +523,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
     t.jsonb "variants", default: {}, null: false
     t.uuid "media_asset_id"
     t.boolean "fit_media_sizes", default: true, null: false
+    t.jsonb "media_items", default: [], null: false
     t.index ["campaign_id"], name: "index_drafts_on_campaign_id"
     t.index ["media_asset_id"], name: "index_drafts_on_media_asset_id"
     t.index ["scheduled_for"], name: "index_drafts_on_scheduled_for", where: "(scheduled_for IS NOT NULL)"
@@ -791,6 +815,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
     t.index ["pixel_id"], name: "index_pixel_configs_on_pixel_id", unique: true
     t.index ["workspace_id", "domain"], name: "index_pixel_configs_on_workspace_id_and_domain"
     t.index ["workspace_id"], name: "index_pixel_configs_on_workspace_id"
+  end
+
+  create_table "point_entries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.uuid "user_id", null: false
+    t.string "kind", null: false
+    t.integer "points", null: false
+    t.integer "quantity", default: 1, null: false
+    t.string "key", null: false
+    t.string "source_type"
+    t.uuid "source_id"
+    t.datetime "occurred_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["source_type", "source_id"], name: "index_point_entries_on_source_type_and_source_id"
+    t.index ["user_id"], name: "index_point_entries_on_user_id"
+    t.index ["workspace_id", "key"], name: "index_point_entries_on_workspace_id_and_key", unique: true
+    t.index ["workspace_id", "occurred_at"], name: "index_point_entries_on_workspace_id_and_occurred_at"
   end
 
   create_table "point_redemptions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1456,6 +1497,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
     t.uuid "suspended_by"
     t.string "suspension_reason"
     t.datetime "updated_at", null: false
+    t.datetime "points_started_at", default: -> { "timezone('utc'::text, now())" }, null: false
     t.index ["domain"], name: "index_workspaces_on_domain", unique: true, where: "(domain IS NOT NULL)"
     t.index ["owner_id"], name: "index_workspaces_on_owner_id"
     t.index ["slug"], name: "index_workspaces_on_slug", unique: true
@@ -1481,6 +1523,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
   add_foreign_key "ai_messages", "ai_conversations"
   add_foreign_key "ai_usage_logs", "users"
   add_foreign_key "ai_usage_logs", "workspaces"
+  add_foreign_key "amplification_actions", "amplification_posts", on_delete: :cascade
+  add_foreign_key "amplification_actions", "social_accounts", on_delete: :nullify
+  add_foreign_key "amplification_actions", "users", on_delete: :cascade
+  add_foreign_key "amplification_actions", "workspaces", on_delete: :cascade
   add_foreign_key "amplification_participants", "amplification_posts"
   add_foreign_key "amplification_participants", "users"
   add_foreign_key "amplification_posts", "users", column: "submitted_by_id"
@@ -1569,6 +1615,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
   add_foreign_key "onboarding_states", "workspaces"
   add_foreign_key "page_views", "workspaces"
   add_foreign_key "pixel_configs", "workspaces"
+  add_foreign_key "point_entries", "users", on_delete: :cascade
+  add_foreign_key "point_entries", "workspaces", on_delete: :cascade
   add_foreign_key "point_redemptions", "incentive_rewards"
   add_foreign_key "point_redemptions", "users"
   add_foreign_key "point_redemptions", "users", column: "approved_by_id"

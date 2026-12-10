@@ -16,7 +16,7 @@ class DeliverEngagementJob < ApplicationJob
       return
     end
 
-    Social::EngagementDelivery.new(action).call
+    Social::EngagementDelivery.new(actor: action.actor, post: event.external_post_id, kind: action.kind, body: action.body).call
     action.update!(status: "sent")
   rescue StandardError => e
     raise unless action
