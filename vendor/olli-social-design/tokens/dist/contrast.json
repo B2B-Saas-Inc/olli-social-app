@@ -1,0 +1,1478 @@
+[
+	{
+		"foreground": "color.text.primary",
+		"background": "color.surface.canvas",
+		"scheme": "light",
+		"ratio": 16.36,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Body text on the page"
+	},
+	{
+		"foreground": "color.text.primary",
+		"background": "color.surface.canvas",
+		"scheme": "dark",
+		"ratio": 16.74,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Body text on the page"
+	},
+	{
+		"foreground": "color.text.primary",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 17.22,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Body text on a card"
+	},
+	{
+		"foreground": "color.text.primary",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 15.52,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Body text on a card"
+	},
+	{
+		"foreground": "color.text.primary",
+		"background": "color.surface.muted",
+		"scheme": "light",
+		"ratio": 15.52,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Body text on a muted band"
+	},
+	{
+		"foreground": "color.text.primary",
+		"background": "color.surface.muted",
+		"scheme": "dark",
+		"ratio": 13.64,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Body text on a muted band"
+	},
+	{
+		"foreground": "color.text.secondary",
+		"background": "color.surface.canvas",
+		"scheme": "light",
+		"ratio": 8.85,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Supporting text on the page"
+	},
+	{
+		"foreground": "color.text.secondary",
+		"background": "color.surface.canvas",
+		"scheme": "dark",
+		"ratio": 10.88,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Supporting text on the page"
+	},
+	{
+		"foreground": "color.text.secondary",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 9.31,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Supporting text on a card"
+	},
+	{
+		"foreground": "color.text.secondary",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 10.09,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Supporting text on a card"
+	},
+	{
+		"foreground": "color.text.secondary",
+		"background": "color.surface.muted",
+		"scheme": "light",
+		"ratio": 8.39,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Supporting text on a muted band"
+	},
+	{
+		"foreground": "color.text.secondary",
+		"background": "color.surface.muted",
+		"scheme": "dark",
+		"ratio": 8.86,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Supporting text on a muted band"
+	},
+	{
+		"foreground": "color.text.accent",
+		"background": "color.surface.canvas",
+		"scheme": "light",
+		"ratio": 10.4,
+		"minimum": 3,
+		"pass": true,
+		"what": "Hero headline accent, start of the blend (large text)"
+	},
+	{
+		"foreground": "color.text.accent",
+		"background": "color.surface.canvas",
+		"scheme": "dark",
+		"ratio": 10.87,
+		"minimum": 3,
+		"pass": true,
+		"what": "Hero headline accent, start of the blend (large text)"
+	},
+	{
+		"foreground": "color.text.accentEnd",
+		"background": "color.surface.canvas",
+		"scheme": "light",
+		"ratio": 6.16,
+		"minimum": 3,
+		"pass": true,
+		"what": "Hero headline accent, end of the blend (large text)"
+	},
+	{
+		"foreground": "color.text.accentEnd",
+		"background": "color.surface.canvas",
+		"scheme": "dark",
+		"ratio": 7.58,
+		"minimum": 3,
+		"pass": true,
+		"what": "Hero headline accent, end of the blend (large text)"
+	},
+	{
+		"foreground": "color.text.tertiary",
+		"background": "color.surface.canvas",
+		"scheme": "light",
+		"ratio": 6.23,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Timestamps on the page"
+	},
+	{
+		"foreground": "color.text.tertiary",
+		"background": "color.surface.canvas",
+		"scheme": "dark",
+		"ratio": 7.08,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Timestamps on the page"
+	},
+	{
+		"foreground": "color.text.tertiary",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 6.56,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Timestamps on a card"
+	},
+	{
+		"foreground": "color.text.tertiary",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 6.57,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Timestamps on a card"
+	},
+	{
+		"foreground": "color.text.tertiary",
+		"background": "color.surface.muted",
+		"scheme": "light",
+		"ratio": 5.92,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Timestamps on a muted band"
+	},
+	{
+		"foreground": "color.text.tertiary",
+		"background": "color.surface.muted",
+		"scheme": "dark",
+		"ratio": 5.77,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Timestamps on a muted band"
+	},
+	{
+		"foreground": "color.text.primary",
+		"background": "color.fill.brandSubtle",
+		"scheme": "light",
+		"ratio": 15.64,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Text on a brand tint"
+	},
+	{
+		"foreground": "color.text.primary",
+		"background": "color.fill.brandSubtle",
+		"scheme": "dark",
+		"ratio": 17.38,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Text on a brand tint"
+	},
+	{
+		"foreground": "color.text.link",
+		"background": "color.fill.brandSubtle",
+		"scheme": "light",
+		"ratio": 9.94,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Link or open slot on a brand tint"
+	},
+	{
+		"foreground": "color.text.link",
+		"background": "color.fill.brandSubtle",
+		"scheme": "dark",
+		"ratio": 11.29,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Link or open slot on a brand tint"
+	},
+	{
+		"foreground": "color.text.link",
+		"background": "color.surface.canvas",
+		"scheme": "light",
+		"ratio": 10.4,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Link on the page"
+	},
+	{
+		"foreground": "color.text.link",
+		"background": "color.surface.canvas",
+		"scheme": "dark",
+		"ratio": 10.87,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Link on the page"
+	},
+	{
+		"foreground": "color.text.link",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 10.95,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Link on a card"
+	},
+	{
+		"foreground": "color.text.link",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 10.08,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Link on a card"
+	},
+	{
+		"foreground": "color.icon.secondary",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 4.47,
+		"minimum": 3,
+		"pass": true,
+		"what": "Supporting icon on a card"
+	},
+	{
+		"foreground": "color.icon.secondary",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 6.57,
+		"minimum": 3,
+		"pass": true,
+		"what": "Supporting icon on a card"
+	},
+	{
+		"foreground": "color.border.default",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 1.71,
+		"minimum": 1.3,
+		"pass": true,
+		"what": "Input border on a card (decorative; the label and focus ring carry meaning)"
+	},
+	{
+		"foreground": "color.border.default",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 1.85,
+		"minimum": 1.3,
+		"pass": true,
+		"what": "Input border on a card (decorative; the label and focus ring carry meaning)"
+	},
+	{
+		"foreground": "color.focus.ring",
+		"background": "color.surface.canvas",
+		"scheme": "light",
+		"ratio": 10.4,
+		"minimum": 3,
+		"pass": true,
+		"what": "Focus outline on the page"
+	},
+	{
+		"foreground": "color.focus.ring",
+		"background": "color.surface.canvas",
+		"scheme": "dark",
+		"ratio": 10.87,
+		"minimum": 3,
+		"pass": true,
+		"what": "Focus outline on the page"
+	},
+	{
+		"foreground": "color.focus.ring",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 10.95,
+		"minimum": 3,
+		"pass": true,
+		"what": "Focus outline on a card"
+	},
+	{
+		"foreground": "color.focus.ring",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 10.08,
+		"minimum": 3,
+		"pass": true,
+		"what": "Focus outline on a card"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.fill.brand",
+		"scheme": "light",
+		"ratio": 10.95,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Primary button label"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.fill.brand",
+		"scheme": "dark",
+		"ratio": 10.02,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Primary button label"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.fill.brand.hover",
+		"scheme": "light",
+		"ratio": 7.63,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Primary button label, hovered"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.fill.brand.hover",
+		"scheme": "dark",
+		"ratio": 13.27,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Primary button label, hovered"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.fill.brand.active",
+		"scheme": "light",
+		"ratio": 13.51,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Primary button label, pressed"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.fill.brand.active",
+		"scheme": "dark",
+		"ratio": 6.98,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Primary button label, pressed"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.fill.strong",
+		"scheme": "light",
+		"ratio": 17.22,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Strong button label"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.fill.strong",
+		"scheme": "dark",
+		"ratio": 15.42,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Strong button label"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.fill.strong.hover",
+		"scheme": "light",
+		"ratio": 13.2,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Strong button label, hovered"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.fill.strong.hover",
+		"scheme": "dark",
+		"ratio": 17.11,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Strong button label, hovered"
+	},
+	{
+		"foreground": "color.text.onSubtle",
+		"background": "color.fill.subtle",
+		"scheme": "light",
+		"ratio": 13.3,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Secondary button label"
+	},
+	{
+		"foreground": "color.text.onSubtle",
+		"background": "color.fill.subtle",
+		"scheme": "dark",
+		"ratio": 11.89,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Secondary button label"
+	},
+	{
+		"foreground": "color.text.onSubtle",
+		"background": "color.fill.subtle.hover",
+		"scheme": "light",
+		"ratio": 14.06,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Secondary button label, hovered"
+	},
+	{
+		"foreground": "color.text.onSubtle",
+		"background": "color.fill.subtle.hover",
+		"scheme": "dark",
+		"ratio": 10.25,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Secondary button label, hovered"
+	},
+	{
+		"foreground": "color.text.onSubtle",
+		"background": "color.fill.subtle.active",
+		"scheme": "light",
+		"ratio": 12.32,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Secondary button label, pressed"
+	},
+	{
+		"foreground": "color.text.onSubtle",
+		"background": "color.fill.subtle.active",
+		"scheme": "dark",
+		"ratio": 8.64,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Secondary button label, pressed"
+	},
+	{
+		"foreground": "color.text.link",
+		"background": "color.fill.selected",
+		"scheme": "light",
+		"ratio": 8.49,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Selected nav item label"
+	},
+	{
+		"foreground": "color.text.link",
+		"background": "color.fill.selected",
+		"scheme": "dark",
+		"ratio": 10.02,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Selected nav item label"
+	},
+	{
+		"foreground": "color.icon.onSelected",
+		"background": "color.fill.selected",
+		"scheme": "light",
+		"ratio": 8.49,
+		"minimum": 3,
+		"pass": true,
+		"what": "Selected nav item icon"
+	},
+	{
+		"foreground": "color.icon.onSelected",
+		"background": "color.fill.selected",
+		"scheme": "dark",
+		"ratio": 10.02,
+		"minimum": 3,
+		"pass": true,
+		"what": "Selected nav item icon"
+	},
+	{
+		"foreground": "color.text.primary",
+		"background": "color.fill.selected",
+		"scheme": "light",
+		"ratio": 13.36,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Selected row text"
+	},
+	{
+		"foreground": "color.text.primary",
+		"background": "color.fill.selected",
+		"scheme": "dark",
+		"ratio": 15.42,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Selected row text"
+	},
+	{
+		"foreground": "color.status.info.text",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 8.15,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "info text on a card"
+	},
+	{
+		"foreground": "color.status.info.text",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 10.94,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "info text on a card"
+	},
+	{
+		"foreground": "color.status.info.text",
+		"background": "color.surface.canvas",
+		"scheme": "light",
+		"ratio": 7.74,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "info text on the page"
+	},
+	{
+		"foreground": "color.status.info.text",
+		"background": "color.surface.canvas",
+		"scheme": "dark",
+		"ratio": 11.8,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "info text on the page"
+	},
+	{
+		"foreground": "color.status.info.icon",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 5.94,
+		"minimum": 3,
+		"pass": true,
+		"what": "info icon on a card"
+	},
+	{
+		"foreground": "color.status.info.icon",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 10.94,
+		"minimum": 3,
+		"pass": true,
+		"what": "info icon on a card"
+	},
+	{
+		"foreground": "color.status.info.onSubtle.text",
+		"background": "color.status.info.subtle",
+		"scheme": "light",
+		"ratio": 9.89,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "info banner text"
+	},
+	{
+		"foreground": "color.status.info.onSubtle.text",
+		"background": "color.status.info.subtle",
+		"scheme": "dark",
+		"ratio": 9.89,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "info banner text"
+	},
+	{
+		"foreground": "color.status.info.onSubtle.text",
+		"background": "color.status.info.subtle.hover",
+		"scheme": "light",
+		"ratio": 8.94,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "info banner text, hovered"
+	},
+	{
+		"foreground": "color.status.info.onSubtle.text",
+		"background": "color.status.info.subtle.hover",
+		"scheme": "dark",
+		"ratio": 6.88,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "info banner text, hovered"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.status.info.fill",
+		"scheme": "light",
+		"ratio": 5.94,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "info button label"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.status.info.fill",
+		"scheme": "dark",
+		"ratio": 10.87,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "info button label"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.status.info.fill.hover",
+		"scheme": "light",
+		"ratio": 8.15,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "info button label, hovered"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.status.info.fill.hover",
+		"scheme": "dark",
+		"ratio": 14.45,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "info button label, hovered"
+	},
+	{
+		"foreground": "color.status.positive.text",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 5.48,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "positive text on a card"
+	},
+	{
+		"foreground": "color.status.positive.text",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 11.3,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "positive text on a card"
+	},
+	{
+		"foreground": "color.status.positive.text",
+		"background": "color.surface.canvas",
+		"scheme": "light",
+		"ratio": 5.21,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "positive text on the page"
+	},
+	{
+		"foreground": "color.status.positive.text",
+		"background": "color.surface.canvas",
+		"scheme": "dark",
+		"ratio": 12.19,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "positive text on the page"
+	},
+	{
+		"foreground": "color.status.positive.icon",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 5.48,
+		"minimum": 3,
+		"pass": true,
+		"what": "positive icon on a card"
+	},
+	{
+		"foreground": "color.status.positive.icon",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 11.3,
+		"minimum": 3,
+		"pass": true,
+		"what": "positive icon on a card"
+	},
+	{
+		"foreground": "color.status.positive.onSubtle.text",
+		"background": "color.status.positive.subtle",
+		"scheme": "light",
+		"ratio": 8.57,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "positive banner text"
+	},
+	{
+		"foreground": "color.status.positive.onSubtle.text",
+		"background": "color.status.positive.subtle",
+		"scheme": "dark",
+		"ratio": 8.57,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "positive banner text"
+	},
+	{
+		"foreground": "color.status.positive.onSubtle.text",
+		"background": "color.status.positive.subtle.hover",
+		"scheme": "light",
+		"ratio": 7.8,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "positive banner text, hovered"
+	},
+	{
+		"foreground": "color.status.positive.onSubtle.text",
+		"background": "color.status.positive.subtle.hover",
+		"scheme": "dark",
+		"ratio": 6.78,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "positive banner text, hovered"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.status.positive.fill",
+		"scheme": "light",
+		"ratio": 5.48,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "positive button label"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.status.positive.fill",
+		"scheme": "dark",
+		"ratio": 11.23,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "positive button label"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.status.positive.fill.hover",
+		"scheme": "light",
+		"ratio": 7.68,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "positive button label, hovered"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.status.positive.fill.hover",
+		"scheme": "dark",
+		"ratio": 15.09,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "positive button label, hovered"
+	},
+	{
+		"foreground": "color.status.negative.text",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 6.46,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "negative text on a card"
+	},
+	{
+		"foreground": "color.status.negative.text",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 10.14,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "negative text on a card"
+	},
+	{
+		"foreground": "color.status.negative.text",
+		"background": "color.surface.canvas",
+		"scheme": "light",
+		"ratio": 6.14,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "negative text on the page"
+	},
+	{
+		"foreground": "color.status.negative.text",
+		"background": "color.surface.canvas",
+		"scheme": "dark",
+		"ratio": 10.94,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "negative text on the page"
+	},
+	{
+		"foreground": "color.status.negative.icon",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 6.46,
+		"minimum": 3,
+		"pass": true,
+		"what": "negative icon on a card"
+	},
+	{
+		"foreground": "color.status.negative.icon",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 10.14,
+		"minimum": 3,
+		"pass": true,
+		"what": "negative icon on a card"
+	},
+	{
+		"foreground": "color.status.negative.onSubtle.text",
+		"background": "color.status.negative.subtle",
+		"scheme": "light",
+		"ratio": 7.24,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "negative banner text"
+	},
+	{
+		"foreground": "color.status.negative.onSubtle.text",
+		"background": "color.status.negative.subtle",
+		"scheme": "dark",
+		"ratio": 10.14,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "negative banner text"
+	},
+	{
+		"foreground": "color.status.negative.onSubtle.text",
+		"background": "color.status.negative.subtle.hover",
+		"scheme": "light",
+		"ratio": 6.36,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "negative banner text, hovered"
+	},
+	{
+		"foreground": "color.status.negative.onSubtle.text",
+		"background": "color.status.negative.subtle.hover",
+		"scheme": "dark",
+		"ratio": 7.24,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "negative banner text, hovered"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.status.negative.fill",
+		"scheme": "light",
+		"ratio": 6.46,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "negative button label"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.status.negative.fill",
+		"scheme": "dark",
+		"ratio": 10.08,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "negative button label"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.status.negative.fill.hover",
+		"scheme": "light",
+		"ratio": 9.35,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "negative button label, hovered"
+	},
+	{
+		"foreground": "color.text.onBrand",
+		"background": "color.status.negative.fill.hover",
+		"scheme": "dark",
+		"ratio": 13.24,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "negative button label, hovered"
+	},
+	{
+		"foreground": "color.status.warning.text",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 7.09,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "warning text on a card"
+	},
+	{
+		"foreground": "color.status.warning.text",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 11.95,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "warning text on a card"
+	},
+	{
+		"foreground": "color.status.warning.text",
+		"background": "color.surface.canvas",
+		"scheme": "light",
+		"ratio": 6.73,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "warning text on the page"
+	},
+	{
+		"foreground": "color.status.warning.text",
+		"background": "color.surface.canvas",
+		"scheme": "dark",
+		"ratio": 12.89,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "warning text on the page"
+	},
+	{
+		"foreground": "color.status.warning.icon",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 5.02,
+		"minimum": 3,
+		"pass": true,
+		"what": "warning icon on a card"
+	},
+	{
+		"foreground": "color.status.warning.icon",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 11.95,
+		"minimum": 3,
+		"pass": true,
+		"what": "warning icon on a card"
+	},
+	{
+		"foreground": "color.status.warning.onSubtle.text",
+		"background": "color.status.warning.subtle",
+		"scheme": "light",
+		"ratio": 8.15,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "warning banner text"
+	},
+	{
+		"foreground": "color.status.warning.onSubtle.text",
+		"background": "color.status.warning.subtle",
+		"scheme": "dark",
+		"ratio": 8.15,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "warning banner text"
+	},
+	{
+		"foreground": "color.status.warning.onSubtle.text",
+		"background": "color.status.warning.subtle.hover",
+		"scheme": "light",
+		"ratio": 7.49,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "warning banner text, hovered"
+	},
+	{
+		"foreground": "color.status.warning.onSubtle.text",
+		"background": "color.status.warning.subtle.hover",
+		"scheme": "dark",
+		"ratio": 6.37,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "warning banner text, hovered"
+	},
+	{
+		"foreground": "color.control.checkbox.indicator",
+		"background": "color.control.checkbox.selected",
+		"scheme": "light",
+		"ratio": 10.95,
+		"minimum": 3,
+		"pass": true,
+		"what": "Check mark"
+	},
+	{
+		"foreground": "color.control.checkbox.indicator",
+		"background": "color.control.checkbox.selected",
+		"scheme": "dark",
+		"ratio": 10.02,
+		"minimum": 3,
+		"pass": true,
+		"what": "Check mark"
+	},
+	{
+		"foreground": "color.control.checkbox.selected",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 10.95,
+		"minimum": 3,
+		"pass": true,
+		"what": "Checked box against a card"
+	},
+	{
+		"foreground": "color.control.checkbox.selected",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 10.08,
+		"minimum": 3,
+		"pass": true,
+		"what": "Checked box against a card"
+	},
+	{
+		"foreground": "color.control.radio.indicator",
+		"background": "color.control.radio.selected",
+		"scheme": "light",
+		"ratio": 10.95,
+		"minimum": 3,
+		"pass": true,
+		"what": "Radio dot"
+	},
+	{
+		"foreground": "color.control.radio.indicator",
+		"background": "color.control.radio.selected",
+		"scheme": "dark",
+		"ratio": 10.02,
+		"minimum": 3,
+		"pass": true,
+		"what": "Radio dot"
+	},
+	{
+		"foreground": "color.control.switch",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 4.47,
+		"minimum": 3,
+		"pass": true,
+		"what": "Switch track, off, against a card"
+	},
+	{
+		"foreground": "color.control.switch",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 3.86,
+		"minimum": 3,
+		"pass": true,
+		"what": "Switch track, off, against a card"
+	},
+	{
+		"foreground": "color.control.switch.selected",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 10.95,
+		"minimum": 3,
+		"pass": true,
+		"what": "Switch track, on, against a card"
+	},
+	{
+		"foreground": "color.control.switch.selected",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 10.08,
+		"minimum": 3,
+		"pass": true,
+		"what": "Switch track, on, against a card"
+	},
+	{
+		"foreground": "color.control.switch.knob",
+		"background": "color.control.switch",
+		"scheme": "light",
+		"ratio": 4.47,
+		"minimum": 3,
+		"pass": true,
+		"what": "Switch thumb on the off track"
+	},
+	{
+		"foreground": "color.control.switch.knob",
+		"background": "color.control.switch",
+		"scheme": "dark",
+		"ratio": 4.16,
+		"minimum": 3,
+		"pass": true,
+		"what": "Switch thumb on the off track"
+	},
+	{
+		"foreground": "color.control.switch.knob",
+		"background": "color.control.switch.selected",
+		"scheme": "light",
+		"ratio": 10.95,
+		"minimum": 3,
+		"pass": true,
+		"what": "Switch thumb on the on track"
+	},
+	{
+		"foreground": "color.control.switch.knob",
+		"background": "color.control.switch.selected",
+		"scheme": "dark",
+		"ratio": 10.87,
+		"minimum": 3,
+		"pass": true,
+		"what": "Switch thumb on the on track"
+	},
+	{
+		"foreground": "color.control.slider.progress",
+		"background": "color.control.slider.track",
+		"scheme": "light",
+		"ratio": 8.45,
+		"minimum": 3,
+		"pass": true,
+		"what": "Meter fill against its track"
+	},
+	{
+		"foreground": "color.control.slider.progress",
+		"background": "color.control.slider.track",
+		"scheme": "dark",
+		"ratio": 7.72,
+		"minimum": 3,
+		"pass": true,
+		"what": "Meter fill against its track"
+	},
+	{
+		"foreground": "color.code.text",
+		"background": "color.surface.muted",
+		"scheme": "light",
+		"ratio": 15.52,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code text on a code block"
+	},
+	{
+		"foreground": "color.code.text",
+		"background": "color.surface.muted",
+		"scheme": "dark",
+		"ratio": 13.64,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code text on a code block"
+	},
+	{
+		"foreground": "color.code.comment",
+		"background": "color.surface.muted",
+		"scheme": "light",
+		"ratio": 5.92,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code comment on a code block"
+	},
+	{
+		"foreground": "color.code.comment",
+		"background": "color.surface.muted",
+		"scheme": "dark",
+		"ratio": 5.77,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code comment on a code block"
+	},
+	{
+		"foreground": "color.code.function",
+		"background": "color.surface.muted",
+		"scheme": "light",
+		"ratio": 9.87,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code function on a code block"
+	},
+	{
+		"foreground": "color.code.function",
+		"background": "color.surface.muted",
+		"scheme": "dark",
+		"ratio": 8.86,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code function on a code block"
+	},
+	{
+		"foreground": "color.code.keyword",
+		"background": "color.surface.muted",
+		"scheme": "light",
+		"ratio": 7.81,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code keyword on a code block"
+	},
+	{
+		"foreground": "color.code.keyword",
+		"background": "color.surface.muted",
+		"scheme": "dark",
+		"ratio": 8.88,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code keyword on a code block"
+	},
+	{
+		"foreground": "color.code.number",
+		"background": "color.surface.muted",
+		"scheme": "light",
+		"ratio": 6.39,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code number on a code block"
+	},
+	{
+		"foreground": "color.code.number",
+		"background": "color.surface.muted",
+		"scheme": "dark",
+		"ratio": 10.5,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code number on a code block"
+	},
+	{
+		"foreground": "color.code.punctuation",
+		"background": "color.surface.muted",
+		"scheme": "light",
+		"ratio": 8.39,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code punctuation on a code block"
+	},
+	{
+		"foreground": "color.code.punctuation",
+		"background": "color.surface.muted",
+		"scheme": "dark",
+		"ratio": 8.86,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code punctuation on a code block"
+	},
+	{
+		"foreground": "color.code.string",
+		"background": "color.surface.muted",
+		"scheme": "light",
+		"ratio": 4.94,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code string on a code block"
+	},
+	{
+		"foreground": "color.code.string",
+		"background": "color.surface.muted",
+		"scheme": "dark",
+		"ratio": 9.93,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code string on a code block"
+	},
+	{
+		"foreground": "color.code.type",
+		"background": "color.surface.muted",
+		"scheme": "light",
+		"ratio": 7.34,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code type on a code block"
+	},
+	{
+		"foreground": "color.code.type",
+		"background": "color.surface.muted",
+		"scheme": "dark",
+		"ratio": 9.61,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code type on a code block"
+	},
+	{
+		"foreground": "color.code.variable",
+		"background": "color.surface.muted",
+		"scheme": "light",
+		"ratio": 9.46,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code variable on a code block"
+	},
+	{
+		"foreground": "color.code.variable",
+		"background": "color.surface.muted",
+		"scheme": "dark",
+		"ratio": 6.23,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Code variable on a code block"
+	},
+	{
+		"foreground": "color.text.author.1",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 10.95,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Author name 1 on a card"
+	},
+	{
+		"foreground": "color.text.author.1",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 10.08,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Author name 1 on a card"
+	},
+	{
+		"foreground": "color.text.author.2",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 8.15,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Author name 2 on a card"
+	},
+	{
+		"foreground": "color.text.author.2",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 10.94,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Author name 2 on a card"
+	},
+	{
+		"foreground": "color.text.author.3",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 5.48,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Author name 3 on a card"
+	},
+	{
+		"foreground": "color.text.author.3",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 11.3,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Author name 3 on a card"
+	},
+	{
+		"foreground": "color.text.author.4",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 7.09,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Author name 4 on a card"
+	},
+	{
+		"foreground": "color.text.author.4",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 11.95,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Author name 4 on a card"
+	},
+	{
+		"foreground": "color.text.author.5",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 6.46,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Author name 5 on a card"
+	},
+	{
+		"foreground": "color.text.author.5",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 10.14,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Author name 5 on a card"
+	},
+	{
+		"foreground": "color.text.author.6",
+		"background": "color.surface.raised",
+		"scheme": "light",
+		"ratio": 10.99,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Author name 6 on a card"
+	},
+	{
+		"foreground": "color.text.author.6",
+		"background": "color.surface.raised",
+		"scheme": "dark",
+		"ratio": 10.22,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Author name 6 on a card"
+	},
+	{
+		"foreground": "color.text.onMedia",
+		"background": "color.surface.scrim",
+		"scheme": "light",
+		"ratio": 4.53,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Label on a media scrim (against a white image, the worst case)"
+	},
+	{
+		"foreground": "color.text.onMedia",
+		"background": "color.surface.scrim",
+		"scheme": "dark",
+		"ratio": 4.53,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Label on a media scrim (against a white image, the worst case)"
+	},
+	{
+		"foreground": "color.logo.wordmark",
+		"background": "color.surface.canvas",
+		"scheme": "light",
+		"ratio": 9.97,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Wordmark on the page"
+	},
+	{
+		"foreground": "color.logo.wordmark",
+		"background": "color.surface.canvas",
+		"scheme": "dark",
+		"ratio": 18.58,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "Wordmark on the page"
+	},
+	{
+		"foreground": "color.logo.monochrome",
+		"background": "color.surface.canvas",
+		"scheme": "light",
+		"ratio": 16.36,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "One-color logo on the page"
+	},
+	{
+		"foreground": "color.logo.monochrome",
+		"background": "color.surface.canvas",
+		"scheme": "dark",
+		"ratio": 18.58,
+		"minimum": 4.5,
+		"pass": true,
+		"what": "One-color logo on the page"
+	}
+]

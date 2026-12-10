@@ -1,0 +1,3410 @@
+{
+	"color": {
+		"violet": {
+			"50": {
+				"$type": "color",
+				"$value": "#f6f2ff",
+				"$description": "Brand violet. 700 is the site's primary, 600 its hover container, 100 and 200 the fixed tints."
+			},
+			"100": {
+				"$type": "color",
+				"$value": "#e7deff",
+				"$description": "violet 100."
+			},
+			"200": {
+				"$type": "color",
+				"$value": "#ccbdff",
+				"$description": "violet 200."
+			},
+			"300": {
+				"$type": "color",
+				"$value": "#ad98f3",
+				"$description": "violet 300."
+			},
+			"400": {
+				"$type": "color",
+				"$value": "#8866e3",
+				"$description": "violet 400."
+			},
+			"500": {
+				"$type": "color",
+				"$value": "#6540d4",
+				"$description": "violet 500."
+			},
+			"600": {
+				"$type": "color",
+				"$value": "#5a33c9",
+				"$description": "violet 600."
+			},
+			"700": {
+				"$type": "color",
+				"$value": "#420ab2",
+				"$description": "violet 700."
+			},
+			"800": {
+				"$type": "color",
+				"$value": "#33088c",
+				"$description": "violet 800."
+			},
+			"900": {
+				"$type": "color",
+				"$value": "#1f0060",
+				"$description": "violet 900."
+			},
+			"950": {
+				"$type": "color",
+				"$value": "#12003b",
+				"$description": "violet 950."
+			}
+		},
+		"iris": {
+			"100": {
+				"$type": "color",
+				"$value": "#e6deff",
+				"$description": "The site's secondary, a more electric violet used for charts and emphasis."
+			},
+			"200": {
+				"$type": "color",
+				"$value": "#cabeff",
+				"$description": "iris 200."
+			},
+			"500": {
+				"$type": "color",
+				"$value": "#6634ff",
+				"$description": "iris 500."
+			},
+			"600": {
+				"$type": "color",
+				"$value": "#4e00e2",
+				"$description": "iris 600."
+			},
+			"700": {
+				"$type": "color",
+				"$value": "#4900d5",
+				"$description": "iris 700."
+			},
+			"900": {
+				"$type": "color",
+				"$value": "#1d0061",
+				"$description": "iris 900."
+			}
+		},
+		"neutral": {
+			"0": {
+				"$type": "color",
+				"$value": "#ffffff",
+				"$description": "Untinted grays. 50 to 300 are the site's surface containers; 900 is its text color; 800 its inverse surface."
+			},
+			"50": {
+				"$type": "color",
+				"$value": "#f9f9f9",
+				"$description": "neutral 50."
+			},
+			"100": {
+				"$type": "color",
+				"$value": "#f3f3f3",
+				"$description": "neutral 100."
+			},
+			"150": {
+				"$type": "color",
+				"$value": "#eeeeee",
+				"$description": "neutral 150."
+			},
+			"200": {
+				"$type": "color",
+				"$value": "#e8e8e8",
+				"$description": "neutral 200."
+			},
+			"250": {
+				"$type": "color",
+				"$value": "#e2e2e2",
+				"$description": "neutral 250."
+			},
+			"300": {
+				"$type": "color",
+				"$value": "#dadada",
+				"$description": "neutral 300."
+			},
+			"400": {
+				"$type": "color",
+				"$value": "#b3b3b3",
+				"$description": "neutral 400."
+			},
+			"500": {
+				"$type": "color",
+				"$value": "#8c8c8c",
+				"$description": "neutral 500."
+			},
+			"600": {
+				"$type": "color",
+				"$value": "#5e5e5e",
+				"$description": "neutral 600."
+			},
+			"700": {
+				"$type": "color",
+				"$value": "#454545",
+				"$description": "neutral 700."
+			},
+			"750": {
+				"$type": "color",
+				"$value": "#3a3a3a",
+				"$description": "neutral 750."
+			},
+			"800": {
+				"$type": "color",
+				"$value": "#303030",
+				"$description": "neutral 800."
+			},
+			"850": {
+				"$type": "color",
+				"$value": "#262626",
+				"$description": "neutral 850."
+			},
+			"900": {
+				"$type": "color",
+				"$value": "#1b1b1b",
+				"$description": "neutral 900."
+			},
+			"950": {
+				"$type": "color",
+				"$value": "#131313",
+				"$description": "neutral 950."
+			},
+			"1000": {
+				"$type": "color",
+				"$value": "#000000",
+				"$description": "neutral 1000."
+			}
+		},
+		"mauve": {
+			"200": {
+				"$type": "color",
+				"$value": "#e6e0ee",
+				"$description": "Violet-tinted grays for outlines and secondary text. 300, 500 and 700 are the site's outline and on-surface-variant."
+			},
+			"300": {
+				"$type": "color",
+				"$value": "#cac3d7",
+				"$description": "mauve 300."
+			},
+			"400": {
+				"$type": "color",
+				"$value": "#a39db0",
+				"$description": "mauve 400."
+			},
+			"500": {
+				"$type": "color",
+				"$value": "#797586",
+				"$description": "mauve 500."
+			},
+			"600": {
+				"$type": "color",
+				"$value": "#5f5b6c",
+				"$description": "mauve 600."
+			},
+			"700": {
+				"$type": "color",
+				"$value": "#484554",
+				"$description": "mauve 700."
+			},
+			"800": {
+				"$type": "color",
+				"$value": "#35323f",
+				"$description": "mauve 800."
+			}
+		},
+		"slate": {
+			"200": {
+				"$type": "color",
+				"$value": "#c0c7de",
+				"$description": "The site's tertiary, a cool blue-gray."
+			},
+			"500": {
+				"$type": "color",
+				"$value": "#4c5367",
+				"$description": "slate 500."
+			},
+			"700": {
+				"$type": "color",
+				"$value": "#353c4f",
+				"$description": "slate 700."
+			}
+		},
+		"red": {
+			"50": {
+				"$type": "color",
+				"$value": "#fff5f3",
+				"$description": "Error. 600 and 100 are the site's error and error container."
+			},
+			"100": {
+				"$type": "color",
+				"$value": "#ffdad6",
+				"$description": "red 100."
+			},
+			"300": {
+				"$type": "color",
+				"$value": "#ffb4ab",
+				"$description": "red 300."
+			},
+			"500": {
+				"$type": "color",
+				"$value": "#de3730",
+				"$description": "red 500."
+			},
+			"600": {
+				"$type": "color",
+				"$value": "#ba1a1a",
+				"$description": "red 600."
+			},
+			"700": {
+				"$type": "color",
+				"$value": "#93000a",
+				"$description": "red 700."
+			},
+			"900": {
+				"$type": "color",
+				"$value": "#690005",
+				"$description": "red 900."
+			}
+		},
+		"green": {
+			"50": {
+				"$type": "color",
+				"$value": "#ecfdf5",
+				"$description": "Success. 600 and 700 are the site's success button and its hover."
+			},
+			"100": {
+				"$type": "color",
+				"$value": "#d1fae5",
+				"$description": "green 100."
+			},
+			"300": {
+				"$type": "color",
+				"$value": "#6ee7b7",
+				"$description": "green 300."
+			},
+			"500": {
+				"$type": "color",
+				"$value": "#10b981",
+				"$description": "green 500."
+			},
+			"600": {
+				"$type": "color",
+				"$value": "#059669",
+				"$description": "green 600."
+			},
+			"700": {
+				"$type": "color",
+				"$value": "#047857",
+				"$description": "green 700."
+			},
+			"800": {
+				"$type": "color",
+				"$value": "#065f46",
+				"$description": "green 800."
+			},
+			"900": {
+				"$type": "color",
+				"$value": "#064e3b",
+				"$description": "green 900."
+			}
+		},
+		"amber": {
+			"50": {
+				"$type": "color",
+				"$value": "#fffbeb",
+				"$description": "Warning."
+			},
+			"100": {
+				"$type": "color",
+				"$value": "#fef3c7",
+				"$description": "amber 100."
+			},
+			"300": {
+				"$type": "color",
+				"$value": "#fcd34d",
+				"$description": "amber 300."
+			},
+			"500": {
+				"$type": "color",
+				"$value": "#f59e0b",
+				"$description": "amber 500."
+			},
+			"700": {
+				"$type": "color",
+				"$value": "#b45309",
+				"$description": "amber 700."
+			},
+			"800": {
+				"$type": "color",
+				"$value": "#92400e",
+				"$description": "amber 800."
+			},
+			"900": {
+				"$type": "color",
+				"$value": "#78350f",
+				"$description": "amber 900."
+			}
+		},
+		"navy": {
+			"100": {
+				"$type": "color",
+				"$value": "#dbe5ef",
+				"$description": "The whale's body. 700 is sampled from the logo."
+			},
+			"300": {
+				"$type": "color",
+				"$value": "#8fa9c4",
+				"$description": "navy 300."
+			},
+			"500": {
+				"$type": "color",
+				"$value": "#3d628a",
+				"$description": "navy 500."
+			},
+			"700": {
+				"$type": "color",
+				"$value": "#244160",
+				"$description": "navy 700."
+			},
+			"900": {
+				"$type": "color",
+				"$value": "#14263a",
+				"$description": "navy 900."
+			}
+		},
+		"sky": {
+			"50": {
+				"$type": "color",
+				"$value": "#eef9fb",
+				"$description": "The whale's halo. 300 is sampled from the logo; it also carries informational status."
+			},
+			"100": {
+				"$type": "color",
+				"$value": "#d9f0f5",
+				"$description": "sky 100."
+			},
+			"300": {
+				"$type": "color",
+				"$value": "#a0d7e4",
+				"$description": "sky 300."
+			},
+			"500": {
+				"$type": "color",
+				"$value": "#4aa5bd",
+				"$description": "sky 500."
+			},
+			"700": {
+				"$type": "color",
+				"$value": "#1d6c85",
+				"$description": "sky 700."
+			},
+			"800": {
+				"$type": "color",
+				"$value": "#16566b",
+				"$description": "sky 800."
+			},
+			"900": {
+				"$type": "color",
+				"$value": "#0e3d4d",
+				"$description": "sky 900."
+			}
+		},
+		"surface": {
+			"canvas": {
+				"$type": "color",
+				"$value": "{color.neutral.50}",
+				"$description": "The page behind everything.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.950}"
+					}
+				}
+			},
+			"raised": {
+				"$type": "color",
+				"$value": "{color.neutral.0}",
+				"$description": "Cards, popovers, dialogs and inputs sitting on the canvas.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.900}"
+					}
+				}
+			},
+			"muted": {
+				"$type": "color",
+				"$value": "{color.neutral.100}",
+				"$description": "A quieter band inside a page: table headers, code blocks, wells.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.850}"
+					}
+				}
+			},
+			"backdrop": {
+				"$type": "color",
+				"$value": "rgba(27, 27, 27, 0.5)",
+				"$description": "Dims the page behind a dialog or sheet.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "rgba(0, 0, 0, 0.64)"
+					}
+				}
+			},
+			"skeleton": {
+				"$type": "color",
+				"$value": "{color.neutral.200}",
+				"$description": "Placeholder blocks while content loads.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.800}"
+					}
+				}
+			},
+			"media": {
+				"$type": "color",
+				"$value": "{color.neutral.250}",
+				"$description": "Behind an image or video before it paints.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.850}"
+					}
+				}
+			},
+			"scrim": {
+				"$type": "color",
+				"$value": "rgba(27, 27, 27, 0.6)",
+				"$description": "Behind a control that sits on top of media.",
+				"hover": {
+					"$type": "color",
+					"$value": "rgba(27, 27, 27, 0.78)",
+					"$description": "Hovered control on media."
+				}
+			}
+		},
+		"text": {
+			"primary": {
+				"$type": "color",
+				"$value": "{color.neutral.900}",
+				"$description": "Default text.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.100}"
+					}
+				}
+			},
+			"secondary": {
+				"$type": "color",
+				"$value": "{color.mauve.700}",
+				"$description": "Supporting text: descriptions, captions, metadata.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.mauve.300}"
+					}
+				}
+			},
+			"tertiary": {
+				"$type": "color",
+				"$value": "{color.mauve.600}",
+				"$description": "The least important metadata: timestamps and counts beside a record. Approved 2026-12-10 for the app redesign.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.mauve.400}"
+					}
+				}
+			},
+			"link": {
+				"$type": "color",
+				"$value": "{color.violet.700}",
+				"$description": "Links in running text.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.violet.200}"
+					}
+				}
+			},
+			"accent": {
+				"$type": "color",
+				"$value": "{color.violet.700}",
+				"$description": "The emphasized phrase in a hero headline, and where its blend starts.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.violet.200}"
+					}
+				}
+			},
+			"accentEnd": {
+				"$type": "color",
+				"$value": "{color.violet.500}",
+				"$description": "Where the hero headline's blend ends. The marketing site runs the emphasized phrase from accent to accentEnd, left to right.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.violet.300}"
+					}
+				}
+			},
+			"onMedia": {
+				"$type": "color",
+				"$value": "{color.neutral.0}",
+				"$description": "Text on a scrim over media."
+			},
+			"author": {
+				"1": {
+					"$type": "color",
+					"$value": "{color.violet.700}",
+					"$description": "Name color 1 of 6 for telling teammates apart in a comment thread or approval trail.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.violet.200}"
+						}
+					}
+				},
+				"2": {
+					"$type": "color",
+					"$value": "{color.sky.800}",
+					"$description": "Name color 2 of 6 for telling teammates apart in a comment thread or approval trail.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.sky.300}"
+						}
+					}
+				},
+				"3": {
+					"$type": "color",
+					"$value": "{color.green.700}",
+					"$description": "Name color 3 of 6 for telling teammates apart in a comment thread or approval trail.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.green.300}"
+						}
+					}
+				},
+				"4": {
+					"$type": "color",
+					"$value": "{color.amber.800}",
+					"$description": "Name color 4 of 6 for telling teammates apart in a comment thread or approval trail.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.amber.300}"
+						}
+					}
+				},
+				"5": {
+					"$type": "color",
+					"$value": "{color.red.600}",
+					"$description": "Name color 5 of 6 for telling teammates apart in a comment thread or approval trail.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.red.300}"
+						}
+					}
+				},
+				"6": {
+					"$type": "color",
+					"$value": "{color.slate.700}",
+					"$description": "Name color 6 of 6 for telling teammates apart in a comment thread or approval trail.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.slate.200}"
+						}
+					}
+				}
+			},
+			"onBrand": {
+				"$type": "color",
+				"$value": "{color.neutral.0}",
+				"$description": "Text on a brand or strong fill.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.violet.900}"
+					}
+				}
+			},
+			"onSubtle": {
+				"$type": "color",
+				"$value": "{color.neutral.900}",
+				"$description": "Text on a subtle fill.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.100}"
+					}
+				}
+			}
+		},
+		"icon": {
+			"primary": {
+				"$type": "color",
+				"$value": "{color.neutral.900}",
+				"$description": "Default icon.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.100}"
+					}
+				}
+			},
+			"secondary": {
+				"$type": "color",
+				"$value": "{color.mauve.500}",
+				"$description": "Decorative or supporting icon.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.mauve.400}"
+					}
+				}
+			},
+			"link": {
+				"$type": "color",
+				"$value": "{color.violet.700}",
+				"$description": "Icon inside a link.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.violet.200}"
+					}
+				}
+			},
+			"onBrand": {
+				"$type": "color",
+				"$value": "{color.neutral.0}",
+				"$description": "Icon on a brand or strong fill.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.violet.900}"
+					}
+				}
+			},
+			"onSubtle": {
+				"$type": "color",
+				"$value": "{color.neutral.900}",
+				"$description": "Icon on a subtle fill.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.100}"
+					}
+				}
+			},
+			"onSelected": {
+				"$type": "color",
+				"$value": "{color.violet.700}",
+				"$description": "Icon on a selected fill.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.violet.200}"
+					}
+				}
+			}
+		},
+		"border": {
+			"default": {
+				"$type": "color",
+				"$value": "{color.mauve.300}",
+				"$description": "Inputs, dividers between records, outlined controls.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.mauve.700}"
+					}
+				}
+			},
+			"subtle": {
+				"$type": "color",
+				"$value": "{color.neutral.250}",
+				"$description": "Quiet separation inside a surface.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.800}"
+					}
+				}
+			},
+			"brandSubtle": {
+				"$type": "color",
+				"$value": "{color.violet.100}",
+				"$description": "Edge of a brand-tinted area, such as a posting-window band. Approved 2026-12-10 for the app redesign.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.violet.900}"
+					}
+				}
+			},
+			"edge": {
+				"$type": "color",
+				"$value": "rgba(31, 0, 96, 0.1)",
+				"$description": "Hairline around a floating surface so it reads against any page.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "rgba(255, 255, 255, 0.1)"
+					}
+				}
+			}
+		},
+		"focus": {
+			"ring": {
+				"$type": "color",
+				"$value": "{color.violet.700}",
+				"$description": "Keyboard focus outline.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.violet.200}"
+					}
+				}
+			},
+			"halo": {
+				"$type": "color",
+				"$value": "rgba(66, 10, 178, 0.22)",
+				"$description": "Soft ring outside the focus outline on text inputs.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "rgba(204, 189, 255, 0.32)"
+					}
+				},
+				"negative": {
+					"$type": "color",
+					"$value": "rgba(186, 26, 26, 0.22)",
+					"$description": "Halo on an invalid input.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "rgba(255, 180, 171, 0.32)"
+						}
+					}
+				}
+			}
+		},
+		"fill": {
+			"brand": {
+				"$type": "color",
+				"$value": "{color.violet.700}",
+				"$description": "The one primary action in a view.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.violet.200}"
+					}
+				},
+				"hover": {
+					"$type": "color",
+					"$value": "{color.violet.600}",
+					"$description": "The one primary action in a view, hovered.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.violet.100}"
+						}
+					}
+				},
+				"active": {
+					"$type": "color",
+					"$value": "{color.violet.800}",
+					"$description": "The one primary action in a view, pressed.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.violet.300}"
+						}
+					}
+				}
+			},
+			"brandSubtle": {
+				"$type": "color",
+				"$value": "{color.violet.50}",
+				"$description": "A quiet brand tint behind content: posting-window bands, the selected row in a list, a quoted passage. Not an action. Approved 2026-12-10 for the app redesign.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.violet.950}"
+					}
+				}
+			},
+			"strong": {
+				"$type": "color",
+				"$value": "{color.neutral.900}",
+				"$description": "A high-emphasis action that should not read as brand.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.100}"
+					}
+				},
+				"hover": {
+					"$type": "color",
+					"$value": "{color.neutral.800}",
+					"$description": "A high-emphasis action that should not read as brand, hovered.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.neutral.0}"
+						}
+					}
+				},
+				"active": {
+					"$type": "color",
+					"$value": "{color.neutral.1000}",
+					"$description": "A high-emphasis action that should not read as brand, pressed.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.neutral.250}"
+						}
+					}
+				}
+			},
+			"subtle": {
+				"$type": "color",
+				"$value": "{color.neutral.250}",
+				"$description": "Secondary actions.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.800}"
+					}
+				},
+				"hover": {
+					"$type": "color",
+					"$value": "{color.neutral.200}",
+					"$description": "Secondary actions, hovered.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.neutral.750}"
+						}
+					}
+				},
+				"active": {
+					"$type": "color",
+					"$value": "{color.neutral.300}",
+					"$description": "Secondary actions, pressed.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.neutral.700}"
+						}
+					}
+				}
+			},
+			"ghost": {
+				"$type": "color",
+				"$value": "transparent",
+				"$description": "Tertiary action tinted with brand.",
+				"hover": {
+					"$type": "color",
+					"$value": "rgba(66, 10, 178, 0.08)",
+					"$description": "Tertiary action tinted with brand, hovered.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "rgba(204, 189, 255, 0.12)"
+						}
+					}
+				},
+				"active": {
+					"$type": "color",
+					"$value": "rgba(66, 10, 178, 0.14)",
+					"$description": "Tertiary action tinted with brand, pressed.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "rgba(204, 189, 255, 0.2)"
+						}
+					}
+				}
+			},
+			"ghostNeutral": {
+				"$type": "color",
+				"$value": "transparent",
+				"$description": "Tertiary action with no tint: menu rows, icon buttons.",
+				"hover": {
+					"$type": "color",
+					"$value": "{color.neutral.100}",
+					"$description": "Tertiary action with no tint: menu rows, icon buttons, hovered.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.neutral.850}"
+						}
+					}
+				},
+				"active": {
+					"$type": "color",
+					"$value": "{color.neutral.200}",
+					"$description": "Tertiary action with no tint: menu rows, icon buttons, pressed.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.neutral.800}"
+						}
+					}
+				}
+			},
+			"selected": {
+				"$type": "color",
+				"$value": "{color.violet.100}",
+				"$description": "The current item in a list, menu or nav.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.violet.900}"
+					}
+				},
+				"hover": {
+					"$type": "color",
+					"$value": "#dcd0ff",
+					"$description": "The current item in a list, menu or nav, hovered.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "#2a0a78"
+						}
+					}
+				},
+				"active": {
+					"$type": "color",
+					"$value": "{color.violet.200}",
+					"$description": "The current item in a list, menu or nav, pressed.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.violet.800}"
+						}
+					}
+				}
+			}
+		},
+		"status": {
+			"info": {
+				"text": {
+					"$type": "color",
+					"$value": "{color.sky.800}",
+					"$description": "Informational text on a plain surface.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.sky.300}"
+						}
+					}
+				},
+				"icon": {
+					"$type": "color",
+					"$value": "{color.sky.700}",
+					"$description": "Informational icon.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.sky.300}"
+						}
+					}
+				},
+				"border": {
+					"$type": "color",
+					"$value": "{color.sky.500}",
+					"$description": "Informational border.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.sky.700}"
+						}
+					}
+				},
+				"fill": {
+					"$type": "color",
+					"$value": "{color.sky.700}",
+					"$description": "Informational action or badge at full strength.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.sky.300}"
+						}
+					},
+					"hover": {
+						"$type": "color",
+						"$value": "{color.sky.800}",
+						"$description": "Informational action or badge at full strength, hovered.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.sky.100}"
+							}
+						}
+					},
+					"active": {
+						"$type": "color",
+						"$value": "{color.sky.900}",
+						"$description": "Informational action or badge at full strength, pressed.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.sky.500}"
+							}
+						}
+					}
+				},
+				"subtle": {
+					"$type": "color",
+					"$value": "{color.sky.100}",
+					"$description": "Informational banner or badge background.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.sky.900}"
+						}
+					},
+					"hover": {
+						"$type": "color",
+						"$value": "#c5e7ee",
+						"$description": "Informational banner or badge background, hovered.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.sky.800}"
+							}
+						}
+					},
+					"active": {
+						"$type": "color",
+						"$value": "{color.sky.300}",
+						"$description": "Informational banner or badge background, pressed.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.sky.700}"
+							}
+						}
+					}
+				},
+				"onSubtle": {
+					"text": {
+						"$type": "color",
+						"$value": "{color.sky.900}",
+						"$description": "Text on a informational subtle fill.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.sky.100}"
+							}
+						}
+					},
+					"icon": {
+						"$type": "color",
+						"$value": "{color.sky.900}",
+						"$description": "Icon on a informational subtle fill.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.sky.100}"
+							}
+						}
+					}
+				},
+				"ghost": {
+					"$type": "color",
+					"$value": "transparent",
+					"$description": "Informational tertiary action.",
+					"hover": {
+						"$type": "color",
+						"$value": "rgba(29, 108, 133, 0.1)",
+						"$description": "Informational tertiary action, hovered.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "rgba(160, 215, 228, 0.14)"
+							}
+						}
+					},
+					"active": {
+						"$type": "color",
+						"$value": "rgba(29, 108, 133, 0.18)",
+						"$description": "Informational tertiary action, pressed.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "rgba(160, 215, 228, 0.22)"
+							}
+						}
+					}
+				}
+			},
+			"positive": {
+				"text": {
+					"$type": "color",
+					"$value": "{color.green.700}",
+					"$description": "Positive text on a plain surface.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.green.300}"
+						}
+					}
+				},
+				"icon": {
+					"$type": "color",
+					"$value": "{color.green.700}",
+					"$description": "Positive icon.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.green.300}"
+						}
+					}
+				},
+				"border": {
+					"$type": "color",
+					"$value": "{color.green.600}",
+					"$description": "Positive border.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.green.700}"
+						}
+					}
+				},
+				"focusRing": {
+					"$type": "color",
+					"$value": "{color.green.700}",
+					"$description": "Focus outline on a positive control.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.green.300}"
+						}
+					}
+				},
+				"fill": {
+					"$type": "color",
+					"$value": "{color.green.700}",
+					"$description": "Positive action or badge at full strength.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.green.300}"
+						}
+					},
+					"hover": {
+						"$type": "color",
+						"$value": "{color.green.800}",
+						"$description": "Positive action or badge at full strength, hovered.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.green.100}"
+							}
+						}
+					},
+					"active": {
+						"$type": "color",
+						"$value": "{color.green.900}",
+						"$description": "Positive action or badge at full strength, pressed.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.green.500}"
+							}
+						}
+					}
+				},
+				"subtle": {
+					"$type": "color",
+					"$value": "{color.green.100}",
+					"$description": "Positive banner or badge background.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.green.900}"
+						}
+					},
+					"hover": {
+						"$type": "color",
+						"$value": "#b9f3d5",
+						"$description": "Positive banner or badge background, hovered.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.green.800}"
+							}
+						}
+					},
+					"active": {
+						"$type": "color",
+						"$value": "{color.green.300}",
+						"$description": "Positive banner or badge background, pressed.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.green.700}"
+							}
+						}
+					}
+				},
+				"onSubtle": {
+					"text": {
+						"$type": "color",
+						"$value": "{color.green.900}",
+						"$description": "Text on a positive subtle fill.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.green.100}"
+							}
+						}
+					},
+					"icon": {
+						"$type": "color",
+						"$value": "{color.green.900}",
+						"$description": "Icon on a positive subtle fill.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.green.100}"
+							}
+						}
+					}
+				},
+				"ghost": {
+					"$type": "color",
+					"$value": "transparent",
+					"$description": "Positive tertiary action.",
+					"hover": {
+						"$type": "color",
+						"$value": "rgba(4, 120, 87, 0.1)",
+						"$description": "Positive tertiary action, hovered.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "rgba(110, 231, 183, 0.14)"
+							}
+						}
+					},
+					"active": {
+						"$type": "color",
+						"$value": "rgba(4, 120, 87, 0.18)",
+						"$description": "Positive tertiary action, pressed.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "rgba(110, 231, 183, 0.22)"
+							}
+						}
+					}
+				}
+			},
+			"negative": {
+				"text": {
+					"$type": "color",
+					"$value": "{color.red.600}",
+					"$description": "Negative text on a plain surface.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.red.300}"
+						}
+					}
+				},
+				"icon": {
+					"$type": "color",
+					"$value": "{color.red.600}",
+					"$description": "Negative icon.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.red.300}"
+						}
+					}
+				},
+				"border": {
+					"$type": "color",
+					"$value": "{color.red.600}",
+					"$description": "Negative border.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.red.500}"
+						}
+					}
+				},
+				"focusRing": {
+					"$type": "color",
+					"$value": "{color.red.600}",
+					"$description": "Focus outline on a negative control.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.red.300}"
+						}
+					}
+				},
+				"fill": {
+					"$type": "color",
+					"$value": "{color.red.600}",
+					"$description": "Negative action or badge at full strength.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.red.300}"
+						}
+					},
+					"hover": {
+						"$type": "color",
+						"$value": "{color.red.700}",
+						"$description": "Negative action or badge at full strength, hovered.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.red.100}"
+							}
+						}
+					},
+					"active": {
+						"$type": "color",
+						"$value": "{color.red.900}",
+						"$description": "Negative action or badge at full strength, pressed.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.red.500}"
+							}
+						}
+					}
+				},
+				"subtle": {
+					"$type": "color",
+					"$value": "{color.red.100}",
+					"$description": "Negative banner or badge background.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.red.900}"
+						}
+					},
+					"hover": {
+						"$type": "color",
+						"$value": "#ffc8c1",
+						"$description": "Negative banner or badge background, hovered.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.red.700}"
+							}
+						}
+					},
+					"active": {
+						"$type": "color",
+						"$value": "{color.red.300}",
+						"$description": "Negative banner or badge background, pressed.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.red.600}"
+							}
+						}
+					}
+				},
+				"onSubtle": {
+					"text": {
+						"$type": "color",
+						"$value": "{color.red.700}",
+						"$description": "Text on a negative subtle fill.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.red.100}"
+							}
+						}
+					},
+					"icon": {
+						"$type": "color",
+						"$value": "{color.red.700}",
+						"$description": "Icon on a negative subtle fill.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.red.100}"
+							}
+						}
+					}
+				},
+				"ghost": {
+					"$type": "color",
+					"$value": "transparent",
+					"$description": "Negative tertiary action.",
+					"hover": {
+						"$type": "color",
+						"$value": "rgba(186, 26, 26, 0.08)",
+						"$description": "Negative tertiary action, hovered.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "rgba(255, 180, 171, 0.14)"
+							}
+						}
+					},
+					"active": {
+						"$type": "color",
+						"$value": "rgba(186, 26, 26, 0.16)",
+						"$description": "Negative tertiary action, pressed.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "rgba(255, 180, 171, 0.22)"
+							}
+						}
+					}
+				}
+			},
+			"warning": {
+				"text": {
+					"$type": "color",
+					"$value": "{color.amber.800}",
+					"$description": "Warning text on a plain surface.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.amber.300}"
+						}
+					}
+				},
+				"icon": {
+					"$type": "color",
+					"$value": "{color.amber.700}",
+					"$description": "Warning icon.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.amber.300}"
+						}
+					}
+				},
+				"border": {
+					"$type": "color",
+					"$value": "{color.amber.500}",
+					"$description": "Warning border.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.amber.700}"
+						}
+					}
+				},
+				"focusRing": {
+					"$type": "color",
+					"$value": "{color.amber.700}",
+					"$description": "Focus outline on a warning control.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.amber.300}"
+						}
+					}
+				},
+				"subtle": {
+					"$type": "color",
+					"$value": "{color.amber.100}",
+					"$description": "Warning banner or badge background.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.amber.900}"
+						}
+					},
+					"hover": {
+						"$type": "color",
+						"$value": "#fde9a1",
+						"$description": "Warning banner or badge background, hovered.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.amber.800}"
+							}
+						}
+					},
+					"active": {
+						"$type": "color",
+						"$value": "{color.amber.300}",
+						"$description": "Warning banner or badge background, pressed.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.amber.700}"
+							}
+						}
+					}
+				},
+				"onSubtle": {
+					"text": {
+						"$type": "color",
+						"$value": "{color.amber.900}",
+						"$description": "Text on a warning subtle fill.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.amber.100}"
+							}
+						}
+					},
+					"icon": {
+						"$type": "color",
+						"$value": "{color.amber.900}",
+						"$description": "Icon on a warning subtle fill.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.amber.100}"
+							}
+						}
+					}
+				}
+			}
+		},
+		"control": {
+			"checkbox": {
+				"$type": "color",
+				"$value": "{color.neutral.0}",
+				"$description": "Unchecked checkbox.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.900}"
+					}
+				},
+				"hover": {
+					"$type": "color",
+					"$value": "{color.neutral.100}",
+					"$description": "Unchecked checkbox, hovered.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.neutral.850}"
+						}
+					}
+				},
+				"active": {
+					"$type": "color",
+					"$value": "{color.neutral.200}",
+					"$description": "Unchecked checkbox, pressed.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.neutral.800}"
+						}
+					}
+				},
+				"selected": {
+					"$type": "color",
+					"$value": "{color.violet.700}",
+					"$description": "Checked or indeterminate checkbox.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.violet.200}"
+						}
+					}
+				},
+				"indicator": {
+					"$type": "color",
+					"$value": "{color.neutral.0}",
+					"$description": "The check or dash.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.violet.900}"
+						}
+					}
+				}
+			},
+			"radio": {
+				"$type": "color",
+				"$value": "{color.neutral.0}",
+				"$description": "Unselected radio.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.900}"
+					}
+				},
+				"hover": {
+					"$type": "color",
+					"$value": "{color.neutral.100}",
+					"$description": "Unselected radio, hovered.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.neutral.850}"
+						}
+					}
+				},
+				"active": {
+					"$type": "color",
+					"$value": "{color.neutral.200}",
+					"$description": "Unselected radio, pressed.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.neutral.800}"
+						}
+					}
+				},
+				"selected": {
+					"$type": "color",
+					"$value": "{color.violet.700}",
+					"$description": "Selected radio.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.violet.200}"
+						}
+					},
+					"hover": {
+						"$type": "color",
+						"$value": "{color.violet.600}",
+						"$description": "Selected radio, hovered.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.violet.100}"
+							}
+						}
+					},
+					"active": {
+						"$type": "color",
+						"$value": "{color.violet.800}",
+						"$description": "Selected radio, pressed.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.violet.300}"
+							}
+						}
+					}
+				},
+				"indicator": {
+					"$type": "color",
+					"$value": "{color.neutral.0}",
+					"$description": "The dot.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.violet.900}"
+						}
+					}
+				}
+			},
+			"switch": {
+				"$type": "color",
+				"$value": "{color.mauve.500}",
+				"$description": "Switch track, off.",
+				"selected": {
+					"$type": "color",
+					"$value": "{color.violet.700}",
+					"$description": "Switch track, on.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.violet.200}"
+						}
+					}
+				},
+				"knob": {
+					"$type": "color",
+					"$value": "{color.neutral.0}",
+					"$description": "Switch thumb.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.neutral.950}"
+						}
+					}
+				}
+			},
+			"slider": {
+				"progress": {
+					"$type": "color",
+					"$value": "{color.violet.700}",
+					"$description": "Filled part of a slider or meter.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.violet.200}"
+						}
+					},
+					"hover": {
+						"$type": "color",
+						"$value": "{color.violet.600}",
+						"$description": "Filled part of a slider or meter, hovered.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.violet.100}"
+							}
+						}
+					},
+					"active": {
+						"$type": "color",
+						"$value": "{color.violet.800}",
+						"$description": "Filled part of a slider or meter, pressed.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.violet.300}"
+							}
+						}
+					}
+				},
+				"track": {
+					"$type": "color",
+					"$value": "{color.neutral.250}",
+					"$description": "Empty part of a slider or meter.",
+					"$extensions": {
+						"social.olli.modes": {
+							"dark": "{color.neutral.800}"
+						}
+					},
+					"hover": {
+						"$type": "color",
+						"$value": "{color.neutral.300}",
+						"$description": "Empty part of a slider or meter, hovered.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.neutral.750}"
+							}
+						}
+					},
+					"active": {
+						"$type": "color",
+						"$value": "{color.neutral.300}",
+						"$description": "Empty part of a slider or meter, pressed.",
+						"$extensions": {
+							"social.olli.modes": {
+								"dark": "{color.neutral.700}"
+							}
+						}
+					},
+					"endstop": {
+						"$type": "color",
+						"$value": "{color.mauve.500}",
+						"$description": "Tick at the end of a slider track."
+					}
+				}
+			}
+		},
+		"code": {
+			"text": {
+				"$type": "color",
+				"$value": "{color.neutral.900}",
+				"$description": "Plain code.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.100}"
+					}
+				}
+			},
+			"comment": {
+				"$type": "color",
+				"$value": "{color.mauve.600}",
+				"$description": "Comments.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.mauve.400}"
+					}
+				}
+			},
+			"function": {
+				"$type": "color",
+				"$value": "{color.violet.700}",
+				"$description": "Function and method names.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.violet.200}"
+					}
+				}
+			},
+			"keyword": {
+				"$type": "color",
+				"$value": "{color.iris.600}",
+				"$description": "Keywords.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.iris.200}"
+					}
+				}
+			},
+			"number": {
+				"$type": "color",
+				"$value": "{color.amber.800}",
+				"$description": "Numbers and constants.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.amber.300}"
+					}
+				}
+			},
+			"punctuation": {
+				"$type": "color",
+				"$value": "{color.mauve.700}",
+				"$description": "Brackets, commas, operators.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.mauve.300}"
+					}
+				}
+			},
+			"string": {
+				"$type": "color",
+				"$value": "{color.green.700}",
+				"$description": "Strings.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.green.300}"
+					}
+				}
+			},
+			"type": {
+				"$type": "color",
+				"$value": "{color.sky.800}",
+				"$description": "Types and tags.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.sky.300}"
+					}
+				}
+			},
+			"variable": {
+				"$type": "color",
+				"$value": "{color.navy.700}",
+				"$description": "Variables and properties.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.navy.300}"
+					}
+				}
+			}
+		},
+		"chart": {
+			"1": {
+				"$type": "color",
+				"$value": "{color.violet.50}",
+				"$description": "Step 1 of the ten-step sequential scale for heatmaps and ranked bars."
+			},
+			"2": {
+				"$type": "color",
+				"$value": "{color.violet.100}",
+				"$description": "Step 2 of the ten-step sequential scale for heatmaps and ranked bars."
+			},
+			"3": {
+				"$type": "color",
+				"$value": "{color.violet.200}",
+				"$description": "Step 3 of the ten-step sequential scale for heatmaps and ranked bars."
+			},
+			"4": {
+				"$type": "color",
+				"$value": "{color.violet.300}",
+				"$description": "Step 4 of the ten-step sequential scale for heatmaps and ranked bars."
+			},
+			"5": {
+				"$type": "color",
+				"$value": "{color.violet.400}",
+				"$description": "Step 5 of the ten-step sequential scale for heatmaps and ranked bars."
+			},
+			"6": {
+				"$type": "color",
+				"$value": "{color.violet.500}",
+				"$description": "Step 6 of the ten-step sequential scale for heatmaps and ranked bars."
+			},
+			"7": {
+				"$type": "color",
+				"$value": "{color.violet.600}",
+				"$description": "Step 7 of the ten-step sequential scale for heatmaps and ranked bars."
+			},
+			"8": {
+				"$type": "color",
+				"$value": "{color.violet.700}",
+				"$description": "Step 8 of the ten-step sequential scale for heatmaps and ranked bars."
+			},
+			"9": {
+				"$type": "color",
+				"$value": "{color.violet.800}",
+				"$description": "Step 9 of the ten-step sequential scale for heatmaps and ranked bars."
+			},
+			"10": {
+				"$type": "color",
+				"$value": "{color.violet.900}",
+				"$description": "Step 10 of the ten-step sequential scale for heatmaps and ranked bars."
+			}
+		},
+		"logo": {
+			"body": {
+				"$type": "color",
+				"$value": "{color.navy.700}",
+				"$description": "The whale."
+			},
+			"halo": {
+				"$type": "color",
+				"$value": "{color.sky.300}",
+				"$description": "The disc behind the whale."
+			},
+			"detail": {
+				"$type": "color",
+				"$value": "{color.sky.300}",
+				"$description": "Eye, mouth and flipper line."
+			},
+			"wordmark": {
+				"$type": "color",
+				"$value": "{color.navy.700}",
+				"$description": "The words Olli Social beside the symbol.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.0}"
+					}
+				}
+			},
+			"monochrome": {
+				"$type": "color",
+				"$value": "{color.neutral.900}",
+				"$description": "One-color logo.",
+				"$extensions": {
+					"social.olli.modes": {
+						"dark": "{color.neutral.0}"
+					}
+				}
+			}
+		}
+	},
+	"dimension": {
+		"0": {
+			"$type": "dimension",
+			"$value": "0rem",
+			"$description": "0px at the default root size."
+		},
+		"1": {
+			"$type": "dimension",
+			"$value": "0.0625rem",
+			"$description": "1px at the default root size."
+		},
+		"2": {
+			"$type": "dimension",
+			"$value": "0.125rem",
+			"$description": "2px at the default root size."
+		},
+		"3": {
+			"$type": "dimension",
+			"$value": "0.1875rem",
+			"$description": "3px at the default root size."
+		},
+		"4": {
+			"$type": "dimension",
+			"$value": "0.25rem",
+			"$description": "4px at the default root size."
+		},
+		"6": {
+			"$type": "dimension",
+			"$value": "0.375rem",
+			"$description": "6px at the default root size."
+		},
+		"8": {
+			"$type": "dimension",
+			"$value": "0.5rem",
+			"$description": "8px at the default root size."
+		},
+		"10": {
+			"$type": "dimension",
+			"$value": "0.625rem",
+			"$description": "10px at the default root size."
+		},
+		"12": {
+			"$type": "dimension",
+			"$value": "0.75rem",
+			"$description": "12px at the default root size."
+		},
+		"14": {
+			"$type": "dimension",
+			"$value": "0.875rem",
+			"$description": "14px at the default root size."
+		},
+		"16": {
+			"$type": "dimension",
+			"$value": "1rem",
+			"$description": "16px at the default root size."
+		},
+		"18": {
+			"$type": "dimension",
+			"$value": "1.125rem",
+			"$description": "18px at the default root size."
+		},
+		"20": {
+			"$type": "dimension",
+			"$value": "1.25rem",
+			"$description": "20px at the default root size."
+		},
+		"24": {
+			"$type": "dimension",
+			"$value": "1.5rem",
+			"$description": "24px at the default root size."
+		},
+		"28": {
+			"$type": "dimension",
+			"$value": "1.75rem",
+			"$description": "28px at the default root size."
+		},
+		"32": {
+			"$type": "dimension",
+			"$value": "2rem",
+			"$description": "32px at the default root size."
+		},
+		"36": {
+			"$type": "dimension",
+			"$value": "2.25rem",
+			"$description": "36px at the default root size."
+		},
+		"40": {
+			"$type": "dimension",
+			"$value": "2.5rem",
+			"$description": "40px at the default root size."
+		},
+		"44": {
+			"$type": "dimension",
+			"$value": "2.75rem",
+			"$description": "44px at the default root size."
+		},
+		"48": {
+			"$type": "dimension",
+			"$value": "3rem",
+			"$description": "48px at the default root size."
+		},
+		"56": {
+			"$type": "dimension",
+			"$value": "3.5rem",
+			"$description": "56px at the default root size."
+		},
+		"60": {
+			"$type": "dimension",
+			"$value": "3.75rem",
+			"$description": "60px at the default root size."
+		},
+		"64": {
+			"$type": "dimension",
+			"$value": "4rem",
+			"$description": "64px at the default root size."
+		},
+		"72": {
+			"$type": "dimension",
+			"$value": "4.5rem",
+			"$description": "72px at the default root size."
+		},
+		"80": {
+			"$type": "dimension",
+			"$value": "5rem",
+			"$description": "80px at the default root size."
+		},
+		"96": {
+			"$type": "dimension",
+			"$value": "6rem",
+			"$description": "96px at the default root size."
+		},
+		"128": {
+			"$type": "dimension",
+			"$value": "8rem",
+			"$description": "128px at the default root size."
+		},
+		"240": {
+			"$type": "dimension",
+			"$value": "15rem",
+			"$description": "240px at the default root size."
+		},
+		"248": {
+			"$type": "dimension",
+			"$value": "15.5rem",
+			"$description": "248px at the default root size."
+		},
+		"280": {
+			"$type": "dimension",
+			"$value": "17.5rem",
+			"$description": "280px at the default root size."
+		},
+		"320": {
+			"$type": "dimension",
+			"$value": "20rem",
+			"$description": "320px at the default root size."
+		},
+		"360": {
+			"$type": "dimension",
+			"$value": "22.5rem",
+			"$description": "360px at the default root size."
+		},
+		"480": {
+			"$type": "dimension",
+			"$value": "30rem",
+			"$description": "480px at the default root size."
+		},
+		"560": {
+			"$type": "dimension",
+			"$value": "35rem",
+			"$description": "560px at the default root size."
+		},
+		"640": {
+			"$type": "dimension",
+			"$value": "40rem",
+			"$description": "640px at the default root size."
+		},
+		"720": {
+			"$type": "dimension",
+			"$value": "45rem",
+			"$description": "720px at the default root size."
+		},
+		"768": {
+			"$type": "dimension",
+			"$value": "48rem",
+			"$description": "768px at the default root size."
+		},
+		"960": {
+			"$type": "dimension",
+			"$value": "60rem",
+			"$description": "960px at the default root size."
+		},
+		"1024": {
+			"$type": "dimension",
+			"$value": "64rem",
+			"$description": "1024px at the default root size."
+		},
+		"1200": {
+			"$type": "dimension",
+			"$value": "75rem",
+			"$description": "1200px at the default root size."
+		},
+		"1280": {
+			"$type": "dimension",
+			"$value": "80rem",
+			"$description": "1280px at the default root size."
+		},
+		"1440": {
+			"$type": "dimension",
+			"$value": "90rem",
+			"$description": "1440px at the default root size."
+		}
+	},
+	"fontWeight": {
+		"regular": {
+			"$type": "fontWeight",
+			"$value": 400,
+			"$description": "regular weight."
+		},
+		"medium": {
+			"$type": "fontWeight",
+			"$value": 500,
+			"$description": "medium weight."
+		},
+		"semibold": {
+			"$type": "fontWeight",
+			"$value": 600,
+			"$description": "semibold weight."
+		},
+		"bold": {
+			"$type": "fontWeight",
+			"$value": 700,
+			"$description": "bold weight."
+		},
+		"black": {
+			"$type": "fontWeight",
+			"$value": 900,
+			"$description": "black weight."
+		}
+	},
+	"fontFamily": {
+		"sans": {
+			"$type": "fontFamily",
+			"$value": "\"Inter Variable\", \"Inter\", ui-sans-serif, system-ui, sans-serif",
+			"$description": "Inter, then the system sans."
+		},
+		"mono": {
+			"$type": "fontFamily",
+			"$value": "\"JetBrains Mono Variable\", \"JetBrains Mono\", ui-monospace, \"SFMono-Regular\", monospace",
+			"$description": "JetBrains Mono, then the system mono."
+		}
+	},
+	"duration": {
+		"0": {
+			"$type": "duration",
+			"$value": "0ms",
+			"$description": "0 milliseconds."
+		},
+		"75": {
+			"$type": "duration",
+			"$value": "75ms",
+			"$description": "75 milliseconds."
+		},
+		"150": {
+			"$type": "duration",
+			"$value": "150ms",
+			"$description": "150 milliseconds."
+		},
+		"200": {
+			"$type": "duration",
+			"$value": "200ms",
+			"$description": "200 milliseconds."
+		},
+		"300": {
+			"$type": "duration",
+			"$value": "300ms",
+			"$description": "300 milliseconds."
+		},
+		"400": {
+			"$type": "duration",
+			"$value": "400ms",
+			"$description": "400 milliseconds."
+		},
+		"600": {
+			"$type": "duration",
+			"$value": "600ms",
+			"$description": "600 milliseconds."
+		},
+		"1200": {
+			"$type": "duration",
+			"$value": "1200ms",
+			"$description": "1200 milliseconds."
+		},
+		"2000": {
+			"$type": "duration",
+			"$value": "2000ms",
+			"$description": "2000 milliseconds."
+		},
+		"loadingDelay": {
+			"$type": "duration",
+			"$value": "{duration.400}",
+			"$description": "Wait this long before showing a spinner, so fast responses never flash one."
+		},
+		"press": {
+			"$type": "duration",
+			"$value": "{duration.75}",
+			"$description": "Shortest time a pressed state is shown."
+		},
+		"confirmation": {
+			"$type": "duration",
+			"$value": "{duration.2000}",
+			"$description": "How long Copied or Saved stays before reverting."
+		},
+		"draftCatchUp": {
+			"$type": "duration",
+			"$value": "{duration.300}",
+			"$description": "Once an AI draft finishes streaming, reveal what is left within this time."
+		}
+	},
+	"easing": {
+		"linear": {
+			"$type": "cubicBezier",
+			"$value": [
+				null,
+				0,
+				0,
+				1,
+				1
+			],
+			"$description": "linear curve."
+		},
+		"kinetic": {
+			"$type": "cubicBezier",
+			"$value": [
+				null,
+				0.16,
+				1,
+				0.3,
+				1
+			],
+			"$description": "kinetic curve."
+		},
+		"outQuart": {
+			"$type": "cubicBezier",
+			"$value": [
+				null,
+				0.25,
+				1,
+				0.5,
+				1
+			],
+			"$description": "outQuart curve."
+		},
+		"spring": {
+			"$type": "cubicBezier",
+			"$value": [
+				null,
+				0.175,
+				0.885,
+				0.32,
+				1.275
+			],
+			"$description": "spring curve."
+		},
+		"inOutBack": {
+			"$type": "cubicBezier",
+			"$value": [
+				null,
+				0.68,
+				-0.55,
+				0.265,
+				1.55
+			],
+			"$description": "inOutBack curve."
+		},
+		"exit": {
+			"$type": "cubicBezier",
+			"$value": [
+				null,
+				0.4,
+				0,
+				1,
+				1
+			],
+			"$description": "exit curve."
+		},
+		"inOut": {
+			"$type": "cubicBezier",
+			"$value": [
+				null,
+				0.42,
+				0,
+				0.58,
+				1
+			],
+			"$description": "inOut curve."
+		}
+	},
+	"number": {
+		"opacity": {
+			"0": {
+				"$type": "number",
+				"$value": 0,
+				"$description": "opacity 0."
+			},
+			"4": {
+				"$type": "number",
+				"$value": 0.04,
+				"$description": "opacity 4."
+			},
+			"6": {
+				"$type": "number",
+				"$value": 0.06,
+				"$description": "opacity 6."
+			},
+			"8": {
+				"$type": "number",
+				"$value": 0.08,
+				"$description": "opacity 8."
+			},
+			"12": {
+				"$type": "number",
+				"$value": 0.12,
+				"$description": "opacity 12."
+			},
+			"20": {
+				"$type": "number",
+				"$value": 0.2,
+				"$description": "opacity 20."
+			},
+			"40": {
+				"$type": "number",
+				"$value": 0.4,
+				"$description": "opacity 40."
+			},
+			"50": {
+				"$type": "number",
+				"$value": 0.5,
+				"$description": "opacity 50."
+			},
+			"60": {
+				"$type": "number",
+				"$value": 0.6,
+				"$description": "opacity 60."
+			},
+			"100": {
+				"$type": "number",
+				"$value": 1,
+				"$description": "opacity 100."
+			}
+		},
+		"scale": {
+			"96": {
+				"$type": "number",
+				"$value": 0.96,
+				"$description": "scale 96."
+			},
+			"98": {
+				"$type": "number",
+				"$value": 0.98,
+				"$description": "scale 98."
+			},
+			"100": {
+				"$type": "number",
+				"$value": 1,
+				"$description": "scale 100."
+			}
+		},
+		"layer": {
+			"0": {
+				"$type": "number",
+				"$value": 0,
+				"$description": "layer 0."
+			},
+			"1": {
+				"$type": "number",
+				"$value": 1,
+				"$description": "layer 1."
+			},
+			"10": {
+				"$type": "number",
+				"$value": 10,
+				"$description": "layer 10."
+			},
+			"20": {
+				"$type": "number",
+				"$value": 20,
+				"$description": "layer 20."
+			},
+			"30": {
+				"$type": "number",
+				"$value": 30,
+				"$description": "layer 30."
+			}
+		},
+		"lineHeight": {
+			"tight": {
+				"$type": "number",
+				"$value": 1.08,
+				"$description": "lineHeight tight."
+			},
+			"snug": {
+				"$type": "number",
+				"$value": 1.2,
+				"$description": "lineHeight snug."
+			},
+			"normal": {
+				"$type": "number",
+				"$value": 1.4,
+				"$description": "lineHeight normal."
+			},
+			"relaxed": {
+				"$type": "number",
+				"$value": 1.6,
+				"$description": "lineHeight relaxed."
+			}
+		},
+		"letterSpacing": {
+			"headline": {
+				"$type": "number",
+				"$value": -0.02,
+				"$description": "letterSpacing headline."
+			},
+			"label": {
+				"$type": "number",
+				"$value": 0.05,
+				"$description": "letterSpacing label."
+			}
+		}
+	},
+	"font": {
+		"family": {
+			"ui": {
+				"$type": "fontFamily",
+				"$value": "{fontFamily.sans}",
+				"$description": "Controls, navigation, labels."
+			},
+			"prose": {
+				"$type": "fontFamily",
+				"$value": "{fontFamily.sans}",
+				"$description": "Long-form reading. Olli uses one sans for interface and prose."
+			},
+			"code": {
+				"$type": "fontFamily",
+				"$value": "{fontFamily.mono}",
+				"$description": "Code and identifiers."
+			}
+		},
+		"weight": {
+			"selected": {
+				"$type": "fontWeight",
+				"$value": "{fontWeight.semibold}",
+				"$description": "The current tab or nav item."
+			},
+			"emphasis": {
+				"$type": "fontWeight",
+				"$value": "{fontWeight.semibold}",
+				"$description": "Strong text in prose."
+			},
+			"uiEmphasis": {
+				"$type": "fontWeight",
+				"$value": "{fontWeight.medium}",
+				"$description": "Buttons and labels."
+			}
+		},
+		"scale": {
+			"inlineCode": {
+				"$type": "number",
+				"$value": 0.9,
+				"$description": "Inline code is set at 90% of the surrounding text so its x-height matches."
+			}
+		}
+	},
+	"type": {
+		"body": {
+			"$type": "typography",
+			"$value": {
+				"fontFamily": "{font.family.ui}",
+				"fontSize": "1rem",
+				"lineHeight": 1.5,
+				"fontWeight": 400,
+				"letterSpacing": "0em"
+			},
+			"$description": "Default text outside prose."
+		},
+		"bodySmall": {
+			"$type": "typography",
+			"$value": {
+				"fontFamily": "{font.family.ui}",
+				"fontSize": "0.875rem",
+				"lineHeight": 1.45,
+				"fontWeight": 400,
+				"letterSpacing": "0em"
+			},
+			"$description": "Smaller default text."
+		},
+		"prose": {
+			"$type": "typography",
+			"$value": {
+				"fontFamily": "{font.family.prose}",
+				"fontSize": "1.0625rem",
+				"lineHeight": 1.6,
+				"fontWeight": 400,
+				"letterSpacing": "0em"
+			},
+			"$description": "Articles and documentation."
+		},
+		"proseSmall": {
+			"$type": "typography",
+			"$value": {
+				"fontFamily": "{font.family.prose}",
+				"fontSize": "0.9375rem",
+				"lineHeight": 1.6,
+				"fontWeight": 400,
+				"letterSpacing": "0em"
+			},
+			"$description": "Captions and footnotes in prose."
+		},
+		"ui": {
+			"$type": "typography",
+			"$value": {
+				"fontFamily": "{font.family.ui}",
+				"fontSize": "0.875rem",
+				"lineHeight": 1.4,
+				"fontWeight": 400,
+				"letterSpacing": "0em"
+			},
+			"$description": "Controls and menus."
+		},
+		"uiSmall": {
+			"$type": "typography",
+			"$value": {
+				"fontFamily": "{font.family.ui}",
+				"fontSize": "0.8125rem",
+				"lineHeight": 1.4,
+				"fontWeight": 400,
+				"letterSpacing": "0em"
+			},
+			"$description": "Dense controls, helper text."
+		},
+		"uiTiny": {
+			"$type": "typography",
+			"$value": {
+				"fontFamily": "{font.family.ui}",
+				"fontSize": "0.75rem",
+				"lineHeight": 1.35,
+				"fontWeight": 400,
+				"letterSpacing": "0em"
+			},
+			"$description": "Badges, counts, timestamps."
+		},
+		"label": {
+			"$type": "typography",
+			"$value": {
+				"fontFamily": "{font.family.ui}",
+				"fontSize": "0.875rem",
+				"lineHeight": 1.4,
+				"fontWeight": 500,
+				"letterSpacing": "0em"
+			},
+			"$description": "Field labels and buttons."
+		},
+		"searchInput": {
+			"$type": "typography",
+			"$value": {
+				"fontFamily": "{font.family.ui}",
+				"fontSize": "1.125rem",
+				"lineHeight": 1.4,
+				"fontWeight": 400,
+				"letterSpacing": "0em"
+			},
+			"$description": "The search dialog's input."
+		},
+		"code": {
+			"$type": "typography",
+			"$value": {
+				"fontFamily": "{font.family.code}",
+				"fontSize": "0.875rem",
+				"lineHeight": 1.6,
+				"fontWeight": 400,
+				"letterSpacing": "0em"
+			},
+			"$description": "Code blocks."
+		},
+		"codeSmall": {
+			"$type": "typography",
+			"$value": {
+				"fontFamily": "{font.family.code}",
+				"fontSize": "0.8125rem",
+				"lineHeight": 1.5,
+				"fontWeight": 400,
+				"letterSpacing": "0em"
+			},
+			"$description": "Code in tables and captions."
+		},
+		"heading": {
+			"app": {
+				"1": {
+					"$type": "typography",
+					"$value": {
+						"fontFamily": "{font.family.ui}",
+						"fontSize": "1.75rem",
+						"lineHeight": 1.2,
+						"fontWeight": 600,
+						"letterSpacing": "-0.02em"
+					},
+					"$description": "Level 1 heading inside the product."
+				},
+				"2": {
+					"$type": "typography",
+					"$value": {
+						"fontFamily": "{font.family.ui}",
+						"fontSize": "1.375rem",
+						"lineHeight": 1.25,
+						"fontWeight": 600,
+						"letterSpacing": "-0.01em"
+					},
+					"$description": "Level 2 heading inside the product."
+				},
+				"3": {
+					"$type": "typography",
+					"$value": {
+						"fontFamily": "{font.family.ui}",
+						"fontSize": "1.125rem",
+						"lineHeight": 1.3,
+						"fontWeight": 600,
+						"letterSpacing": "0em"
+					},
+					"$description": "Level 3 heading inside the product."
+				},
+				"4": {
+					"$type": "typography",
+					"$value": {
+						"fontFamily": "{font.family.ui}",
+						"fontSize": "1rem",
+						"lineHeight": 1.4,
+						"fontWeight": 600,
+						"letterSpacing": "0em"
+					},
+					"$description": "Level 4 heading inside the product."
+				},
+				"5": {
+					"$type": "typography",
+					"$value": {
+						"fontFamily": "{font.family.ui}",
+						"fontSize": "0.875rem",
+						"lineHeight": 1.4,
+						"fontWeight": 600,
+						"letterSpacing": "0em"
+					},
+					"$description": "Level 5 heading inside the product."
+				},
+				"6": {
+					"$type": "typography",
+					"$value": {
+						"fontFamily": "{font.family.ui}",
+						"fontSize": "0.8125rem",
+						"lineHeight": 1.4,
+						"fontWeight": 600,
+						"letterSpacing": "0em"
+					},
+					"$description": "Level 6 heading inside the product."
+				}
+			},
+			"marketing": {
+				"1": {
+					"$type": "typography",
+					"$value": {
+						"fontFamily": "{font.family.ui}",
+						"fontSize": "clamp(3rem, 2.5rem + 2vw, 4rem)",
+						"lineHeight": 1,
+						"fontWeight": 600,
+						"letterSpacing": "-0.02em"
+					},
+					"$description": "Level 1 heading on the marketing site."
+				},
+				"2": {
+					"$type": "typography",
+					"$value": {
+						"fontFamily": "{font.family.ui}",
+						"fontSize": "clamp(2.25rem, 1.9rem + 1.4vw, 3rem)",
+						"lineHeight": 1.1,
+						"fontWeight": 600,
+						"letterSpacing": "-0.02em"
+					},
+					"$description": "Level 2 heading on the marketing site."
+				},
+				"3": {
+					"$type": "typography",
+					"$value": {
+						"fontFamily": "{font.family.ui}",
+						"fontSize": "clamp(1.875rem, 1.6rem + 1vw, 2.25rem)",
+						"lineHeight": 1.2,
+						"fontWeight": 600,
+						"letterSpacing": "-0.02em"
+					},
+					"$description": "Level 3 heading on the marketing site."
+				},
+				"4": {
+					"$type": "typography",
+					"$value": {
+						"fontFamily": "{font.family.ui}",
+						"fontSize": "clamp(1.5rem, 1.3rem + 0.8vw, 1.75rem)",
+						"lineHeight": 1.3,
+						"fontWeight": 600,
+						"letterSpacing": "-0.01em"
+					},
+					"$description": "Level 4 heading on the marketing site."
+				},
+				"5": {
+					"$type": "typography",
+					"$value": {
+						"fontFamily": "{font.family.ui}",
+						"fontSize": "clamp(1.25rem, 1.1rem + 0.6vw, 1.4rem)",
+						"lineHeight": 1.4,
+						"fontWeight": 600,
+						"letterSpacing": "0em"
+					},
+					"$description": "Level 5 heading on the marketing site."
+				},
+				"6": {
+					"$type": "typography",
+					"$value": {
+						"fontFamily": "{font.family.ui}",
+						"fontSize": "clamp(1.125rem, 1rem + 0.5vw, 1.25rem)",
+						"lineHeight": 1.4,
+						"fontWeight": 600,
+						"letterSpacing": "0em"
+					},
+					"$description": "Level 6 heading on the marketing site."
+				},
+				"hero": {
+					"$type": "typography",
+					"$value": {
+						"fontFamily": "{font.family.ui}",
+						"fontSize": "clamp(2.75rem, 9vw, 6rem)",
+						"lineHeight": 0.9,
+						"fontWeight": 900,
+						"letterSpacing": "-0.05em"
+					},
+					"$description": "The home page headline: Inter Black, set in capitals, lines almost touching. One per site, on the landing page."
+				},
+				"display": {
+					"$type": "typography",
+					"$value": {
+						"fontFamily": "{font.family.ui}",
+						"fontSize": "clamp(2.25rem, 1.75rem + 2.5vw, 4.5rem)",
+						"lineHeight": 1.08,
+						"fontWeight": 600,
+						"letterSpacing": "-0.02em"
+					},
+					"$description": "The headline at the top of every other marketing page."
+				}
+			}
+		}
+	},
+	"space": {
+		"inset": {
+			"none": {
+				"$type": "dimension",
+				"$value": "{dimension.0}",
+				"$description": "Padding inside a container, step none."
+			},
+			"2xs": {
+				"$type": "dimension",
+				"$value": "{dimension.2}",
+				"$description": "Padding inside a container, step 2xs."
+			},
+			"xs": {
+				"$type": "dimension",
+				"$value": "{dimension.4}",
+				"$description": "Padding inside a container, step xs."
+			},
+			"sm": {
+				"$type": "dimension",
+				"$value": "{dimension.8}",
+				"$description": "Padding inside a container, step sm."
+			},
+			"md": {
+				"$type": "dimension",
+				"$value": "{dimension.12}",
+				"$description": "Padding inside a container, step md."
+			},
+			"lg": {
+				"$type": "dimension",
+				"$value": "{dimension.16}",
+				"$description": "Padding inside a container, step lg."
+			},
+			"xl": {
+				"$type": "dimension",
+				"$value": "{dimension.24}",
+				"$description": "Padding inside a container, step xl."
+			},
+			"2xl": {
+				"$type": "dimension",
+				"$value": "{dimension.32}",
+				"$description": "Padding inside a container, step 2xl."
+			},
+			"3xl": {
+				"$type": "dimension",
+				"$value": "{dimension.48}",
+				"$description": "Padding inside a container, step 3xl."
+			},
+			"4xl": {
+				"$type": "dimension",
+				"$value": "{dimension.64}",
+				"$description": "Padding inside a container, step 4xl."
+			},
+			"5xl": {
+				"$type": "dimension",
+				"$value": "{dimension.96}",
+				"$description": "Padding inside a container, step 5xl."
+			},
+			"6xl": {
+				"$type": "dimension",
+				"$value": "{dimension.128}",
+				"$description": "Padding for full-bleed marketing sections."
+			}
+		},
+		"gap": {
+			"2xs": {
+				"$type": "dimension",
+				"$value": "{dimension.2}",
+				"$description": "Space between siblings, step 2xs."
+			},
+			"xs": {
+				"$type": "dimension",
+				"$value": "{dimension.4}",
+				"$description": "Space between siblings, step xs."
+			},
+			"sm": {
+				"$type": "dimension",
+				"$value": "{dimension.8}",
+				"$description": "Space between siblings, step sm."
+			},
+			"md": {
+				"$type": "dimension",
+				"$value": "{dimension.12}",
+				"$description": "Space between siblings, step md."
+			},
+			"lg": {
+				"$type": "dimension",
+				"$value": "{dimension.16}",
+				"$description": "Space between siblings, step lg."
+			},
+			"xl": {
+				"$type": "dimension",
+				"$value": "{dimension.24}",
+				"$description": "Space between siblings, step xl."
+			}
+		},
+		"flow": {
+			"xs": {
+				"$type": "dimension",
+				"$value": "{dimension.8}",
+				"$description": "Vertical rhythm between blocks of prose, step xs."
+			},
+			"sm": {
+				"$type": "dimension",
+				"$value": "{dimension.12}",
+				"$description": "Vertical rhythm between blocks of prose, step sm."
+			},
+			"md": {
+				"$type": "dimension",
+				"$value": "{dimension.16}",
+				"$description": "Vertical rhythm between blocks of prose, step md."
+			},
+			"lg": {
+				"$type": "dimension",
+				"$value": "{dimension.24}",
+				"$description": "Vertical rhythm between blocks of prose, step lg."
+			},
+			"xl": {
+				"$type": "dimension",
+				"$value": "{dimension.40}",
+				"$description": "Vertical rhythm between blocks of prose, step xl."
+			}
+		},
+		"control": {
+			"gap": {
+				"sm": {
+					"$type": "dimension",
+					"$value": "{dimension.4}",
+					"$description": "Between an icon and a label inside a control, step sm."
+				},
+				"md": {
+					"$type": "dimension",
+					"$value": "{dimension.6}",
+					"$description": "Between an icon and a label inside a control, step md."
+				},
+				"lg": {
+					"$type": "dimension",
+					"$value": "{dimension.8}",
+					"$description": "Between an icon and a label inside a control, step lg."
+				},
+				"xl": {
+					"$type": "dimension",
+					"$value": "{dimension.12}",
+					"$description": "Between an icon and a label inside a control, step xl."
+				}
+			},
+			"block": {
+				"sm": {
+					"$type": "dimension",
+					"$value": "{dimension.4}",
+					"$description": "Vertical padding of a control, step sm."
+				},
+				"md": {
+					"$type": "dimension",
+					"$value": "{dimension.8}",
+					"$description": "Vertical padding of a control, step md."
+				},
+				"lg": {
+					"$type": "dimension",
+					"$value": "{dimension.12}",
+					"$description": "Vertical padding of a control, step lg."
+				}
+			},
+			"inline": {
+				"xs": {
+					"$type": "dimension",
+					"$value": "{dimension.8}",
+					"$description": "Horizontal padding of a control, step xs."
+				},
+				"sm": {
+					"$type": "dimension",
+					"$value": "{dimension.12}",
+					"$description": "Horizontal padding of a control, step sm."
+				},
+				"md": {
+					"$type": "dimension",
+					"$value": "{dimension.16}",
+					"$description": "Horizontal padding of a control, step md."
+				},
+				"lg": {
+					"$type": "dimension",
+					"$value": "{dimension.32}",
+					"$description": "Horizontal padding of a control, step lg."
+				}
+			}
+		}
+	},
+	"size": {
+		"3xs": {
+			"$type": "dimension",
+			"$value": "{dimension.8}",
+			"$description": "Status dots."
+		},
+		"2xs": {
+			"$type": "dimension",
+			"$value": "{dimension.12}",
+			"$description": "Radio dots, tiny marks."
+		},
+		"icon": {
+			"sm": {
+				"$type": "dimension",
+				"$value": "{dimension.14}",
+				"$description": "Icons inside dense controls."
+			},
+			"$type": "dimension",
+			"$value": "{dimension.16}",
+			"$description": "Icons in controls, the size the site already uses."
+		},
+		"xs": {
+			"$type": "dimension",
+			"$value": "{dimension.20}",
+			"$description": "Checkboxes and radios."
+		},
+		"inline": {
+			"$type": "dimension",
+			"$value": "{dimension.24}",
+			"$description": "Badges and avatars that sit in a line of text."
+		},
+		"sm": {
+			"$type": "dimension",
+			"$value": "{dimension.32}",
+			"$description": "Compact controls."
+		},
+		"md": {
+			"$type": "dimension",
+			"$value": "{dimension.40}",
+			"$description": "Default control height."
+		},
+		"lg": {
+			"$type": "dimension",
+			"$value": "{dimension.44}",
+			"$description": "Touch target. Every control is at least this tall on a coarse pointer."
+		},
+		"xl": {
+			"$type": "dimension",
+			"$value": "{dimension.48}",
+			"$description": "Large call-to-action buttons."
+		},
+		"sidebar": {
+			"$type": "dimension",
+			"$value": "{dimension.248}",
+			"$description": "Sidebar width. 248px since 2026-12-10, approved for the app redesign (was 280px)."
+		},
+		"sidebarRail": {
+			"$type": "dimension",
+			"$value": "{dimension.60}",
+			"$description": "Collapsed sidebar: a strip of icons. Approved 2026-12-10 for the app redesign."
+		},
+		"mediaCardMin": {
+			"$type": "dimension",
+			"$value": "{dimension.280}",
+			"$description": "Narrowest a picture card may get in a card grid. Approved 2026-12-10 for the app redesign."
+		},
+		"topNavigation": {
+			"$type": "dimension",
+			"$value": "{dimension.64}",
+			"$description": "Top navigation height."
+		},
+		"max": {
+			"imageGrid": {
+				"$type": "dimension",
+				"$value": "{dimension.960}",
+				"$description": "Image grids."
+			},
+			"content": {
+				"sm": {
+					"$type": "dimension",
+					"$value": "{dimension.640}",
+					"$description": "Forms and narrow pages."
+				},
+				"md": {
+					"$type": "dimension",
+					"$value": "{dimension.960}",
+					"$description": "Settings and detail pages."
+				},
+				"lg": {
+					"$type": "dimension",
+					"$value": "{dimension.1280}",
+					"$description": "The site's page container."
+				}
+			},
+			"sheet": {
+				"$type": "dimension",
+				"$value": "{dimension.480}",
+				"$description": "Sheets."
+			},
+			"popover": {
+				"$type": "dimension",
+				"$value": "{dimension.360}",
+				"$description": "Popovers."
+			},
+			"dialog": {
+				"$type": "dimension",
+				"$value": "{dimension.560}",
+				"$description": "Dialogs."
+			},
+			"text": {
+				"$type": "dimension",
+				"$value": "{dimension.720}",
+				"$description": "A readable line of prose."
+			},
+			"searchDialog": {
+				"$type": "dimension",
+				"$value": "{dimension.480}",
+				"$description": "Search dialog results height."
+			}
+		}
+	},
+	"breakpoint": {
+		"sm": {
+			"$type": "dimension",
+			"$value": "{dimension.640}",
+			"$description": "Layout breakpoint sm. Custom properties cannot be used in media queries; use the value."
+		},
+		"md": {
+			"$type": "dimension",
+			"$value": "{dimension.768}",
+			"$description": "Layout breakpoint md. Custom properties cannot be used in media queries; use the value."
+		},
+		"lg": {
+			"$type": "dimension",
+			"$value": "{dimension.1024}",
+			"$description": "Layout breakpoint lg. Custom properties cannot be used in media queries; use the value."
+		},
+		"xl": {
+			"$type": "dimension",
+			"$value": "{dimension.1280}",
+			"$description": "Layout breakpoint xl. Custom properties cannot be used in media queries; use the value."
+		},
+		"2xl": {
+			"$type": "dimension",
+			"$value": "{dimension.1440}",
+			"$description": "Layout breakpoint 2xl. Custom properties cannot be used in media queries; use the value."
+		}
+	},
+	"radius": {
+		"sm": {
+			"$type": "dimension",
+			"$value": "{dimension.4}",
+			"$description": "Checkboxes, inline code, tags."
+		},
+		"md": {
+			"$type": "dimension",
+			"$value": "{dimension.6}",
+			"$description": "Compact controls."
+		},
+		"lg": {
+			"$type": "dimension",
+			"$value": "{dimension.8}",
+			"$description": "Inputs, menus, cards."
+		},
+		"xl": {
+			"$type": "dimension",
+			"$value": "{dimension.12}",
+			"$description": "Buttons, the radius the site uses for every call to action."
+		},
+		"2xl": {
+			"$type": "dimension",
+			"$value": "{dimension.24}",
+			"$description": "Dialogs and marketing panels."
+		},
+		"full": {
+			"$type": "dimension",
+			"$value": "9999px",
+			"$description": "Pills and avatars."
+		}
+	},
+	"border": {
+		"width": {
+			"hairline": {
+				"$type": "dimension",
+				"$value": "0.5px",
+				"$description": "Dividers on high-density screens."
+			},
+			"default": {
+				"$type": "dimension",
+				"$value": "{dimension.1}",
+				"$description": "Inputs and outlines."
+			},
+			"focusRing": {
+				"$type": "dimension",
+				"$value": "{dimension.2}",
+				"$description": "Keyboard focus outline, the width the site uses."
+			},
+			"medium": {
+				"$type": "dimension",
+				"$value": "{dimension.2}",
+				"$description": "Selected tabs, emphasized dividers."
+			},
+			"focusHalo": {
+				"$type": "dimension",
+				"$value": "{dimension.3}",
+				"$description": "Halo outside an input's focus outline."
+			},
+			"thick": {
+				"$type": "dimension",
+				"$value": "{dimension.4}",
+				"$description": "Blockquote rule."
+			}
+		}
+	},
+	"scale": {
+		"navigationMenu": {
+			"$type": "number",
+			"$value": "{number.scale.96}",
+			"$description": "Navigation menu panel before it opens."
+		},
+		"popup": {
+			"$type": "number",
+			"$value": "{number.scale.96}",
+			"$description": "Popover, menu or dialog before it opens."
+		},
+		"rest": {
+			"$type": "number",
+			"$value": "{number.scale.100}",
+			"$description": "Resting scale."
+		},
+		"press": {
+			"$type": "number",
+			"$value": "{number.scale.98}",
+			"$description": "A pressed button, as on the site."
+		}
+	},
+	"shadow": {
+		"popup": {
+			"$type": "shadow",
+			"$value": "0px 10px 30px rgba(31, 0, 96, 0.08)",
+			"$description": "Popovers, menus and dialogs. Violet-tinted, from the site's large shadow.",
+			"$extensions": {
+				"social.olli.modes": {
+					"dark": "0px 10px 30px rgba(0, 0, 0, 0.5)"
+				}
+			}
+		},
+		"sticky": {
+			"$type": "shadow",
+			"$value": "0px 2px 8px rgba(31, 0, 96, 0.04)",
+			"$description": "A header or column once content scrolls under it.",
+			"$extensions": {
+				"social.olli.modes": {
+					"dark": "0px 2px 8px rgba(0, 0, 0, 0.4)"
+				}
+			}
+		}
+	},
+	"blur": {
+		"backdrop": {
+			"$type": "dimension",
+			"$value": "{dimension.12}",
+			"$description": "Blur behind a dialog backdrop or glass header, as on the site."
+		}
+	},
+	"layer": {
+		"base": {
+			"$type": "number",
+			"$value": "{number.layer.0}",
+			"$description": "Page content."
+		},
+		"raised": {
+			"$type": "number",
+			"$value": "{number.layer.1}",
+			"$description": "An element lifted above its siblings."
+		},
+		"sticky": {
+			"$type": "number",
+			"$value": "{number.layer.10}",
+			"$description": "Sticky headers and columns."
+		},
+		"floating": {
+			"$type": "number",
+			"$value": "{number.layer.20}",
+			"$description": "Popovers, menus, tooltips."
+		},
+		"overlay": {
+			"$type": "number",
+			"$value": "{number.layer.30}",
+			"$description": "Dialogs, sheets and their backdrops."
+		}
+	},
+	"opacity": {
+		"disabled": {
+			"$type": "number",
+			"$value": "{number.opacity.50}",
+			"$description": "Disabled controls, as on the site."
+		},
+		"dragging": {
+			"$type": "number",
+			"$value": "{number.opacity.60}",
+			"$description": "An item being dragged."
+		},
+		"hidden": {
+			"$type": "number",
+			"$value": "{number.opacity.0}",
+			"$description": "Fully transparent."
+		},
+		"stale": {
+			"$type": "number",
+			"$value": "{number.opacity.60}",
+			"$description": "Content that is being refreshed."
+		},
+		"pending": {
+			"$type": "number",
+			"$value": "{number.opacity.60}",
+			"$description": "A post or comment that has not been confirmed by the server."
+		},
+		"pulse": {
+			"$type": "number",
+			"$value": "{number.opacity.40}",
+			"$description": "Low point of the pulse animation."
+		},
+		"visible": {
+			"$type": "number",
+			"$value": "{number.opacity.100}",
+			"$description": "Fully opaque."
+		}
+	},
+	"motion": {
+		"disclosure": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.200}",
+				"easing": "{easing.outQuart}"
+			},
+			"$description": "Accordion and collapsible panels."
+		},
+		"sheet": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.400}",
+				"easing": "{easing.kinetic}"
+			},
+			"$description": "Sheets sliding in from an edge."
+		},
+		"indicator": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.200}",
+				"easing": "{easing.kinetic}"
+			},
+			"$description": "The marker that slides between tabs or segments."
+		},
+		"navigation": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.300}",
+				"easing": "{easing.kinetic}"
+			},
+			"$description": "Sidebar collapse and page-level navigation."
+		},
+		"navigationMenu": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.200}",
+				"easing": "{easing.outQuart}"
+			},
+			"$description": "Navigation menu panels."
+		},
+		"popup": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.150}",
+				"easing": "{easing.outQuart}"
+			},
+			"$description": "Popovers, menus, tooltips and dialogs."
+		},
+		"press": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.75}",
+				"easing": "{easing.exit}"
+			},
+			"$description": "A control going down."
+		},
+		"release": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.200}",
+				"easing": "{easing.spring}"
+			},
+			"$description": "A control coming back up."
+		},
+		"scroll": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.400}",
+				"easing": "{easing.kinetic}"
+			},
+			"$description": "Programmatic scrolling."
+		},
+		"tocIndicator": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.200}",
+				"easing": "{easing.kinetic}"
+			},
+			"$description": "The table of contents marker."
+		},
+		"fade": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.150}",
+				"easing": "{easing.linear}"
+			},
+			"$description": "Opacity changes on small elements."
+		},
+		"fadeContent": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.300}",
+				"easing": "{easing.outQuart}"
+			},
+			"$description": "Content appearing after it loads."
+		},
+		"feedback": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.150}",
+				"easing": "{easing.outQuart}"
+			},
+			"$description": "Hover and focus color changes."
+		},
+		"pulse": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.1200}",
+				"easing": "{easing.inOut}"
+			},
+			"$description": "Skeleton and live-dot pulse. Half a cycle."
+		},
+		"spin": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.1200}",
+				"easing": "{easing.linear}"
+			},
+			"$description": "Spinner rotation. One turn."
+		},
+		"stale": {
+			"$type": "transition",
+			"$value": {
+				"duration": "{duration.300}",
+				"easing": "{easing.linear}"
+			},
+			"$description": "Content dimming while it refreshes."
+		}
+	},
+	"travel": {
+		"rest": {
+			"$type": "dimension",
+			"$value": "{dimension.0}",
+			"$description": "No offset."
+		},
+		"key": {
+			"$type": "dimension",
+			"$value": "{dimension.1}",
+			"$description": "How far a keyboard key cap sinks when shown pressed."
+		},
+		"press": {
+			"$type": "dimension",
+			"$value": "{dimension.1}",
+			"$description": "How far a button sinks when pressed."
+		},
+		"popup": {
+			"$type": "dimension",
+			"$value": "{dimension.4}",
+			"$description": "How far a popup travels as it opens."
+		}
+	},
+	"pace": {
+		"draftReveal": {
+			"$type": "number",
+			"$value": 60,
+			"$description": "Characters per second at which a streaming AI draft is revealed."
+		}
+	}
+}
