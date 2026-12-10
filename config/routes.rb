@@ -12,6 +12,7 @@ Rails.application.routes.draw do
     get "/robots.txt", to: "public_bio_pages#robots", format: false, as: :bio_pages_robots
     get ":handle/report", to: "public_bio_pages#report_form", format: false, as: :bio_page_report_form
     post ":handle/report", to: "public_bio_pages#report", format: false, as: :bio_page_report
+    post ":handle/subscribe", to: "public_bio_pages#subscribe", format: false, as: :bio_page_subscribe
     get ":handle", to: "public_bio_pages#show", format: false, as: :bio_page
     get ":handle/:code", to: "short_link_redirects#show", format: false, as: :bio_link_redirect
     match "*path", to: "public_bio_pages#missing", via: :all, format: false
@@ -20,6 +21,7 @@ Rails.application.routes.draw do
     get "/", to: "public_bio_pages#root", format: false, as: :bio_page_root
     get "/report", to: "public_bio_pages#report_form", format: false, as: :bio_page_root_report_form
     post "/report", to: "public_bio_pages#report", format: false, as: :bio_page_root_report
+    post "/subscribe", to: "public_bio_pages#subscribe", format: false, as: :bio_page_root_subscribe
   end
 
   # Short links, on Olli's short domain and workspaces' own domains only. First,
@@ -215,6 +217,13 @@ Rails.application.routes.draw do
         get :handle_check
         get :analytics
         get :profiles
+        resources :signups, only: %i[index destroy], controller: "bio_signups" do
+          collection do
+            get :export
+            post :test_webhook
+          end
+          post :resend, on: :member
+        end
         resources :items, only: %i[create update destroy], controller: "bio_items" do
           post :reorder, on: :collection
         end

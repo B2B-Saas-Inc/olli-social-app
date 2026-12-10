@@ -16,6 +16,7 @@ class BioPage < ApplicationRecord
   has_many :items, -> { order(:position, :created_at) }, class_name: "BioItem", dependent: :destroy, inverse_of: :bio_page
   has_many :views, class_name: "BioPageView", dependent: :delete_all
   has_many :reports, class_name: "BioPageReport", dependent: :delete_all
+  has_many :signups, class_name: "BioSignup", dependent: :delete_all, inverse_of: :bio_page
 
   enum :status, STATUSES.index_with(&:itself), prefix: true
 
@@ -73,6 +74,11 @@ class BioPage < ApplicationRecord
     return unless theme_preset == BioPages::Themes::BRAND && brand_kit["configured"]
 
     brand_kit["fonts"]
+  end
+
+  # The optional email sign-up form on the page.
+  def signup_form
+    @signup_form ||= BioPages::SignupForm.new(self)
   end
 
   def noindex?

@@ -293,6 +293,18 @@ Policies: admins edit the workspace page; a member edits their own page; everyon
 
 ---
 
+### Email sign-up form (added after launch)
+
+An optional form under the links: a name, an email, and wording the admin writes (heading, message, button, thank-you). It is off until the admin turns it on and the page is published.
+
+- **Storage.** `bio_signups` (page, workspace, name, email as `citext`, webhook status, attempts, error). One row per email per page (unique index); signing up again gets the same thank-you and adds nothing, so the form can't be used to find out who is on a list. The form's wording and webhook address live in `bio_pages.settings["form"]`, so there is no second table to keep in step. A page keeps at most 10,000 sign-ups; past that the form says it isn't taking more.
+- **Validation.** Name required (100 characters); email must look like `name@domain.tld` (254 characters). The browser checks the same pattern in the editor; the public form is plain HTML (`required`, `type="email"`) and the server is the authority, answering with a small page in the page's own colours that says what to fix. The page still has no script and no cookie.
+- **Spam.** A hidden field only a script fills in drops the submission quietly, and `Rack::Attack` allows 20 sign-ups an hour per address. There is no double opt-in: the list is the admin's to use, and the form says so on its face ("Your name and email are shared with <page>"). Anyone who emails the people on it should follow the law that applies to them.
+- **Download.** `GET .../bio_page/signups/export` returns a CSV (name, email, signed_up_at) with a byte-order mark so spreadsheets read accents correctly. Cells that start with `=`, `+`, `-`, `@`, tab or return are prefixed with `'` so opening the file runs nothing. Admins only; so are the list, delete and resend, because these are personal details.
+- **Webhook.** The admin gives an https address. It is checked when saved and again at every send: https on the standard port, no username or password, a public IPv4 address (same blocked ranges as `PublicWebFetch`) that is looked up once and then pinned for the request, no redirects followed, 5-second timeouts. A POST of JSON (`event`, `id`, `created_at`, `page`, `data.name`, `data.email`, `data.signed_up_at`) is sent by `BioPages::SignupWebhookJob` as soon as the sign-up is saved. The body is signed: `X-Olli-Signature: sha256=` plus the HMAC-SHA256 of `"<X-Olli-Timestamp>.<body>"`. The secret is derived from `secret_key_base` and the page id, so nothing extra is stored; "Make a new one" bumps a counter. A receiver that answers anything but 2xx is tried again over the next hours, up to 5 tries in all; then the sign-up is marked "Not sent" and the admin can send it again from the list. The CSV is always complete whether or not the webhook worked. "Send a test" posts a sample (`event: bio_page.test`) and reports the status that came back.
+- **Who sees what.** The public presenter and members see the form's wording only. The webhook address, secret and count are in the API response for admins.
+- **Not done.** No double opt-in or confirmation email, no unsubscribe link (nothing is sent from Olli), no extra fields, and no per-network or per-link forms. Plans: the form is available on every plan, like the page itself.
+
 ## 5. Plans
 
 New entries in `PlanFeatureService::PLAN_FEATURES`, with a data migration listing them on Team and Custom (as PR 252 did for `branded_short_links`), rows in Billing, `UpgradePrompt` labels, `usePlanFeatures` and the superadmin plans page.

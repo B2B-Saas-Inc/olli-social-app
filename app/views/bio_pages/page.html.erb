@@ -46,6 +46,16 @@ h2{font-family:var(--head);font-size:.8125rem;letter-spacing:.06em;text-transfor
 .thumb{width:2.5rem;height:2.5rem;border-radius:calc(var(--r) / 2);object-fit:cover;flex:none}
 a:focus-visible{outline:3px solid var(--text);outline-offset:3px}
 @media (hover:hover){.link:hover{filter:brightness(.96)}.link.outline:not(.hi):hover{background:var(--tint);filter:none}.socials a:hover{opacity:.8}}
+.signup{margin-top:2rem;padding:1.25rem;border:1px solid var(--border);border-radius:var(--r)}
+.signup h2{font-size:1.125rem;letter-spacing:0;text-transform:none;color:var(--text);margin:0 0 .25rem}
+.signup .msg{margin:0 0 .5rem;text-align:center;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}
+.signup label{display:block;font-size:.875rem;font-weight:600;margin:.75rem 0 .25rem}
+.signup input{display:block;width:100%;font:inherit;padding:.7rem .85rem;border:1px solid var(--border);border-radius:min(var(--r),.75rem);background:#fff;color:#111}
+.signup button{display:block;width:100%;margin-top:1rem;min-height:3.25rem;font:inherit;font-weight:600;cursor:pointer;background:var(--fill);color:var(--fill-text);border:var(--bw) solid var(--edge);box-shadow:var(--shadow);border-radius:var(--r)}
+.signup small{display:block;margin-top:.75rem;font-size:.75rem;color:var(--muted);text-align:center}
+.signup small a{color:var(--muted)}
+.signup .hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+.signup input:focus-visible,.signup button:focus-visible{outline:3px solid var(--text);outline-offset:3px}
 footer{margin-top:auto;padding-top:2.5rem;text-align:center;font-size:.8125rem;color:var(--muted)}
 footer a{color:var(--muted)}
 footer p{margin:.25rem 0}
@@ -86,6 +96,21 @@ footer p{margin:.25rem 0}
 <% end -%>
 <% end -%>
 </nav>
+<% if signup.enabled? -%>
+<section class="signup" aria-labelledby="signup-heading">
+<h2 id="signup-heading"><%= h(signup.text("heading")) %></h2>
+<p class="msg"><%= h(signup.text("message")) %></p>
+<form method="post" action="<%= h(signup_path) %>" accept-charset="utf-8">
+<label for="signup-name">Name</label>
+<input id="signup-name" name="name" type="text" autocomplete="name" required maxlength="<%= BioSignup::MAX_NAME %>">
+<label for="signup-email">Email</label>
+<input id="signup-email" name="email" type="email" autocomplete="email" required maxlength="<%= BioSignup::MAX_EMAIL %>">
+<div class="hp" aria-hidden="true"><label for="signup-website">Leave this empty</label><input id="signup-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+<button type="submit"><%= h(signup.text("button")) %></button>
+<small>Your name and email are shared with <%= h(title) %>. <a href="<%= h(privacy_url) %>">Privacy</a></small>
+</form>
+</section>
+<% end -%>
 <footer>
 <% if footer? -%>
 <p><a href="<%= h(footer_url) %>">Made with Olli Social</a></p>

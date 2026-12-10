@@ -1,13 +1,13 @@
 import {
-  BIO_NETWORKS, buttonLook, fontStack, highlightLook, paletteFor, radiusFor, scheduleState, type BioPage, type BioTheme,
+  BIO_NETWORKS, buttonLook, fontStack, highlightLook, paletteFor, radiusFor, scheduleState, type BioFormText, type BioPage, type BioTheme,
 } from '@/lib/bioPages'
 import { BioIcon, brandColor, glyphOnBrand, iconLabel } from './BioIcon'
 
 /** What a click on the preview asks the editor to open. */
-export type BioPreviewTarget = { type: 'item'; id: string } | { type: 'profile' }
+export type BioPreviewTarget = { type: 'item'; id: string } | { type: 'profile' } | { type: 'form' }
 
 interface BioPreviewProps {
-  page: Pick<BioPage, 'display_name' | 'bio' | 'avatar_url' | 'items' | 'footer' | 'handle' | 'brand'> & { theme: BioTheme }
+  page: Pick<BioPage, 'display_name' | 'bio' | 'avatar_url' | 'items' | 'footer' | 'handle' | 'brand'> & { theme: BioTheme; form?: BioFormText }
   /** When given, every part of the preview is a button that opens its editor. */
   onSelect?: (target: BioPreviewTarget) => void
 }
@@ -142,6 +142,27 @@ export function BioPreview({ page, onSelect }: BioPreviewProps) {
             )}
             {rest.length === 0 && <p className="text-center text-xs" style={{ color: colors.muted }}>Links you add appear here.</p>}
           </nav>
+          {page.form?.enabled && (
+            <Part
+              onSelect={onSelect}
+              label="Edit the sign-up form"
+              target={{ type: 'form' }}
+              className="mt-5 block w-full p-3 text-left"
+              style={{ border: `1px solid ${colors.border}`, borderRadius: radius }}
+            >
+              <span className="block text-sm font-bold" style={{ fontFamily: heading }}>{page.form.heading}</span>
+              {page.form.message && <span className="mt-0.5 block whitespace-pre-line text-xs" style={{ color: colors.muted }}>{page.form.message}</span>}
+              {['Name', 'Email'].map((field) => (
+                <span key={field} className="mt-2 block rounded border bg-white px-2 py-1.5 text-xs text-gray-500" style={{ borderColor: colors.border }}>{field}</span>
+              ))}
+              <span
+                className="mt-2 block px-3 py-2.5 text-center text-sm font-semibold"
+                style={{ borderRadius: radius, borderStyle: 'solid', borderWidth: button.width, borderColor: button.edge, background: button.fill, color: button.text, boxShadow: button.shadow }}
+              >
+                {page.form.button}
+              </span>
+            </Part>
+          )}
           <footer className="mt-auto pt-6 text-center text-[10px]" style={{ color: colors.muted }}>
             {page.footer && <p className="underline">Made with Olli Social</p>}
             <p>Report this page · Privacy</p>

@@ -174,6 +174,14 @@ module BioPages
       entries.reject { |entry| entry.item.kind_social? }
     end
 
+    def signup
+      @signup ||= page.signup_form
+    end
+
+    def signup_path
+      page.custom_domain? ? "/subscribe" : "/#{page.handle}/subscribe"
+    end
+
     def report_path
       page.custom_domain? ? "/report" : "/#{page.handle}/report"
     end

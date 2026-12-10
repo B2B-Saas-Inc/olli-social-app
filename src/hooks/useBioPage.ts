@@ -8,6 +8,7 @@ const keys = {
   page: (workspaceId: string) => ['bio-page', workspaceId] as const,
   profiles: (workspaceId: string) => ['bio-profiles', workspaceId] as const,
   analytics: (workspaceId: string, days: number) => ['bio-analytics', workspaceId, days] as const,
+  signups: (workspaceId: string, page: number) => ['bio-signups', workspaceId, page] as const,
 }
 
 export function useBioPage(workspaceId: string) {
@@ -32,6 +33,49 @@ export function useBioAnalytics(workspaceId: string, days: number, enabled: bool
     queryKey: keys.analytics(workspaceId, days),
     queryFn: () => bioPagesApi.analytics(workspaceId, days),
     enabled: !!workspaceId && enabled,
+  })
+}
+
+/** One page of the people who signed up. Only admins may see it. */
+export function useBioSignups(workspaceId: string, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.signups(workspaceId, page),
+    queryFn: () => bioPagesApi.signups(workspaceId, page),
+    enabled: !!workspaceId && enabled,
+    placeholderData: (previous) => previous,
+  })
+}
+
+export function useRemoveBioSignup(workspaceId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => bioPagesApi.removeSignup(workspaceId, id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bio-signups', workspaceId] })
+      queryClient.invalidateQueries({ queryKey: keys.page(workspaceId) })
+      toast.success('Removed from the list.')
+    },
+    onError: (error) => toast.error(apiErrorMessage(error, 'That was not removed.')),
+  })
+}
+
+export function useResendBioSignup(workspaceId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => bioPagesApi.resendSignup(workspaceId, id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bio-signups', workspaceId] })
+      toast.success('Sending it again.')
+    },
+    onError: (error) => toast.error(apiErrorMessage(error, 'It was not sent.')),
+  })
+}
+
+export function useTestBioWebhook(workspaceId: string) {
+  return useMutation({
+    mutationFn: () => bioPagesApi.testWebhook(workspaceId),
+    onSuccess: (result) => toast.success(`The address answered ${result.status}.`),
+    onError: (error) => toast.error(apiErrorMessage(error, 'The test did not go through.')),
   })
 }
 

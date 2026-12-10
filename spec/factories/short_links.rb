@@ -32,4 +32,11 @@ FactoryBot.define do
     sequence(:url) { |n| "https://example.com/page#{n}" }
     sequence(:position) { |n| n }
   end
+
+  factory :bio_signup do
+    bio_page
+    workspace { bio_page.workspace }
+    name { "Sam Visitor" }
+    sequence(:email) { |n| "visitor#{n}@example.com" }
+  end
 end

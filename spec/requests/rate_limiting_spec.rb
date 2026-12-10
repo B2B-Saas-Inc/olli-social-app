@@ -386,6 +386,29 @@ RSpec.describe "Rate limiting", type: :request do
     end
   end
 
+  describe "Link in bio sign-ups by address" do
+    def subscribe(headers)
+      host! BioPages::Config.domain
+      post "/nobody/subscribe", params: { name: "Sam", email: "sam@example.com" }, headers: headers
+      response.status
+    end
+
+    it "allows 20 an hour from one visitor, not from everyone together" do
+      statuses = Array.new(20) { subscribe(visitor("203.0.113.7")) }
+      expect(statuses).not_to include(429)
+
+      expect(subscribe(visitor("203.0.113.8"))).not_to eq(429)
+      expect(subscribe(visitor("203.0.113.7"))).to eq(429)
+    end
+
+    it "allows the visitor again after an hour" do
+      21.times { subscribe(visitor("203.0.113.7")) }
+
+      travel 61.minutes
+      expect(subscribe(visitor("203.0.113.7"))).not_to eq(429)
+    end
+  end
+
   describe "all requests by address" do
     def exhaust(headers)
       300.times { get "/up", headers: headers }

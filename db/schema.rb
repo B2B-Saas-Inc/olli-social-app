@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_000300) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_000400) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -254,6 +254,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000300) do
     t.index ["workspace_id"], name: "index_bio_pages_on_workspace_id"
     t.index ["workspace_id"], name: "index_bio_pages_one_per_workspace", unique: true, where: "(workspace_membership_id IS NULL)"
     t.index ["workspace_membership_id"], name: "index_bio_pages_on_workspace_membership_id"
+  end
+
+  create_table "bio_signups", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "bio_page_id", null: false
+    t.uuid "workspace_id", null: false
+    t.string "name", null: false
+    t.citext "email", null: false
+    t.string "webhook_status"
+    t.integer "webhook_attempts", default: 0, null: false
+    t.datetime "webhook_delivered_at"
+    t.string "webhook_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bio_page_id", "created_at"], name: "index_bio_signups_on_bio_page_id_and_created_at"
+    t.index ["bio_page_id", "email"], name: "index_bio_signups_on_bio_page_id_and_email", unique: true
+    t.index ["workspace_id"], name: "index_bio_signups_on_workspace_id"
   end
 
   create_table "calendar_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1482,6 +1498,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000300) do
   add_foreign_key "bio_pages", "short_link_domains", on_delete: :nullify
   add_foreign_key "bio_pages", "workspace_memberships", on_delete: :cascade
   add_foreign_key "bio_pages", "workspaces"
+  add_foreign_key "bio_signups", "bio_pages", on_delete: :cascade
+  add_foreign_key "bio_signups", "workspaces"
   add_foreign_key "calendar_events", "assets", column: "media_asset_id", on_delete: :nullify
   add_foreign_key "calendar_events", "campaigns"
   add_foreign_key "calendar_events", "integrations"

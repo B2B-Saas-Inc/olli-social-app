@@ -10,7 +10,7 @@ import { LibraryImagePicker } from '@/components/studio/LibraryImagePicker'
 import { useUpdateBioPage } from '@/hooks/useBioPage'
 import {
   BIO_BUTTON_STYLES, BIO_ICON_STYLES, BIO_PRESETS, BIO_SHAPES, buttonLook, paletteFor, radiusFor,
-  type BioButtonStyle, type BioIconStyle, type BioPage, type BioPalette, type BioPreset, type BioShape, type BioTheme,
+  type BioButtonStyle, type BioFormText, type BioIconStyle, type BioPage, type BioPalette, type BioPreset, type BioShape, type BioTheme,
 } from '@/lib/bioPages'
 import { cn } from '@/lib/utils'
 import { BioChoiceGroup } from './BioChoiceGroup'
@@ -22,6 +22,8 @@ export interface BioDraft {
   theme: BioTheme
   avatar_url: string | null
   avatar_asset_id: string | null
+  /** The sign-up form's wording, edited in the Sign-ups tab and drawn in the preview. */
+  form: BioFormText
 }
 
 interface BioDesignTabProps {
