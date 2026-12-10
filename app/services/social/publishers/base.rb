@@ -58,9 +58,29 @@ module Social
         @outgoing ||= ::ShortLinks::Rewriter.new(@event).call
       end
 
-      # The attached image or video, if any.
+      # The post's files in order, each { blob:, alt: }. Several are always images.
+      def attachments
+        @attachments ||= @event.media_assets.each_with_index.filter_map do |asset, index|
+          next unless asset.file.attached?
+
+          alt = @event.alt_text_for(asset.id) || (@event.publishing_alt_text if index.zero?)
+          { blob: asset.file.blob, alt: alt.to_s }
+        end
+      end
+
+      # The first attached image or video, if any.
       def media
-        @event.media_asset&.file&.blob
+        attachments.first&.dig(:blob)
+      end
+
+      # The first file's image description, or nil.
+      def alt_text
+        attachments.first&.dig(:alt).presence
+      end
+
+      # More than one image: a carousel, or the network's multi-image post.
+      def several?
+        attachments.size > 1
       end
 
       def video?
@@ -68,9 +88,9 @@ module Social
       end
 
       # A short-lived link the network can fetch the file from.
-      def media_url
+      def media_url(blob = media)
         ActiveStorage::Current.url_options ||= Rails.application.config.action_mailer.default_url_options
-        media.url(expires_in: MEDIA_URL_LIFETIME)
+        blob.url(expires_in: MEDIA_URL_LIFETIME)
       end
 
       # One slice of the file, so that a large video is never held whole.

@@ -4,7 +4,8 @@ module Meta
   # Facebook Login, used to reach the Pages a person manages.
   class OAuthService
     DEFAULT_VERSION = "v27.0"
-    SCOPES = %w[pages_show_list pages_read_engagement pages_manage_posts pages_manage_engagement].freeze
+    # pages_read_user_content: Meta can refuse a post's comment count without it.
+    SCOPES = %w[pages_show_list pages_read_engagement pages_read_user_content pages_manage_posts pages_manage_engagement].freeze
     MAX_PAGE_REQUESTS = 10
 
     def self.version

@@ -61,6 +61,26 @@ RSpec.describe Points::Ledger do
     expect(PointEntry.where(kind: "engagement_likes").sum(:quantity)).to eq(5)
   end
 
+  it "credits LinkedIn reach per 100 measured impressions across a member's posts, never estimates" do
+    measured = ->(n) { { "impressions" => n, "impressions_source" => "member_analytics" } }
+    first = published_post(platform: "linkedin", linkedin_metrics: measured.call(150))
+    published_post(platform: "linkedin", linkedin_metrics: measured.call(60))
+    published_post(platform: "linkedin", author_type: "organization", linkedin_metrics: measured.call(5000))
+    published_post(platform: "linkedin", linkedin_metrics: { "impressions" => 900, "impressions_source" => "aggregate_distribution" })
+    ledger = described_class.new
+
+    2.times { ledger.linkedin_reach(workspace, member) }
+    expect(PointEntry.where(kind: "linkedin_reach")).to contain_exactly(have_attributes(points: 2, quantity: 210))
+
+    first.update!(linkedin_metrics: measured.call(100))
+    ledger.linkedin_reach(workspace, member)
+    expect(PointEntry.where(kind: "linkedin_reach").sum(:points)).to eq(2)
+
+    first.update!(linkedin_metrics: measured.call(260))
+    ledger.linkedin_reach(workspace, member)
+    expect(PointEntry.where(kind: "linkedin_reach").pluck(:points, :quantity)).to contain_exactly([2, 210], [1, 110])
+  end
+
   it "credits nothing from before the workspace's ledger began" do
     workspace.update!(points_started_at: 1.hour.from_now)
     event = published_post

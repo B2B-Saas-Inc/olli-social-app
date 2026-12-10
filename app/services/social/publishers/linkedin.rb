@@ -23,7 +23,8 @@ module Social
 
       def attachment
         return {} unless media
-        return { image_urn: upload_image } unless video?
+        return { media_ids: attachments.map { |item| { id: upload_image(item[:blob]), alt_text: item[:alt] } } } if several?
+        return { image_urn: upload_image(media), image_alt: alt_text } unless video?
 
         { video_urn: upload_video, video_title: @event.media_asset.name }
       end
@@ -66,7 +67,7 @@ module Social
         video["processingFailureReason"].presence || "LinkedIn could not process the video."
       end
 
-      def upload_image
+      def upload_image(blob)
         upload = ::Linkedin::ApiClient.new(@integration).post(
           "/rest/images?action=initializeUpload",
           body: { initializeUploadRequest: { owner: author_urn } }
@@ -74,7 +75,7 @@ module Social
         url = required(upload.dig("value", "uploadUrl"), "upload address")
 
         Social::Http.connection(headers: { "Authorization" => "Bearer #{@integration.reload.access_token}" })
-                    .put(url, media.download, "Content-Type" => media.content_type)
+                    .put(url, blob.download, "Content-Type" => blob.content_type)
 
         required(upload.dig("value", "image"), "image id")
       end

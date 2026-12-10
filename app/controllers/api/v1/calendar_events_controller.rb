@@ -154,7 +154,7 @@ module Api
       end
 
       def update_series(update_params) # rubocop:disable Naming/PredicateMethod -- false means it already rendered
-        bulk_names = %w[title content thread_replies platform assigned_to_id status social_account_id media_asset_id]
+        bulk_names = %w[title content thread_replies platform assigned_to_id status social_account_id media_asset_id media_items]
 
         # update_all skips validations, so check the edited event first.
         preview = current_workspace.calendar_events.find(@calendar_event.id)
@@ -170,6 +170,11 @@ module Api
         # one gets this far without being an active member.
         bulk_names -= %w[assigned_to_id] if preview.assigned_to_id && !preview.assignee_active_member?
         bulk_fields = update_params.slice(*bulk_names)
+        # update_all skips the model keeping the files in step, so the edited
+        # event's own values go to every occurrence.
+        if bulk_fields.keys.intersect?(%w[media_asset_id media_items])
+          bulk_fields = bulk_fields.merge(preview.attributes.slice("media_asset_id", "media_items", "publishing_alt_text"))
+        end
         single_fields = update_params.except(*bulk_names)
 
         scope_relation = bulk_scope_relation(@calendar_event)
@@ -197,7 +202,7 @@ module Api
         locked = relation.where.not(social_account_id: nil).where(status: %i[publishing processing published])
         locked = locked.or(relation.where.not(publishing_state: {}))
         # Nor does a thread that is partly on X take new text.
-        if fields.keys.intersect?(%w[content thread_replies social_account_id media_asset_id])
+        if fields.keys.intersect?(%w[content thread_replies social_account_id media_asset_id media_items])
           locked = locked.or(relation.where("calendar_events.thread_post_ids <> '[]'::jsonb")
                                      .where.not(id: preview.id))
         end
@@ -365,7 +370,7 @@ module Api
         params.require(:calendar_event).permit(
           :title, :content, :publishing_alt_text, :platform, :scheduled_for,
           :campaign_id, :assigned_to_id, :status, :social_account_id, :media_asset_id,
-          youtube_options: %i[visibility made_for_kids thumbnail_asset_id], thread_replies: [],
+          youtube_options: %i[visibility made_for_kids thumbnail_asset_id], thread_replies: [], media_items: %i[asset_id alt_text],
           link_settings: ::ShortLinks::Plan::PERMITTED,
           recurrence: [:frequency, :interval, :end_type, :occurrences, :ends_on, { days_of_week: [] }]
         )

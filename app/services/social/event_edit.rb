@@ -54,8 +54,10 @@ module Social
     private
 
     def foreign_media_asset?
-      id = @changes["media_asset_id"]
-      id.present? && !@workspace.assets.exists?(id: id)
+      ids = [@changes["media_asset_id"].presence, *MediaList.asset_ids(Array(@changes["media_items"]).map do |item|
+        item.to_h.stringify_keys
+      end)].compact
+      ids.any? && @workspace.assets.where(id: ids.uniq).count != ids.uniq.size
     end
 
     # Editing what goes out under an account needs the right to post as it,
@@ -95,9 +97,16 @@ module Social
         v != @event.public_send(k)
       end
 
-      thread_changed? || link_settings_changed? || %w[content publishing_alt_text platform social_account_id media_asset_id].any? do |field|
-        @changes.key?(field) && @changes[field].to_s != @event.public_send(field).to_s
-      end || time_changed?
+      thread_changed? || link_settings_changed? || media_items_changed? ||
+        %w[content publishing_alt_text platform social_account_id media_asset_id].any? do |field|
+          @changes.key?(field) && @changes[field].to_s != @event.public_send(field).to_s
+        end || time_changed?
+    end
+
+    def media_items_changed?
+      @changes.key?("media_items") && MediaList.normalize(Array(@changes["media_items"]).map do |item|
+        item.to_h.stringify_keys
+      end) != @event.media_items
     end
 
     def link_settings_changed?

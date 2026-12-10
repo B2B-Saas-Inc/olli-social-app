@@ -1,164 +1,103 @@
 # frozen_string_literal: true
 
 module Linkedin
-  # Fetches personal member analytics using the memberCreatorPostAnalytics API
-  # (requires r_member_postAnalytics scope, which is already requested in oauth_service.rb)
+  # Reads a member's own LinkedIn analytics with that member's token: post
+  # numbers (r_member_postAnalytics) and follower count (r_member_profileAnalytics).
+  #
+  # LinkedIn answers only for the member who owns the token, so each employee's
+  # posts must be read through that employee's own connection. Asking one
+  # connection about another member's post gets nothing back.
+  #
+  # Documented at learn.microsoft.com/linkedin/marketing/community-management/members/
+  # post-statistics and follower-statistics (version 202611). There is no batch
+  # finder: one request reads one metric of one post.
   class MemberAnalyticsService
-    MEMBER_POST_ANALYTICS_ENDPOINT = "/rest/memberCreatorPostAnalytics"
-    MEMBER_NETWORK_INFO_ENDPOINT = "/rest/memberNetworkInfo"
+    POST_ANALYTICS_ENDPOINT = "/rest/memberCreatorPostAnalytics"
+    FOLLOWERS_ENDPOINT = "/rest/memberFollowersCount"
+
+    # Our key => LinkedIn queryType. Likes, comments and reposts come from
+    # socialActions, which LinkedIn says agree better with what members see.
+    # LINK_CLICKS exists from version 202604.
+    POST_METRICS = {
+      "impressions" => "IMPRESSION",
+      "members_reached" => "MEMBERS_REACHED",
+      "clicks" => "LINK_CLICKS"
+    }.freeze
+    # Read across all of a member's posts, natively posted ones included.
+    PROFILE_METRICS = POST_METRICS.slice("impressions", "members_reached").freeze
+
+    # Metrics LinkedIn refused with a 400 in this instance's reads, as
+    # { "clicks" => "message" }. The other metrics are still read.
+    attr_reader :refused
 
     def initialize(integration)
       @client = ApiClient.new(integration)
-      @integration = integration
+      @refused = {}
     end
 
-    # Fetch aggregate analytics for a member's posts over a date range
-    # Returns: { total_impressions, unique_impressions, likes, comments, shares, clicks, engagement }
-    def fetch_member_post_analytics(start_date: 30.days.ago, end_date: Time.current)
-      linkedin_member_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
-      return {} if linkedin_member_id.blank?
-
-      member_urn = "urn:li:person:#{linkedin_member_id}"
-
-      data = @client.get(MEMBER_POST_ANALYTICS_ENDPOINT, params: {
-                           q: "memberCreator",
-                           memberCreator: member_urn,
-                           "timeIntervals.timeGranularityType": "DAY",
-                           "timeIntervals.start": (start_date.to_i * 1000).to_s,
-                           "timeIntervals.end": (end_date.to_i * 1000).to_s
-                         })
-
-      elements = data["elements"] || []
-
-      aggregate = elements.each_with_object(
-        impressionCount: 0,
-        uniqueImpressionsCount: 0,
-        likeCount: 0,
-        commentCount: 0,
-        shareCount: 0,
-        clickCount: 0,
-        engagement: 0.0
-      ) do |el, acc|
-        acc[:impressionCount] += el["impressionCount"].to_i
-        acc[:uniqueImpressionsCount] += el["uniqueImpressionsCount"].to_i
-        acc[:likeCount]             += el["likeCount"].to_i
-        acc[:commentCount]          += el["commentCount"].to_i
-        acc[:shareCount]            += el["shareCount"].to_i
-        acc[:clickCount]            += el["clickCount"].to_i
-      end
-
-      total_engagement = aggregate[:likeCount] + aggregate[:commentCount] + aggregate[:shareCount]
-      aggregate[:engagement] = if aggregate[:impressionCount] > 0
-                                 (total_engagement.to_f / aggregate[:impressionCount] * 100).round(4)
-                               else
-                                 0.0
-                               end
-
-      {
-        total_impressions: aggregate[:impressionCount],
-        unique_impressions: aggregate[:uniqueImpressionsCount],
-        total_likes: aggregate[:likeCount],
-        total_comments: aggregate[:commentCount],
-        total_shares: aggregate[:shareCount],
-        total_clicks: aggregate[:clickCount],
-        engagement_rate: aggregate[:engagement]
-      }
-    rescue StandardError => e
-      Rails.logger.error("[MemberAnalyticsService] Error fetching member analytics: #{e.class}: #{e.message}")
-      {}
-    end
-
-    # Fetch per-post impression data for a list of post URNs.
+    # Lifetime numbers of one of the member's own posts, as
+    # { "impressions" => 120, "members_reached" => 80, "clicks" => 4 }.
+    # A metric LinkedIn refused is left out. nil for a URN LinkedIn cannot
+    # analyse (only share and ugcPost URNs can be).
     #
-    # LinkedIn's memberCreatorPostAnalytics with timeGranularityType=DAY returns
-    # daily AGGREGATES across all posts — elements have no "share"/"ugcPost" field.
-    # To get per-post data you must filter the request by the specific post URN
-    # using shares[0]=<urn> or ugcPosts[0]=<urn> with timeGranularityType=ALL.
-    # We make one request per URN and aggregate across any returned elements.
-    #
-    # A failed request leaves that URN out of the result. Its error is yielded
-    # to the block, if one is given, for the caller to report.
-    def fetch_post_impressions(post_urns = nil)
-      linkedin_member_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
-      return {} if linkedin_member_id.blank?
+    # @raise [Faraday::Error, Linkedin::ReconnectRequiredError] when the read fails
+    def post_totals(post_urn)
+      entity = entity_param(post_urn)
+      return unless entity
 
-      member_urn = "urn:li:person:#{linkedin_member_id}"
-      urns_to_fetch = Array(post_urns).presence || []
-      results = {}
-
-      urns_to_fetch.each do |post_urn|
-        # LinkedIn requires the post URN in the correct filter key.
-        # ugcPost URNs use "ugcPosts[0]", share URNs use "shares[0]".
-        post_filter_key = post_urn.include?("ugcPost") ? "ugcPosts[0]" : "shares[0]"
-
-        params = {
-          q: "memberCreator",
-          memberCreator: member_urn,
-          "timeIntervals.timeGranularityType": "ALL",
-          "timeIntervals.start": (90.days.ago.to_i * 1000).to_s,
-          "timeIntervals.end": (Time.current.to_i * 1000).to_s,
-          post_filter_key => post_urn
-        }
-
-        data = @client.get(MEMBER_POST_ANALYTICS_ENDPOINT, params: params)
-        elements = data["elements"] || []
-        next if elements.empty?
-
-        # Aggregate all returned elements (typically 1 for ALL granularity)
-        entry = elements.each_with_object(
-          impressions: 0, unique_impressions: 0,
-          likes: 0, comments: 0, shares: 0, clicks: 0
-        ) do |el, acc|
-          acc[:impressions]        += el["impressionCount"].to_i
-          acc[:unique_impressions] += el["uniqueImpressionsCount"].to_i
-          acc[:likes]              += el["likeCount"].to_i
-          acc[:comments]           += el["commentCount"].to_i
-          acc[:shares]             += el["shareCount"].to_i
-          acc[:clicks]             += el["clickCount"].to_i
-        end
-
-        results[post_urn] = entry
-      rescue StandardError => e
-        Rails.logger.error("[MemberAnalyticsService] Error fetching impressions for #{post_urn}: #{e.class}: #{e.message}")
-        yield e if block_given?
-      end
-
-      results
-    rescue StandardError => e
-      Rails.logger.error("[MemberAnalyticsService] Error fetching post impressions: #{e.class}: #{e.message}")
-      yield e if block_given?
-      {}
+      POST_METRICS.filter_map do |key, query_type|
+        count = total(key, q: "entity", entity: entity, queryType: query_type, aggregation: "TOTAL")
+        [key, count] unless count.nil?
+      end.to_h
     end
 
-    # Fetch current follower count for the authenticated member.
-    # Request errors are raised for the caller to report.
+    # Numbers across all of the member's posts over the last `days` days.
+    def profile_totals(days: 30)
+      range = date_range(days.days.ago.to_date, Date.current + 1)
+
+      PROFILE_METRICS.filter_map do |key, query_type|
+        count = total(key, q: "me", queryType: query_type, aggregation: "TOTAL", dateRange: range)
+        [key, count] unless count.nil?
+      end.to_h
+    end
+
+    # The member's follower count now.
+    #
+    # @raise [Faraday::Error] for the caller to report
     def fetch_follower_count
-      linkedin_member_id = @integration.platform_settings&.fetch("linkedin_user_id", nil)
-      return nil if linkedin_member_id.blank?
-
-      member_urn = "urn:li:person:#{linkedin_member_id}"
-
-      data = @client.get(MEMBER_NETWORK_INFO_ENDPOINT, params: {
-                           q: "member",
-                           member: member_urn
-                         })
-
-      data["followerCount"]
+      data = @client.get(FOLLOWERS_ENDPOINT, params: { q: "me" })
+      data.dig("elements", 0, "memberFollowersCount")
     end
 
     private
 
-    # Extract the numeric ID from a LinkedIn URN.
-    # Handles formats like:
-    #   urn:li:share:7000000000
-    #   urn:li:ugcPost:7000000000
-    #   urn:li:activity:7000000000
-    # Returns the numeric suffix as a string, or nil if not found.
-    def extract_numeric_id(urn)
-      return nil unless urn.is_a?(String)
+    # Sums "count" over the elements: TOTAL gives one, but paging is allowed.
+    # A 400 means LinkedIn will not give this metric here; anything else is
+    # raised, since the next metric would fail the same way.
+    def total(key, **params)
+      data = @client.get(POST_ANALYTICS_ENDPOINT, params: params, restli: true)
+      Array(data["elements"]).sum { |element| element["count"].to_i }
+    rescue Faraday::BadRequestError => e
+      @refused[key] ||= Social::ErrorMessage.from(e)
+      nil
+    end
 
-      match = urn.match(/(\d{5,})$/)
-      match ? match[1] : nil
+    # A Rest.li union whose URN is URL-encoded. ugcPost URNs take the key "ugc".
+    def entity_param(post_urn)
+      kind = case post_urn.to_s
+             when /\Aurn:li:share:\d+\z/ then "share"
+             when /\Aurn:li:ugcPost:\d+\z/ then "ugc"
+             end
+      "(#{kind}:#{ERB::Util.url_encode(post_urn)})" if kind
+    end
+
+    # Start inclusive, end exclusive.
+    def date_range(start_date, end_date)
+      "(start:#{restli_date(start_date)},end:#{restli_date(end_date)})"
+    end
+
+    def restli_date(date)
+      "(day:#{date.day},month:#{date.month},year:#{date.year})"
     end
   end
 end

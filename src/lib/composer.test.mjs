@@ -2,8 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  emptyComposer, fileIdsIn, followOriginal, fromDraftFields, problemsFor, resolvePost,
-  setOriginalSize, setPlatformMedia, setPlatformPosts, setPlatformSize, splitThread, toDraftFields, toSentVersions,
+  emptyComposer, fileIdsIn, filesOf, followOriginal, fromDraftFields, problemsFor, requirementsFor, resolvePost,
+  setOriginalSize, setPlatformFiles, setPlatformMedia, setPlatformPosts, setPlatformSize, splitThread, toDraftFields, toSentVersions, withFiles,
 } from './composer.ts'
 import { postLength } from './social.ts'
 
@@ -36,12 +36,21 @@ test('Threads validates its own caption and rejects videos before scheduling', (
   assert.match(problemsFor('threads', ['A clip'], video).join(), /video/i)
 })
 
-test('image description survives saving and is sent only with the Threads image', () => {
-  const state = { ...written('Hello'), media: jpeg, versions: { threads: { altText: 'Calendar on a desk' } } }
+test('an image description survives saving and goes with the image to every network that takes one', () => {
+  const state = { ...written('Hello'), media: { ...jpeg, alt: 'Calendar on a desk' }, versions: {} }
   const restored = fromDraftFields(toDraftFields(state), new Map([[jpeg.id, jpeg]]))
-  assert.equal(toSentVersions(restored, ['threads']).threads.alt_text, 'Calendar on a desk')
-  assert.equal(toSentVersions(restored, ['facebook']).facebook.alt_text, undefined)
-  assert.equal(toSentVersions(setPlatformMedia(restored, 'threads', null), ['threads']).threads.alt_text, undefined)
+  assert.deepEqual(restored, state)
+  const sent = toSentVersions(restored, ['threads', 'facebook'])
+  assert.deepEqual(sent.threads.media_items, [{ asset_id: jpeg.id, alt_text: 'Calendar on a desk' }])
+  assert.deepEqual(sent.facebook.media_items, [{ asset_id: jpeg.id, alt_text: 'Calendar on a desk' }])
+  assert.deepEqual(toSentVersions(setPlatformMedia(restored, 'threads', null), ['threads']).threads.media_items, [])
+})
+
+test('a description an older draft kept for one network stays with that network only', () => {
+  const restored = fromDraftFields({ content: 'Hello', media_asset_id: jpeg.id, variants: { threads: { alt_text: 'Calendar on a desk' } } }, new Map([[jpeg.id, jpeg]]))
+  assert.equal(restored.media.alt, undefined)
+  assert.deepEqual(toSentVersions(restored, ['threads']).threads.media_items, [{ asset_id: jpeg.id, alt_text: 'Calendar on a desk' }])
+  assert.deepEqual(toSentVersions(restored, ['facebook']).facebook.media_items, [{ asset_id: jpeg.id }])
 })
 
 test('every network follows the original until it is edited', () => {
@@ -125,15 +134,16 @@ test('a draft keeps its versions and sends each network its own', () => {
   assert.deepEqual(fields, {
     content: 'Base',
     media_asset_id: 'a1',
-    variants: { linkedin: { media_asset_id: null }, twitter: { content: 'One', replies: ['Two'] } },
+    media_items: [{ asset_id: 'a1' }],
+    variants: { linkedin: { media_asset_id: null, media_items: [] }, twitter: { content: 'One', replies: ['Two'] } },
   })
   assert.deepEqual(fileIdsIn(fields), ['a1'])
   const loaded = fromDraftFields(fields, new Map([['a1', jpeg]]))
   assert.deepEqual(loaded, state)
   assert.deepEqual(toSentVersions(loaded, ['twitter', 'linkedin', 'facebook']), {
-    twitter: { content: 'One', replies: ['Two'], media_asset_id: 'a1' },
-    linkedin: { content: 'Base', replies: [], media_asset_id: null },
-    facebook: { content: 'Base', replies: [], media_asset_id: 'a1' },
+    twitter: { content: 'One', replies: ['Two'], media_asset_id: 'a1', media_items: [{ asset_id: 'a1' }] },
+    linkedin: { content: 'Base', replies: [], media_asset_id: null, media_items: [] },
+    facebook: { content: 'Base', replies: [], media_asset_id: 'a1', media_items: [{ asset_id: 'a1' }] },
   })
 })
 
@@ -185,7 +195,7 @@ test('the requirement rows check the size a network gets', () => {
 test('a draft keeps the size choices of a merged video', () => {
   const state = setPlatformSize(setOriginalSize({ ...written('Launch'), media: merged }, 's'), 'instagram', 't')
   const fields = toDraftFields(state)
-  assert.deepEqual(fields, { content: 'Launch', media_asset_id: 's', fit_media_sizes: false, variants: { instagram: { size_asset_id: 't' } } })
+  assert.deepEqual(fields, { content: 'Launch', media_asset_id: 's', media_items: [{ asset_id: 's' }], fit_media_sizes: false, variants: { instagram: { size_asset_id: 't' } } })
   const loaded = fromDraftFields(fields, new Map([['s', { ...merged, ...square, sizes: merged.sizes }]]))
   assert.deepEqual(sentIds(loaded, ['instagram', 'youtube']), { instagram: 't', youtube: 's' })
   assert.equal(toDraftFields({ ...written('Plain'), media: jpeg }).fit_media_sizes, undefined)
@@ -194,4 +204,58 @@ test('a draft keeps the size choices of a merged video', () => {
 test('a size that belongs to another video is ignored', () => {
   const state = setPlatformSize({ ...written('Launch'), media: merged }, 'linkedin', 'elsewhere')
   assert.equal(sentIds(state, ['linkedin']).linkedin, 's')
+})
+
+// ── Several images ──
+
+const photo = (n, extra = {}) => ({ ...jpeg, id: `p${n}`, name: `photo-${n}.jpg`, ...extra })
+const gallery = (count) => Array.from({ length: count }, (_, i) => photo(i + 1))
+
+test('several images go out in order, with each description where the network takes one', () => {
+  const files = [photo(1, { alt: 'First' }), photo(2), photo(3, { alt: 'Third' })]
+  const state = withFiles(written('Gallery'), files)
+  assert.deepEqual(filesOf(state).map((file) => file.id), ['p1', 'p2', 'p3'])
+  assert.deepEqual(resolvePost(state, 'instagram').files.map((file) => file.id), ['p1', 'p2', 'p3'])
+  const sent = toSentVersions(state, ['linkedin', 'youtube'])
+  assert.deepEqual(sent.linkedin.media_items, [{ asset_id: 'p1', alt_text: 'First' }, { asset_id: 'p2' }, { asset_id: 'p3', alt_text: 'Third' }])
+  assert.equal(sent.linkedin.media_asset_id, 'p1')
+  assert.deepEqual(sent.youtube.media_items, [{ asset_id: 'p1' }, { asset_id: 'p2' }, { asset_id: 'p3' }])
+  const reordered = withFiles(state, [files[2], files[0], files[1]])
+  assert.deepEqual(toSentVersions(reordered, ['facebook']).facebook.media_items.map((item) => item.asset_id), ['p3', 'p1', 'p2'])
+  assert.deepEqual(withFiles(reordered, []), { ...written('Gallery'), media: null })
+})
+
+test('each network says when a post has more images than it takes', () => {
+  assert.deepEqual(problemsFor('bluesky', ['x'], gallery(4)), [])
+  assert.deepEqual(problemsFor('bluesky', ['x'], gallery(5)), ['Bluesky takes up to 4 images in one post; this post has 5.'])
+  assert.deepEqual(problemsFor('facebook', ['x'], gallery(11)), ['Facebook takes up to 10 images in one post; this post has 11.'])
+  assert.deepEqual(problemsFor('linkedin', ['x'], gallery(20)), [])
+  assert.match(problemsFor('linkedin', ['x'], gallery(21))[0], /up to 20 images/)
+  assert.deepEqual(problemsFor('youtube', ['x'], gallery(2)), ['YouTube takes one video, not several files.'])
+})
+
+test('a video goes alone, and each image is checked for the network', () => {
+  assert.deepEqual(problemsFor('twitter', ['x'], [jpeg, video]), ['A video goes alone. Post several images, or one video.'])
+  assert.deepEqual(problemsFor('instagram', ['x'], [photo(1), photo(2, { type: 'image/png' })]), ['Image 2: Instagram accepts JPEG images only.'])
+  const ok = requirementsFor('instagram', ['x'], [photo(1, { alt: 'A' }), photo(2)]).find((row) => row.label === 'Images')
+  assert.equal(ok.status, 'ok')
+  assert.match(ok.detail, /2 images, sent in this order as a carousel\. 1 of 2 described\./)
+})
+
+test('a draft keeps several images, their descriptions and a network\'s own list', () => {
+  let state = withFiles(written('Gallery'), [photo(1, { alt: 'One' }), photo(2), photo(3)])
+  state = setPlatformFiles(state, 'bluesky', [photo(3), photo(1, { alt: 'One' })])
+  const fields = toDraftFields(state)
+  assert.deepEqual(fields.media_items, [{ asset_id: 'p1', alt_text: 'One' }, { asset_id: 'p2' }, { asset_id: 'p3' }])
+  assert.deepEqual(fields.variants.bluesky, { media_asset_id: 'p3', media_items: [{ asset_id: 'p3' }, { asset_id: 'p1', alt_text: 'One' }] })
+  assert.deepEqual(fileIdsIn(fields).sort(), ['p1', 'p2', 'p3'])
+  const files = new Map(gallery(3).map((file) => [file.id, file]))
+  assert.deepEqual(fromDraftFields(fields, files), state)
+  assert.deepEqual(toSentVersions(state, ['bluesky']).bluesky.media_items.map((item) => item.asset_id), ['p3', 'p1'])
+  assert.deepEqual(toSentVersions(followOriginal(state, 'bluesky'), ['bluesky']).bluesky.media_items.length, 3)
+})
+
+test('an image removed from the Library drops out of the list, and the rest keep their order', () => {
+  const loaded = fromDraftFields({ content: 'x', media_items: [{ asset_id: 'p1' }, { asset_id: 'gone' }, { asset_id: 'p3' }] }, new Map(gallery(3).map((file) => [file.id, file])))
+  assert.deepEqual(filesOf(loaded).map((file) => file.id), ['p1', 'p3'])
 })

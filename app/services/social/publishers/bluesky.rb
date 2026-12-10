@@ -24,10 +24,7 @@ module Social
           record = { "$type" => COLLECTION, "text" => text, "createdAt" => state.fetch("created_at") }
           links = facets
           record["facets"] = links if links.any?
-          if media
-            blob = @oauth.signed(:post, rpc("uploadBlob"), token: @token, type: media.content_type, body: media.download).fetch("blob")
-            record["embed"] = { "$type" => "app.bsky.embed.images", "images" => [{ "image" => blob, "alt" => @event.publishing_alt_text.to_s }] }
-          end
+          record["embed"] = { "$type" => "app.bsky.embed.images", "images" => attachments.map { |item| image(item) } } if media
           authorize!
           result = @oauth.signed(:post, rpc("createRecord"), token: @token, type: "application/json", body: address.merge(record: record).to_json)
           confirmed = result["uri"] == uri && result["cid"].present?
@@ -38,6 +35,17 @@ module Social
       end
 
       private
+
+      # Up to four images, each with its description and, once the file has been
+      # analysed, its shape so that apps lay it out before it loads.
+      def image(item)
+        file = item[:blob]
+        uploaded = @oauth.signed(:post, rpc("uploadBlob"), token: @token, type: file.content_type, body: file.download).fetch("blob")
+        entry = { "image" => uploaded, "alt" => item[:alt] }
+        width, height = file.metadata.values_at("width", "height")
+        entry["aspectRatio"] = { "width" => width.to_i, "height" => height.to_i } if width.to_i.positive? && height.to_i.positive?
+        entry
+      end
 
       def authorize!
         @account.reload

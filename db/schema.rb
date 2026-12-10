@@ -329,6 +329,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100300) do
     t.jsonb "publishing_state", default: {}, null: false
     t.text "publishing_alt_text"
     t.jsonb "youtube_options", default: {}, null: false
+    t.jsonb "media_items", default: [], null: false
     t.index ["assigned_to_id"], name: "index_calendar_events_on_assigned_to_id"
     t.index ["campaign_id"], name: "index_calendar_events_on_campaign_id"
     t.index ["integration_id"], name: "index_calendar_events_on_integration_id"
@@ -522,6 +523,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100300) do
     t.jsonb "variants", default: {}, null: false
     t.uuid "media_asset_id"
     t.boolean "fit_media_sizes", default: true, null: false
+    t.jsonb "media_items", default: [], null: false
     t.index ["campaign_id"], name: "index_drafts_on_campaign_id"
     t.index ["media_asset_id"], name: "index_drafts_on_media_asset_id"
     t.index ["scheduled_for"], name: "index_drafts_on_scheduled_for", where: "(scheduled_for IS NOT NULL)"

@@ -23,23 +23,26 @@ module Social
     # written out (Mentions::Renderer), so workspace names whose tags count; each
     # link that will be shortened at its short length (ShortLinks::Plan); and on a
     # plan that signs its posts, with Signoff::TEXT at the end.
+    # media: the post's files in order (or one file, or nil).
     # link_settings: the post's own choice, or nil for the workspace default.
-    def self.errors(platform, content, media_asset, replies: [], workspace: nil, link_settings: nil)
+    def self.errors(platform, content, media, replies: [], workspace: nil, link_settings: nil)
+      media = Array(media).compact
       links = ::ShortLinks::Plan.new(workspace: workspace, platform: platform, link_settings: link_settings)
       text = ::Mentions::Renderer.text(workspace, links.counted_text(content), platform)
       replies = Array(replies).map { |reply| ::Mentions::Renderer.text(workspace, links.counted_text(reply), platform) }
-      problems = errors_for_text(platform, text, media_asset, replies)
+      problems = errors_for_text(platform, text, media, replies)
       signed = workspace ? Signoff.apply(text, workspace) : text
       return problems if signed == text
 
       # Only the line can add a problem: a length the text alone already breaks.
-      more = errors_for_text(platform, signed, media_asset, replies).size > problems.size
+      more = errors_for_text(platform, signed, media, replies).size > problems.size
       more ? problems + [Signoff.too_long_message(platform)] : problems
     end
 
-    def self.errors_for_text(platform, text, media_asset, replies)
+    def self.errors_for_text(platform, text, media, replies)
       name = NAMES.fetch(platform)
       problems = []
+      media_asset = media.first
 
       if platform == "youtube"
         problems << "YouTube needs a video." unless media_asset
@@ -56,7 +59,7 @@ module Social
 
       problems << "Bluesky allows 3,000 UTF-8 bytes per post." if platform == "bluesky" && text.bytesize > 3000
       problems.concat(thread_errors(platform, replies))
-      problems.concat(MediaRules.errors(platform, media_asset)) if media_asset
+      problems.concat(MediaRules.list_errors(platform, media))
       problems
     end
 

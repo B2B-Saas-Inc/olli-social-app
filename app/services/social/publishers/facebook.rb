@@ -2,7 +2,8 @@
 
 module Social
   module Publishers
-    # Facebook Pages only: Meta's API cannot post to a personal profile.
+    # Facebook Pages only: Meta's API cannot post to a personal profile. Several
+    # images go up as unpublished photos, then one feed post attaches them all.
     class Facebook < Base
       # Facebook answers once it has fetched the video.
       VIDEO_TIMEOUT = 5.minutes
@@ -18,6 +19,7 @@ module Social
 
       def send_post
         return publish_text unless media
+        return publish_photos if several?
 
         video? ? publish_video : publish_photo
       end
@@ -27,7 +29,22 @@ module Social
       end
 
       def publish_photo
-        Social::Http.post(endpoint("photos"), url: media_url, caption: text, access_token: @account.publishing_token)
+        Social::Http.post(endpoint("photos"), photo(attachments.first).merge(caption: text))
+      end
+
+      # attached_media[n] must be sent as an indexed list of JSON objects.
+      def publish_photos
+        attached = attachments.each_with_index.to_h do |item, index|
+          id = required(Social::Http.post(endpoint("photos"), photo(item).merge(published: false))["id"], "photo id")
+          ["attached_media[#{index}]", { media_fbid: id }.to_json]
+        end
+        Social::Http.post(endpoint("feed"), { message: text, access_token: @account.publishing_token }.merge(attached))
+      end
+
+      def photo(item)
+        params = { url: media_url(item[:blob]), access_token: @account.publishing_token }
+        params[:alt_text_custom] = item[:alt] if item[:alt].present?
+        params
       end
 
       def publish_video

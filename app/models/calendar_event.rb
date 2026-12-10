@@ -16,6 +16,9 @@ class CalendarEvent < ApplicationRecord
   # An event with a social account is published automatically at scheduled_for.
   # Without one it is a planning entry only.
   belongs_to :social_account, optional: true
+  # The first of the post's files. media_items holds all of them, in order, with
+  # their image descriptions; media_asset_id always names the first, so that a
+  # video, a single image and older clients work as before.
   belongs_to :media_asset, class_name: "Asset", optional: true
   # The database clears calendar_event_id when an event goes; its links keep working.
   has_many :short_links, dependent: nil
@@ -37,10 +40,12 @@ class CalendarEvent < ApplicationRecord
   validates :title, presence: true, length: { maximum: 200 }
   validates :publishing_alt_text, length: { maximum: 1000 }, allow_blank: true
   validate :alt_text_has_image, if: -> { publishing_alt_text.present? }
+  validate :media_items_are_valid, if: :media_items_changed?
   validates :scheduled_for, presence: true
   validates :platform, inclusion: { in: PLATFORMS }, allow_blank: true
 
   before_validation :follow_social_account
+  before_validation :keep_media_in_step
   before_validation { self.link_settings = ShortLinks::Plan.normalize(link_settings) }
   validate { ShortLinks::Utm.errors(link_settings.to_h.fetch("utm", {})).each { |problem| errors.add(:link_settings, problem) } }
   validate :youtube_fields, if: -> { social_account && (platform == "youtube" || youtube_options.present?) }
@@ -74,6 +79,18 @@ class CalendarEvent < ApplicationRecord
   # Some of an X thread is live and the rest is not.
   def partly_posted_thread?
     !status_published? && thread_post_ids.present?
+  end
+
+  # The post's files, in order. A file removed from the Library since is left out.
+  def media_assets
+    return [media_asset].compact if media_items.blank? || !media_items.is_a?(Array)
+
+    Social::MediaList.assets(workspace_id, media_items)
+  end
+
+  # The image description of this file on this post.
+  def alt_text_for(asset_id)
+    Array(media_items).find { |item| item.is_a?(Hash) && item["asset_id"] == asset_id }&.dig("alt_text")
   end
 
   # The post's numbers as last read from its network (see METRICS_SQL).
@@ -115,14 +132,43 @@ class CalendarEvent < ApplicationRecord
   end
 
   def alt_text_has_image
-    return if %w[threads bluesky].include?(platform) && media_asset&.file&.attached? && !Social::MediaRules.video?(media_asset.file.blob)
+    return if platform != "youtube" && media_asset&.file&.attached? && !Social::MediaRules.video?(media_asset.file.blob)
 
-    errors.add(:publishing_alt_text, "requires a Threads or Bluesky image")
+    errors.add(:publishing_alt_text, "requires an image")
+  end
+
+  # media_items, media_asset_id and publishing_alt_text describe the same files:
+  # whichever was set brings the others in line. A list sets the first file and
+  # its description; one file on its own replaces the list.
+  def keep_media_in_step
+    if media_items_changed?
+      self.media_items = Social::MediaList.normalize(media_items)
+      return unless Social::MediaList.problem(media_items).nil?
+
+      first = media_items.first
+      self.media_asset_id = first&.dig("asset_id")
+      self.publishing_alt_text = first&.dig("alt_text")
+    elsif media_asset_id_changed? || (media_asset_id.nil? && media_asset_id_before_type_cast.present?)
+      self.media_items = media_asset_id ? [{ "asset_id" => media_asset_id, "alt_text" => publishing_alt_text.presence }.compact] : []
+    elsif publishing_alt_text_changed? && media_items.is_a?(Array) && media_items.first.is_a?(Hash)
+      first = media_items.first.merge("alt_text" => publishing_alt_text.presence).compact
+      self.media_items = [first, *media_items.drop(1)]
+    end
+  end
+
+  def media_items_are_valid
+    problem = Social::MediaList.problem(media_items)
+    return errors.add(:media_items, problem) if problem
+
+    added = Social::MediaList.asset_ids(media_items) - Social::MediaList.asset_ids(Array(media_items_was).grep(Hash))
+    return if added.empty? || Asset.where(workspace_id: workspace_id, id: added).count == added.size
+
+    errors.add(:media_items, "name a file that is not in this workspace")
   end
 
   def threads_container_content_is_kept
     return unless publishing_state.to_h.slice("container_id", "rkey", "upload_session", "video_id").present? &&
-                  changed.intersect?(%w[content media_asset_id social_account_id publishing_alt_text youtube_options title])
+                  changed.intersect?(%w[content media_asset_id media_items social_account_id publishing_alt_text youtube_options title])
 
     errors.add(:base, "Delivery has already started. Create a new post to change it.")
   end
@@ -137,7 +183,7 @@ class CalendarEvent < ApplicationRecord
   # cannot be changed from here.
   def posted_part_of_thread_is_kept
     sent_replies = thread_post_ids.size - 1
-    kept = !changed.intersect?(%w[content social_account_id media_asset_id]) &&
+    kept = !changed.intersect?(%w[content social_account_id media_asset_id media_items]) &&
            Array(thread_replies).first(sent_replies) == Array(thread_replies_was).first(sent_replies)
     return if kept
 
@@ -170,7 +216,7 @@ class CalendarEvent < ApplicationRecord
 
   def social_post_changed?
     social_account.present? &&
-      (new_record? || changed.intersect?(%w[content thread_replies social_account_id media_asset_id platform link_settings]))
+      (new_record? || changed.intersect?(%w[content thread_replies social_account_id media_asset_id media_items platform link_settings]))
   end
 
   def x_post_queued_or_changed?
@@ -198,7 +244,7 @@ class CalendarEvent < ApplicationRecord
 
     errors.add(:social_account, "is not connected") if %w[threads bluesky youtube].include?(social_account.platform) && !social_account.connected?
 
-    problems = Social::PostRules.errors(social_account.platform, content, media_asset,
+    problems = Social::PostRules.errors(social_account.platform, content, media_assets,
                                         replies: Array(thread_replies), workspace: workspace,
                                         link_settings: link_settings)
     problems.each do |message|

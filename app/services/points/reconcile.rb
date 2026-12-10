@@ -2,7 +2,7 @@
 
 module Points
   # Credits whatever the ledger is missing for one workspace: drafts, published
-  # posts, LinkedIn engagement and settled amplification actions. Posts reach
+  # posts, LinkedIn engagement and reach, and settled amplification actions. Posts reach
   # "published" by several paths that skip callbacks, so this sweep is what
   # makes sure each is counted. The ledger's keys make running it again harmless.
   class Reconcile
@@ -25,6 +25,7 @@ module Points
         drafts.find_each { |draft| @ledger.draft_created(draft) }
         published.find_each { |event| @ledger.post_published(event) }
         linkedin.find_each { |event| @ledger.linkedin_engagement(event) }
+        reach_members.each { |user| @ledger.linkedin_reach(@workspace, user) }
         actions.find_each { |action| @ledger.amplification(action) }
         after = totals
         result = Result.new(entries: after[0] - before[0], points: after[1] - before[1])
@@ -60,6 +61,13 @@ module Points
                         .where.not(linkedin_metrics: [nil, {}]).includes(:workspace, :user)
       scope = scope.where("COALESCE(calendar_events.published_at, calendar_events.created_at) >= ?", [since, ENGAGEMENT_WINDOW.ago].max) if since
       scope
+    end
+
+    # Members with impressions LinkedIn gave them as authors.
+    def reach_members
+      authors = @workspace.calendar_events.where(platform: "linkedin", status: :published)
+                          .where("calendar_events.linkedin_metrics->>'impressions_source' = 'member_analytics'")
+      User.where(id: authors.select(:user_id))
     end
 
     def actions

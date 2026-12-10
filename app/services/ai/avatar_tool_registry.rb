@@ -35,7 +35,7 @@ module Ai
 
     # Schema version — bump when tool definitions change.
     # The MCP server uses this to detect schema staleness.
-    SCHEMA_VERSION = "3.4.0"
+    SCHEMA_VERSION = "3.5.0"
 
     # Returns tool schemas in OpenAI function format for MCP consumption.
     # Does not require user/workspace context — schema only, no implementations.
@@ -415,7 +415,9 @@ module Ai
           parameters: ::RubyPi::Schema.object(
             draft_id: ::RubyPi::Schema.string("The UUID of the draft to publish", required: true),
             social_account_id: ::RubyPi::Schema.string(SocialPublishing::ACCOUNT_PARAMETER),
-            media_asset_id: ::RubyPi::Schema.string(SocialPublishing::MEDIA_PARAMETER)
+            media_asset_id: ::RubyPi::Schema.string(SocialPublishing::MEDIA_PARAMETER),
+            media_asset_ids: ::RubyPi::Schema.array(description: SocialPublishing::MEDIA_LIST_PARAMETER, items: ::RubyPi::Schema.string,
+                                                    max_items: ::Social::MediaRules::MAX_ITEMS)
           )
         ) do |args|
           social_publishing.publish_draft(args)
@@ -873,6 +875,8 @@ module Ai
             platform: ::RubyPi::Schema.string(SocialPublishing::PLATFORM_PARAMETER, enum: SocialPublishing::PLATFORMS),
             social_account_id: ::RubyPi::Schema.string(SocialPublishing::ACCOUNT_PARAMETER),
             media_asset_id: ::RubyPi::Schema.string(SocialPublishing::MEDIA_PARAMETER),
+            media_asset_ids: ::RubyPi::Schema.array(description: SocialPublishing::MEDIA_LIST_PARAMETER, items: ::RubyPi::Schema.string,
+                                                    max_items: ::Social::MediaRules::MAX_ITEMS),
             campaign_id: ::RubyPi::Schema.string("Associate with a campaign UUID")
           )
         ) do |args|

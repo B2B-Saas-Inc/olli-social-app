@@ -7,6 +7,7 @@
 # share these scores.
 class LeaderboardService
   AMPLIFICATION_KINDS = %w[amplification_like amplification_comment amplification_repost].freeze
+  IMPRESSIONS_PER_POINT = Points::Ledger::IMPRESSIONS_PER_POINT
 
   # The calendar period behind each of the avatar tool's period names.
   def self.calendar_range(period)
@@ -40,8 +41,12 @@ class LeaderboardService
   end
 
   # => { drafts:, published:, amplifications:, verified_amplifications:,
-  #      self_reported_amplifications:, likes:, comments:, shares:, total: }
+  #      self_reported_amplifications:, likes:, comments:, shares:,
+  #      impressions:, members_reached:, total: }
   # Counts are how many things earned points; total is the points.
+  # impressions and members_reached are what LinkedIn gave the member as author
+  # on personal posts published in the period; their points (one per
+  # IMPRESSIONS_PER_POINT) are in the ledger, credited as the numbers arrive.
   def score(user, start_date, end_date)
     rows = period(start_date, end_date).fetch(user.id, {})
     quantity = ->(kind) { rows.dig(kind, :quantity).to_i }
@@ -58,7 +63,7 @@ class LeaderboardService
       comments: quantity.call("engagement_comments"),
       shares: quantity.call("engagement_shares"),
       total: rows.values.sum { |row| row[:points] }
-    }
+    }.merge(reach(user, start_date..end_date))
   end
 
   private
@@ -71,5 +76,13 @@ class LeaderboardService
                 .each_with_object(Hash.new { |h, k| h[k] = {} }) do |(user_id, kind, quantity, points), by_user|
                   by_user[user_id][kind] = { quantity: quantity.to_i, points: points.to_i }
                 end
+  end
+
+  def reach(user, range)
+    @workspace.calendar_events.where(user: user, platform: "linkedin", status: :published, created_at: range)
+              .where("calendar_events.linkedin_metrics->>'impressions_source' = 'member_analytics'")
+              .pick(Arel.sql("COALESCE(SUM((calendar_events.linkedin_metrics->>'impressions')::bigint), 0)"),
+                    Arel.sql("COALESCE(SUM((calendar_events.linkedin_metrics->>'members_reached')::bigint), 0)"))
+              .then { |impressions, reached| { impressions: impressions.to_i, members_reached: reached.to_i } }
   end
 end

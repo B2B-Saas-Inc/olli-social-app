@@ -11,12 +11,18 @@ class LinkedinSyncJob < ApplicationJob
     integration = workspace.integrations.primary_linkedin
     return unless integration
 
+    # Each employee's personal post analytics, read through their own
+    # connection. Queued once, not again on a retry of this job.
+    LinkedinMemberAnalyticsJob.perform_later(workspace.id) if executions <= 1
+
     # Step 1: Import posts from LinkedIn (includes natively posted content)
     Linkedin::SyncService.new(integration).sync!
     # LinkedIn turned the connection away: nothing below can succeed.
     return if integration.status_error?
 
-    # Step 2: Fetch per-post social metrics (likes/comments/shares)
+    # Step 2: Fetch per-post social metrics (likes/comments/shares). Personal
+    # post impressions come from LinkedinMemberAnalyticsJob: LinkedIn gives them
+    # to the post's author only, not to this connection.
     post_service = Linkedin::PostService.new(integration)
 
     posts_to_sync = workspace.calendar_events
@@ -77,11 +83,7 @@ class LinkedinSyncJob < ApplicationJob
 
   # Adds [sync_stage, post URN, error] to failures for anything that went wrong.
   def sync_post_metrics(event, post_service, failures)
-    # Pass the event's author_type so PostService uses the correct LinkedIn API
-    response = post_service.fetch_post_metrics(
-      event.linkedin_post_id,
-      author_type: event.author_type
-    )
+    response = post_service.fetch_post_metrics(event.linkedin_post_id)
 
     unless response[:success]
       # A post that is gone from LinkedIn comes back without an exception.
@@ -89,31 +91,19 @@ class LinkedinSyncJob < ApplicationJob
       return false
     end
 
-    impressions_error = response[:impressions_error]
-    failures << ["post_impressions", event.linkedin_post_id, impressions_error] if impressions_error
-
     metrics_data = response[:data]
-    existing = event.linkedin_metrics || {}
+    # Read just before writing: LinkedinMemberAnalyticsJob writes impressions
+    # to the same column, and they must not be lost.
+    existing = event.reload.linkedin_metrics || {}
 
-    # For org posts, preserve existing impressions/clicks if already distributed —
-    # they will be overwritten by distribute_org_impressions later.
+    # Impressions and clicks are left as they are: the member analytics sync
+    # (personal posts) or distribute_org_impressions (company page posts) owns them.
     event.update!(
       linkedin_metrics: existing.merge(
         "likes" => metrics_data[:likes].to_i,
         "comments" => metrics_data[:comments].to_i,
         "shares" => metrics_data[:shares].to_i,
         "synced_at" => Time.current.iso8601
-      ).merge(
-        # Only overwrite impressions/clicks from per-post fetch if they are non-zero
-        # (personal posts) — org posts will get their values from aggregate distribution.
-        if metrics_data[:impressions].to_i > 0 || event.author_type != "organization"
-          {
-            "impressions" => metrics_data[:impressions].to_i,
-            "clicks" => metrics_data[:clicks].to_i
-          }
-        else
-          {}
-        end
       )
     )
     Points::Ledger.new.linkedin_engagement(event)

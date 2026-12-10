@@ -14,6 +14,11 @@ module Ai
       ["---", heading, *posts.map { |post| preview_block(post) }, "#{ask}, or tell me what to change."].join("\n\n")
     end
 
+    # A prepared post's files. Posts prepared before lists were kept name one file.
+    def self.media_items(post)
+      post["media_items"] || (post["media_asset_id"] ? [{ "asset_id" => post["media_asset_id"] }] : [])
+    end
+
     private
 
     def preview_wording(posts)
@@ -51,13 +56,18 @@ module Ai
 
     # Tags are shown as the network will show them, not as the stored tokens.
     def post_preview(post, name, platform)
-      image = post["media_asset_id"] && @workspace.assets.find_by(id: post["media_asset_id"])
-      label = Social::MediaRules.video?(image&.file&.blob) ? "Video" : "Image"
+      files = Social::MediaList.assets(@workspace.id, PublishPreview.media_items(post))
       replies = Array(post["replies"]).map.with_index(1) do |reply, number|
         "Reply #{number}:\n\n#{literal(as_sent(reply, platform))}"
       end
-      ["**#{name}**", literal(as_sent(post["content"], platform)), *replies,
-       ("#{label}: #{image.name}" if image)].compact.join("\n\n")
+      ["**#{name}**", literal(as_sent(post["content"], platform)), *replies, files_line(files)].compact.join("\n\n")
+    end
+
+    def files_line(files)
+      return if files.empty?
+      return "#{Social::MediaRules.video?(files.first.file.blob) ? "Video" : "Image"}: #{files.first.name}" if files.one?
+
+      "#{files.size} images, in this order: #{files.map(&:name).join(", ")}"
     end
 
     def as_sent(text, platform)

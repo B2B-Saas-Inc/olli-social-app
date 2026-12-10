@@ -22,7 +22,17 @@ module PostMetrics
     def self.entry(workspace, platform, integrations)
       base = { platform: platform, sync: "automatic", status: "ok", missing_permission: nil, message: nil,
                next_sync_at: nil, unavailable: NEVER.fetch(platform, []) }
-      base.merge(details(workspace, platform, integrations))
+      with_problem(base.merge(details(workspace, platform, integrations)), integrations)
+    end
+
+    # What went wrong with the latest read, ahead of the permission note.
+    def self.with_problem(entry, integrations)
+      problem = integrations.filter_map { |integration| integration.platform_settings.to_h[Sync::PROBLEM] }
+                            .max_by { |found| found["at"].to_s }
+      return entry if problem.nil? || entry[:status] == "not_on_plan"
+
+      text = problem["failed"] ? "The last read failed. #{problem["message"]}" : problem["message"]
+      entry.merge(status: problem["failed"] ? "failed" : entry[:status], message: [text, entry[:message]].compact.join(" "))
     end
 
     def self.details(workspace, platform, integrations)
@@ -72,6 +82,6 @@ module PostMetrics
     def self.waiting(scope, unavailable, message, status:)
       { status: status, missing_permission: scope, unavailable: unavailable, message: message }
     end
-    private_class_method :entry, :details, :twitter, :every?, :waiting
+    private_class_method :entry, :with_problem, :details, :twitter, :every?, :waiting
   end
 end

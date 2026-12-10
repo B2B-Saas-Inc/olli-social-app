@@ -25,6 +25,8 @@ export interface CreateSocialPostInput {
   /** ISO 8601 with offset. Leave out to publish now. */
   scheduled_for?: string
   media_asset_id?: string
+  /** Every file, in order; wins over media_asset_id. */
+  media_items?: import('@/lib/composer').MediaItem[]
   campaign_id?: string
   /** What one network gets instead of content and media_asset_id. */
   versions?: Partial<Record<SocialPlatform, import('@/lib/composer').SentVersion>>

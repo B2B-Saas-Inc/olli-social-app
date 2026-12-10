@@ -64,6 +64,21 @@ RSpec.describe "Post numbers for every network in workspace analytics" do
     expect(coverage["bluesky"]).to include("status" => "ok", "sync" => "automatic")
   end
 
+  it "says why the last read failed, and marks a network never read as failed" do
+    account = account_for("facebook", account_type: "organization")
+    published_post(account, "page1_99")
+    account.integration.update!(platform_settings: {
+                                  PostMetrics::Sync::PROBLEM => { "message" => "Requires pages_read_user_content (HTTP 403)",
+                                                                  "failed" => true, "at" => Time.current.utc.iso8601 }
+                                })
+
+    facebook = analytics["coverage"].find { |entry| entry["platform"] == "facebook" }
+
+    expect(facebook["status"]).to eq("failed")
+    expect(facebook["message"]).to start_with("The last read failed. Requires pages_read_user_content (HTTP 403)")
+    expect(facebook["message"]).to include("read_insights")
+  end
+
   it "ranks top posts across networks on the dashboard" do
     data = analytics("analytics")
 

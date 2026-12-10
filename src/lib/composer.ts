@@ -22,6 +22,8 @@ export interface ComposerMedia {
   duration?: number
   /** Every size of a merged video, main first. Absent for a file with one size. */
   sizes?: MediaSize[]
+  /** Describes an image for people using screen readers. */
+  alt?: string
 }
 
 /** What one network changes. A field that is absent follows the original. */
@@ -30,18 +32,23 @@ export interface Version {
   thumbnail?: ComposerMedia | null
   visibility?: 'private' | 'unlisted' | 'public'
   made_for_kids?: boolean
-  altText?: string
   text?: string
   /** X only: the posts replying under the first, in order. Set with text. */
   replies?: string[]
+  /** This network's first file; set with more. */
   media?: ComposerMedia | null
+  /** This network's images after the first, in order. */
+  more?: ComposerMedia[]
   /** Which size of a merged video this network gets, by id. Absent follows the original. */
   size?: string
 }
 
 export interface ComposerState {
   text: string
+  /** The first file. */
   media: ComposerMedia | null
+  /** Images after the first, in order. A video always goes alone. */
+  more?: ComposerMedia[]
   /**
    * For a merged video: false sends the original's size to every network that
    * did not choose one. Absent or true sends each network its best fit.
@@ -57,7 +64,10 @@ export const emptyComposer = (): ComposerState => ({ text: '', media: null, vers
 export interface ResolvedPost {
   /** One post, or the posts of an X thread. */
   posts: string[]
+  /** The first file. */
   media: ComposerMedia | null
+  /** Every file, in order, the first at the size this network gets. */
+  files: ComposerMedia[]
   customText: boolean
   customMedia: boolean
   /** How the size of a merged video was chosen; absent for a file with one size. */
@@ -72,6 +82,7 @@ export function atSize(media: ComposerMedia, size: MediaSize): ComposerMedia {
   return {
     id: size.id, name: size.name ?? media.name, type: size.type, bytes: size.bytes, url: size.url,
     width: size.width, height: size.height, duration: size.duration, sizes: media.sizes,
+    ...(media.alt && { alt: media.alt }),
   }
 }
 
@@ -85,6 +96,37 @@ function sizedMedia(state: ComposerState, platform: SocialPlatform, media: Compo
   return { media, sizeChoice: 'original' }
 }
 
+// ── Several images ──
+// Limits as in Social::MediaRules::MAX_IMAGES, from each network's API docs.
+export const MAX_IMAGES: Record<SocialPlatform, number> = {
+  linkedin: 20, twitter: 20, facebook: 10, instagram: 20, threads: 20, bluesky: 4, youtube: 0,
+}
+export const MAX_FILES = Math.max(...Object.values(MAX_IMAGES))
+/** Networks that take a description for each image. */
+export const ALT_TEXT_PLATFORMS: SocialPlatform[] = ['linkedin', 'twitter', 'facebook', 'instagram', 'threads', 'bluesky']
+
+const isVideo = (media: ComposerMedia | null | undefined) => !!media?.type?.startsWith('video/')
+
+/** The original's files, in order. */
+export function filesOf(state: Pick<ComposerState, 'media' | 'more'>): ComposerMedia[] {
+  return state.media ? [state.media, ...(state.more ?? [])] : []
+}
+
+/** The original with these files, the first in media. */
+export function withFiles(state: ComposerState, files: ComposerMedia[]): ComposerState {
+  const [media = null, ...more] = files
+  const next: ComposerState = { ...state, media }
+  if (more.length) next.more = more
+  else delete next.more
+  return next
+}
+
+/** This network's own files, or undefined while it follows the original. */
+export function ownFiles(own: Version | undefined): ComposerMedia[] | undefined {
+  if (!own || own.media === undefined) return undefined
+  return own.media ? [own.media, ...(own.more ?? [])] : []
+}
+
 /** What this network would receive. */
 export function resolvePost(state: ComposerState, platform: SocialPlatform): ResolvedPost {
   const own = state.versions[platform] ?? {}
@@ -93,8 +135,9 @@ export function resolvePost(state: ComposerState, platform: SocialPlatform): Res
   const posts = customText
     ? [own.text as string, ...(own.replies ?? [])]
     : platform === 'twitter' ? splitThread(state.text) : [state.text]
-  const sized = sizedMedia(state, platform, customMedia ? (own.media ?? null) : state.media)
-  return { posts, ...sized, customText, customMedia }
+  const files = ownFiles(own) ?? filesOf(state)
+  const sized = sizedMedia(state, platform, files[0] ?? null)
+  return { posts, ...sized, files: sized.media ? [sized.media, ...files.slice(1)] : [], customText, customMedia }
 }
 
 /** Chooses one size of the original's merged video for every network, or best fit when size is null. */
@@ -128,7 +171,18 @@ export function setPlatformPosts(state: ComposerState, platform: SocialPlatform,
 }
 
 export function setPlatformMedia(state: ComposerState, platform: SocialPlatform, media: ComposerMedia | null): ComposerState {
-  return { ...state, versions: { ...state.versions, [platform]: { ...state.versions[platform], media } } }
+  const own = { ...state.versions[platform], media }
+  delete own.more
+  return { ...state, versions: { ...state.versions, [platform]: own } }
+}
+
+/** Gives this network its own files, in order. */
+export function setPlatformFiles(state: ComposerState, platform: SocialPlatform, files: ComposerMedia[]): ComposerState {
+  const [media = null, ...more] = files
+  const own: Version = { ...state.versions[platform], media }
+  if (more.length) own.more = more
+  else delete own.more
+  return { ...state, versions: { ...state.versions, [platform]: own } }
 }
 
 export function followOriginal(state: ComposerState, platform: SocialPlatform): ComposerState {
@@ -254,7 +308,7 @@ export const MEDIA_RULES: Record<SocialPlatform, { image: ImageRule; video: Vide
 export const MAX_UPLOAD_BYTES = 500 * MB
 
 export interface Requirement {
-  label: 'Text' | 'Thread' | 'Image' | 'Video' | 'Media' | 'Tags' | 'Links'
+  label: 'Text' | 'Thread' | 'Image' | 'Images' | 'Video' | 'Media' | 'Tags' | 'Links'
   status: 'ok' | 'problem' | 'note'
   detail: string
 }
@@ -334,7 +388,32 @@ const outside = (value: number, [low, high]: [number, number]) => value < low - 
 
 const ratio = (value: number) => (value >= 1 ? `${Number(value.toFixed(2))}:1` : `1:${Number((1 / value).toFixed(2))}`)
 
-function mediaRequirements(platform: SocialPlatform, media: ComposerMedia | null): Requirement[] {
+function mediaRequirements(platform: SocialPlatform, given: ComposerMedia | ComposerMedia[] | null): Requirement[] {
+  const files = Array.isArray(given) ? given : given ? [given] : []
+  return files.length > 1 ? listRequirements(platform, files) : fileRequirements(platform, files[0] ?? null)
+}
+
+/** Several files: images only, no more than the network takes, each one checked. */
+function listRequirements(platform: SocialPlatform, files: ComposerMedia[]): Requirement[] {
+  const name = PLATFORM_NAMES[platform]
+  if (platform === 'youtube') return [{ label: 'Video', status: 'problem', detail: 'YouTube takes one video, not several files.' }]
+  if (files.some(isVideo)) return [{ label: 'Media', status: 'problem', detail: 'A video goes alone. Post several images, or one video.' }]
+  const limit = MAX_IMAGES[platform]
+  if (files.length > limit) {
+    return [{ label: 'Images', status: 'problem', detail: `${name} takes up to ${limit} images in one post; this post has ${files.length}.` }]
+  }
+  const problems = files.flatMap((file, index) =>
+    fileRequirements(platform, file).filter((r) => r.status === 'problem').map((r) => `Image ${index + 1}: ${r.detail}`))
+  if (problems.length) return problems.map((detail) => ({ label: 'Images', status: 'problem', detail }))
+  const described = files.filter((file) => file.alt?.trim()).length
+  return [{
+    label: 'Images',
+    status: 'ok',
+    detail: `${files.length} images, sent in this order${platform === 'instagram' || platform === 'threads' ? ' as a carousel' : ''}. ${described} of ${files.length} described.`,
+  }]
+}
+
+function fileRequirements(platform: SocialPlatform, media: ComposerMedia | null): Requirement[] {
   const name = PLATFORM_NAMES[platform]
   if (!media) {
     if (platform === 'youtube') return [{ label: 'Video', status: 'problem', detail: 'YouTube needs a video.' }]
@@ -346,7 +425,7 @@ function mediaRequirements(platform: SocialPlatform, media: ComposerMedia | null
 
   const video = media.type.startsWith('video/')
   if (platform === 'youtube' && !video) return [{ label: 'Video', status: 'problem', detail: 'YouTube needs a video. The selected file is an image.' }]
-  if (video && ['threads', 'bluesky'].includes(platform)) return [{ label: 'Video', status: 'problem', detail: `${name} supports a single image, not a video.` }]
+  if (video && ['threads', 'bluesky'].includes(platform)) return [{ label: 'Video', status: 'problem', detail: `${name} takes images only from Olli, not a video.` }]
   if (!video && !media.type.startsWith('image/')) {
     return [{ label: 'Media', status: 'problem', detail: `${name} takes an image or a video.` }]
   }
@@ -394,10 +473,11 @@ function mediaRequirements(platform: SocialPlatform, media: ComposerMedia | null
  * receive them: tags written for it, links it shortens at a short link's length,
  * and, when signoff (the plan signs posts), OLLI_SIGNOFF at the end.
  */
-export function requirementsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null, links?: LinkChoice, signoff = false): Requirement[] {
+export function requirementsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | ComposerMedia[] | null, links?: LinkChoice, signoff = false): Requirement[] {
   const plan = linkPlan(knownShortLinkSettings(), platform, links)
   const sent = posts.map((post) => renderMentions(platform, countedText(post, plan)))
-  return [...textRequirements(platform, sent, media, signoff), ...tagRequirements(platform, posts), ...linkRequirements(posts, plan), ...mediaRequirements(platform, media)]
+  const first = Array.isArray(media) ? media[0] ?? null : media
+  return [...textRequirements(platform, sent, first, signoff), ...tagRequirements(platform, posts), ...linkRequirements(posts, plan), ...mediaRequirements(platform, media)]
 }
 
 /** The length a network counts one post at. */
@@ -432,7 +512,7 @@ function tagRequirements(platform: SocialPlatform, posts: string[]): Requirement
   }]
 }
 
-export function problemsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | null, links?: LinkChoice, signoff = false): string[] {
+export function problemsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | ComposerMedia[] | null, links?: LinkChoice, signoff = false): string[] {
   return requirementsFor(platform, posts, media, links, signoff).filter((r) => r.status === 'problem').map((r) => r.detail)
 }
 
@@ -447,14 +527,22 @@ export interface StoredVersion {
   alt_text?: string
   replies?: string[]
   media_asset_id?: string | null
+  media_items?: MediaItem[]
   size_asset_id?: string | null
 }
+
+/** One file of a post, as the API stores it. */
+export interface MediaItem { asset_id: string; alt_text?: string }
+
+export const toMediaItems = (files: ComposerMedia[]): MediaItem[] =>
+  files.map((file) => (file.alt?.trim() ? { asset_id: file.id, alt_text: file.alt } : { asset_id: file.id }))
 
 export type StoredVersions = Partial<Record<SocialPlatform, StoredVersion>>
 
 export interface DraftFields {
   content: string
   media_asset_id: string | null
+  media_items: MediaItem[]
   variants: StoredVersions
   link_settings?: LinkChoice
   /** Sent only while a merged video is attached; see ComposerState.fitSizes. */
@@ -468,13 +556,12 @@ export function toDraftFields(state: ComposerState): DraftFields {
     if (!own || !isCustomized(state, platform)) continue
     variants[platform] = {
       ...(platform === 'youtube' && youtubeFields(own)),
-      ...(own.altText !== undefined && { alt_text: own.altText }),
       ...(own.text !== undefined && { content: own.text, replies: own.replies ?? [] }),
-      ...(own.media !== undefined && { media_asset_id: own.media?.id ?? null }),
+      ...(own.media !== undefined && { media_asset_id: own.media?.id ?? null, media_items: toMediaItems(ownFiles(own) ?? []) }),
       ...(own.size !== undefined && { size_asset_id: own.size }),
     }
   }
-  const fields: DraftFields = { content: state.text, media_asset_id: state.media?.id ?? null, variants, ...(state.links && { link_settings: state.links }) }
+  const fields: DraftFields = { content: state.text, media_asset_id: state.media?.id ?? null, media_items: toMediaItems(filesOf(state)), variants, ...(state.links && { link_settings: state.links }) }
   const merged = hasSizes(state.media) || Object.values(state.versions).some((own) => hasSizes(own?.media))
   if (merged) fields.fit_media_sizes = state.fitSizes !== false
   return fields
@@ -482,9 +569,17 @@ export function toDraftFields(state: ComposerState): DraftFields {
 
 /** media holds the files the draft names that still exist, by id. */
 export function fromDraftFields(
-  draft: { content: string | null; media_asset_id?: string | null; variants?: StoredVersions | null; link_settings?: Partial<LinkChoice> | null; fit_media_sizes?: boolean },
+  draft: { content: string | null; media_asset_id?: string | null; media_items?: MediaItem[] | null; variants?: StoredVersions | null; link_settings?: Partial<LinkChoice> | null; fit_media_sizes?: boolean },
   media: Map<string, ComposerMedia>
 ): ComposerState {
+  // Files removed since are left out.
+  const filesFor = (items: MediaItem[]) => items.flatMap((item) => {
+    const file = media.get(item.asset_id)
+    return file ? [item.alt_text ? { ...file, alt: item.alt_text } : file] : []
+  })
+  const shared = draft.media_items?.length
+    ? filesFor(draft.media_items)
+    : filesFor(draft.media_asset_id ? [{ asset_id: draft.media_asset_id }] : [])
   const versions: ComposerState['versions'] = {}
   for (const platform of COMPOSER_PLATFORMS) {
     const stored = draft.variants?.[platform]
@@ -496,19 +591,33 @@ export function fromDraftFields(
       if (stored.made_for_kids !== undefined) own.made_for_kids = stored.made_for_kids
       if (stored.thumbnail_asset_id !== undefined) own.thumbnail = media.get(stored.thumbnail_asset_id ?? '') ?? null
     }
-    if (stored.alt_text !== undefined) own.altText = stored.alt_text
     if (stored.content !== undefined) Object.assign(own, { text: stored.content, replies: stored.replies ?? [] })
-    if (stored.media_asset_id !== undefined) {
+    if (stored.media_items !== undefined && (stored.media_items.length === 0 || filesFor(stored.media_items).length > 0)) {
+      const [first = null, ...more] = filesFor(stored.media_items)
+      own.media = first
+      if (more.length) own.more = more
+    } else if (stored.media_asset_id !== undefined) {
       const file = stored.media_asset_id ? media.get(stored.media_asset_id) : null
       // A file removed since leaves the network following the original again.
       if (file !== undefined) own.media = file
+    }
+    // An older draft described the image for one network: that network gets
+    // its own copy of the files, the first described.
+    if (stored.alt_text) {
+      const files = ownFiles(own) ?? shared
+      const [first, ...more] = files
+      if (first && !first.alt) {
+        own.media = { ...first, alt: stored.alt_text }
+        if (more.length) own.more = more
+      }
     }
     if (stored.size_asset_id) own.size = stored.size_asset_id
     versions[platform] = own
   }
   return {
     text: draft.content ?? '',
-    media: (draft.media_asset_id && media.get(draft.media_asset_id)) || null,
+    media: shared[0] ?? null,
+    ...(shared.length > 1 && { more: shared.slice(1) }),
     ...(draft.fit_media_sizes === false && { fitSizes: false }),
     versions,
     ...(draft.link_settings && {
@@ -521,8 +630,11 @@ export function fromDraftFields(
   }
 }
 
-export function fileIdsIn(draft: { media_asset_id?: string | null; variants?: StoredVersions | null }): string[] {
-  const ids = [draft.media_asset_id, ...Object.values(draft.variants ?? {}).flatMap((v) => [v?.media_asset_id, v?.thumbnail_asset_id])]
+export function fileIdsIn(draft: { media_asset_id?: string | null; media_items?: MediaItem[] | null; variants?: StoredVersions | null }): string[] {
+  const ids = [
+    draft.media_asset_id, ...(draft.media_items ?? []).map((item) => item.asset_id),
+    ...Object.values(draft.variants ?? {}).flatMap((v) => [v?.media_asset_id, v?.thumbnail_asset_id, ...(v?.media_items ?? []).map((item) => item.asset_id)]),
+  ]
   return [...new Set(ids.filter((id): id is string => !!id))]
 }
 
@@ -539,15 +651,17 @@ export function youtubeProblems(own: Version = {}): string[] {
   return errors
 }
 
-export interface SentVersion extends StoredVersion { alt_text?: string; content: string; replies: string[]; media_asset_id: string | null }
+export interface SentVersion extends StoredVersion { content: string; replies: string[]; media_asset_id: string | null; media_items: MediaItem[] }
 
+/** Each network's text and files as it gets them. Descriptions go only where the network takes them. */
 export function toSentVersions(state: ComposerState, platforms: SocialPlatform[]): Partial<Record<SocialPlatform, SentVersion>> {
   const sent: Partial<Record<SocialPlatform, SentVersion>> = {}
   for (const platform of platforms) {
-    const { posts, media } = resolvePost(state, platform)
+    const { posts, media, files } = resolvePost(state, platform)
     const [content = '', ...replies] = posts
-    const alt = media && !media.type?.startsWith('video/') && state.versions[platform]?.altText
-    sent[platform] = { ...(platform === 'youtube' && youtubeFields(state.versions.youtube ?? {})), ...(alt && { alt_text: alt }), content, replies, media_asset_id: media?.id ?? null }
+    const described = ALT_TEXT_PLATFORMS.includes(platform) ? files.filter((file) => !isVideo(file)) : []
+    const items = files.map((file) => (described.includes(file) && file.alt?.trim() ? { asset_id: file.id, alt_text: file.alt } : { asset_id: file.id }))
+    sent[platform] = { ...(platform === 'youtube' && youtubeFields(state.versions.youtube ?? {})), content, replies, media_asset_id: media?.id ?? null, media_items: items }
   }
   return sent
 }

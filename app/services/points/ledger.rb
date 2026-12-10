@@ -14,10 +14,13 @@ module Points
     AMPLIFICATION = { "like" => 1, "comment" => 2, "repost" => 3 }.freeze
     # A share the network cannot confirm counts for less than one it can.
     SELF_REPORTED = 1
+    # Reach on a member's personal LinkedIn posts: one point per this many
+    # impressions, counted over all their posts so small ones still add up.
+    IMPRESSIONS_PER_POINT = 100
 
     KINDS = %w[
       draft_created post_published
-      engagement_likes engagement_comments engagement_shares
+      engagement_likes engagement_comments engagement_shares linkedin_reach
       amplification_like amplification_comment amplification_repost amplification_self_reported
     ].freeze
 
@@ -86,6 +89,23 @@ module Points
       end
     end
 
+    # Credits a member's LinkedIn reach: impressions LinkedIn gave the author
+    # on their personal posts (company-page estimates never count). Each credit
+    # is keyed by the member's running point count, so reading the same numbers
+    # again adds nothing and a count that falls takes nothing back.
+    def linkedin_reach(workspace, user)
+      return if user.nil?
+
+      impressions = measured_posts(workspace, user).sum(Arel.sql("(calendar_events.linkedin_metrics->>'impressions')::bigint")).to_i
+      credited = PointEntry.where(workspace_id: workspace.id, user_id: user.id, kind: "linkedin_reach")
+                           .pick(Arel.sql("COALESCE(SUM(quantity), 0)"), Arel.sql("COALESCE(SUM(points), 0)"))
+      reached = impressions / IMPRESSIONS_PER_POINT
+      return unless reached > credited[1].to_i
+
+      credit(workspace: workspace, user: user, kind: "linkedin_reach", points: reached - credited[1].to_i,
+             quantity: impressions - credited[0].to_i, key: "linkedin_reach:#{user.id}:#{reached}")
+    end
+
     def amplification(action)
       return unless action.verified? || action.self_reported?
 
@@ -102,6 +122,15 @@ module Points
     end
 
     private
+
+    def measured_posts(workspace, user)
+      scope = workspace.calendar_events.where(user: user, platform: "linkedin", status: :published)
+                       .where("calendar_events.author_type IS DISTINCT FROM 'organization'")
+                       .where("calendar_events.linkedin_metrics->>'impressions_source' = 'member_analytics'")
+      return scope if @backfill
+
+      scope.where("COALESCE(calendar_events.published_at, calendar_events.created_at) >= ?", workspace.points_started_at)
+    end
 
     # Nothing from before the workspace's ledger began is credited here; that
     # is a backfill, which someone has to ask for (points:backfill).
