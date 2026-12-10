@@ -16,13 +16,15 @@ interface Props {
   onChange: (media: ComposerMedia | null) => void
 }
 
-const ACCEPTED = 'image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime'
+export const ACCEPTED = 'image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime'
 const THUMBNAIL_TYPES = ['image/jpeg', 'image/png']
 const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024
 
-/** Attaches one image or video to a post: picked from the Library, or uploaded to it first. */
-export function MediaAttachment({ workspaceId, value, onChange, thumbnail = false }: Props) {
-  const input = useRef<HTMLInputElement>(null)
+/**
+ * Uploads a file to the Library, or reads a Library file, and hands it on as
+ * Compose media with its shape measured. thumbnail limits it to a YouTube thumbnail.
+ */
+export function useMediaFiles(workspaceId: string, onFile: (media: ComposerMedia) => void, thumbnail = false) {
   const [progress, setProgress] = useState<number | null>(null)
 
   const upload = async (file: File) => {
@@ -44,7 +46,7 @@ export function MediaAttachment({ workspaceId, value, onChange, thumbnail = fals
       form.append('asset[file]', file)
       const asset = await assetsApi.createWithFile(workspaceId, form, setProgress)
       const media = assetMedia(asset)
-      onChange({ ...media, type: media.type ?? file.type, bytes: media.bytes ?? file.size, ...measured })
+      onFile({ ...media, type: media.type ?? file.type, bytes: media.bytes ?? file.size, ...measured })
     } catch (error) {
       toast.error(apiErrorMessage(error, 'The file did not upload.'))
     } finally {
@@ -54,21 +56,34 @@ export function MediaAttachment({ workspaceId, value, onChange, thumbnail = fals
   }
 
   // Older Library files have no stored shape, so it is read from the file as an upload's is.
-  const pickFromLibrary = async (asset: Asset) => {
+  const pick = async (asset: Asset) => {
     const media = assetMedia(asset)
     if (thumbnail && (!THUMBNAIL_TYPES.includes(media.type ?? '') || (media.bytes ?? 0) > MAX_THUMBNAIL_BYTES)) {
       toast.error('Choose a JPEG or PNG thumbnail up to 2 MB.')
       return
     }
     const measured = !media.width && media.url && media.type ? await measureMedia(media.url, media.type).catch(() => ({})) : {}
-    onChange({ ...media, ...measured })
+    onFile({ ...media, ...measured })
   }
 
-  const facts = value && [
+  return { progress, upload, pick }
+}
+
+/** One line of what is known about a file: size, shape, length. */
+export function mediaFacts(value: ComposerMedia): string {
+  return [
     value.bytes !== undefined && formatBytes(value.bytes),
     value.width && value.height && `${value.width}×${value.height}`,
     value.duration !== undefined && formatDuration(value.duration),
   ].filter(Boolean).join(' · ')
+}
+
+/** Attaches one image or video to a post: picked from the Library, or uploaded to it first. */
+export function MediaAttachment({ workspaceId, value, onChange, thumbnail = false }: Props) {
+  const input = useRef<HTMLInputElement>(null)
+  const { progress, upload, pick: pickFromLibrary } = useMediaFiles(workspaceId, onChange, thumbnail)
+
+  const facts = value && mediaFacts(value)
 
   return (
     <div className="flex flex-wrap items-center gap-3">

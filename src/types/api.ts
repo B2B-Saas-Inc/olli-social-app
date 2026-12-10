@@ -169,6 +169,8 @@ export interface Draft {
   variants?: import('@/lib/composer').StoredVersions
   link_settings?: Partial<import('@/lib/shortLinks').LinkChoice> | null
   media_asset_id?: string | null
+  /** Every file, in order. The first is media_asset_id. */
+  media_items?: import('@/lib/composer').MediaItem[]
   fit_media_sizes?: boolean
   scheduled_for: string | null
   user?: User
@@ -238,6 +240,8 @@ export interface CalendarEvent {
   social_account_id: string | null
   social_account: Pick<SocialAccount, 'id' | 'platform' | 'account_type' | 'name' | 'handle'> & { owner_id: string } | null
   media_asset_id: string | null
+  /** Every file, in order. The first is media_asset_id. */
+  media_items?: import('@/lib/composer').MediaItem[]
   /** X only: the posts replying under content, in order. */
   thread_replies?: string[]
   /** How many posts of the thread X has accepted. */
@@ -768,6 +772,7 @@ export interface CreateDraftInput {
   variants?: import('@/lib/composer').StoredVersions
   link_settings?: import('@/lib/shortLinks').LinkChoice
   media_asset_id?: string | null
+  media_items?: import('@/lib/composer').MediaItem[]
   fit_media_sizes?: boolean
   scheduled_for?: string
   campaign_id?: string
@@ -797,6 +802,8 @@ export interface CreateCalendarEventInput {
   /** Set to publish at scheduled_for. An empty string makes it a planning entry again. */
   social_account_id?: string
   media_asset_id?: string
+  /** Every file, in order; wins over media_asset_id. */
+  media_items?: import('@/lib/composer').MediaItem[]
   thread_replies?: string[]
 }
 

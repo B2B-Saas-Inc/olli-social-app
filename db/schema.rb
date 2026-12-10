@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_000400) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -281,6 +281,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000400) do
     t.uuid "integration_id"
     t.jsonb "link_settings", default: {}, null: false
     t.jsonb "linkedin_metrics", default: {}
+    t.jsonb "media_items", default: [], null: false
     t.string "linkedin_post_id"
     t.integer "occurrence_index"
     t.string "platform"
@@ -490,6 +491,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000400) do
     t.text "content", null: false
     t.datetime "created_at", null: false
     t.jsonb "link_settings", default: {}, null: false
+    t.jsonb "media_items", default: [], null: false
     t.string "platform"
     t.datetime "scheduled_for"
     t.datetime "updated_at", null: false

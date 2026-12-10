@@ -3,7 +3,7 @@
 module Social
   module Publishers
     # Publishes one post, or a thread: the first post and then each reply under
-    # the one before it.
+    # the one before it. The files go on the first post: one video, or images.
     class Twitter < Base
       # X takes 4 MB of JSON per segment, which base64 fills a third faster.
       SEGMENT_BYTES = 2.megabytes
@@ -14,7 +14,7 @@ module Social
         posted = @event.thread_post_ids.dup
 
         if posted.empty?
-          posted << create_post(client, text, media_id: (upload(client) if media))
+          posted << create_post(client, text, media_ids: upload_all(client))
           remember(posted) if replies.any?
         end
         post_replies(client, posted)
@@ -32,9 +32,9 @@ module Social
         "https://x.com/#{@account.handle.presence || "i"}/status/#{id}"
       end
 
-      def create_post(client, body_text, media_id: nil, reply_to: nil)
+      def create_post(client, body_text, media_ids: [], reply_to: nil)
         body = { text: body_text }
-        body[:media] = { media_ids: [media_id] } if media_id
+        body[:media] = { media_ids: media_ids } if media_ids.any?
         body[:reply] = { in_reply_to_tweet_id: reply_to } if reply_to
 
         required(client.post("tweets", body: body).dig("data", "id"), "post id")
@@ -63,16 +63,29 @@ module Social
         "#{message} Retry sends only the rest."
       end
 
-      def upload(client)
-        video? ? upload_video(client) : upload_image(client)
+      def upload_all(client)
+        return [] unless media
+        return [upload_video(client)] if video?
+
+        attachments.map { |item| upload_image(client, item) }
       end
 
-      def upload_image(client)
+      def upload_image(client, item)
+        blob = item[:blob]
         response = client.post("media/upload", body: {
-                                 media: Base64.strict_encode64(media.download),
-                                 media_category: media.content_type == "image/gif" ? "tweet_gif" : "tweet_image"
+                                 media: Base64.strict_encode64(blob.download),
+                                 media_category: blob.content_type == "image/gif" ? "tweet_gif" : "tweet_image"
                                })
-        required(response.dig("data", "id") || response["id"], "image id")
+        id = required(response.dig("data", "id") || response["id"], "image id")
+        describe(client, id, item[:alt])
+        id
+      end
+
+      # X keeps an image's description apart from the image.
+      def describe(client, id, alt)
+        return if alt.blank?
+
+        client.post("media/metadata", body: { id: id, metadata: { alt_text: { text: alt } } })
       end
 
       def upload_video(client)

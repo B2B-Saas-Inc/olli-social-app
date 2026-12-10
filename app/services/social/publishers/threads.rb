@@ -42,15 +42,29 @@ module Social
         raise PublishError, "Reconnect this Threads profile before publishing." if @integration.token_expires_at.to_i <= Time.current.to_i
       end
 
+      # Several images become a carousel: a container for each, then a CAROUSEL
+      # container that lists them and carries the text.
       def create_container
-        payload = { media_type: media ? "IMAGE" : "TEXT", text: text }
-        if media
-          payload[:image_url] = media_url
-          payload[:alt_text] = @event.publishing_alt_text if @event.publishing_alt_text.present?
-        end
+        payload = if several?
+                    { media_type: "CAROUSEL", children: attachments.map { |item| carousel_item(item) }.join(","), text: text }
+                  elsif media
+                    image(attachments.first).merge(text: text)
+                  else
+                    { media_type: "TEXT", text: text }
+                  end
         id = required(post("#{@account.external_id}/threads", payload)["id"], "container ID")
         checkpoint!("container_id" => id)
         id
+      end
+
+      def carousel_item(item)
+        required(post("#{@account.external_id}/threads", image(item).merge(is_carousel_item: true))["id"], "container ID")
+      end
+
+      def image(item)
+        payload = { media_type: "IMAGE", image_url: media_url(item[:blob]) }
+        payload[:alt_text] = item[:alt] if item[:alt].present?
+        payload
       end
 
       def await_ready(id)

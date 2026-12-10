@@ -8,6 +8,11 @@ class CalendarEventSerializer
 
   attributes :social_account_id, :media_asset_id, :external_post_url, :publish_error, :published_at
 
+  # The post's files in order: [{ asset_id:, alt_text: }]. media_asset_id is the first.
+  attribute :media_items do |event|
+    event.media_items.presence || (event.media_asset_id ? [{ "asset_id" => event.media_asset_id }] : [])
+  end
+
   attribute :engagements do |event|
     event.scheduled_engagements.map { |a| a.slice(:id, :actor_name, :kind, :delay_minutes, :status) }
   end

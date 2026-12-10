@@ -4,7 +4,9 @@ module Social
   module Publishers
     # Instagram publishes in two steps: create a media container, wait for
     # Instagram to fetch the file, then publish the container. A video is
-    # published as a reel.
+    # published as a reel. Several images become a carousel: a container for each
+    # image, then a CAROUSEL container that lists them and carries the caption.
+    # Instagram crops every image to the first one's shape.
     class Instagram < Base
       POLL_SECONDS = 3
       POLL_ATTEMPTS = 20
@@ -18,10 +20,7 @@ module Social
       private
 
       def publish_with(token)
-        source = video? ? { media_type: "REELS", video_url: media_url } : { image_url: media_url }
-        container = Social::Http.post(endpoint("#{@account.external_id}/media"),
-                                      source.merge(caption: text, access_token: token))
-        container_id = required(container["id"], "media id")
+        container_id = several? ? carousel_container(token) : single_container(token)
         wait_until_ready(container_id, token)
 
         published = Social::Http.post(endpoint("#{@account.external_id}/media_publish"),
@@ -29,6 +28,30 @@ module Social
         id = required(published["id"], "post id")
 
         { id: id, url: permalink(id, token) }
+      end
+
+      def single_container(token)
+        source = video? ? { media_type: "REELS", video_url: media_url } : image_source(attachments.first)
+        create_container(source.merge(caption: text), token)
+      end
+
+      # Each image must be ready before the carousel that lists it is made.
+      def carousel_container(token)
+        children = attachments.map do |item|
+          create_container(image_source(item).merge(is_carousel_item: true), token).tap { |id| wait_until_ready(id, token) }
+        end
+        create_container({ media_type: "CAROUSEL", children: children.join(","), caption: text }, token)
+      end
+
+      def image_source(item)
+        source = { image_url: media_url(item[:blob]) }
+        source[:alt_text] = item[:alt] if item[:alt].present?
+        source
+      end
+
+      def create_container(params, token)
+        container = Social::Http.post(endpoint("#{@account.external_id}/media"), params.merge(access_token: token))
+        required(container["id"], "media id")
       end
 
       def wait_until_ready(container_id, token)

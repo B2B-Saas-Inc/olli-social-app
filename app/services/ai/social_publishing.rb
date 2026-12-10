@@ -54,7 +54,10 @@ module Ai
     ACCOUNT_PARAMETER = "UUID of the account to publish as, from the accounts this tool returns. " \
                         "Required when more than one account qualifies."
     MEDIA_PARAMETER = "UUID of an image or video asset to attach. Instagram requires a JPEG image. For a video " \
-                      "with several sizes, pass its main asset: the size that fits the network is sent."
+                      "with several sizes, pass its main asset: the size that fits the network is sent. To attach " \
+                      "several images, use media_asset_ids instead."
+    MEDIA_LIST_PARAMETER = "UUIDs of images to attach, in order, for a carousel or multi-image post (most: Bluesky 4, Facebook 10, " \
+                           "others 20). A video goes alone, with media_asset_id. Replaces media_asset_id when both are given."
     PLATFORM_PARAMETER = "Network to post to (default: linkedin). twitter is X."
 
     # Whether these changes would alter what a publishing event sends.
@@ -78,7 +81,8 @@ module Ai
       @pending = PendingPublication.new(conversation: conversation, turn: turn) if conversation && turn
     end
 
-    # input: :draft_id, and optionally :social_account_id and :media_asset_id.
+    # input: :draft_id, and optionally :social_account_id and :media_asset_id or
+    # :media_asset_ids.
     def publish_draft(input)
       draft = @workspace.drafts.find_by(id: input[:draft_id])
       return failure("Draft not found with ID: #{input[:draft_id]}") unless draft
@@ -93,7 +97,7 @@ module Ai
     end
 
     # input: :content, and optionally :platform, :social_account_id,
-    # :media_asset_id and :campaign_id.
+    # :media_asset_id or :media_asset_ids, and :campaign_id.
     def direct_post(input)
       platform = input[:platform].presence || DEFAULT_DIRECT_POST_PLATFORM
       return failure("Unknown platform: #{platform}") if PLATFORMS.exclude?(platform)
@@ -126,18 +130,21 @@ module Ai
       replaced = REPLACED_PARAMETERS.select { |name| input[name].present? }
       return failure("#{replaced.join(" and ")} no longer applies. Choose the account with social_account_id.") if replaced.any?
 
-      media_asset = @workspace.assets.find_by(id: input[:media_asset_id]) if input[:media_asset_id].present?
-      return failure("Asset not found with ID: #{input[:media_asset_id]}") if input[:media_asset_id].present? && !media_asset
+      ids = chosen_file_ids(input)
+      files = @workspace.assets.where(id: ids).index_by(&:id)
+      missing = ids.find { |id| !files.key?(id) }
+      return failure("Asset not found with ID: #{missing}") if missing
 
       return failure(NEEDS_CONVERSATION) unless @pending
 
       account, problem = choose_account(input[:social_account_id], platform)
       return problem if problem
 
-      # A video with several sizes sends the one that fits this network, as Compose does.
-      media_asset &&= Assets::SizeChoice.pick(account.platform, media_asset, fit: draft ? draft.fit_media_sizes : true)
-      post = { content: content, replies: [], media_asset: media_asset }
-      post = draft_post(draft, account, media_asset) if draft
+      # A file with several sizes sends the one that fits this network, as Compose does.
+      fit = draft ? draft.fit_media_sizes : true
+      chosen = ids.map { |id| { "asset_id" => Assets::SizeChoice.pick(account.platform, files[id], fit: fit).id } }
+      post = { content: content, replies: [], media_items: chosen }
+      post = draft_post(draft, account, ids.any? ? chosen : nil) if draft
       return failure(DraftVersions::FILE_REMOVED) unless post
 
       prepare(account, **post, campaign: campaign, draft_id: draft&.id)
@@ -145,12 +152,20 @@ module Ai
       failure(e.message, details: e.details)
     end
 
-    def prepare(account, content:, replies:, media_asset:, campaign:, draft_id:)
-      composer.check(account_ids: [account.id], content: content, media_asset: media_asset, campaign: campaign,
+    # media_asset_ids, or the older media_asset_id, as a list.
+    def chosen_file_ids(input)
+      ids = Array(input[:media_asset_ids]).map(&:to_s).compact_blank.uniq
+      ids.presence || [input[:media_asset_id].presence].compact
+    end
+
+    def prepare(account, content:, replies:, media_items:, campaign:, draft_id:)
+      composer.check(account_ids: [account.id], content: content, media_items: media_items, campaign: campaign,
                      versions: thread_version(account, replies))
       return failure(Social::XDuplicate::MESSAGE) if repeats_a_prepared_x_post?(account, content)
 
-      @pending.add("account_id" => account.id, "content" => content.to_s, "media_asset_id" => media_asset&.id,
+      files = @workspace.assets.where(id: Social::MediaList.asset_ids(media_items)).index_by(&:id)
+      shown = media_items.filter_map { |item| files[item["asset_id"]]&.then { |file| { id: file.id, name: file.name } } }
+      @pending.add("account_id" => account.id, "content" => content.to_s, "media_items" => media_items.presence,
                    "replies" => replies.presence, "campaign_id" => campaign&.id, "draft_id" => draft_id)
 
       {
@@ -159,7 +174,7 @@ module Ai
         confirmation_required: true,
         account: summary(account),
         preview: { content: content.to_s, replies: replies.presence,
-                   media_asset: media_asset && { id: media_asset.id, name: media_asset.name } }.compact,
+                   media_asset: shown.first, media_assets: (shown if shown.size > 1) }.compact,
         message: "Nothing has been published. The post to #{describe(account)} is shown to the user under " \
                  "your reply. Ask them to reply \"publish\" to send it, and end your turn."
       }
@@ -179,10 +194,11 @@ module Ai
       return failure("That account is no longer available to you.") unless account
       return failure("#{describe(account)} is disconnected. Reconnect it in Settings, then try again.") unless account.connected?
 
-      media_asset = @workspace.assets.find_by(id: post["media_asset_id"]) if post["media_asset_id"]
-      return failure("The image for the post to #{describe(account)} was removed.") if post["media_asset_id"] && !media_asset
+      items = PublishPreview.media_items(post)
+      removed = @workspace.assets.where(id: Social::MediaList.asset_ids(items)).count != items.size
+      return failure("An image for the post to #{describe(account)} was removed.") if removed
 
-      event = composer.call(account_ids: [account.id], content: post["content"], media_asset: media_asset,
+      event = composer.call(account_ids: [account.id], content: post["content"], media_items: items,
                             campaign: post["campaign_id"] && @workspace.campaigns.find_by(id: post["campaign_id"]),
                             versions: thread_version(account, post["replies"])).first
       success(event, account).merge({ draft_id: post["draft_id"] }.compact)

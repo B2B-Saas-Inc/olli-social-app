@@ -20,14 +20,18 @@ module Social
       @user = user
     end
 
-    # scheduled_for: nil publishes now. versions holds what differs for one
-    # network, keyed by platform: any of :content, :replies and :media_asset.
+    # scheduled_for: nil publishes now. media_items: the post's files in order,
+    # [{ "asset_id" =>, "alt_text" => }]; media_asset is the older way to give one.
+    # versions holds what differs for one network, keyed by platform: any of
+    # :content, :replies, :media_asset and :media_items. A version that gives
+    # either file field replaces the shared files.
     # link_settings: { shorten:, skip: } for the post's links, or nil for the
     # workspace default (ShortLinks::Plan).
-    def call(account_ids:, content:, scheduled_for: nil, media_asset: nil, campaign: nil, versions: {}, engagements: [], slack_amplification: nil,
-             link_settings: nil)
+    # media_asset stays for callers that send one file.
+    def call(account_ids:, content:, scheduled_for: nil, media_asset: nil, campaign: nil, versions: {}, engagements: [], slack_amplification: nil, # rubocop:disable Metrics/ParameterLists
+             link_settings: nil, media_items: nil)
       time = scheduled_for ? parse_time(scheduled_for) : Time.current
-      events = check(account_ids: account_ids, content: content, time: time,
+      events = check(account_ids: account_ids, content: content, time: time, media_items: media_items,
                      media_asset: media_asset, campaign: campaign, versions: versions, link_settings: link_settings)
 
       if engagements.any?
@@ -49,14 +53,16 @@ module Social
 
     # The unsaved events this post would become. Raises Invalid when any of them
     # would be refused.
-    def check(account_ids:, content:, time: Time.current, media_asset: nil, campaign: nil, versions: {}, link_settings: nil)
+    def check(account_ids:, content:, time: Time.current, media_asset: nil, campaign: nil, versions: {}, link_settings: nil, media_items: nil)
       accounts = find_accounts(account_ids)
       # None is saved yet, so the model cannot see the others in this request.
       raise Invalid, [XDuplicate::MESSAGE] if several_x_accounts?(accounts)
 
-      shared = { content: content, replies: [], media_asset: media_asset }
+      shared = { content: content, replies: [], media_asset: media_asset, media_items: media_items }
       events = accounts.map do |account|
-        build(account, shared.merge(versions.fetch(account.platform, {})), time, campaign, link_settings)
+        own = versions.fetch(account.platform, {})
+        base = own.key?(:media_asset) || own.key?(:media_items) ? shared.except(:media_asset, :media_items) : shared
+        build(account, base.merge(own), time, campaign, link_settings)
       end
       invalid = events.reject(&:valid?)
       raise(Invalid, invalid.flat_map { |event| problems_for(event) }) if invalid.any?
@@ -154,6 +160,16 @@ module Social
       page ? CompanyPages.refusal(page) : "One of the chosen accounts is not available to you"
     end
 
+    # The version's files as stored. An alt_text given beside them describes the
+    # first image when it has no description of its own.
+    def media_items_for(version)
+      items = version[:media_items] || (version[:media_asset] ? [{ "asset_id" => version[:media_asset].id }] : [])
+      items = MediaList.normalize(items)
+      return items unless version[:alt_text].present? && items.first.is_a?(Hash) && items.first["alt_text"].blank?
+
+      [items.first.merge("alt_text" => version[:alt_text]), *items.drop(1)]
+    end
+
     # Not built through the workspace's association: an event that is only being
     # checked must not be left there for a later save to pick up.
     def build(account, version, time, campaign, link_settings = nil)
@@ -163,8 +179,8 @@ module Social
         workspace_id: @workspace.id, user: @user, social_account: account, content: content,
         title: account.platform == "youtube" ? version[:title] : title,
         youtube_options: version.slice(:visibility, :made_for_kids, :thumbnail_asset_id).stringify_keys,
-        publishing_alt_text: version[:alt_text], thread_replies: version[:replies], scheduled_for: time, status: :scheduled,
-        media_asset: version[:media_asset], campaign: campaign, link_settings: post_link_settings(link_settings)
+        thread_replies: version[:replies], scheduled_for: time, status: :scheduled,
+        media_items: media_items_for(version), campaign: campaign, link_settings: post_link_settings(link_settings)
       )
     end
   end

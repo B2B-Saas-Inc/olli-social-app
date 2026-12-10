@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Copy, Info, RotateCcw, Save, Undo2 } from 'lucide-react'
-import { MediaAttachment } from '@/components/compose/MediaAttachment'
+import { MediaList } from '@/components/compose/MediaList'
 import { MediaSizeChoice } from '@/components/compose/MediaSizeChoice'
 import { YoutubeOptions } from './YoutubeOptions'
 import { ThreadEditor } from '@/components/compose/ThreadEditor'
@@ -11,10 +11,9 @@ import { AdvancedLinks } from '@/components/compose/AdvancedLinks'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Textarea } from '@/components/ui/textarea'
 import {
   youtubeProblems, type Version, followOriginal, OLLI_SIGNOFF, hasText, isCustomized, problemsFor, requirementsFor, resolvePost,
-  sentLength, setPlatformMedia, setPlatformPosts, type ComposerState, type Requirement,
+  sentLength, filesOf, ownFiles, setPlatformFiles, setPlatformPosts, withFiles, type ComposerState, type Requirement,
 } from '@/lib/composer'
 import { displayText } from '@/lib/mentions'
 import { knownShortLinkSettings, type LinkChoice } from '@/lib/shortLinks'
@@ -49,7 +48,7 @@ export function PostEditor({
   workspaceId, state, onChange, platforms, youtubeVisibilities, accountsLoaded, tab, onTabChange,
   draftStatus, onSaveDraft, onCopy, onClear, signoff = false,
 }: Props) {
-  const started = hasText(state) || !!state.media
+  const started = hasText(state) || filesOf(state).length > 0
   const empty = !started && Object.keys(state.versions).length === 0
 
   return (
@@ -62,8 +61,8 @@ export function PostEditor({
           <TabsList className="h-auto flex-wrap justify-start">
             <TabsTrigger value="original">Original</TabsTrigger>
             {platforms.map((platform) => {
-              const { posts, media } = resolvePost(state, platform)
-              const count = problemsFor(platform, posts, media, state.links, signoff).length + (platform === 'youtube' ? youtubeProblems(state.versions.youtube).length : 0)
+              const { posts, files } = resolvePost(state, platform)
+              const count = problemsFor(platform, posts, files, state.links, signoff).length + (platform === 'youtube' ? youtubeProblems(state.versions.youtube).length : 0)
               return (
                 <TabsTrigger key={platform} value={platform} className="gap-1.5">
                   {started && (count > 0
@@ -102,10 +101,11 @@ export function PostEditor({
                 <Link to={BILLING_PATH} className="text-primary underline">Upgrade to remove it.</Link>
               </p>
             )}
-            <MediaAttachment
+            <MediaList
               workspaceId={workspaceId}
-              value={state.media}
-              onChange={(media) => onChange((current) => ({ ...current, media, fitSizes: undefined }))}
+              files={filesOf(state)}
+              platforms={platforms}
+              onChange={(update) => onChange((current) => ({ ...withFiles(current, update(filesOf(current))), fitSizes: undefined }))}
             />
             <MediaSizeChoice state={state} onChange={onChange} />
 
@@ -163,8 +163,8 @@ export function PostEditor({
 }
 
 function PlatformSummary({ platform, state, signoff, onOpen }: { platform: SocialPlatform; state: ComposerState; signoff: boolean; onOpen: () => void }) {
-  const { posts, media } = resolvePost(state, platform)
-  const requirements = requirementsFor(platform, posts, media, state.links, signoff)
+  const { posts, files } = resolvePost(state, platform)
+  const requirements = requirementsFor(platform, posts, files, state.links, signoff)
   const problems = requirements.filter((r) => r.status === 'problem')
   const summary = problems.length > 0
     ? problems.map((r) => r.detail).join(' ')
@@ -193,7 +193,7 @@ function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibil
   onChange: Props['onChange']
 }) {
   const name = PLATFORM_NAMES[platform]
-  const { posts, media, customText, customMedia } = resolvePost(state, platform)
+  const { posts, files, customText, customMedia } = resolvePost(state, platform)
   const text = posts[0] ?? ''
   const limit = PLATFORM_TEXT_LIMITS[platform]
   const length = sentLength(platform, text, state.links, signoff)
@@ -241,32 +241,25 @@ function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibil
       )}
       <LinksRow platform={platform} posts={posts} settings={knownShortLinkSettings()} links={state.links} onChange={(links) => onChange(setLinks(links))} />
 
-      <MediaAttachment
+      <MediaList
         workspaceId={workspaceId}
-        value={media}
-        onChange={(next) => onChange((current) => setPlatformMedia(current, platform, next))}
+        files={ownFiles(state.versions[platform]) ?? filesOf(state)}
+        platforms={[platform]}
+        onChange={(update) => onChange((current) => setPlatformFiles(current, platform, update(ownFiles(current.versions[platform]) ?? filesOf(current))))}
       />
       <MediaSizeChoice state={state} platform={platform} onChange={onChange} />
 
       {platform === 'youtube' && <YoutubeOptions workspaceId={workspaceId} value={state.versions.youtube ?? {}} change={changeYoutube} visibilities={youtubeVisibilities} />}
-      {['threads', 'bluesky'].includes(platform) && media && !media.type?.startsWith('video/') && (
-        <label className="block text-sm">Image description (alt text)
-          <Textarea maxLength={1000} value={state.versions[platform]?.altText ?? ''} onChange={(event) => {
-            const altText = event.target.value
-            onChange((current) => ({ ...current, versions: { ...current.versions, [platform]: { ...current.versions[platform], altText } } }))
-          }} />
-        </label>
-      )}
       <div className="space-y-1 border-t pt-3">
         <h3 className="text-sm font-medium">{name} requirements</h3>
         <ul className="space-y-1" aria-live="polite">
-          {requirementsFor(platform, posts, media, state.links, signoff).map((requirement) => (
+          {requirementsFor(platform, posts, files, state.links, signoff).map((requirement) => (
             <RequirementRow key={requirement.label + requirement.detail} requirement={requirement} />
           ))}
         </ul>
         {platform === 'twitter' && posts.length > 1 && (
           <p className="text-xs text-muted-foreground">
-            The attachment goes on the first post. X charges per post, so each reply counts.
+            {files.length > 1 ? 'The images go' : 'The attachment goes'} on the first post. X charges per post, so each reply counts.
           </p>
         )}
       </div>
