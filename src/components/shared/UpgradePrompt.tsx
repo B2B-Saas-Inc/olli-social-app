@@ -102,7 +102,7 @@ function PlanComparisonCard({
         <ul className="space-y-2 mb-4">
           {features.map((f) => (
             <li key={f} className="flex items-start gap-2 text-sm">
-              <Check className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
+              <Check className="h-4 w-4 text-status-positive-text mt-0.5 flex-shrink-0" />
               <span>{f}</span>
             </li>
           ))}

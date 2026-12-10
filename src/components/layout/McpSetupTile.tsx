@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Copy, Plug } from 'lucide-react'
+import { CopyIcon, PlugIcon } from '@olli-social/icons/react'
+import { cn } from '@/lib/utils'
+import { navRowClass, RailTooltip } from './Sidebar'
 import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -8,8 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useRole } from '@/hooks/useRole'
 import { MCP_CLAUDE_CODE_COMMAND, MCP_JSON_CONFIG, MCP_NODE_VERSION } from '@/utils/mcpSetup'
 
-/** Sidebar tile that explains how to connect an AI assistant to Olli over MCP. */
-export function McpSetupTile() {
+/** Sidebar row that explains how to connect an AI assistant to Olli over MCP. */
+export function McpSetupTile({ collapsed = false }: { collapsed?: boolean }) {
   const { isAdmin } = useRole()
   const [open, setOpen] = useState(false)
 
@@ -18,18 +20,16 @@ export function McpSetupTile() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          className="mb-2 flex w-full items-start gap-3 rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-left transition-colors hover:bg-white/10"
-        >
-          <Plug className="mt-0.5 h-5 w-5 shrink-0 text-white" />
-          <span>
-            <span className="block text-sm font-medium text-white">Connect via MCP</span>
-            <span className="block text-xs text-sidebar-foreground">Use Olli from your AI assistant</span>
-          </span>
-        </button>
-      </DialogTrigger>
+      <li>
+        <RailTooltip label="Connect via MCP" collapsed={collapsed}>
+          <DialogTrigger asChild>
+            <button type="button" className={cn(navRowClass, collapsed && 'justify-center px-0')}>
+              <PlugIcon size={16} className="shrink-0 text-icon-secondary" aria-hidden />
+              <span className={cn('olli-nav-label', collapsed && 'sr-only')}>Connect via MCP</span>
+            </button>
+          </DialogTrigger>
+        </RailTooltip>
+      </li>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Connect your AI assistant to Olli</DialogTitle>
@@ -104,7 +104,7 @@ function Snippet({ label, text }: { label: string; text: string }) {
         <code>{text}</code>
       </pre>
       <Button type="button" variant="outline" size="sm" onClick={copy}>
-        <Copy className="mr-1 h-3.5 w-3.5" /> Copy
+        <CopyIcon size={14} className="mr-1" aria-hidden /> Copy
       </Button>
     </div>
   )

@@ -16,12 +16,12 @@ import { PostEditor, type DraftStatus, type EditorTab } from '@/components/compo
 import { DraftLinkImage } from '@/components/compose/DraftLinkImage'
 import { PublishPanel } from '@/components/compose/PublishPanel'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { SideColumnLayout, SideColumnToggle } from '@/components/layout/SideColumn'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { cn } from '@/lib/utils'
 import { assetsApi } from '@/api/assets'
 import { draftsApi } from '@/api/drafts'
 import { socialAccountsApi } from '@/api/socialAccounts'
@@ -192,13 +192,16 @@ export default function ComposePage() {
         title="Compose"
         description="Create and refine content with AI assistance"
         action={
-          <Button
-            variant="outline"
-            onClick={() => setIsAIPanelOpen(!isAIPanelOpen)}
-          >
-            <Sparkles className="h-4 w-4 mr-2" />
-            {isAIPanelOpen ? 'Hide AI Assist' : 'AI Assist'}
-          </Button>
+          <div className="flex items-center gap-2">
+            <SideColumnToggle page="compose" />
+            <Button
+              variant="outline"
+              onClick={() => setIsAIPanelOpen(!isAIPanelOpen)}
+            >
+              <Sparkles className="h-4 w-4 mr-2" />
+              {isAIPanelOpen ? 'Hide AI Assist' : 'AI Assist'}
+            </Button>
+          </div>
         }
       />
 
@@ -211,8 +214,27 @@ export default function ComposePage() {
         }}
       />
 
-      {/* Main content area: tabs + editor */}
-      <div className={cn('grid gap-6', isAIPanelOpen ? 'lg:grid-cols-1' : 'grid-cols-1')}>
+      {/* Main content area: tabs + editor; AI usage in the side column */}
+      <SideColumnLayout page="compose" sideLabel="AI usage" side={
+          <Card>
+            <CardContent className="space-y-2 p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">AI Usage This Month</span>
+                {usage?.percent != null && <Badge variant="secondary">{usage.percent}%</Badge>}
+              </div>
+              {usage ? (
+                <>
+                  {usage.percent != null && <Progress aria-label="Monthly AI request allowance used" aria-valuenow={usage.percent} value={usage.percent} />}
+                  <p className="text-sm">
+                    {usage.requests.toLocaleString()} {usage.limit === null ? 'requests · Unlimited plan allowance'
+                      : `of ${usage.limit.toLocaleString()} requests used`}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{usage.tokens.toLocaleString()} tokens used</p>
+                </>
+              ) : <p className="text-sm text-muted-foreground">{plan.isLoading ? 'Loading usage…' : 'Usage unavailable.'}</p>}
+            </CardContent>
+          </Card>
+      }>
         {/* Tabbed panels */}
         <Tabs defaultValue="campaigns" className="w-full">
           <TabsList>
@@ -274,28 +296,8 @@ export default function ComposePage() {
               />
             </>
           )}
-
-          {/* AI Usage */}
-          <Card>
-            <CardContent className="space-y-2 p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">AI Usage This Month</span>
-                {usage?.percent != null && <Badge variant="secondary">{usage.percent}%</Badge>}
-              </div>
-              {usage ? (
-                <>
-                  {usage.percent != null && <Progress aria-label="Monthly AI request allowance used" aria-valuenow={usage.percent} value={usage.percent} />}
-                  <p className="text-sm">
-                    {usage.requests.toLocaleString()} {usage.limit === null ? 'requests · Unlimited plan allowance'
-                      : `of ${usage.limit.toLocaleString()} requests used`}
-                  </p>
-                  <p className="text-xs text-muted-foreground">{usage.tokens.toLocaleString()} tokens used</p>
-                </>
-              ) : <p className="text-sm text-muted-foreground">{plan.isLoading ? 'Loading usage…' : 'Usage unavailable.'}</p>}
-            </CardContent>
-          </Card>
         </div>
-      </div>
+      </SideColumnLayout>
 
       {/* AI Assist Panel (slide-out overlay) */}
       {isAIPanelOpen && (

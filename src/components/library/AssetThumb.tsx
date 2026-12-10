@@ -25,13 +25,13 @@ export function AssetThumb({ asset, className, iconClassName }: { asset: Asset; 
         <Icon className={cn('h-12 w-12 text-muted-foreground', iconClassName)} aria-hidden="true" />
       )}
       {asset.asset_type === 'video' && src && (
-        <span className="absolute bottom-1.5 left-1.5 rounded bg-black/60 p-1 text-white">
+        <span className="absolute bottom-1.5 left-1.5 rounded bg-surface-backdrop/60 p-1 text-text-on-brand">
           <Video className="h-3 w-3" aria-hidden="true" />
           <span className="sr-only">Video</span>
         </span>
       )}
       {sizes > 1 && (
-        <span className="absolute right-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-medium text-white">
+        <span className="absolute right-1.5 top-1.5 rounded bg-surface-backdrop/70 px-1.5 py-0.5 text-[11px] font-medium text-text-on-brand">
           {sizes} sizes
         </span>
       )}

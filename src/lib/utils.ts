@@ -55,50 +55,39 @@ return name
 .toUpperCase()
 }
 
-export function platformColor(platform: string): string {
-switch (platform) {
-case 'linkedin':
-return 'bg-blue-100 text-blue-800'
-case 'twitter':
-return 'bg-sky-100 text-sky-800'
-case 'facebook':
-return 'bg-indigo-100 text-indigo-800'
-case 'instagram':
-return 'bg-pink-100 text-pink-800'
-case 'slack':
-return 'bg-purple-100 text-purple-800'
-default:
-return 'bg-gray-100 text-gray-800'
-}
+// Platforms are told apart by their mark and name, not by colour. Platform brand
+// colours stay inside the platform marks.
+export function platformColor(_platform: string): string {
+return 'bg-surface-muted text-text-primary'
 }
 
 export function statusColor(status: string): string {
 switch (status) {
 case 'publishing':
-return 'bg-blue-100 text-blue-800'
+return 'bg-status-info-subtle text-status-info-text'
 case 'failed':
-return 'bg-red-100 text-red-800'
+return 'bg-status-negative-subtle text-status-negative-text'
 case 'active':
 case 'published':
 case 'paid':
 case 'resolved':
-return 'bg-green-100 text-green-800'
+return 'bg-status-positive-subtle text-status-positive-text'
 case 'draft':
 case 'open':
-return 'bg-yellow-100 text-yellow-800'
+return 'bg-status-warning-subtle text-status-warning-text'
 case 'completed':
 case 'closed':
-return 'bg-blue-100 text-blue-800'
+return 'bg-status-info-subtle text-status-info-text'
 case 'archived':
 case 'cancelled':
 case 'void':
-return 'bg-gray-100 text-gray-600'
+return 'bg-surface-muted text-text-secondary'
 case 'in_progress':
-return 'bg-indigo-100 text-indigo-800'
+return 'bg-fill-selected text-text-primary'
 case 'scheduled':
-return 'bg-orange-100 text-orange-800'
+return 'bg-status-warning-subtle text-status-warning-text'
 default:
-return 'bg-gray-100 text-gray-800'
+return 'bg-surface-muted text-text-primary'
 }
 }
 

@@ -1,0 +1,22 @@
+{
+  "name": "@olli-social/icons",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Olli Social icons: Lucide glyphs (ISC) and social platform marks from Simple Icons (CC0), as SVG files and React components.",
+  "license": "ISC AND CC0-1.0",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/react/index.js",
+    "./react": "./dist/react/index.js",
+    "./index.json": "./dist/index.json",
+    "./svg/*": "./dist/svg/*",
+    "./licenses/*": "./licenses/*"
+  },
+  "files": [
+    "dist",
+    "licenses"
+  ],
+  "peerDependencies": {
+    "react": "^19.0.0"
+  }
+}

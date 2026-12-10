@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { Outlet, Navigate, useLocation } from 'react-router-dom'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { Sidebar } from './Sidebar'
-import { Topbar } from './Topbar'
 import { TrialBanner } from '@/components/shared/TrialBanner'
 import { ImpersonationBanner } from '@/components/shared/ImpersonationBanner'
 import { FeatureGate } from '@/components/shared/FeatureGate'
+import { useFeatureEnabled } from '@/hooks/usePlanFeatures'
+import { useUiPreferences } from '@/hooks/useUiPreferences'
+import './shell.css'
 import { RouteErrorBoundary } from '@/components/shared/ErrorBoundary'
 import { AvatarChat } from '@/components/ai/AvatarChat'
 import { ConversationList } from '@/components/ai/ConversationList'
@@ -14,7 +16,7 @@ import { useActivityFeed } from '@/hooks/useActivityFeed'
 import { useRealtimeNotifications } from '@/hooks/useRealtimeNotifications'
 import { useSubscriptionBlock } from '@/hooks/useSubscriptionBlock'
 import { SubscriptionNotice } from '@/components/billing/SubscriptionNotice'
-import { Bot, X, MessageSquare } from 'lucide-react'
+import { XIcon, MessageSquareIcon } from '@olli-social/icons/react'
 import { cn } from '@/lib/utils'
 
 function AvatarSlideOver({
@@ -33,7 +35,7 @@ function AvatarSlideOver({
       {/* Backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-black/30 z-40 transition-opacity"
+          className="fixed inset-0 bg-surface-backdrop/30 z-40 transition-opacity"
           onClick={onClose}
         />
       )}
@@ -47,7 +49,7 @@ function AvatarSlideOver({
       >
         {/* Conversation History Sidebar (optional) */}
         {showHistory && (
-          <div className="w-64 bg-white border-l shadow-lg">
+          <div className="w-64 bg-surface-raised border-l shadow-lg">
             <ConversationList
               activeConversationId={conversationId}
               onSelectConversation={(id) => {
@@ -64,23 +66,28 @@ function AvatarSlideOver({
         )}
 
         {/* Main Chat Panel */}
-        <div className="w-96 bg-white border-l shadow-lg flex flex-col">
+        <div className="w-96 bg-surface-raised border-l shadow-lg flex flex-col">
           {/* Panel Header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b bg-white">
+          <div className="flex items-center justify-between px-4 py-3 border-b bg-surface-raised">
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={() => setShowHistory(!showHistory)}
                 className="p-1.5 rounded hover:bg-muted transition-colors"
                 title="Toggle conversation history"
+                aria-label="Conversation history"
+                aria-pressed={showHistory}
               >
-                <MessageSquare className="h-4 w-4 text-muted-foreground" />
+                <MessageSquareIcon className="text-muted-foreground" aria-hidden />
               </button>
             </div>
             <button
+              type="button"
               onClick={onClose}
               className="p-1.5 rounded hover:bg-muted transition-colors"
+              aria-label="Close Ask Olli"
             >
-              <X className="h-4 w-4 text-muted-foreground" />
+              <XIcon className="text-muted-foreground" aria-hidden />
             </button>
           </div>
 
@@ -97,12 +104,21 @@ function AvatarSlideOver({
 // Pages that still work when the API refuses the workspace for its subscription.
 const PAGES_OPEN_WHEN_BLOCKED = ['/billing', '/help', '/support', '/settings']
 
+// The Calendar uses the full width; other pages stop at 1,200px (1,400px with the
+// sidebar collapsed).
+const FULL_WIDTH_PAGES = ['/calendar']
+
 export function AppLayout() {
   const [isAvatarOpen, setIsAvatarOpen] = useState(false)
-  const { workspace, isLoading, hasWorkspaces } = useWorkspace()
+  const { workspace, workspaceSlug, isLoading, hasWorkspaces } = useWorkspace()
   const subscription = useSubscriptionBlock()
   const { pathname } = useLocation()
-  const isPageOpen = PAGES_OPEN_WHEN_BLOCKED.includes(pathname.replace(/\/+$/, ''))
+  const { sidebarCollapsed, setSidebarCollapsed } = useUiPreferences()
+  const avatarEnabled = useFeatureEnabled(workspaceSlug, 'avatar_chat')
+  const cleanPath = pathname.replace(/\/+$/, '')
+  const isPageOpen = PAGES_OPEN_WHEN_BLOCKED.includes(cleanPath)
+  const fullWidth = FULL_WIDTH_PAGES.some((page) => cleanPath === page || cleanPath.startsWith(`${page}/`))
+  const askOlli = avatarEnabled && !subscription.isBlocked ? () => setIsAvatarOpen(true) : undefined
   useRealtimeNotifications()
   useActivityFeed()
 
@@ -118,41 +134,30 @@ export function AppLayout() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <Sidebar />
-      <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="olli-shell" data-sidebar-collapsed={sidebarCollapsed || undefined}>
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
+        onAskOlli={askOlli}
+      />
+      <div className="flex min-w-0 flex-col overflow-hidden">
         <ImpersonationBanner />
         {!subscription.isBlocked && <TrialBanner />}
-        <Topbar />
         {subscription.isBlocked && isPageOpen && <SubscriptionNotice variant="banner" {...subscription} />}
-        <main className="relative flex-1 overflow-y-auto overscroll-y-contain bg-background p-6">
-          <RouteErrorBoundary>
-            {subscription.isBlocked && !isPageOpen ? (
-              <SubscriptionNotice variant="page" {...subscription} />
-            ) : (
-              <Outlet />
-            )}
-          </RouteErrorBoundary>
+        <main className="relative min-w-0 flex-1 overflow-y-auto overscroll-y-contain bg-background">
+          <div className="olli-page" data-full-width={fullWidth || undefined}>
+            <RouteErrorBoundary>
+              {subscription.isBlocked && !isPageOpen ? (
+                <SubscriptionNotice variant="page" {...subscription} />
+              ) : (
+                <Outlet />
+              )}
+            </RouteErrorBoundary>
+          </div>
         </main>
       </div>
 
-      {/* Floating "Ask Olli" Button */}
-      {!subscription.isBlocked && (
-        <FeatureGate feature="avatar_chat">
-          <button
-            onClick={() => setIsAvatarOpen(true)}
-            className={cn(
-              'fixed bottom-6 right-6 z-30 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-white shadow-lg hover:bg-primary/90 transition-all hover:scale-105',
-              isAvatarOpen && 'hidden'
-            )}
-          >
-            <Bot className="h-5 w-5" />
-            <span className="text-sm font-medium">Ask Olli</span>
-          </button>
-        </FeatureGate>
-      )}
-
-      {/* Avatar Slide-Over */}
+      {/* Ask Olli opens from the sidebar; the floating button covered table figures. */}
       {!subscription.isBlocked && (
         <FeatureGate feature="avatar_chat">
           <AvatarSlideOver

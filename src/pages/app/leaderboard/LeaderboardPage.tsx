@@ -35,35 +35,35 @@ const PERIOD_TABS = [
 ]
 
 const ACHIEVEMENT_CONFIG: Record<AchievementType, { label: string; color: string }> = {
-  first_post: { label: 'First Post', color: 'bg-blue-100 text-blue-700' },
-  ten_post_club: { label: '10 Posts', color: 'bg-green-100 text-green-700' },
-  fifty_post_club: { label: '50 Posts', color: 'bg-emerald-100 text-emerald-700' },
-  campaign_champion: { label: 'Campaign Champ', color: 'bg-purple-100 text-purple-700' },
-  impressions_10k: { label: '10K Impressions', color: 'bg-orange-100 text-orange-700' },
-  impressions_50k: { label: '50K Impressions', color: 'bg-amber-100 text-amber-700' },
-  impressions_100k: { label: '100K Impressions', color: 'bg-red-100 text-red-700' },
-  top_performer: { label: 'Top Performer', color: 'bg-yellow-100 text-yellow-700' },
-  streak_champion: { label: 'Streak Champ', color: 'bg-pink-100 text-pink-700' },
+  first_post: { label: 'First Post', color: 'bg-status-info-subtle text-status-info-text' },
+  ten_post_club: { label: '10 Posts', color: 'bg-status-positive-subtle text-status-positive-text' },
+  fifty_post_club: { label: '50 Posts', color: 'bg-status-positive-subtle text-status-positive-text' },
+  campaign_champion: { label: 'Campaign Champ', color: 'bg-fill-selected text-text-link' },
+  impressions_10k: { label: '10K Impressions', color: 'bg-status-warning-subtle text-status-warning-text' },
+  impressions_50k: { label: '50K Impressions', color: 'bg-status-warning-subtle text-status-warning-text' },
+  impressions_100k: { label: '100K Impressions', color: 'bg-status-negative-subtle text-status-negative-text' },
+  top_performer: { label: 'Top Performer', color: 'bg-status-warning-subtle text-status-warning-text' },
+  streak_champion: { label: 'Streak Champ', color: 'bg-fill-selected text-text-link' },
 }
 
 function RankBadge({ rank }: { rank: number }) {
   if (rank === 1) {
     return (
-      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-yellow-100 text-yellow-600">
+      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-status-warning-subtle text-status-warning-text">
         <Trophy className="h-5 w-5" />
       </div>
     )
   }
   if (rank === 2) {
     return (
-      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-gray-500">
+      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-muted text-text-secondary">
         <Medal className="h-5 w-5" />
       </div>
     )
   }
   if (rank === 3) {
     return (
-      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-100 text-orange-500">
+      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-status-warning-subtle text-status-warning-text">
         <Star className="h-5 w-5" />
       </div>
     )
@@ -75,48 +75,29 @@ function RankBadge({ rank }: { rank: number }) {
   )
 }
 
-function RankMovementIndicator({ current, previous }: { current: number; previous?: number | null }) {
-  if (previous == null || previous === current) {
-    return null
-  }
-  const delta = previous - current // positive means moved up
-  if (delta > 0) {
-    return (
-      <span className="flex items-center gap-0.5 text-xs font-medium text-green-600">
-        <ArrowUp className="h-3 w-3" />
-        {delta}
-      </span>
-    )
-  }
-  return (
-    <span className="flex items-center gap-0.5 text-xs font-medium text-red-600">
-      <ArrowDown className="h-3 w-3" />
-      {Math.abs(delta)}
-    </span>
-  )
-}
-
-function TrendIndicator({ trend, delta }: { trend?: 'up' | 'down' | 'same'; delta?: number }) {
-  if (!trend || trend === 'same') {
-    return (
-      <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
-        <Minus className="h-3 w-3" />
-        <span>--</span>
-      </span>
-    )
-  }
+// The API sends the direction of the score against the prior period (up, down or
+// same). It compares scores, not ranks, so no number of places is shown.
+function TrendIndicator({ trend }: { trend?: 'up' | 'down' | 'same' }) {
   if (trend === 'up') {
     return (
-      <span className="flex items-center gap-0.5 text-xs text-green-600">
-        <ArrowUp className="h-3 w-3" />
-        <span>{delta ?? 0}</span>
+      <span className="flex items-center gap-0.5 text-xs text-status-positive-text">
+        <ArrowUp className="h-3 w-3" aria-hidden />
+        <span>Up</span>
+      </span>
+    )
+  }
+  if (trend === 'down') {
+    return (
+      <span className="flex items-center gap-0.5 text-xs text-status-negative-text">
+        <ArrowDown className="h-3 w-3" aria-hidden />
+        <span>Down</span>
       </span>
     )
   }
   return (
-    <span className="flex items-center gap-0.5 text-xs text-red-600">
-      <ArrowDown className="h-3 w-3" />
-      <span>{delta ?? 0}</span>
+    <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
+      <Minus className="h-3 w-3" aria-hidden />
+      <span>Same</span>
     </span>
   )
 }
@@ -127,7 +108,7 @@ function StreakBadge({ streak }: { streak?: UserStreak }) {
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <span className="inline-flex items-center gap-0.5 text-xs font-medium text-orange-600">
+          <span className="inline-flex items-center gap-0.5 text-xs font-medium text-status-warning-text">
             <Flame className="h-3.5 w-3.5" />
             {streak.current_streak}
           </span>
@@ -198,19 +179,19 @@ function formatEmv(usd: number): string {
   return `$${usd.toFixed(0)}`
 }
 
-function MyStatsCard({ entry }: { entry: (LeaderboardEntry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number; previous_rank?: number | null }) | undefined }) {
+function MyStatsCard({ entry }: { entry: (LeaderboardEntry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number }) | undefined }) {
   if (!entry) return null
 
   const trendText = entry.trend === 'up'
-    ? `Up ${entry.trend_delta} spots from last period`
+    ? 'Score up on the last period'
     : entry.trend === 'down'
-    ? `Down ${entry.trend_delta} spots from last period`
-    : 'No change from last period'
+    ? 'Score down on the last period'
+    : 'Same score as the last period'
 
   const trendColor = entry.trend === 'up'
-    ? 'text-green-600'
+    ? 'text-status-positive-text'
     : entry.trend === 'down'
-    ? 'text-red-600'
+    ? 'text-status-negative-text'
     : 'text-muted-foreground'
 
   return (
@@ -222,7 +203,6 @@ function MyStatsCard({ entry }: { entry: (LeaderboardEntry & { streak?: UserStre
             <div>
               <div className="flex items-center gap-2">
                 <p className="text-sm text-muted-foreground">Your Rank</p>
-                <RankMovementIndicator current={entry.rank} previous={entry.previous_rank} />
                 <StreakBadge streak={entry.streak} />
               </div>
               <p className="text-3xl font-bold">#{entry.rank}</p>
@@ -264,7 +244,7 @@ function RankingRow({
   entry,
   isCurrentUser,
 }: {
-  entry: LeaderboardEntry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number; previous_rank?: number | null }
+  entry: LeaderboardEntry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number }
   isCurrentUser: boolean
 }) {
   return (
@@ -277,7 +257,6 @@ function RankingRow({
       >
         <div className="flex items-center gap-1">
           <RankBadge rank={entry.rank} />
-          <RankMovementIndicator current={entry.rank} previous={entry.previous_rank} />
         </div>
 
         <Avatar className="h-10 w-10">
@@ -313,12 +292,12 @@ function RankingRow({
         {/* EMV column */}
         {entry.emv_usd != null && (
           <div className="text-right hidden sm:block">
-            <p className="text-sm font-medium text-emerald-600">{formatEmv(entry.emv_usd)}</p>
+            <p className="text-sm font-medium text-status-positive-text">{formatEmv(entry.emv_usd)}</p>
             <p className="text-[10px] text-muted-foreground">EMV</p>
           </div>
         )}
 
-        <TrendIndicator trend={entry.trend} delta={entry.trend_delta} />
+        <TrendIndicator trend={entry.trend} />
 
         <Tooltip>
           <TooltipTrigger asChild>
@@ -356,7 +335,7 @@ function ScoreDistributionChart({ entries }: { entries: LeaderboardEntry[] }) {
             <XAxis type="number" fontSize={12} />
             <YAxis type="category" dataKey="name" width={100} fontSize={11} />
             <RechartsTooltip formatter={(value: number) => [formatNumber(value), 'Points']} />
-            <Bar dataKey="score" fill="#3b82f6" radius={[0, 4, 4, 0]} />
+            <Bar dataKey="score" fill="var(--olli-color-chart-1)" radius={[0, 4, 4, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </CardContent>
@@ -390,10 +369,10 @@ function EngagementBreakdownChart({ entries }: { entries: LeaderboardEntry[] }) 
             <YAxis allowDecimals={false} fontSize={12} />
             <RechartsTooltip />
             <Legend />
-            <Bar dataKey="Drafts" stackId="a" fill="#3b82f6" />
-            <Bar dataKey="Published" stackId="a" fill="#10b981" />
-            <Bar dataKey="Amplifications" stackId="a" fill="#8b5cf6" />
-            <Bar dataKey="LinkedIn" stackId="a" fill="#f97316" />
+            <Bar dataKey="Drafts" stackId="a" fill="var(--olli-color-chart-1)" />
+            <Bar dataKey="Published" stackId="a" fill="var(--olli-color-chart-3)" />
+            <Bar dataKey="Amplifications" stackId="a" fill="var(--olli-color-chart-5)" />
+            <Bar dataKey="LinkedIn" stackId="a" fill="var(--olli-color-chart-7)" />
           </BarChart>
         </ResponsiveContainer>
       </CardContent>
@@ -467,7 +446,7 @@ export default function LeaderboardPage() {
       ) : (
         <>
           {/* My Stats Card */}
-          <MyStatsCard entry={myEntry as typeof myEntry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number; previous_rank?: number | null }} />
+          <MyStatsCard entry={myEntry as typeof myEntry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number }} />
 
           <div className="grid gap-6 lg:grid-cols-3">
             {/* Rankings list */}
@@ -475,7 +454,7 @@ export default function LeaderboardPage() {
               {entries.map((entry) => (
                 <RankingRow
                   key={entry.rank}
-                  entry={entry as typeof entry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number; previous_rank?: number | null }}
+                  entry={entry as typeof entry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number }}
                   isCurrentUser={currentUser?.id === entry.user.id}
                 />
               ))}

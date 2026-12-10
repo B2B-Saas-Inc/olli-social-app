@@ -31,10 +31,10 @@ import type { Campaign, CreateCampaignInput } from '@/types'
 import { RequireAdmin } from '@/components/shared/RequireAdmin'
 
 const PURPOSE_COLORS: Record<string, string> = {
-  awareness: 'bg-blue-100 text-blue-800',
-  engagement: 'bg-green-100 text-green-800',
-  conversion: 'bg-orange-100 text-orange-800',
-  nurture: 'bg-purple-100 text-purple-800',
+  awareness: 'bg-status-info-subtle text-status-info-text',
+  engagement: 'bg-status-positive-subtle text-status-positive-text',
+  conversion: 'bg-status-warning-subtle text-status-warning-text',
+  nurture: 'bg-fill-selected text-text-primary',
 }
 
 export default function CampaignsPage() {

@@ -39,7 +39,7 @@ function StatusLine({ action }: { action: AmplificationActionRecord | undefined 
   const text = actionStatusText(action)
   if (!text || !action) return null
   const tone = action.status === 'verified'
-    ? 'text-green-700'
+    ? 'text-status-positive-text'
     : action.status === 'failed' || action.status === 'unconfirmed'
       ? 'text-destructive'
       : 'text-muted-foreground'

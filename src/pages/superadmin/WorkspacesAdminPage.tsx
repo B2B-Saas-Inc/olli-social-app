@@ -68,7 +68,7 @@ accessorKey: 'suspended',
 header: 'Status',
 cell: ({ row }) => row.original.suspended
 ? <Badge variant="destructive">Suspended</Badge>
-: <Badge variant="secondary" className="bg-green-100 text-green-700">Active</Badge>,
+: <Badge variant="secondary" className="bg-status-positive-subtle text-status-positive-text">Active</Badge>,
 },
 {
 accessorKey: 'created_at',

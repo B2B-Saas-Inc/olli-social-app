@@ -35,7 +35,7 @@ return (
 {status === 'success' && (
 <>
 <div className="mx-auto mb-4">
-<CheckCircle className="h-16 w-16 text-green-500" />
+<CheckCircle className="h-16 w-16 text-status-positive-text" />
 </div>
 <CardTitle>Email confirmed!</CardTitle>
 <CardDescription>Your email has been verified. You can now sign in.</CardDescription>

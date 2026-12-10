@@ -1,57 +1,84 @@
 import type { Config } from 'tailwindcss'
 
+// Colours come from the Olli Social design tokens (vendor/olli-social-design/tokens).
+// The preset adds the semantic names (surface-canvas, text-secondary, fill-brand and so
+// on). The shadcn-style names below point at the same tokens so existing components
+// keep working while they move to the semantic names. Each goes through color-mix so
+// opacity modifiers such as bg-primary/10 still work on a CSS variable.
+const token = (name: string) =>
+  `color-mix(in srgb, var(--olli-color-${name}) calc(<alpha-value> * 100%), transparent)`
+
 const config: Config = {
-darkMode: ['class'],
-content: ['./index.html', './src/**/*.{ts,tsx}'],
-theme: {
-extend: {
-colors: {
-border: '#E5E7EB',
-input: '#E5E7EB',
-ring: '#4F46E5',
-background: '#F9FAFB',
-foreground: '#111827',
-primary: {
-DEFAULT: '#4F46E5',
-foreground: '#FFFFFF',
-hover: '#4338CA',
-},
-secondary: {
-DEFAULT: '#F3F4F6',
-foreground: '#374151',
-},
-destructive: {
-DEFAULT: '#EF4444',
-foreground: '#FFFFFF',
-},
-muted: {
-DEFAULT: '#F3F4F6',
-foreground: '#6B7280',
-},
-accent: {
-DEFAULT: '#F3F4F6',
-foreground: '#374151',
-},
-card: {
-DEFAULT: '#FFFFFF',
-foreground: '#111827',
-},
-sidebar: {
-DEFAULT: '#1E1B4B',
-foreground: '#E0E7FF',
-active: '#4F46E5',
-muted: '#6366F1',
-},
-},
-borderRadius: {
-lg: '0.5rem',
-md: 'calc(0.5rem - 2px)',
-sm: 'calc(0.5rem - 4px)',
-},
-},
-},
-plugins: [require('tailwindcss-animate'), require('@tailwindcss/typography')],
+  darkMode: ['class'],
+  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  presets: [require('@olli-social/tokens/tailwind-preset')],
+  theme: {
+    extend: {
+      colors: {
+        border: token('border-subtle'),
+        input: token('border-default'),
+        ring: token('focus-ring'),
+        background: token('surface-canvas'),
+        foreground: token('text-primary'),
+        primary: {
+          DEFAULT: token('fill-brand'),
+          foreground: token('text-on-brand'),
+          hover: token('fill-brand-hover'),
+        },
+        secondary: {
+          DEFAULT: token('surface-muted'),
+          foreground: token('text-primary'),
+        },
+        destructive: {
+          DEFAULT: token('status-negative-fill'),
+          foreground: token('text-on-brand'),
+        },
+        muted: {
+          DEFAULT: token('surface-muted'),
+          foreground: token('text-secondary'),
+        },
+        accent: {
+          DEFAULT: token('surface-muted'),
+          foreground: token('text-primary'),
+        },
+        card: {
+          DEFAULT: token('surface-raised'),
+          foreground: token('text-primary'),
+        },
+        popover: {
+          DEFAULT: token('surface-raised'),
+          foreground: token('text-primary'),
+        },
+        // The sidebar is light: raised surface, secondary text, selected fill.
+        sidebar: {
+          DEFAULT: token('surface-raised'),
+          foreground: token('text-secondary'),
+          active: token('fill-selected'),
+          muted: token('fill-ghost-neutral-hover'),
+        },
+      },
+      fontFamily: {
+        sans: ['var(--olli-font-family-ui)'],
+        mono: ['var(--olli-font-family-code)'],
+      },
+      spacing: {
+        sidebar: 'var(--olli-size-sidebar)',
+        'sidebar-rail': 'var(--olli-size-sidebar-rail)',
+      },
+      transitionDuration: {
+        disclosure: 'var(--olli-motion-disclosure-duration)',
+      },
+      transitionTimingFunction: {
+        disclosure: 'var(--olli-motion-disclosure-easing)',
+      },
+      zIndex: {
+        sticky: 'var(--olli-layer-sticky)',
+        floating: 'var(--olli-layer-floating)',
+        overlay: 'var(--olli-layer-overlay)',
+      },
+    },
+  },
+  plugins: [require('tailwindcss-animate'), require('@tailwindcss/typography')],
 }
 
 export default config
-

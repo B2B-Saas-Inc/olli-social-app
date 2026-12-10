@@ -87,6 +87,7 @@ class Workspace < ApplicationRecord
                    length: { minimum: 3, maximum: 63 }
   validates :domain, uniqueness: { case_sensitive: false }, allow_nil: true
   validates :health_score, numericality: { in: 0..100 }, allow_nil: true
+  validates :time_zone, inclusion: { in: ->(_) { TZInfo::Timezone.all_identifiers }, message: "is not a known time zone" }
 
   # Callbacks
   # When the points ledger began for this workspace (see Points::Ledger).
@@ -103,6 +104,11 @@ class Workspace < ApplicationRecord
   scope :with_domain, -> { where.not(domain: nil) }
 
   # Methods
+  # The workspace's clock. Posting windows, goal weeks and streaks follow it.
+  def tz
+    ActiveSupport::TimeZone[time_zone.presence || "UTC"] || ActiveSupport::TimeZone["UTC"]
+  end
+
   def suspended?
     suspended_at.present?
   end

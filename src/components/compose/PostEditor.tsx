@@ -67,7 +67,7 @@ export function PostEditor({
                 <TabsTrigger key={platform} value={platform} className="gap-1.5">
                   {started && (count > 0
                     ? <AlertCircle className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />
-                    : <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />)}
+                    : <CheckCircle2 className="h-3.5 w-3.5 text-status-positive-text" aria-hidden="true" />)}
                   {PLATFORM_NAMES[platform]}
                   {started && <span className="sr-only">{count > 0 ? ', needs changes' : ', ready'}</span>}
                   {platform === 'twitter' && posts.length > 1 && <span className="text-xs text-muted-foreground">({posts.length})</span>}
@@ -175,7 +175,7 @@ function PlatformSummary({ platform, state, signoff, onOpen }: { platform: Socia
       <button type="button" onClick={onOpen} className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent">
         {problems.length > 0
           ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
-          : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />}
+          : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-status-positive-text" aria-hidden="true" />}
         <span className="sr-only">{problems.length > 0 ? 'Needs changes: ' : 'Ready: '}</span>
         <span className="w-24 shrink-0 font-medium">{PLATFORM_NAMES[platform]}</span>
         <span className={cn('min-w-0', problems.length > 0 ? 'text-destructive' : 'text-muted-foreground')}>{summary}</span>
@@ -275,7 +275,7 @@ function RequirementRow({ requirement }: { requirement: Requirement }) {
     <li className="flex items-start gap-2 text-sm">
       <Icon
         className={cn('mt-0.5 h-4 w-4 shrink-0',
-          requirement.status === 'ok' ? 'text-emerald-600' : requirement.status === 'note' ? 'text-muted-foreground' : 'text-destructive')}
+          requirement.status === 'ok' ? 'text-status-positive-text' : requirement.status === 'note' ? 'text-muted-foreground' : 'text-destructive')}
         aria-hidden="true"
       />
       <span className="sr-only">{requirement.status === 'ok' ? 'Met: ' : requirement.status === 'note' ? 'Note: ' : 'Not met: '}</span>

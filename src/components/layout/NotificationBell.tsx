@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  Bell, Zap, Target, MessageSquare, Calendar, Settings,
-  Check, X,
-} from 'lucide-react'
+  BellIcon as Bell, ZapIcon as Zap, TargetIcon as Target, MessageSquareIcon as MessageSquare,
+  CalendarIcon as Calendar, SettingsIcon as Settings, CheckIcon as Check,
+} from '@olli-social/icons/react'
 import { useNotifications } from '@/hooks/useNotifications'
 import { useIsSubscriptionBlocked } from '@/hooks/useSubscriptionBlock'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Popover,
@@ -20,11 +19,11 @@ import type { Notification } from '@/types'
 type NotificationFilter = 'all' | 'campaign' | 'amplification' | 'support' | 'calendar' | 'system'
 
 const TYPE_CONFIG: Record<string, { icon: React.ElementType; color: string }> = {
-  campaign: { icon: Target, color: 'text-blue-500' },
-  amplification: { icon: Zap, color: 'text-yellow-500' },
-  support: { icon: MessageSquare, color: 'text-green-500' },
-  calendar: { icon: Calendar, color: 'text-purple-500' },
-  system: { icon: Settings, color: 'text-gray-500' },
+  campaign: { icon: Target, color: 'text-status-info-text' },
+  amplification: { icon: Zap, color: 'text-status-warning-text' },
+  support: { icon: MessageSquare, color: 'text-status-positive-text' },
+  calendar: { icon: Calendar, color: 'text-text-link' },
+  system: { icon: Settings, color: 'text-text-secondary' },
 }
 
 function getTypeConfig(type: string) {
@@ -63,7 +62,7 @@ function NotificationItem({
       onClick={onClick}
       className={cn(
         'flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-accent transition-colors',
-        !notification.read && 'bg-blue-50/50'
+        !notification.read && 'bg-status-info-subtle/50'
       )}
     >
       {/* Unread indicator */}
@@ -71,7 +70,7 @@ function NotificationItem({
         <div
           className={cn(
             'h-2 w-2 rounded-full shrink-0',
-            notification.read ? 'bg-transparent' : 'bg-blue-500'
+            notification.read ? 'bg-transparent' : 'bg-status-info-fill'
           )}
         />
       </div>
@@ -128,16 +127,23 @@ export function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative">
-          <Bell className="h-5 w-5" />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative h-9 w-9 text-text-secondary"
+          aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+          title="Notifications"
+        >
+          <Bell className="h-4 w-4" aria-hidden />
           {unreadCount > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-white">
-              {unreadCount > 9 ? '9+' : unreadCount}
-            </span>
+            <span
+              aria-hidden
+              className="absolute right-2 top-2 h-2 w-2 rounded-full bg-status-negative-fill ring-2 ring-surface-raised"
+            />
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-96 p-0">
+      <PopoverContent side="right" align="end" className="w-96 p-0">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b">
           <h4 className="font-semibold text-sm">Notifications</h4>

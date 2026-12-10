@@ -15,9 +15,9 @@ import { nextReplyToSpeak, toolOutcome } from '@/utils/avatarResponses'
 import type { AvatarMessage } from '@/types'
 
 const OUTCOME_STYLES = {
-  succeeded: { label: 'Action completed', box: 'border-green-200 bg-green-50', text: 'text-green-700' },
-  failed: { label: 'Action failed', box: 'border-red-200 bg-red-50', text: 'text-red-700' },
-  unknown: { label: 'Action outcome not recorded', box: 'border-gray-200 bg-gray-50', text: 'text-gray-700' },
+  succeeded: { label: 'Action completed', box: 'border-status-positive-border bg-status-positive-subtle', text: 'text-status-positive-text' },
+  failed: { label: 'Action failed', box: 'border-status-negative-border bg-status-negative-subtle', text: 'text-status-negative-text' },
+  unknown: { label: 'Action outcome not recorded', box: 'border-border-subtle bg-surface-canvas', text: 'text-text-primary' },
 } as const
 
 interface ToolResultCardProps {
@@ -93,7 +93,7 @@ function MessageItem({ message }: MessageItemProps) {
         <AvatarFallback
           className={cn(
             'text-xs',
-            isUser ? 'bg-gray-200 text-gray-700' : 'bg-primary/10 text-primary'
+            isUser ? 'bg-surface-skeleton text-text-primary' : 'bg-primary/10 text-primary'
           )}
         >
           {isUser ? <UserIcon className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
@@ -333,9 +333,9 @@ export function AvatarChat({ className, chatState, active = true }: AvatarChatPr
         {isLoading && <TypingIndicator />}
 
         {error && (
-          <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
-            <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0" />
-            <p className="text-xs text-red-700 flex-1">
+          <div className="flex items-center gap-2 rounded-lg border border-status-negative-border bg-status-negative-subtle p-3">
+            <AlertCircle className="h-4 w-4 text-status-negative-text flex-shrink-0" />
+            <p className="text-xs text-status-negative-text flex-1">
               Something went wrong. Please try again.
             </p>
             <Button variant="ghost" size="sm" onClick={retry} disabled={isLoading} className="h-7 text-xs">
@@ -350,9 +350,9 @@ export function AvatarChat({ className, chatState, active = true }: AvatarChatPr
 
       {/* Voice problems: denied microphone, failed or empty transcription */}
       {voiceProblem && (
-        <div className="flex items-center gap-2 px-4 py-2 border-t bg-amber-50">
-          <AlertCircle className="h-4 w-4 text-amber-600 flex-shrink-0" />
-          <p className="text-xs text-amber-800 flex-1">{voiceProblem}</p>
+        <div className="flex items-center gap-2 px-4 py-2 border-t bg-status-warning-subtle">
+          <AlertCircle className="h-4 w-4 text-status-warning-text flex-shrink-0" />
+          <p className="text-xs text-status-warning-text flex-1">{voiceProblem}</p>
           {voiceIssue?.kind === 'failed' && audioBlob && (
             <Button
               variant="ghost"

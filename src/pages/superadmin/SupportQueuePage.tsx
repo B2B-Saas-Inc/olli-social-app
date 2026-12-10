@@ -13,10 +13,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { AdminSupportTicket } from '@/types/admin'
 
 const priorityLabels: Record<number, { label: string; color: string }> = {
-  0: { label: 'Low', color: 'bg-gray-100 text-gray-700' },
-  1: { label: 'Medium', color: 'bg-yellow-100 text-yellow-700' },
-  2: { label: 'High', color: 'bg-orange-100 text-orange-700' },
-  3: { label: 'Urgent', color: 'bg-red-100 text-red-700' },
+  0: { label: 'Low', color: 'bg-surface-muted text-text-primary' },
+  1: { label: 'Medium', color: 'bg-status-warning-subtle text-status-warning-text' },
+  2: { label: 'High', color: 'bg-status-warning-subtle text-status-warning-text' },
+  3: { label: 'Urgent', color: 'bg-status-negative-subtle text-status-negative-text' },
 }
 
 const statusLabels: Record<string, string> = {
@@ -81,9 +81,9 @@ export default function SupportQueuePage() {
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-2xl font-bold">Support Queue</h1>
           <div className="flex gap-3 text-sm">
-            <span className="text-red-600 font-medium">Open: {openCount}</span>
-            <span className="text-yellow-600 font-medium">In Progress: {inProgressCount}</span>
-            <span className="text-green-600 font-medium">Resolved: {resolvedCount}</span>
+            <span className="text-status-negative-text font-medium">Open: {openCount}</span>
+            <span className="text-status-warning-text font-medium">In Progress: {inProgressCount}</span>
+            <span className="text-status-positive-text font-medium">Resolved: {resolvedCount}</span>
           </div>
         </div>
 

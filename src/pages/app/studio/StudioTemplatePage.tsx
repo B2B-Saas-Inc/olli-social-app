@@ -71,7 +71,7 @@ function NotReady({ template }: { template: StudioTemplate }) {
       )}
       {failed ? (
         <>
-          <AlertTriangle className="h-6 w-6 text-amber-600" />
+          <AlertTriangle className="h-6 w-6 text-status-warning-text" />
           <p className="font-medium">{template.failure_reason || 'Olli could not read this post.'}</p>
           <Button
             onClick={() => retry.mutate(template.id, {
@@ -307,7 +307,7 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
       </header>
 
       {template.use_brand_kit && kitQuery.data && !kitQuery.data.configured && (
-        <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        <p className="mb-3 rounded-md bg-status-warning-subtle px-3 py-2 text-sm text-status-warning-text">
           "Use my brand" is on, but no brand kit is set up yet, so the template's own colours are shown.
           {isAdmin ? ' Set it up under Settings, Brand.' : ' Ask a workspace admin to set it up under Settings, Brand.'}
         </p>
@@ -369,7 +369,7 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
           ) : (
             <>
               {dirty && (
-                <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                <p className="mb-4 rounded-md bg-status-warning-subtle px-3 py-2 text-xs text-status-warning-text">
                   The design has changes that are not saved. Save or discard them under Edit design before making images.
                 </p>
               )}

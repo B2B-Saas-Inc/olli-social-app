@@ -56,7 +56,7 @@ export function ExtensionTokenCard() {
     <Card>
       <CardHeader>
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-status-info-subtle text-status-info-text">
             <Chrome className="h-5 w-5" />
           </div>
           <div className="flex-1">
@@ -67,11 +67,11 @@ export function ExtensionTokenCard() {
           </div>
           {token ? (
             isConnected ? (
-              <Badge variant="secondary" className="bg-green-100 text-green-700">
+              <Badge variant="secondary" className="bg-status-positive-subtle text-status-positive-text">
                 <CheckCircle className="mr-1 h-3 w-3" /> Connected
               </Badge>
             ) : (
-              <Badge variant="secondary" className="bg-yellow-100 text-yellow-700">
+              <Badge variant="secondary" className="bg-status-warning-subtle text-status-warning-text">
                 <XCircle className="mr-1 h-3 w-3" /> Not connected
               </Badge>
             )

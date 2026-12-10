@@ -33,10 +33,10 @@ import { RequireAdmin } from '@/components/shared/RequireAdmin'
 
 function InviteStatusBadge({ status }: { status: TrackedProfile['invite_status'] }) {
   const colors: Record<string, string> = {
-    pending: 'bg-yellow-100 text-yellow-700',
-    invited: 'bg-blue-100 text-blue-700',
-    connected: 'bg-green-100 text-green-700',
-    declined: 'bg-red-100 text-red-700',
+    pending: 'bg-status-warning-subtle text-status-warning-text',
+    invited: 'bg-status-info-subtle text-status-info-text',
+    connected: 'bg-status-positive-subtle text-status-positive-text',
+    declined: 'bg-status-negative-subtle text-status-negative-text',
   }
   return (
     <Badge variant="secondary" className={colors[status] || ''}>
@@ -216,7 +216,7 @@ function InfluencersTab() {
       cell: ({ row }) => {
         const est = row.original.estimated_compensation
         return est > 0
-          ? <span className="font-medium text-emerald-600">${formatNumber(Math.round(est))}</span>
+          ? <span className="font-medium text-status-positive-text">${formatNumber(Math.round(est))}</span>
           : <span className="text-muted-foreground">--</span>
       },
     },

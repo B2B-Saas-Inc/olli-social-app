@@ -116,6 +116,11 @@ Rails.application.routes.draw do
       # Memberships
       resources :memberships, controller: "workspace_memberships", only: %i[index show update destroy]
 
+      # The caller's own interface preferences in this workspace
+      get "me/preferences", to: "preferences#show", as: :my_preferences
+      patch "me/preferences", to: "preferences#update"
+      get "me/nav_counts", to: "nav_counts#show", as: :my_nav_counts
+
       # Invitations
       resources :invitations, controller: "workspace_invitations", only: %i[index create destroy] do
         post :resend, on: :member

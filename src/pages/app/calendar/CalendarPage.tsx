@@ -611,7 +611,7 @@ export default function CalendarPage() {
                     recurrenceEndsOn, recurrenceFrequency, recurrenceInterval
                   )
                   return est > 365 ? (
-                    <p className="text-xs text-amber-600">
+                    <p className="text-xs text-status-warning-text">
                       This series will be capped at 365 occurrences.
                     </p>
                   ) : null

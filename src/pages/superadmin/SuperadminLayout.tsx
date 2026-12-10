@@ -21,10 +21,10 @@ const navItems = [
 export default function SuperadminLayout() {
   return (
     <div className="flex h-screen overflow-hidden">
-      <aside className="flex h-screen w-64 flex-col bg-gray-900 text-gray-100">
+      <aside className="flex h-screen w-64 flex-col bg-fill-strong text-text-on-brand">
         <div className="flex h-16 items-center px-6">
-          <span className="text-xl font-bold text-white">Olli Social</span>
-          <span className="ml-2 rounded bg-red-500 px-2 py-0.5 text-xs font-bold text-white">ADMIN</span>
+          <span className="text-xl font-bold text-text-on-brand">Olli Social</span>
+          <span className="ml-2 rounded bg-status-negative-fill px-2 py-0.5 text-xs font-bold text-text-on-brand">ADMIN</span>
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-2">
@@ -38,8 +38,8 @@ export default function SuperadminLayout() {
                     cn(
                       'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                       isActive
-                        ? 'bg-gray-700 text-white'
-                        : 'text-gray-300 hover:bg-gray-800 hover:text-white'
+                        ? 'bg-fill-strong text-text-on-brand'
+                        : 'text-text-tertiary hover:bg-fill-strong hover:text-text-on-brand'
                     )
                   }
                 >
@@ -51,10 +51,10 @@ export default function SuperadminLayout() {
           </ul>
         </nav>
 
-        <div className="border-t border-gray-700 px-3 py-3">
+        <div className="border-t border-fill-strong px-3 py-3">
           <Link
             to="/app"
-            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
+            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-text-tertiary hover:bg-fill-strong hover:text-text-on-brand transition-colors"
           >
             <ArrowLeft className="h-5 w-5" />
             Back to App
@@ -64,7 +64,7 @@ export default function SuperadminLayout() {
 
       <div className="flex flex-1 flex-col overflow-hidden">
         <ImpersonationBanner />
-        <header className="flex h-16 items-center border-b border-border bg-white px-6">
+        <header className="flex h-16 items-center border-b border-border bg-surface-raised px-6">
           <h2 className="text-lg font-semibold">Super Admin</h2>
         </header>
         <main className="flex-1 overflow-y-auto bg-background p-6">

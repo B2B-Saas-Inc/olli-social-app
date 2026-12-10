@@ -240,7 +240,7 @@ export default function TeamPage() {
                 </div>
                 <div className="flex -space-x-2">
                   {(team.members || []).slice(0, 5).map((member) => (
-                    <Avatar key={member.id} className="h-8 w-8 border-2 border-white">
+                    <Avatar key={member.id} className="h-8 w-8 border-2 border-surface-raised">
                       <AvatarImage src={member.photo_url || undefined} />
                       <AvatarFallback className="text-xs">{getInitials(member.display_name || member.email)}</AvatarFallback>
                     </Avatar>

@@ -10,7 +10,6 @@ export interface LeaderboardEntry {
   }
   score: number
   trend: 'up' | 'down' | 'same'
-  trend_delta: number
   drafts_count: number
   published_count: number
   amplifications_count: number

@@ -223,6 +223,12 @@ components:
         current_plan_name:
           type: string
           nullable: true
+        time_zone:
+          type: string
+          description: >-
+            IANA time zone name, such as Europe/London. Posting windows, goal
+            weeks and streaks follow it. Starts as UTC.
+          example: UTC
         created_at:
           type: string
           format: date-time
@@ -577,6 +583,52 @@ components:
       required: [content, tokens_used]
 
     # --- Message Response ---
+    UiPreferences:
+      type: object
+      description: The caller's interface preferences in one workspace.
+      properties:
+        sidebar_collapsed:
+          type: boolean
+        side_column_hidden:
+          type: object
+          description: Pages whose side column the caller has hidden.
+          properties:
+            dashboard: { type: boolean }
+            compose: { type: boolean }
+            analytics: { type: boolean }
+            feed: { type: boolean }
+            automations: { type: boolean }
+            goals: { type: boolean }
+            calendar: { type: boolean }
+    UiPreferencesResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            type: { type: string, enum: [ui_preferences] }
+            attributes:
+              $ref: "#/components/schemas/UiPreferences"
+    NavCountsResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            type: { type: string, enum: [nav_counts] }
+            attributes:
+              type: object
+              properties:
+                drafts_unscheduled:
+                  type: integer
+                  description: The caller's drafts with no publish time.
+                amplification_open:
+                  type: integer
+                  description: >-
+                    Amplification requests from the last 14 days, made by
+                    someone else, that the caller has not joined.
     MessageResponse:
       type: object
       properties:
@@ -964,6 +1016,10 @@ paths:
                       type: string
                     company_size:
                       type: string
+                    time_zone:
+                      type: string
+                      description: IANA time zone name. Admins only. An unknown name is refused with 422.
+                      example: Europe/London
                     settings:
                       type: object
                       description: >-
@@ -1036,6 +1092,69 @@ paths:
           $ref: "#/components/responses/NotFound"
 
   # ===================== COMPOSE AI =====================
+  /v1/workspaces/{workspace_id}/me/preferences:
+    get:
+      operationId: getMyPreferences
+      tags: [Workspaces]
+      summary: Get the caller's interface preferences in this workspace
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiPreferencesResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    patch:
+      operationId: updateMyPreferences
+      tags: [Workspaces]
+      summary: Change the caller's interface preferences in this workspace
+      description: Only the keys sent change. Unknown pages are ignored.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                preferences:
+                  $ref: "#/components/schemas/UiPreferences"
+            example:
+              preferences:
+                sidebar_collapsed: true
+                side_column_hidden: { feed: true }
+      responses:
+        "200":
+          description: Preferences after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiPreferencesResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/me/nav_counts:
+    get:
+      operationId: getMyNavCounts
+      tags: [Workspaces]
+      summary: Get the counts shown in the sidebar for the caller
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NavCountsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /v1/workspaces/{workspace_id}/ai/generate:
     post:
       operationId: aiGenerate

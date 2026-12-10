@@ -52,12 +52,12 @@ const CATEGORIES: { value: ComposePromptCategory; label: string }[] = [
 ]
 
 const CATEGORY_COLORS: Record<ComposePromptCategory, string> = {
-  thought_leadership: 'bg-blue-100 text-blue-800',
-  storytelling: 'bg-purple-100 text-purple-800',
-  engagement: 'bg-green-100 text-green-800',
-  educational: 'bg-amber-100 text-amber-800',
-  product: 'bg-rose-100 text-rose-800',
-  custom: 'bg-gray-100 text-gray-800',
+  thought_leadership: 'bg-status-info-subtle text-status-info-text',
+  storytelling: 'bg-fill-selected text-text-primary',
+  engagement: 'bg-status-positive-subtle text-status-positive-text',
+  educational: 'bg-status-warning-subtle text-status-warning-text',
+  product: 'bg-status-negative-subtle text-status-negative-text',
+  custom: 'bg-surface-muted text-text-primary',
 }
 
 const VAR_REGEX = /\{\{\s*([^}]+?)\s*\}\}/g
@@ -184,8 +184,8 @@ function PromptFillDialog({
 
           {/* Error */}
           {generateMutation.error && (
-            <div className="rounded-md bg-red-50 p-3">
-              <p className="text-sm text-red-700">
+            <div className="rounded-md bg-status-negative-subtle p-3">
+              <p className="text-sm text-status-negative-text">
                 {apiErrorMessage(generateMutation.error, 'Failed to generate. Please try again.')}
               </p>
             </div>
