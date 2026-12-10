@@ -65,7 +65,10 @@ module Api
             amplifications: score[:amplifications],
             linkedin_likes: score[:likes],
             linkedin_comments: score[:comments],
-            linkedin_shares: score[:shares]
+            linkedin_shares: score[:shares],
+            linkedin_impressions: score[:impressions],
+            linkedin_members_reached: score[:members_reached],
+            impressions_per_point: LeaderboardService::IMPRESSIONS_PER_POINT
           }
         }
       end

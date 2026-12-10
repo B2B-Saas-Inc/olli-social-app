@@ -6,6 +6,7 @@ import type {
   ExtensionToken,
   ExtensionSnapshot,
   PostAnalyticsSummary,
+  EmployeeReachEntry,
   FollowerSnapshot,
   EnhancedLeaderboardEntry,
   CampaignMetrics,
@@ -30,6 +31,22 @@ export function usePostAnalytics(dateRange?: string) {
       return (response.data.data || response.data) as PostAnalyticsSummary
     },
     enabled: !!workspaceId,
+  })
+}
+
+/** Each member's reach on their personal LinkedIn posts. Off with the analytics module. */
+export function useEmployeeReach(dateRange?: string) {
+  const { workspaceId } = useWorkspace()
+  return useQuery({
+    queryKey: ['employee-reach', workspaceId, dateRange],
+    queryFn: async () => {
+      const response = await apiClient.get(`/workspaces/${workspaceId}/analytics/employees`, {
+        params: dateRange ? { period: dateRange } : undefined,
+      })
+      return (response.data.data || response.data) as EmployeeReachEntry[]
+    },
+    enabled: !!workspaceId,
+    retry: false,
   })
 }
 

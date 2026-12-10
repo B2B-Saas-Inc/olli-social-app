@@ -75,14 +75,24 @@ RSpec.describe LinkedinSyncJob do
     expect_report(Faraday::ServerError, sync_stage: "post_metrics", failed_posts: 2)
   end
 
-  it "sends one report when only the impression counts fail, and keeps the other metrics" do
-    stub_request(:get, analytics_url).to_return(status: 403)
+  # LinkedIn gives post analytics to the post's author only: asked through the
+  # primary connection about anyone else's post, it has nothing to give.
+  it "leaves personal post impressions to each author's own connection" do
+    events.first.update!(linkedin_metrics: { "impressions" => 900, "members_reached" => 600,
+                                             "impressions_source" => "member_analytics" })
 
-    job.perform(workspace.id)
+    expect { job.perform(workspace.id) }.to have_enqueued_job(LinkedinMemberAnalyticsJob).with(workspace.id)
 
-    expect(Rails.error).to have_received(:report).once
-    expect_report(Faraday::ForbiddenError, sync_stage: "post_impressions", failed_posts: 7)
-    expect(events.map { |event| event.reload.linkedin_metrics["likes"] }).to all(eq(3))
+    expect(a_request(:get, analytics_url)).not_to have_been_made
+    expect(events.first.reload.linkedin_metrics)
+      .to include("likes" => 3, "impressions" => 900, "members_reached" => 600, "impressions_source" => "member_analytics")
+    expect(events.last.reload.linkedin_metrics).not_to have_key("impressions")
+  end
+
+  it "queues the member analytics read once, not again on a retry" do
+    allow(job).to receive(:executions).and_return(2)
+
+    expect { job.perform(workspace.id) }.not_to have_enqueued_job(LinkedinMemberAnalyticsJob)
   end
 
   it "sends one report for posts that cannot be saved" do

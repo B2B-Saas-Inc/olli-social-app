@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe FollowerSnapshotJob do
-  let(:network_info_url) { %r{\Ahttps://api\.linkedin\.com/rest/memberNetworkInfo} }
-  let!(:integration) { create(:integration, platform_settings: { "linkedin_user_id" => "abc123" }) }
+  let(:followers_url) { %r{\Ahttps://api\.linkedin\.com/rest/memberFollowersCount} }
+  let!(:integration) { create(:integration, access_token: "token-abc") }
 
   before do
     allow(Rails.error).to receive(:report).and_call_original
@@ -12,7 +12,7 @@ RSpec.describe FollowerSnapshotJob do
   end
 
   it "reports a failed follower fetch once" do
-    stub_request(:get, network_info_url).to_return(status: 400)
+    stub_request(:get, followers_url).to_return(status: 400)
 
     described_class.new.perform
 
@@ -32,10 +32,11 @@ RSpec.describe FollowerSnapshotJob do
   end
 
   it "still records the other connections" do
-    other = create(:integration, platform_settings: { "linkedin_user_id" => "def456" })
-    stub_request(:get, network_info_url).to_return(status: 200, body: { followerCount: 42 }.to_json)
-    stub_request(:get, network_info_url).with(query: hash_including("member" => "urn:li:person:abc123"))
-                                        .to_return(status: 429)
+    other = create(:integration, access_token: "token-def")
+    stub_request(:get, followers_url)
+      .to_return(status: 200, body: { elements: [{ memberFollowersCount: 42 }] }.to_json)
+    stub_request(:get, followers_url).with(headers: { "Authorization" => "Bearer token-abc" })
+                                     .to_return(status: 429)
 
     described_class.new.perform
 

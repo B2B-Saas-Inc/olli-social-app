@@ -136,56 +136,30 @@ module Linkedin
       }
     end
 
-    # Fetch metrics for a single post by its URN/ID.
+    # Likes, comments and reposts of a post, from socialActions, which any
+    # connection that can see the post may read.
     #
-    # author_type: "organization" or "personal" — determines which LinkedIn API
-    # to use for impression/click data.  The previous implementation tried to
-    # infer this from the URN string (post_urn.include?("organization")), but
-    # LinkedIn post URNs are always "urn:li:share:..." or "urn:li:ugcPost:..."
-    # regardless of whether the author is a person or an organization, so the
-    # check never matched and organization posts always fell through to the
-    # personal branch, returning 0 impressions.
+    # Impressions and clicks are not read here. A personal post's analytics are
+    # given to its author only, so Linkedin::MemberAnalyticsSync reads them
+    # through the author's own connection. Company page posts have no per-post
+    # impressions in the current REST API (per-share filtering answers 400);
+    # LinkedinSyncJob spreads the page's aggregate over them.
     #
-    # For organization posts: per-share filtering on
-    # organizationalEntityShareStatistics returns 400 in the current REST API
-    # version, so per-post org impressions are not available. The sync job uses
-    # aggregate org stats instead and distributes them proportionally.
-    #
-    # Failures are handed back rather than reported here, so the caller can
-    # report each cause once per run: :exception when the whole fetch failed,
-    # :impressions_error when only the impression and click counts did.
-    def fetch_post_metrics(post_urn, author_type: nil)
+    # A failure is handed back as :exception rather than reported here, so the
+    # caller can report each cause once per run.
+    def fetch_post_metrics(post_urn)
       encoded_urn = ERB::Util.url_encode(post_urn)
 
       data = @client.get("#{SOCIAL_ACTIONS_ENDPOINT}/#{encoded_urn}")
 
-      likes = data.dig("likesSummary", "totalLikes").to_i
-      comments = data.dig("commentsSummary", "totalFirstLevelComments").to_i
-      shares = data.dig("sharesSummary", "totalShares").to_i
-
-      impressions = 0
-      clicks = 0
-      impressions_error = nil
-
-      if author_type == "organization"
-        # Organization posts: per-share statistics are not available in the
-        # current LinkedIn REST API (returns 400). Impressions and clicks for
-        # org posts are populated separately by the sync job using aggregate
-        # organization statistics. Return 0 here — the sync job will overwrite
-        # with the distributed aggregate values.
-        Rails.logger.debug { "[Linkedin::PostService] Skipping per-post org impressions for #{post_urn} (handled by aggregate sync)" }
-      else
-        # Personal posts: use memberCreatorPostAnalytics via MemberAnalyticsService
-        member_service = MemberAnalyticsService.new(@integration)
-        member_stats = member_service.fetch_post_impressions([post_urn]) { |error| impressions_error = error }
-        if member_stats[post_urn]
-          impressions = member_stats[post_urn][:impressions]
-          clicks = member_stats[post_urn][:clicks]
-        end
-      end
-
-      data = { impressions: impressions, likes: likes, comments: comments, shares: shares, clicks: clicks }
-      { success: true, data: data, impressions_error: impressions_error }
+      {
+        success: true,
+        data: {
+          likes: data.dig("likesSummary", "totalLikes").to_i,
+          comments: data.dig("commentsSummary", "totalFirstLevelComments").to_i,
+          shares: data.dig("sharesSummary", "totalShares").to_i
+        }
+      }
     rescue Faraday::ResourceNotFound
       { success: false, error: "Post not found" }
     rescue Faraday::TooManyRequestsError

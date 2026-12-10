@@ -12,9 +12,10 @@ import {
 } from 'recharts'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { analyticsApi, type AnalyticsData } from '@/api/analytics'
-import { usePostAnalytics, useExtensionSnapshots, useExtensionToken } from '@/hooks/useAnalytics'
+import { usePostAnalytics, useEmployeeReach, useExtensionSnapshots, useExtensionToken } from '@/hooks/useAnalytics'
 import type { PostAnalyticsEntry, PostAnalyticsSummary } from '@/types/analytics'
 import { NetworkBreakdown, networkName } from './NetworkBreakdown'
+import { EmployeeReach } from './EmployeeReach'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -419,6 +420,7 @@ export default function AnalyticsPage() {
   })
 
   const postAnalytics = usePostAnalytics(period)
+  const employeeReach = useEmployeeReach(period)
 
   const data = query.data
   const postData = postAnalytics.data
@@ -492,6 +494,9 @@ export default function AnalyticsPage() {
               <SocialPerformanceSection totals={postData} />
             </div>
           )}
+
+          {/* Section 2b: Each member's reach on their personal LinkedIn posts */}
+          {employeeReach.data && <EmployeeReach entries={employeeReach.data} />}
 
           {/* Section 3: Post Performance Table */}
           {postData?.posts && postData.posts.length > 0 && (

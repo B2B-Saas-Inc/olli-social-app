@@ -21,6 +21,11 @@ export interface LeaderboardEntry {
     linkedin_likes: number
     linkedin_comments: number
     linkedin_shares: number
+    /** Impressions LinkedIn gave the member on their personal posts. */
+    linkedin_impressions?: number
+    linkedin_members_reached?: number
+    /** One point per this many impressions. */
+    impressions_per_point?: number
   }
 }
 

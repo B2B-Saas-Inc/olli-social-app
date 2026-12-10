@@ -254,3 +254,28 @@ export interface CreateTrackedProfileInput {
   compensation_rate?: number
   campaign_id?: string
 }
+
+// ── Employee reach on LinkedIn ──
+
+/** One member's reach on their personal LinkedIn posts, read through their own LinkedIn connection. */
+export interface EmployeeReachEntry {
+  user: { id: string; display_name: string | null; photo_url: string | null }
+  connection: 'connected' | 'reconnect' | 'not_connected'
+  /** Personal LinkedIn posts published in the period. */
+  posts: number
+  /** Of those, posts whose impressions LinkedIn gave the author. */
+  posts_read: number
+  impressions: number
+  members_reached: number
+  clicks: number
+  likes: number
+  comments: number
+  shares: number
+  /** Across all their LinkedIn posts, native ones included, over the last 30 days. Null until read. */
+  profile_impressions_30d: number | null
+  profile_members_reached_30d: number | null
+  followers: number | null
+  last_read_at: string | null
+  /** Why the last read failed (failed) or left numbers out. */
+  problem: { message: string; failed: boolean; at?: string } | null
+}

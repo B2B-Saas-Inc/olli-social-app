@@ -165,12 +165,17 @@ function EngagementTooltipContent({ breakdown }: { breakdown: LeaderboardEntry['
   if (!breakdown) return null
 
   const items = [
-    { label: 'Drafts', value: breakdown.drafts, multiplier: '1pt' },
-    { label: 'Published', value: breakdown.published, multiplier: '3pt' },
-    { label: 'Amplifications', value: breakdown.amplifications, multiplier: '2pt' },
-    { label: 'LinkedIn Likes', value: breakdown.linkedin_likes, multiplier: '1pt' },
-    { label: 'LinkedIn Comments', value: breakdown.linkedin_comments, multiplier: '2pt' },
-    { label: 'LinkedIn Shares', value: breakdown.linkedin_shares, multiplier: '3pt' },
+    { label: 'Drafts', value: breakdown.drafts, rate: 'x1pt' },
+    { label: 'Published', value: breakdown.published, rate: 'x3pt' },
+    { label: 'Amplifications', value: breakdown.amplifications, rate: 'x2pt' },
+    { label: 'LinkedIn Likes', value: breakdown.linkedin_likes, rate: 'x1pt' },
+    { label: 'LinkedIn Comments', value: breakdown.linkedin_comments, rate: 'x2pt' },
+    { label: 'LinkedIn Shares', value: breakdown.linkedin_shares, rate: 'x3pt' },
+    {
+      label: 'LinkedIn Impressions',
+      value: breakdown.linkedin_impressions ?? 0,
+      rate: `(1pt per ${breakdown.impressions_per_point ?? 100})`,
+    },
   ]
 
   return (
@@ -178,7 +183,7 @@ function EngagementTooltipContent({ breakdown }: { breakdown: LeaderboardEntry['
       <p className="font-semibold mb-1">Score Breakdown</p>
       {items.map((item) => (
         <div key={item.label} className="flex justify-between gap-4">
-          <span>{item.label} x{item.multiplier}</span>
+          <span>{item.label} {item.rate}</span>
           <span className="font-medium">{formatNumber(item.value)}</span>
         </div>
       ))}
@@ -294,6 +299,14 @@ function RankingRow({
           </div>
           <AchievementBadges achievements={entry.achievements} />
         </div>
+
+        {/* Reach on personal LinkedIn posts */}
+        {(entry.engagement_breakdown?.linkedin_impressions ?? 0) > 0 && (
+          <div className="text-right hidden sm:block">
+            <p className="text-sm font-medium">{formatNumber(entry.engagement_breakdown.linkedin_impressions ?? 0)}</p>
+            <p className="text-[10px] text-muted-foreground">Impressions</p>
+          </div>
+        )}
 
         {/* EMV column */}
         {entry.emv_usd != null && (

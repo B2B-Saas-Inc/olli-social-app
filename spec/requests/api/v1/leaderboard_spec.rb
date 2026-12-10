@@ -39,7 +39,26 @@ RSpec.describe "Api::V1::Leaderboard", type: :request do
       .to eq([[teammate.id, 1, 14, "up"], [user.id, 2, 3, "up"]])
     expect(entries.first["engagement_breakdown"])
       .to eq("drafts" => 0, "published" => 1, "amplifications" => 0,
-             "linkedin_likes" => 4, "linkedin_comments" => 2, "linkedin_shares" => 1)
+             "linkedin_likes" => 4, "linkedin_comments" => 2, "linkedin_shares" => 1,
+             "linkedin_impressions" => 0, "linkedin_members_reached" => 0, "impressions_per_point" => 100)
+  end
+
+  it "adds a point per 100 impressions LinkedIn gave the author, and none for estimated ones" do
+    create(:calendar_event, workspace: workspace, user: user, status: :published, author_type: "personal",
+                            linkedin_metrics: { "impressions" => 250, "members_reached" => 180,
+                                                "impressions_source" => "member_analytics" })
+    create(:calendar_event, workspace: workspace, user: user, status: :published, author_type: "personal",
+                            linkedin_metrics: { "impressions" => 99, "members_reached" => 70,
+                                                "impressions_source" => "member_analytics" })
+    create(:calendar_event, workspace: workspace, user: user, status: :published, author_type: "organization",
+                            linkedin_metrics: { "impressions" => 5000, "impressions_source" => "aggregate_distribution" })
+
+    get path, headers: auth_headers_for(user)
+
+    mine = response.parsed_body["data"].find { |e| e["user"]["id"] == user.id }
+    # 1 draft + 3 published posts x 3 + 1 amplification x 2 + 349 impressions / 100
+    expect(mine["score"]).to eq(1 + 9 + 2 + 3)
+    expect(mine["engagement_breakdown"]).to include("linkedin_impressions" => 349, "linkedin_members_reached" => 250)
   end
 
   it "can be limited to one team" do
