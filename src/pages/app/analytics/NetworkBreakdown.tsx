@@ -82,6 +82,7 @@ export function NetworkBreakdown({ networks, coverage }: { networks: NetworkStat
                 const stats = networks.find((n) => n.platform === platform)
                 const unavailable = new Set(coverageFor.get(platform)?.unavailable ?? [])
                 const noReach = unavailable.has('impressions') && unavailable.has('views')
+                const failed = coverageFor.get(platform)?.status === 'failed'
                 return (
                   <tr key={platform} className="border-b last:border-0">
                     <td className="py-3 font-medium">{networkName(platform)}</td>
@@ -96,7 +97,7 @@ export function NetworkBreakdown({ networks, coverage }: { networks: NetworkStat
                     <td className="py-3 text-right"><Figure value={stats?.comments ?? 0} unavailable={unavailable.has('comments')} /></td>
                     <td className="py-3 text-right"><Figure value={stats?.shares ?? 0} unavailable={unavailable.has('shares')} /></td>
                     <td className="py-3 text-right text-muted-foreground whitespace-nowrap">
-                      {stats?.synced_at ? formatDate(stats.synced_at) : 'Not yet'}
+                      {stats?.synced_at ? formatDate(stats.synced_at) : failed ? 'Failed' : 'Not yet'}
                     </td>
                   </tr>
                 )

@@ -21,6 +21,8 @@ module PostMetrics
     FRESH_FOR = 1.hour
 
     Result = Data.define(:synced, :skipped, :failed)
+    # Where a connection keeps what went wrong with its last read, in platform_settings.
+    PROBLEM = "post_metrics_problem"
 
     # integration_ids limits the run to those connections.
     def initialize(workspace, platforms:, integration_ids: nil, fresh_for: FRESH_FOR)
@@ -44,9 +46,11 @@ module PostMetrics
         stored = store(fetcher.fetch(events.first(fetcher.class::MAX_POSTS)))
         synced += stored
         integration.update_column(:last_sync_at, Time.current) unless integration.platform == "twitter"
+        remember(integration, fetcher.warning, failed: false)
         log(:info, integration, "stored numbers for #{stored} of #{events.size} posts")
       rescue StandardError => e
         failed += events.size
+        remember(integration, Social::ErrorMessage.from(e), failed: true)
         report(integration, e)
       end
 
@@ -79,6 +83,21 @@ module PostMetrics
         event.update_column(:post_metrics, numbers.merge("synced_at" => synced_at))
       end
       found.size
+    end
+
+    # The analytics page shows why the last read failed or left numbers out
+    # (PostMetrics::Coverage), instead of only "Not yet". A clean read clears it.
+    def remember(integration, message, failed:)
+      return if message.nil? && integration.platform_settings.to_h[PROBLEM].nil?
+
+      # One key changes in SQL, so a setting saved meanwhile is not overwritten.
+      connection = Integration.where(id: integration.id)
+      if message
+        problem = { "message" => message, "failed" => failed, "at" => Time.current.utc.iso8601 }
+        connection.update_all(["platform_settings = platform_settings || jsonb_build_object(?::text, ?::jsonb)", PROBLEM, problem.to_json])
+      else
+        connection.update_all(["platform_settings = platform_settings - ?::text", PROBLEM])
+      end
     end
 
     # A network refusing a request (expired token, deleted post, missing
