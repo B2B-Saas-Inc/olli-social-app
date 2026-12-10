@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="x-apple-disable-message-reformatting">
+  <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title><%= yield(:title).presence || "Olli Social" %></title>
+  <!--[if mso]>
+  <noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
+  <![endif]-->
+  <style>
+    :root { color-scheme: light dark; supported-color-schemes: light dark; }
+    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    table, td { mso-table-lspace: 0; mso-table-rspace: 0; }
+    img { border: 0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }
+    .o-logo-dark { display: none; max-height: 0; overflow: hidden; mso-hide: all; }
+
+    @media (max-width: 620px) {
+      .o-gutter { padding-left: 12px !important; padding-right: 12px !important; }
+      .o-card-pad { padding: 28px 22px 28px !important; }
+      .o-h1 { font-size: 24px !important; line-height: 30px !important; }
+      .o-btn-table { width: 100% !important; }
+      .o-btn { display: block !important; text-align: center !important; }
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .o-canvas { background-color: #131313 !important; }
+      .o-card { background-color: #1b1b1b !important; border-color: #3a3a3a !important; }
+      .o-panel { background-color: #262626 !important; border-color: #3a3a3a !important; }
+      .o-h1, .o-strong { color: #f3f3f3 !important; }
+      .o-text { color: #cac3d7 !important; }
+      .o-muted, .o-eyebrow-quiet { color: #a39db0 !important; }
+      .o-link { color: #ccbdff !important; }
+      .o-eyebrow { color: #ccbdff !important; }
+      .o-rule { border-color: #3a3a3a !important; }
+      .o-btn-cell { background-color: #ccbdff !important; }
+      .o-btn { background-color: #ccbdff !important; color: #1f0060 !important; }
+      .o-btn-ghost { border-color: #5f5b6c !important; color: #f3f3f3 !important; background-color: transparent !important; }
+      .o-logo-light { display: none !important; }
+      .o-logo-dark { display: block !important; max-height: none !important; overflow: visible !important; }
+    }
+
+    /* Outlook.com and the Outlook apps apply dark mode with these attributes. */
+    [data-ogsc] .o-h1, [data-ogsc] .o-strong { color: #f3f3f3 !important; }
+    [data-ogsc] .o-text { color: #cac3d7 !important; }
+    [data-ogsc] .o-muted { color: #a39db0 !important; }
+    [data-ogsc] .o-link, [data-ogsc] .o-eyebrow { color: #ccbdff !important; }
+    [data-ogsb] .o-canvas { background-color: #131313 !important; }
+    [data-ogsb] .o-card { background-color: #1b1b1b !important; }
+    [data-ogsb] .o-panel { background-color: #262626 !important; }
+    [data-ogsb] .o-btn-cell, [data-ogsb] .o-btn { background-color: #ccbdff !important; }
+    [data-ogsc] .o-btn { color: #1f0060 !important; }
+  </style>
+</head>
+<body class="o-canvas" style="margin:0;padding:0;width:100%;background-color:#f9f9f9;">
+  <% if content_for?(:preheader) %>
+    <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f9f9f9;opacity:0;">
+      <%= yield(:preheader) %>&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;
+    </div>
+  <% end %>
+  <table role="presentation" class="o-canvas" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f9f9f9" style="background-color:#f9f9f9;">
+    <tr>
+      <td align="center" class="o-gutter" style="padding:36px 20px 48px;">
+        <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
+          <tr>
+            <td align="left" style="padding:0 4px 20px;">
+              <a href="https://app.ollisocial.com" style="text-decoration:none;">
+                <img class="o-logo-light" src="<%= mail_logo_url(:light) %>" width="190" height="47" alt="Olli Social" style="display:block;width:190px;height:auto;border:0;font-family:<%= MailerHelper::FONT %>;font-size:18px;font-weight:600;color:#244160;">
+                <img class="o-logo-dark" src="<%= mail_logo_url(:dark) %>" width="190" height="47" alt="Olli Social" style="display:none;max-height:0;overflow:hidden;mso-hide:all;width:190px;height:auto;border:0;">
+              </a>
+            </td>
+          </tr>
+          <tr>
+            <td class="o-card o-card-pad" bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid <%= MailerHelper::BORDER %>;border-radius:12px;padding:40px 40px 36px;">
+              <% if content_for?(:eyebrow) %>
+                <p class="o-eyebrow" style="margin:0 0 12px;font-family:<%= MailerHelper::FONT %>;font-size:12px;line-height:16px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:<%= MailerHelper::BRAND %>;"><%= yield(:eyebrow) %></p>
+              <% end %>
+              <%= yield %>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 4px 0;">
+              <% if content_for?(:footer_note) %>
+                <p class="o-muted" style="margin:0 0 10px;font-family:<%= MailerHelper::FONT %>;font-size:13px;line-height:19px;color:<%= MailerHelper::MUTED %>;"><%= yield(:footer_note) %></p>
+              <% end %>
+              <p class="o-muted" style="margin:0;font-family:<%= MailerHelper::FONT %>;font-size:13px;line-height:19px;color:<%= MailerHelper::MUTED %>;">
+                <strong class="o-strong" style="font-weight:600;color:<%= MailerHelper::INK %>;">Olli Social</strong> &middot; Turn your team into social selling champions.
+              </p>
+            </td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

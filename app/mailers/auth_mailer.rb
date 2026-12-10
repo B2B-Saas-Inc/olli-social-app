@@ -8,7 +8,7 @@ class AuthMailer < ApplicationMailer
     @token = token
     @confirmation_url = "#{frontend_url}/auth/confirm?token=#{token}"
 
-    mail({ to: @user.email, subject: "Confirm your olli account" }.merge(opts))
+    mail({ to: @user.email, subject: "Confirm your Olli Social account" }.merge(opts))
   end
 
   def reset_password_instructions(user, token, opts = {})
@@ -16,6 +16,6 @@ class AuthMailer < ApplicationMailer
     @token = token
     @reset_url = "#{frontend_url}/auth/reset-password?token=#{token}"
 
-    mail({ to: @user.email, subject: "Reset your olli password" }.merge(opts))
+    mail({ to: @user.email, subject: "Reset your Olli Social password" }.merge(opts))
   end
 end

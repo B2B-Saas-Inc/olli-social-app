@@ -1,20 +1,17 @@
-Hi <%= @user.display_name || @user.email %>,
+Your team needs a hand with a post
 
-A member of <%= @workspace.name %> has submitted a post for amplification and needs your help to boost its reach.
+Hi <%= mail_name(@user) %>,
 
-== Post Details ==
-Platform: <%= @post.platform.capitalize %>
-<% if @post.content_preview.present? %>Content Preview: <%= @post.content_preview %><% end %>
-<% if @post.target_audience.present? %>Target Audience: <%= @post.target_audience %><% end %>
+A teammate in <%= @workspace.name %> submitted a post for amplification and asked for your help.
 
-== How You Can Help ==
-- Like the post to boost its visibility
-- Comment with a thoughtful response to drive engagement
-- Share/Repost to extend the reach to your network
+Platform: <%= mail_platform(@post) %>
+<% if @post.content_preview.present? %>Post: <%= @post.content_preview %>
+<% end %><% if @post.target_audience.present? %>Audience: <%= @post.target_audience %>
+<% end %>
+The quickest ways to help: like it, leave a real comment, or share it with your network.
+<% if @post_url.present? %>
+View the post: <%= @post_url %>
+<% end %>
+Open dashboard: <%= @dashboard_link %>
 
-<% if @post_url.present? %>View Original Post: <%= @post_url %><% end %>
-Open Dashboard: <%= @dashboard_link %>
-
----
-This email was sent by Olli Social on behalf of <%= @workspace.name %>.
-You can manage your notification preferences in your workspace settings.
+Sent by Olli Social for <%= @workspace.name %>. You can change which notifications you get in your workspace settings.

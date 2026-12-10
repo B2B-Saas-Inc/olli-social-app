@@ -171,7 +171,7 @@ RSpec.describe "Devise auth emails", type: :request do
     let(:other_address) { create(:user).email } # already confirmed
     let(:mailer_action) { :confirmation_instructions }
     let(:success_message) { "If this address is waiting for confirmation, we sent it a new link." }
-    let(:subject_line) { "Confirm your olli account" }
+    let(:subject_line) { "Confirm your Olli Social account" }
 
     before { deliveries.clear }
 
@@ -208,7 +208,7 @@ RSpec.describe "Devise auth emails", type: :request do
     let(:other_address) { "someone-else@example.com" }
     let(:mailer_action) { :reset_password_instructions }
     let(:success_message) { "If an account exists for this address, we sent password reset instructions." }
-    let(:subject_line) { "Reset your olli password" }
+    let(:subject_line) { "Reset your Olli Social password" }
     let(:new_password) { { password: "changed456!", password_confirmation: "changed456!" } }
 
     before { deliveries.clear }
@@ -238,7 +238,7 @@ RSpec.describe "Devise auth emails", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(deliveries.map(&:to)).to eq([["old@example.com"]])
-      expect(deliveries.last.subject).to eq("Reset your olli password")
+      expect(deliveries.last.subject).to eq("Reset your Olli Social password")
     end
 
     it "sends reconfirmation to the new address, not the current one" do

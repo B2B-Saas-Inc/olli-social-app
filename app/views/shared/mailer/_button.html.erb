@@ -1,0 +1,18 @@
+<%# locals: (label:, url:, tone: :primary) %>
+<% primary = tone == :primary %>
+<% width = [label.length * 9 + 60, 160].max %>
+<table role="presentation" class="o-btn-table" cellpadding="0" cellspacing="0" border="0" style="margin:<%= primary ? "24px 0 8px" : "8px 0 16px" %>;">
+  <tr>
+    <td class="<%= primary ? "o-btn-cell" : "" %>" align="center" bgcolor="<%= primary ? MailerHelper::BRAND : "#ffffff" %>" style="border-radius:12px;<%= primary ? "background-color:#{MailerHelper::BRAND};" : "border:1px solid #cac3d7;" %>">
+      <!--[if mso]>
+      <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="<%= url %>" arcsize="25%" strokecolor="<%= primary ? MailerHelper::BRAND : "#cac3d7" %>" fillcolor="<%= primary ? MailerHelper::BRAND : "#ffffff" %>" style="height:48px;v-text-anchor:middle;width:<%= width %>px;">
+        <w:anchorlock/>
+        <center style="color:<%= primary ? "#ffffff" : MailerHelper::INK %>;font-family:Arial,sans-serif;font-size:16px;font-weight:600;"><%= label %></center>
+      </v:roundrect>
+      <![endif]-->
+      <!--[if !mso]><!-->
+      <a href="<%= url %>" class="o-btn <%= primary ? "" : "o-btn-ghost" %>" style="display:inline-block;padding:15px 28px;font-family:<%= MailerHelper::FONT %>;font-size:16px;line-height:18px;font-weight:600;color:<%= primary ? "#ffffff" : MailerHelper::INK %>;text-decoration:none;border-radius:12px;"><%= label %></a>
+      <!--<![endif]-->
+    </td>
+  </tr>
+</table>
