@@ -1,389 +1,71 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import {
-  Trophy, ArrowUp, ArrowDown, Minus, Medal, Star, Flame,
-} from 'lucide-react'
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
-  ResponsiveContainer, Legend,
-} from 'recharts'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { useAuthStore } from '@/stores/authStore'
 import { leaderboardApi, type LeaderboardEntry } from '@/api/leaderboard'
 import { teamsApi } from '@/api/teams'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
-import { EmptyState } from '@/components/shared/EmptyState'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import {
-  Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
-} from '@/components/ui/tooltip'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn, getInitials, formatNumber } from '@/lib/utils'
-import type { UserStreak, UserAchievement, AchievementType } from '@/types/analytics'
+import { counted, leaderboardSentence, rankLine, type LeaderboardPeriod } from '@/utils/tabSentences'
 
-// Period quick tabs
-const PERIOD_TABS = [
-  { value: 'current_week', label: 'This Week' },
-  { value: 'current_month', label: 'This Month' },
-  { value: 'all_time', label: 'All Time' },
+const PERIODS: { value: LeaderboardPeriod; label: string }[] = [
+  { value: 'current_week', label: 'This week' },
+  { value: 'current_month', label: 'This month' },
+  { value: 'all_time', label: 'All time' },
 ]
 
-const ACHIEVEMENT_CONFIG: Record<AchievementType, { label: string; color: string }> = {
-  first_post: { label: 'First Post', color: 'bg-status-info-subtle text-status-info-text' },
-  ten_post_club: { label: '10 Posts', color: 'bg-status-positive-subtle text-status-positive-text' },
-  fifty_post_club: { label: '50 Posts', color: 'bg-status-positive-subtle text-status-positive-text' },
-  campaign_champion: { label: 'Campaign Champ', color: 'bg-fill-selected text-text-link' },
-  impressions_10k: { label: '10K Impressions', color: 'bg-status-warning-subtle text-status-warning-text' },
-  impressions_50k: { label: '50K Impressions', color: 'bg-status-warning-subtle text-status-warning-text' },
-  impressions_100k: { label: '100K Impressions', color: 'bg-status-negative-subtle text-status-negative-text' },
-  top_performer: { label: 'Top Performer', color: 'bg-status-warning-subtle text-status-warning-text' },
-  streak_champion: { label: 'Streak Champ', color: 'bg-fill-selected text-text-link' },
-}
+const name = (entry: LeaderboardEntry) => entry.user.display_name || entry.user.email
 
-function RankBadge({ rank }: { rank: number }) {
-  if (rank === 1) {
-    return (
-      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-status-warning-subtle text-status-warning-text">
-        <Trophy className="h-5 w-5" />
-      </div>
-    )
-  }
-  if (rank === 2) {
-    return (
-      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-muted text-text-secondary">
-        <Medal className="h-5 w-5" />
-      </div>
-    )
-  }
-  if (rank === 3) {
-    return (
-      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-status-warning-subtle text-status-warning-text">
-        <Star className="h-5 w-5" />
-      </div>
-    )
-  }
-  return (
-    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-muted text-muted-foreground font-bold text-sm">
-      {rank}
-    </div>
-  )
-}
-
-// The API sends the direction of the score against the prior period (up, down or
-// same). It compares scores, not ranks, so no number of places is shown.
-function TrendIndicator({ trend }: { trend?: 'up' | 'down' | 'same' }) {
-  if (trend === 'up') {
-    return (
-      <span className="flex items-center gap-0.5 text-xs text-status-positive-text">
-        <ArrowUp className="h-3 w-3" aria-hidden />
-        <span>Up</span>
-      </span>
-    )
-  }
-  if (trend === 'down') {
-    return (
-      <span className="flex items-center gap-0.5 text-xs text-status-negative-text">
-        <ArrowDown className="h-3 w-3" aria-hidden />
-        <span>Down</span>
-      </span>
-    )
-  }
-  return (
-    <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
-      <Minus className="h-3 w-3" aria-hidden />
-      <span>Same</span>
-    </span>
-  )
-}
-
-function StreakBadge({ streak }: { streak?: UserStreak }) {
-  if (!streak || streak.current_streak < 1) return null
-  return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span className="inline-flex items-center gap-0.5 text-xs font-medium text-status-warning-text">
-            <Flame className="h-3.5 w-3.5" />
-            {streak.current_streak}
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>
-          <p className="text-xs">{streak.current_streak} day streak (best: {streak.longest_streak})</p>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  )
-}
-
-function AchievementBadges({ achievements }: { achievements?: UserAchievement[] }) {
-  if (!achievements || achievements.length === 0) return null
-  return (
-    <div className="flex flex-wrap gap-1 mt-1">
-      {achievements.map((achievement) => {
-        const config = ACHIEVEMENT_CONFIG[achievement.achievement_type as AchievementType]
-        if (!config) return null
-        return (
-          <Badge
-            key={achievement.achievement_type}
-            variant="secondary"
-            className={cn('text-[10px] px-1.5 py-0', config.color)}
-          >
-            {config.label}
-          </Badge>
-        )
-      })}
-    </div>
-  )
-}
-
-function EngagementTooltipContent({ breakdown }: { breakdown: LeaderboardEntry['engagement_breakdown'] }) {
-  if (!breakdown) return null
-
-  const items = [
-    { label: 'Drafts', value: breakdown.drafts, rate: 'x1pt' },
-    { label: 'Published', value: breakdown.published, rate: 'x3pt' },
-    // Verified: like 1, comment 2, repost 3. Self-reported shares: 1 per post.
-    { label: 'Verified amplifications', value: breakdown.verified_amplifications ?? 0, rate: 'x1–3pt' },
-    { label: 'Self-reported shares', value: breakdown.self_reported_amplifications ?? 0, rate: 'x1pt' },
-    { label: 'LinkedIn Likes', value: breakdown.linkedin_likes, rate: 'x1pt' },
-    { label: 'LinkedIn Comments', value: breakdown.linkedin_comments, rate: 'x2pt' },
-    { label: 'LinkedIn Shares', value: breakdown.linkedin_shares, rate: 'x3pt' },
+// Each source's points, with how many things earned them underneath (spec 5.7).
+function sources(entry: LeaderboardEntry) {
+  const b = entry.engagement_breakdown
+  const points = b.points
+  const impressions = b.linkedin_impressions ?? 0
+  return [
+    { key: 'drafts', label: 'Drafts', points: points?.drafts ?? b.drafts, detail: counted(b.drafts, 'draft') },
+    { key: 'published', label: 'Published', points: points?.published ?? b.published * 3, detail: counted(b.published, 'post') },
+    { key: 'amplifications', label: 'Amplifications', points: points?.amplifications ?? 0, detail: counted(b.amplifications, 'action') },
     {
-      label: 'LinkedIn Impressions',
-      value: breakdown.linkedin_impressions ?? 0,
-      rate: `(1pt per ${breakdown.impressions_per_point ?? 100})`,
+      key: 'linkedin',
+      label: 'LinkedIn',
+      points: points?.linkedin ?? b.linkedin_likes + b.linkedin_comments * 2 + b.linkedin_shares * 3,
+      detail: impressions > 0 ? `from reactions and ${formatNumber(impressions)} impressions` : 'from likes, comments, shares',
     },
   ]
+}
 
+function MemberCell({ entry, you }: { entry: LeaderboardEntry; you: boolean }) {
   return (
-    <div className="space-y-1 text-xs">
-      <p className="font-semibold mb-1">Score Breakdown</p>
-      {items.map((item) => (
-        <div key={item.label} className="flex justify-between gap-4">
-          <span>{item.label} {item.rate}</span>
-          <span className="font-medium">{formatNumber(item.value)}</span>
-        </div>
-      ))}
+    <div className="flex min-w-0 items-center gap-3">
+      <Avatar className="h-7 w-7 border border-border-subtle">
+        <AvatarImage src={entry.user.photo_url || undefined} alt="" />
+        <AvatarFallback className="text-[11px]">{getInitials(name(entry))}</AvatarFallback>
+      </Avatar>
+      <span className="truncate font-medium text-text-primary">{name(entry)}</span>
+      {you && <span className="text-sm text-text-secondary">You</span>}
     </div>
   )
 }
 
-function formatEmv(usd: number): string {
-  if (usd >= 1000) return `$${(usd / 1000).toFixed(1)}K`
-  return `$${usd.toFixed(0)}`
-}
-
-function MyStatsCard({ entry }: { entry: (LeaderboardEntry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number }) | undefined }) {
-  if (!entry) return null
-
-  const trendText = entry.trend === 'up'
-    ? 'Score up on the last period'
-    : entry.trend === 'down'
-    ? 'Score down on the last period'
-    : 'Same score as the last period'
-
-  const trendColor = entry.trend === 'up'
-    ? 'text-status-positive-text'
-    : entry.trend === 'down'
-    ? 'text-status-negative-text'
-    : 'text-muted-foreground'
-
+function ScoreCell({ score, top }: { score: number; top: number }) {
+  const width = top > 0 ? Math.max(2, Math.round((score / top) * 100)) : 0
   return (
-    <Card className="border-primary/30 bg-primary/5">
-      <CardContent className="p-5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <RankBadge rank={entry.rank} />
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="text-sm text-muted-foreground">Your Rank</p>
-                <StreakBadge streak={entry.streak} />
-              </div>
-              <p className="text-3xl font-bold">#{entry.rank}</p>
-            </div>
-          </div>
-          <div className="text-right">
-            <p className="text-sm text-muted-foreground">Score</p>
-            <p className="text-3xl font-bold text-primary">{formatNumber(entry.score)}</p>
-            <p className={cn('text-xs mt-1', trendColor)}>{trendText}</p>
-          </div>
-          <div className="hidden sm:flex gap-4 text-center">
-            <div>
-              <p className="text-xl font-semibold">{entry.drafts_count}</p>
-              <p className="text-xs text-muted-foreground">Drafts</p>
-            </div>
-            <div>
-              <p className="text-xl font-semibold">{entry.published_count}</p>
-              <p className="text-xs text-muted-foreground">Published</p>
-            </div>
-            <div>
-              <p className="text-xl font-semibold">{entry.amplifications_count}</p>
-              <p className="text-xs text-muted-foreground">Amplifications</p>
-            </div>
-            {entry.emv_usd != null && (
-              <div>
-                <p className="text-xl font-semibold">{formatEmv(entry.emv_usd)}</p>
-                <p className="text-xs text-muted-foreground">EMV</p>
-              </div>
-            )}
-          </div>
-        </div>
-        <AchievementBadges achievements={entry.achievements} />
-      </CardContent>
-    </Card>
-  )
-}
-
-function RankingRow({
-  entry,
-  isCurrentUser,
-}: {
-  entry: LeaderboardEntry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number }
-  isCurrentUser: boolean
-}) {
-  return (
-    <TooltipProvider>
-      <div
-        className={cn(
-          'flex items-center gap-4 rounded-lg border p-3 transition-colors',
-          isCurrentUser && 'border-primary bg-primary/5'
-        )}
-      >
-        <div className="flex items-center gap-1">
-          <RankBadge rank={entry.rank} />
-        </div>
-
-        <Avatar className="h-10 w-10">
-          <AvatarImage src={entry.user.photo_url || undefined} />
-          <AvatarFallback>
-            {getInitials(entry.user.display_name || entry.user.email)}
-          </AvatarFallback>
-        </Avatar>
-
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <p className="text-sm font-medium truncate">
-              {entry.user.display_name || entry.user.email}
-            </p>
-            {isCurrentUser && (
-              <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-                You
-              </Badge>
-            )}
-            <StreakBadge streak={entry.streak} />
-          </div>
-          <AchievementBadges achievements={entry.achievements} />
-        </div>
-
-        {/* Reach on personal LinkedIn posts */}
-        {(entry.engagement_breakdown?.linkedin_impressions ?? 0) > 0 && (
-          <div className="text-right hidden sm:block">
-            <p className="text-sm font-medium">{formatNumber(entry.engagement_breakdown.linkedin_impressions ?? 0)}</p>
-            <p className="text-[10px] text-muted-foreground">Impressions</p>
-          </div>
-        )}
-
-        {/* EMV column */}
-        {entry.emv_usd != null && (
-          <div className="text-right hidden sm:block">
-            <p className="text-sm font-medium text-status-positive-text">{formatEmv(entry.emv_usd)}</p>
-            <p className="text-[10px] text-muted-foreground">EMV</p>
-          </div>
-        )}
-
-        <TrendIndicator trend={entry.trend} />
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div className="text-right cursor-help">
-              <p className="text-lg font-bold text-primary">{formatNumber(entry.score)}</p>
-              <p className="text-[10px] text-muted-foreground">pts</p>
-            </div>
-          </TooltipTrigger>
-          <TooltipContent side="left" className="w-52">
-            <EngagementTooltipContent breakdown={entry.engagement_breakdown} />
-          </TooltipContent>
-        </Tooltip>
+    <div className="flex items-center gap-3">
+      <div className="h-2.5 w-[180px] max-w-[40vw]" aria-hidden>
+        <div className="h-full rounded-sm bg-fill-brand" style={{ width: `${width}%` }} />
       </div>
-    </TooltipProvider>
-  )
-}
-
-function ScoreDistributionChart({ entries }: { entries: LeaderboardEntry[] }) {
-  const data = entries.slice(0, 10).map((e) => ({
-    name: e.user.display_name || e.user.email?.split('@')[0] || 'User',
-    score: e.score,
-  }))
-
-  if (data.length === 0) return null
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Score Distribution</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={data} layout="vertical">
-            <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-            <XAxis type="number" fontSize={12} />
-            <YAxis type="category" dataKey="name" width={100} fontSize={11} />
-            <RechartsTooltip formatter={(value: number) => [formatNumber(value), 'Points']} />
-            <Bar dataKey="score" fill="var(--olli-color-chart-1)" radius={[0, 4, 4, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      </CardContent>
-    </Card>
-  )
-}
-
-function EngagementBreakdownChart({ entries }: { entries: LeaderboardEntry[] }) {
-  const data = entries.slice(0, 10).map((e) => ({
-    name: e.user.display_name || e.user.email?.split('@')[0] || 'User',
-    Drafts: e.engagement_breakdown?.drafts ?? 0,
-    Published: e.engagement_breakdown?.published ?? 0,
-    Amplifications: e.engagement_breakdown?.amplifications ?? 0,
-    LinkedIn: (e.engagement_breakdown?.linkedin_likes ?? 0) +
-              (e.engagement_breakdown?.linkedin_comments ?? 0) +
-              (e.engagement_breakdown?.linkedin_shares ?? 0),
-  }))
-
-  if (data.length === 0) return null
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Engagement Breakdown</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ResponsiveContainer width="100%" height={350}>
-          <BarChart data={data}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="name" fontSize={11} angle={-30} textAnchor="end" height={60} />
-            <YAxis allowDecimals={false} fontSize={12} />
-            <RechartsTooltip />
-            <Legend />
-            <Bar dataKey="Drafts" stackId="a" fill="var(--olli-color-chart-1)" />
-            <Bar dataKey="Published" stackId="a" fill="var(--olli-color-chart-3)" />
-            <Bar dataKey="Amplifications" stackId="a" fill="var(--olli-color-chart-5)" />
-            <Bar dataKey="LinkedIn" stackId="a" fill="var(--olli-color-chart-7)" />
-          </BarChart>
-        </ResponsiveContainer>
-      </CardContent>
-    </Card>
+      <span className="font-semibold tabular-nums text-text-primary">{formatNumber(score)}</span>
+      <span className="text-sm text-text-secondary">pts</span>
+    </div>
   )
 }
 
 export default function LeaderboardPage() {
   const { workspaceId } = useWorkspace()
   const currentUser = useAuthStore((s) => s.user)
-  const [period, setPeriod] = useState('current_month')
+  const [period, setPeriod] = useState<LeaderboardPeriod>('current_month')
   const [teamId, setTeamId] = useState<string>('')
 
   const leaderboardQuery = useQuery({
@@ -401,74 +83,125 @@ export default function LeaderboardPage() {
   const entries = leaderboardQuery.data || []
   const teams = teamsQuery.data || []
   const myEntry = entries.find((e) => e.user.id === currentUser?.id)
+  const scored = entries.filter((e) => e.score > 0).length
+  const top = Math.max(0, ...entries.map((e) => e.score))
 
   return (
-    <div className="space-y-6">
+    <div>
       <PageHeader
         title="Leaderboard"
-        description="See who is making the biggest impact"
+        description={leaderboardQuery.isLoading ? 'Who is making the biggest impact.' : leaderboardSentence(scored, period)}
         action={
-          <div className="flex items-center gap-2">
+          <>
+            <div role="group" aria-label="Period" className="inline-flex rounded-md bg-surface-muted p-1">
+              {PERIODS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={period === option.value}
+                  onClick={() => setPeriod(option.value)}
+                  className={cn(
+                    'min-h-9 rounded px-3 text-sm text-text-secondary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                    period === option.value && 'bg-surface-raised font-medium text-text-primary shadow-sm',
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
             <Select value={teamId || 'all'} onValueChange={(v) => setTeamId(v === 'all' ? '' : v)}>
-              <SelectTrigger className="w-40">
-                <SelectValue placeholder="All Teams" />
+              <SelectTrigger className="w-40" aria-label="Team">
+                <SelectValue placeholder="All teams" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Teams</SelectItem>
+                <SelectItem value="all">All teams</SelectItem>
                 {teams.map((team) => (
                   <SelectItem key={team.id} value={team.id}>{team.name}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </>
         }
       />
 
-      {/* Period Tabs */}
-      <Tabs value={period} onValueChange={setPeriod}>
-        <TabsList>
-          {PERIOD_TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>
-              {tab.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-
       {leaderboardQuery.isLoading ? (
-        <LoadingSpinner />
+        <p className="text-text-tertiary">Loading the leaderboard…</p>
+      ) : leaderboardQuery.isError ? (
+        <p className="text-text-secondary">The leaderboard could not be loaded. Reload the page to try again.</p>
       ) : entries.length === 0 ? (
-        <EmptyState
-          icon={Trophy}
-          title="No leaderboard data yet"
-          description="Start creating and publishing content to appear on the leaderboard."
-        />
+        <p className="text-text-secondary">Nobody is on the leaderboard yet. Drafts, published posts and amplifications all earn points.</p>
       ) : (
-        <>
-          {/* My Stats Card */}
-          <MyStatsCard entry={myEntry as typeof myEntry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number }} />
-
-          <div className="grid gap-6 lg:grid-cols-3">
-            {/* Rankings list */}
-            <div className="lg:col-span-2 space-y-2">
-              {entries.map((entry) => (
-                <RankingRow
-                  key={entry.rank}
-                  entry={entry as typeof entry & { streak?: UserStreak; achievements?: UserAchievement[]; emv_usd?: number }}
-                  isCurrentUser={currentUser?.id === entry.user.id}
-                />
-              ))}
+        <div className="space-y-8">
+          {myEntry && (
+            <div className="flex items-center gap-4">
+              <p className="text-6xl font-bold leading-none tracking-tight text-text-primary" aria-hidden>#{myEntry.rank}</p>
+              <p className="max-w-[260px] text-text-secondary">
+                <span className="sr-only">You are number {myEntry.rank}. </span>
+                {rankLine(myEntry.score, myEntry.trend, period)}
+              </p>
             </div>
+          )}
 
-            {/* Score Distribution */}
-            <div>
-              <ScoreDistributionChart entries={entries} />
-            </div>
+          <div>
+            {/* Wide screens: one table, a column per source. */}
+            <table className="hidden w-full border-t border-border-default text-sm md:table">
+              <caption className="sr-only">Ranking, with each member's points by source</caption>
+              <thead>
+                <tr className="border-b border-border-default text-left text-text-secondary">
+                  <th scope="col" className="py-3 pr-4 font-medium">Rank</th>
+                  <th scope="col" className="py-3 pr-4 font-medium">Member</th>
+                  <th scope="col" className="py-3 pr-4 font-medium">Score</th>
+                  {sources(entries[0]).map((source) => (
+                    <th key={source.key} scope="col" className="py-3 pl-4 text-right font-medium">{source.label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map((entry) => {
+                  const you = entry.user.id === currentUser?.id
+                  return (
+                    <tr key={entry.user.id} className={cn('border-b border-border-subtle', you && 'bg-fill-brand-subtle')} aria-current={you ? 'true' : undefined}>
+                      <td className="py-3 pr-4 text-center font-semibold tabular-nums">{entry.rank}</td>
+                      <td className="max-w-[240px] py-3 pr-4"><MemberCell entry={entry} you={you} /></td>
+                      <td className="py-3 pr-4"><ScoreCell score={entry.score} top={top} /></td>
+                      {sources(entry).map((source) => (
+                        <td key={source.key} className="py-3 pl-4 text-right">
+                          <span className="block tabular-nums text-text-primary">{formatNumber(source.points)}</span>
+                          <span className="block text-text-secondary">{source.detail}</span>
+                        </td>
+                      ))}
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+
+            {/* Narrow screens: one block per member, the sources as a line. */}
+            <ol className="border-t border-border-default md:hidden" aria-label="Ranking">
+              {entries.map((entry) => {
+                const you = entry.user.id === currentUser?.id
+                return (
+                  <li key={entry.user.id} className={cn('space-y-2 border-b border-border-subtle px-1 py-3', you && 'bg-fill-brand-subtle')}>
+                    <div className="flex items-center gap-3">
+                      <span className="w-6 text-center font-semibold tabular-nums">{entry.rank}</span>
+                      <MemberCell entry={entry} you={you} />
+                    </div>
+                    <div className="pl-9"><ScoreCell score={entry.score} top={top} /></div>
+                    <p className="pl-9 text-sm text-text-secondary">
+                      {sources(entry).map((s) => `${s.label} ${formatNumber(s.points)}`).join(' · ')}
+                    </p>
+                  </li>
+                )
+              })}
+            </ol>
+
+            <p className="mt-3 max-w-[560px] text-sm text-text-secondary">
+              Points: a draft is 1 and a published post 3. Amplifying a colleague's post earns 1 for a like, 2 for a
+              comment and 3 for a repost, or 1 for a share you report yourself. On your own LinkedIn posts a like is 1, a
+              comment 2 and a share 3, plus 1 for every {formatNumber(entries[0].engagement_breakdown.impressions_per_point ?? 100)} impressions.
+            </p>
           </div>
-
-          {/* Engagement Breakdown */}
-          <EngagementBreakdownChart entries={entries} />
-        </>
+        </div>
       )}
     </div>
   )

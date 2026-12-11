@@ -6,6 +6,9 @@ import { CompactGoal, FirstAction, StreakStrip } from '@/components/goals/GoalPi
 import { Button } from '@/components/ui/button'
 import { trackEvent } from '@/lib/posthog'
 import { daysAgo, networkName } from '@/utils/goals'
+import { groupPosts } from '@/utils/tabSentences'
+import type { Campaign } from '@/types'
+import type { PostAnalyticsEntry } from '@/types/analytics'
 
 // The Dashboard's additions behind the goals module (spec 10): Needs attention
 // and Ready to share in the main column, Your week at the top of the side column.
@@ -43,7 +46,7 @@ export function NeedsAttention({ attention }: { attention: Dashboard['needs_atte
             </Row>
           )}
           {requests.map((request) => (
-            <Row key={request.id} action={<Button asChild variant="outline" size="sm"><Link to={`/amplification?id=${request.id}`}>Open request</Link></Button>}>
+            <Row key={request.id} action={<Button asChild variant="outline" size="sm"><Link to={`/amplification/${request.id}`}>Open request</Link></Button>}>
               <p className="font-semibold text-text-primary">An amplification request is waiting for you</p>
               <p className="text-sm text-text-secondary">
                 {request.submitted_by ? `Submitted by ${request.submitted_by} ` : 'Submitted '}{daysAgo(request.created_at, now)}
@@ -143,6 +146,108 @@ export function YourWeek({ dashboard }: { dashboard: Dashboard }) {
         <p className="text-sm text-text-secondary"><Link to="/goals" className="text-text-link underline underline-offset-4">Add a goal</Link> to track your week.</p>
       ) : (
         <ul className="divide-y divide-border-default">{goals.map((goal) => <CompactGoal key={goal.id} goal={goal} />)}</ul>
+      )}
+    </section>
+  )
+}
+
+// Phase 6 (spec 5.1): the old count tiles, recent campaigns and recent posts.
+
+/** The four counts as one short list, with no coloured icon squares. */
+export function LastThirtyDays({ rows }: { rows: { label: string; value: number | null | undefined }[] }) {
+  return (
+    <section aria-labelledby="last-30-days" className="space-y-3">
+      <h2 id="last-30-days" className={heading}>Last 30 days</h2>
+      <dl className={rule}>
+        {rows.map((row) => (
+          <div key={row.label} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
+            <dt className="text-text-primary">{row.label}</dt>
+            <dd className={row.value == null ? 'text-text-secondary' : 'font-semibold tabular-nums text-text-primary'}>
+              {row.value == null ? 'No reading' : row.value.toLocaleString('en-US')}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+const CAMPAIGN_STATUS: Record<string, { label: string; dot: string; text: string }> = {
+  active: { label: 'Active', dot: 'bg-status-positive-fill', text: 'text-status-positive-text' },
+  draft: { label: 'Draft', dot: 'bg-text-tertiary', text: 'text-text-secondary' },
+  completed: { label: 'Completed', dot: 'bg-text-tertiary', text: 'text-text-secondary' },
+  archived: { label: 'Archived', dot: 'bg-border-default', text: 'text-text-tertiary' },
+}
+
+export function RecentCampaigns({ campaigns, loading }: { campaigns: Campaign[]; loading: boolean }) {
+  return (
+    <section aria-labelledby="recent-campaigns" className="space-y-3">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="recent-campaigns" className={heading}>Recent campaigns</h2>
+        <Link to="/campaigns" className="text-sm text-text-link underline">View all<span className="sr-only"> campaigns</span></Link>
+      </div>
+      {loading ? (
+        <p className="border-t border-border-default py-4 text-sm text-text-tertiary">Loading campaigns…</p>
+      ) : campaigns.length === 0 ? (
+        <p className="border-t border-border-default py-4 text-sm text-text-secondary">No campaigns yet.</p>
+      ) : (
+        <ul className={rule}>
+          {campaigns.map((campaign) => {
+            const status = CAMPAIGN_STATUS[campaign.status] ?? CAMPAIGN_STATUS.draft
+            return (
+              <li key={campaign.id} className="flex items-start justify-between gap-4 py-3">
+                <div className="min-w-0">
+                  <Link to={`/campaigns/${campaign.id}`} className="font-semibold text-text-primary hover:underline">{campaign.title}</Link>
+                  <p className="text-sm text-text-secondary">
+                    {campaign.assigned_user_count === 1 ? '1 member assigned' : `${campaign.assigned_user_count.toLocaleString('en-US')} members assigned`}
+                  </p>
+                </div>
+                <span className={`flex shrink-0 items-center gap-1.5 text-sm ${status.text}`}>
+                  <span className={`h-2 w-2 rounded-full ${status.dot}`} aria-hidden />
+                  {status.label}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/** Recent posts with their impressions, drawn as in Drafts and Analytics: one line per post, its networks in the meta line. */
+export function PublishedRecently({ posts }: { posts: PostAnalyticsEntry[] }) {
+  const isRead = (post: PostAnalyticsEntry) => post.platform === 'linkedin' || !!post.synced_at
+  const groups = groupPosts(posts, isRead)
+    .sort((a, b) => (b.published_at ?? '').localeCompare(a.published_at ?? ''))
+    .slice(0, 3)
+
+  return (
+    <section aria-labelledby="published-recently" className="space-y-3">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="published-recently" className={heading}>Published recently</h2>
+        <Link to="/analytics" className="text-sm text-text-link underline">All readings</Link>
+      </div>
+      {groups.length === 0 ? (
+        <p className="border-t border-border-default py-4 text-sm text-text-secondary">Nothing published in the last 30 days.</p>
+      ) : (
+        <ul className={rule}>
+          {groups.map((group) => (
+            <li key={group.key} className="flex items-center justify-between gap-6 py-4">
+              <div className="min-w-0">
+                <p className="line-clamp-2 text-text-primary">{group.text || 'A post with no text'}</p>
+                <p className="text-sm text-text-secondary">
+                  {[group.published_at && shortDate(group.published_at), group.posts.map((p) => networkName(p.platform)).join(', ')].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+              <p className="shrink-0 text-sm text-text-secondary">
+                {group.totals
+                  ? <><span className="font-semibold tabular-nums text-text-primary">{group.totals.impressions.toLocaleString('en-US')}</span> {group.totals.impressions === 1 ? 'impression' : 'impressions'}</>
+                  : 'No reading yet'}
+              </p>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )

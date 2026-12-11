@@ -179,13 +179,14 @@ module Api
       end
 
       # Renders a paginated collection with a serializer.
-      def render_paginated(collection, serializer_class, **options)
+      # meta: extra keys for the response's meta, beside the pagination.
+      def render_paginated(collection, serializer_class, meta: {}, **options)
         pagy, records = paginate(collection)
         hash = serializer_class.new(records, options).serializable_hash
         render json: {
           data: hash[:data],
           included: hash[:included],
-          meta: pagination_meta(pagy)
+          meta: pagination_meta(pagy).merge(meta)
         }.compact
       end
 

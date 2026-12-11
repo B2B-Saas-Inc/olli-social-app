@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { AlertCircle, CheckCircle2, Copy, Info, RotateCcw, Save, Undo2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Info, Save, Undo2 } from 'lucide-react'
 import { MediaList } from '@/components/compose/MediaList'
 import { MediaSizeChoice } from '@/components/compose/MediaSizeChoice'
 import { YoutubeOptions } from './YoutubeOptions'
@@ -9,7 +9,6 @@ import { TagPreview } from '@/components/compose/TagPreview'
 import { LinksRow } from '@/components/compose/LinksRow'
 import { AdvancedLinks } from '@/components/compose/AdvancedLinks'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   youtubeProblems, type Version, followOriginal, OLLI_SIGNOFF, hasText, isCustomized, problemsFor, requirementsFor, resolvePost,
@@ -51,38 +50,37 @@ export function PostEditor({
   const started = hasText(state) || filesOf(state).length > 0
   const empty = !started && Object.keys(state.versions).length === 0
 
+  const needsChanges = platforms.filter((platform) => {
+    const { posts, files } = resolvePost(state, platform)
+    return problemsFor(platform, posts, files, state.links, signoff).length > 0
+  })
+
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">Content Editor</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <section aria-label="Post" className="space-y-3">
         <Tabs value={tab} onValueChange={(value) => onTabChange(value as EditorTab)}>
-          <TabsList className="h-auto flex-wrap justify-start">
-            <TabsTrigger value="original">Original</TabsTrigger>
+          <TabsList className="h-auto w-full flex-wrap justify-start gap-x-6 gap-y-1 rounded-none border-b border-border-subtle bg-transparent p-0">
+            <TabsTrigger value="original" className={TAB}>Original</TabsTrigger>
             {platforms.map((platform) => {
               const { posts, files } = resolvePost(state, platform)
               const count = problemsFor(platform, posts, files, state.links, signoff).length + (platform === 'youtube' ? youtubeProblems(state.versions.youtube).length : 0)
               return (
-                <TabsTrigger key={platform} value={platform} className="gap-1.5">
-                  {started && (count > 0
-                    ? <AlertCircle className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />
-                    : <CheckCircle2 className="h-3.5 w-3.5 text-status-positive-text" aria-hidden="true" />)}
+                <TabsTrigger key={platform} value={platform} className={cn(TAB, 'gap-1.5')}>
                   {PLATFORM_NAMES[platform]}
+                  {started && count > 0 && <span className="h-1.5 w-1.5 rounded-full bg-status-negative-fill" aria-hidden="true" />}
                   {started && <span className="sr-only">{count > 0 ? ', needs changes' : ', ready'}</span>}
-                  {platform === 'twitter' && posts.length > 1 && <span className="text-xs text-muted-foreground">({posts.length})</span>}
-                  {isCustomized(state, platform) && <span className="rounded bg-primary/10 px-1 text-[11px] font-medium text-primary">Edited</span>}
+                  {platform === 'twitter' && posts.length > 1 && <span className="text-xs text-text-secondary">({posts.length})</span>}
+                  {isCustomized(state, platform) && <span className="text-xs font-normal text-text-secondary">Edited</span>}
                 </TabsTrigger>
               )
             })}
-            <TabsTrigger value="advanced" className="gap-1.5">
+            <TabsTrigger value="advanced" className={cn(TAB, 'gap-1.5')}>
               Advanced
-              {state.links?.utm && <span className="rounded bg-primary/10 px-1 text-[11px] font-medium text-primary">Edited</span>}
+              {state.links?.utm && <span className="text-xs font-normal text-text-secondary">Edited</span>}
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="original" className="mt-3 space-y-3">
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-text-secondary">
               What you write here goes to every network. Editing a network's tab changes only that network.
               Type @ to tag a person or company.
             </p>
@@ -93,12 +91,12 @@ export function PostEditor({
               placeholder="Write your post..."
               className="min-h-[220px]"
             />
-            <p className="text-xs text-muted-foreground">{[...displayText(state.text)].length.toLocaleString()} characters</p>
+            <p className="text-xs text-text-secondary">{[...displayText(state.text)].length.toLocaleString()} characters</p>
             <LinksRow platform={null} posts={[state.text]} settings={knownShortLinkSettings()} links={state.links} onChange={(links) => onChange(setLinks(links))} />
             {signoff && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-text-secondary">
                 Posts on the Free plan end with “{OLLI_SIGNOFF}”.{' '}
-                <Link to={BILLING_PATH} className="text-primary underline">Upgrade to remove it.</Link>
+                <Link to={BILLING_PATH} className="text-text-link underline">Upgrade to remove it.</Link>
               </p>
             )}
             <MediaList
@@ -110,16 +108,16 @@ export function PostEditor({
             <MediaSizeChoice state={state} onChange={onChange} />
 
             {accountsLoaded && platforms.length === 0 && (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-text-secondary">
                 Connect an account to see how your post fits each network.{' '}
-                <Link to="/settings?tab=integrations" className="text-primary underline">Connect one in Settings.</Link>
+                <Link to="/settings?tab=integrations" className="text-text-link underline">Connect one in Settings.</Link>
               </p>
             )}
-            {platforms.length > 0 && started && (
-              <div className="space-y-1 border-t pt-3">
-                <h3 className="text-sm font-medium">How it fits each network</h3>
+            {needsChanges.length > 0 && started && (
+              <div className="space-y-1 border-t border-border-subtle pt-3">
+                <h3 className="text-sm font-medium text-text-primary">Needs changes</h3>
                 <ul>
-                  {platforms.map((platform) => (
+                  {needsChanges.map((platform) => (
                     <PlatformSummary key={platform} platform={platform} state={state} signoff={signoff} onOpen={() => onTabChange(platform)} />
                   ))}
                 </ul>
@@ -139,28 +137,25 @@ export function PostEditor({
           ))}
         </Tabs>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
-          <span className="mr-auto text-xs text-muted-foreground" role="status">
-            {draftStatus === 'saving' && 'Saving draft...'}
-            {draftStatus === 'saved' && 'Draft saved. Changes save as you type.'}
-            {draftStatus === 'failed' && <span className="text-destructive">The latest changes were not saved.</span>}
-          </span>
+        {/* The draft's saved state is the page's sentence (ComposePage). */}
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {(draftStatus === 'unsaved' || draftStatus === 'failed') && (
             <Button variant="outline" size="sm" onClick={onSaveDraft} disabled={!hasText(state)}>
-              <Save className="mr-1 h-3.5 w-3.5" /> Save draft
+              <Save className="mr-1 h-3.5 w-3.5" aria-hidden /> Save draft
             </Button>
           )}
-          <Button variant="ghost" size="sm" onClick={onClear} disabled={empty}>
-            <RotateCcw className="mr-1 h-3.5 w-3.5" /> Clear
+          <Button variant="ghost" size="sm" className="text-text-link" onClick={onClear} disabled={empty}>
+            Clear
           </Button>
-          <Button variant="ghost" size="sm" onClick={onCopy} disabled={tab === 'original' ? !state.text : !hasText(state)}>
-            <Copy className="mr-1 h-3.5 w-3.5" /> Copy
+          <Button variant="ghost" size="sm" className="text-text-link" onClick={onCopy} disabled={tab === 'original' ? !state.text : !hasText(state)}>
+            Copy
           </Button>
         </div>
-      </CardContent>
-    </Card>
+    </section>
   )
 }
+
+const TAB = 'rounded-none border-b-2 border-transparent px-0 pb-2.5 text-text-secondary data-[state=active]:border-fill-brand data-[state=active]:bg-transparent data-[state=active]:text-text-primary data-[state=active]:shadow-none'
 
 function PlatformSummary({ platform, state, signoff, onOpen }: { platform: SocialPlatform; state: ComposerState; signoff: boolean; onOpen: () => void }) {
   const { posts, files } = resolvePost(state, platform)
@@ -178,7 +173,7 @@ function PlatformSummary({ platform, state, signoff, onOpen }: { platform: Socia
           : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-status-positive-text" aria-hidden="true" />}
         <span className="sr-only">{problems.length > 0 ? 'Needs changes: ' : 'Ready: '}</span>
         <span className="w-24 shrink-0 font-medium">{PLATFORM_NAMES[platform]}</span>
-        <span className={cn('min-w-0', problems.length > 0 ? 'text-destructive' : 'text-muted-foreground')}>{summary}</span>
+        <span className={cn('min-w-0', problems.length > 0 ? 'text-destructive' : 'text-text-secondary')}>{summary}</span>
       </button>
     </li>
   )
@@ -203,7 +198,7 @@ function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibil
   return (
     <>
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-text-secondary">
           {edited
             ? `Customized for ${name}. ${customText && customMedia ? 'Changes to the original no longer apply here.' : customText ? 'The text no longer follows the original.' : 'The attachment no longer follows the original.'}`
             : `Follows the original. Anything you change here applies to ${name} only.`}
@@ -233,7 +228,7 @@ function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibil
             placeholder={`Write your ${name} post...`}
             className="min-h-[220px]"
           />
-          <p className={cn('text-xs tabular-nums', length > limit ? 'font-medium text-destructive' : 'text-muted-foreground')}>
+          <p className={cn('text-xs tabular-nums', length > limit ? 'font-medium text-destructive' : 'text-text-secondary')}>
             {length.toLocaleString()} / {limit.toLocaleString()} {platform === 'youtube' ? 'bytes' : 'characters'}
           </p>
           <TagPreview platform={platform} text={text} />
@@ -258,7 +253,7 @@ function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibil
           ))}
         </ul>
         {platform === 'twitter' && posts.length > 1 && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-text-secondary">
             {files.length > 1 ? 'The images go' : 'The attachment goes'} on the first post. X charges per post, so each reply counts.
           </p>
         )}
@@ -275,12 +270,12 @@ function RequirementRow({ requirement }: { requirement: Requirement }) {
     <li className="flex items-start gap-2 text-sm">
       <Icon
         className={cn('mt-0.5 h-4 w-4 shrink-0',
-          requirement.status === 'ok' ? 'text-status-positive-text' : requirement.status === 'note' ? 'text-muted-foreground' : 'text-destructive')}
+          requirement.status === 'ok' ? 'text-status-positive-text' : requirement.status === 'note' ? 'text-text-secondary' : 'text-destructive')}
         aria-hidden="true"
       />
       <span className="sr-only">{requirement.status === 'ok' ? 'Met: ' : requirement.status === 'note' ? 'Note: ' : 'Not met: '}</span>
       <span className="w-14 shrink-0 font-medium">{requirement.label}</span>
-      <span className={cn('min-w-0', requirement.status === 'problem' ? 'text-destructive' : 'text-muted-foreground')}>
+      <span className={cn('min-w-0', requirement.status === 'problem' ? 'text-destructive' : 'text-text-secondary')}>
         {requirement.detail}
       </span>
     </li>

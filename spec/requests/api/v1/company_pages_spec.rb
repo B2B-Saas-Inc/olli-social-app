@@ -50,6 +50,10 @@ RSpec.describe "A workspace's company page" do
       expect(body.dig("meta", "company_pages_needed")).to eq(["linkedin"])
     end
 
+    it "sends each network's text limit, which Compose shows as the text changes" do
+      expect(listed.dig("meta", "text_limits")).to include("linkedin" => 3000, "twitter" => 280, "bluesky" => 300)
+    end
+
     it "uses the only page there is" do
       other.update!(status: :inactive)
 

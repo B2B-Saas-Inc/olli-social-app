@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { Calendar, Send } from 'lucide-react'
+import { CalendarClockIcon, SendIcon } from '@olli-social/icons/react'
 import toast from 'react-hot-toast'
 import { integrationsApi } from '@/api/integrations'
 import { Textarea } from '@/components/ui/textarea'
 import { socialAccountsApi, type EngagementInput, type SocialAccountsResponse } from '@/api/socialAccounts'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -15,8 +14,10 @@ import { Label } from '@/components/ui/label'
 import { filesOf, youtubeProblems, problemsFor, resolvePost, toMediaItems, toSentVersions, type ComposerState } from '@/lib/composer'
 import { renderMentions } from '@/lib/mentions'
 import { knownShortLinkSettings, unknownFields, type LinkChoice } from '@/lib/shortLinks'
-import { PLATFORM_NAMES, accountKind, fromLocalInput, selectionProblem, toLocalInput } from '@/lib/social'
-import type { SocialAccount } from '@/types'
+import { PLATFORM_NAMES, PLATFORM_TEXT_LIMITS, accountKind, fromLocalInput, selectionProblem, toLocalInput } from '@/lib/social'
+import type { SocialAccount, SocialPlatform } from '@/types'
+import { mediaNeed, textFit } from '@/utils/composeFit'
+import { counted } from '@/utils/tabSentences'
 import { cn } from '@/lib/utils'
 import { apiErrorMessage } from '@/utils/apiError'
 import { BILLING_PATH } from '@/utils/subscription'
@@ -138,55 +139,84 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
   const toggle = (id: string, on: boolean) =>
     setSelected((current) => (on ? [...current, id] : current.filter((x) => x !== id)))
 
+  // Accounts grouped by network, each with whether its version fits (spec 5.3).
+  const networks = [...new Set(accounts.map((a) => a.platform))] as SocialPlatform[]
+  const fitFor = (platform: SocialPlatform) => {
+    const { posts, files } = resolvePost(state, platform)
+    const limit = query.data?.textLimits?.[platform] ?? PLATFORM_TEXT_LIMITS[platform]
+    return { need: mediaNeed(platform, files.length), ...textFit(platform, posts.map((post) => renderMentions(platform, post)), limit) }
+  }
+  const linkClass = 'text-text-link underline'
+
   return (
-    <Card>
-      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-3">
-        <CardTitle className="text-base">Publish to</CardTitle>
+    <section aria-labelledby="publish-to" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="publish-to" className="text-lg font-semibold text-text-primary">Publish to</h2>
         {eligible.length > 0 && (
           <div className="flex items-center gap-1">
-            <Button type="button" variant="ghost" size="sm" disabled={chosen.length === eligible.length}
+            <Button type="button" variant="ghost" size="sm" className="text-text-link" disabled={chosen.length === eligible.length}
               onClick={() => setSelected(eligible.map(account => account.id))}>Select all</Button>
-            <Button type="button" variant="ghost" size="sm" disabled={!chosen.length}
+            <Button type="button" variant="ghost" size="sm" className="text-text-link" disabled={!chosen.length}
               onClick={() => setSelected([])}>Select none</Button>
           </div>
         )}
-      </CardHeader>
-      <CardContent className="space-y-4">
+      </div>
+      <div className="space-y-4">
         {query.isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading accounts...</p>
+          <p className="text-sm text-text-tertiary">Loading accounts…</p>
         ) : query.isError ? (
           <div className="flex items-center gap-3">
-            <p className="text-sm text-destructive">Your accounts did not load.</p>
+            <p className="text-sm text-status-negative-text">Your accounts did not load.</p>
             <Button variant="outline" size="sm" onClick={() => query.refetch()}>Retry</Button>
           </div>
         ) : accounts.length === 0 && needed.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-secondary">
             No accounts connected yet.{' '}
-            <Link to="/settings?tab=integrations" className="text-primary underline">Connect one in Settings.</Link>
+            <Link to="/settings?tab=integrations" className={linkClass}>Connect one in Settings.</Link>
           </p>
         ) : (
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {accounts.map((account) => (
-              <li key={account.id}>
-                <label className={cn('flex items-start gap-3 rounded-md border p-3', unusable(account) ? 'opacity-60' : 'cursor-pointer hover:bg-accent')}>
-                  <Checkbox
-                    className="mt-0.5"
-                    disabled={unusable(account)}
-                    checked={!unusable(account) && selected.includes(account.id)}
-                    onCheckedChange={(on) => toggle(account.id, on === true)}
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{account.name}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {PLATFORM_NAMES[account.platform]} · {accountKind(account)}
-                      {account.needs_reconnect && ' · Reconnect needed'}
-                      {!account.needs_reconnect && planLocked(account) && ' · Team plan'}
-                    </span>
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
+          <div className="divide-y divide-border-subtle border-t border-border-default">
+            {networks.map((platform) => {
+              const fit = fitFor(platform)
+              const name = PLATFORM_NAMES[platform] ?? platform
+              return (
+                <fieldset key={platform} className="py-3">
+                  <legend className="sr-only">{name}</legend>
+                  <div className="flex items-baseline justify-between gap-3 text-sm" aria-hidden>
+                    <span className="font-semibold text-text-primary">{name}</span>
+                    {fit.need
+                      ? <span className="text-status-warning-text">{fit.need}</span>
+                      : <span className={fit.over ? 'font-medium text-status-negative-text' : 'text-text-secondary'}>{fit.label}</span>}
+                  </div>
+                  <p className="sr-only" aria-live="polite">
+                    {fit.need ? `${name}: ${fit.need.toLowerCase()}.` : `${name}: ${fit.label} characters${fit.over ? ', too long' : ''}.`}
+                  </p>
+                  {!fit.need && (
+                    <div className="mt-1.5 h-1 rounded-full bg-surface-muted" aria-hidden>
+                      <div className={cn('h-full rounded-full', fit.over ? 'bg-status-negative-fill' : 'bg-fill-brand')} style={{ width: `${Math.round(fit.ratio * 100)}%` }} />
+                    </div>
+                  )}
+                  <ul className="mt-2">
+                    {accounts.filter((a) => a.platform === platform).map((account) => (
+                      <li key={account.id}>
+                        <label className={cn('flex min-h-9 items-center gap-3 py-1 text-sm', unusable(account) ? 'opacity-60' : 'cursor-pointer')}>
+                          <Checkbox
+                            disabled={unusable(account)}
+                            checked={!unusable(account) && selected.includes(account.id)}
+                            onCheckedChange={(on) => toggle(account.id, on === true)}
+                          />
+                          <span className="min-w-0 flex-1 truncate text-text-primary">{account.name}</span>
+                          <span className="shrink-0 text-text-secondary">
+                            {account.needs_reconnect ? 'Reconnect needed' : planLocked(account) ? 'Team plan' : accountKind(account)}
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </fieldset>
+              )
+            })}
+          </div>
         )}
 
         {shortLinks?.enabled && onLinksChange && (
@@ -198,7 +228,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
             />
             <span>
               Shorten links
-              <span className="block text-xs font-normal text-muted-foreground">
+              <span className="block text-xs font-normal text-text-secondary">
                 As {shortLinks.host} links that add your UTM values. Instagram keeps links as written.
               </span>
             </span>
@@ -221,7 +251,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
                     {options.map(option => <option key={option.id} value={option.id}>#{option.name}</option>)}
                   </select>
                   {channels.isError ? <Button type="button" size="sm" variant="outline" onClick={() => channels.refetch()}>Retry loading channels</Button>
-                    : channels.isSuccess && !options.length && <p className="text-sm text-muted-foreground">
+                    : channels.isSuccess && !options.length && <p className="text-sm text-text-secondary">
                       No public channel is available. If this Slack team is shared, link a channel with <code>/olli workspace</code> and your workspace name.
                     </p>}
                 </div>
@@ -229,7 +259,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
                   <Label htmlFor="amplification-message">Slack message</Label>
                   <Textarea id="amplification-message" rows={4} maxLength={1500} value={message}
                     onChange={e => setCustomMessage(e.target.value)} />
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-text-secondary">
                     {'{User}'} becomes your name. Live links replace [links], or appear at the end if you leave it out.
                     The post also appears in Amplification.
                   </p>
@@ -240,49 +270,55 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
         )}
 
         {needed.length > 0 && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-secondary">
             No {needed.join(' or ')} company page is chosen for this workspace.{' '}
-            <Link to="/settings?tab=integrations" className="text-primary underline">Choose one in Settings.</Link>
+            <Link to="/settings?tab=integrations" className={linkClass}>Choose one in Settings.</Link>
           </p>
         )}
 
         {accounts.some(planLocked) && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-secondary">
             Posting to X is part of the Team plan.{' '}
-            <Link to={BILLING_PATH} className="text-primary underline">Upgrade to post to X.</Link>
+            <Link to={BILLING_PATH} className={linkClass}>Upgrade to post to X.</Link>
           </p>
         )}
 
         {accounts.some((a) => a.needs_reconnect) && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-secondary">
             Some accounts need to be reconnected before you can post to them.{' '}
-            <Link to="/settings?tab=integrations" className="text-primary underline">Reconnect in Settings.</Link>
+            <Link to="/settings?tab=integrations" className={linkClass}>Reconnect in Settings.</Link>
           </p>
         )}
 
         {problems.length > 0 && started && (
-          <ul className="space-y-1 text-sm text-destructive" role="alert">
+          <ul className="space-y-1 text-sm text-status-negative-text" role="alert">
             {problems.map((problem) => <li key={problem}>{problem}</li>)}
           </ul>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-          <Button size="sm" onClick={() => setMode('now')} disabled={!ready}>
-            <Send className="mr-1 h-3.5 w-3.5" /> Post now
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => { setEngagements([]); setMode('later') }} disabled={!ready}>
-            <Calendar className="mr-1 h-3.5 w-3.5" /> Schedule
-          </Button>
-          {chosen.length === 0 && accounts.length > 0 && (
-            <span className="text-xs text-muted-foreground">Choose at least one account.</span>
+        <div className="space-y-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => setMode('now')} disabled={!ready}>
+              <SendIcon className="mr-1.5 h-4 w-4" aria-hidden /> Post now
+            </Button>
+            <Button variant="outline" onClick={() => { setEngagements([]); setMode('later') }} disabled={!ready}>
+              <CalendarClockIcon className="mr-1.5 h-4 w-4" aria-hidden /> Schedule
+            </Button>
+          </div>
+          {accounts.length > 0 && (
+            <p className="text-sm text-text-secondary">
+              {chosen.length === 0
+                ? 'Choose at least one account.'
+                : `${counted(chosen.length, 'account').replace(/^./, (c) => c.toUpperCase())} selected. Each account receives its network's version.`}
+            </p>
           )}
           {slot && scheduledAt && (
-            <span className="text-xs text-muted-foreground">
+            <p className="text-sm text-text-secondary">
               Schedule is set to the open slot you picked, {new Date(slot.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.
-            </span>
+            </p>
           )}
         </div>
-      </CardContent>
+      </div>
 
       <Dialog open={mode !== null} onOpenChange={(open) => !open && setMode(null)}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto">
@@ -315,7 +351,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
                 min={toLocalInput(new Date(Date.now() + 60_000))}
                 onChange={(e) => setScheduledAt(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-text-secondary">
                 In your time zone, {Intl.DateTimeFormat().resolvedOptions().timeZone}.
               </p>
               <WindowNotice notice={windowNotice} />
@@ -329,7 +365,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
             return (
               <fieldset key={target.id} className="space-y-2 border-t pt-2">
                 <legend className="text-sm font-medium">After {target.name} publishes · {PLATFORM_NAMES[target.platform]}</legend>
-                {!actors.length && <p className="text-xs text-muted-foreground">No connected account has permission for a scheduled engagement here.</p>}
+                {!actors.length && <p className="text-xs text-text-secondary">No connected account has permission for a scheduled engagement here.</p>}
                 {actors.map(actor => (
                   <div key={actor.id} className="space-y-2">
                     <p className="text-sm">Act as <strong>{actor.name}</strong></p>
@@ -371,6 +407,6 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </section>
   )
 }

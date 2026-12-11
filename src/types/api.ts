@@ -26,6 +26,10 @@ export interface PaginationMeta {
   per_page: number
   total_count: number
   total_pages: number
+  /** Drafts list only: how many of the listed drafts have a publish time. */
+  scheduled_count?: number
+  /** Campaigns list only: how many of the listed campaigns are active. */
+  active_count?: number
 }
 
 export interface ApiError {

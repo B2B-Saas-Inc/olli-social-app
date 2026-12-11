@@ -22,7 +22,9 @@ module Api
         render json: {
           data: accounts.map { |account| serialize(account) },
           meta: { configured: ::Social::Providers.status, company_pages_needed: company_pages.undecided,
-                  slack_amplification: slack_amplification }
+                  slack_amplification: slack_amplification,
+                  # Compose shows each network's limit as the text changes (spec 5.3).
+                  text_limits: ::Social::PostRules::TEXT_LIMITS }
         }
       end
 
