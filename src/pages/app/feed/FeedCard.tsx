@@ -98,12 +98,14 @@ interface FeedCardProps {
   isAdmin: boolean
   /** Approve and Dismiss, on the Approvals tab. */
   reviewing?: boolean
+  /** The card a link named (/feed?item=), outlined until another is chosen. */
+  highlighted?: boolean
   busy?: boolean
   onAction: (item: FeedItem, action: 'approve' | 'dismiss' | 'pin' | 'unpin') => void
   onUse: (item: FeedItem, action: 'reshare' | 'write_post') => void
 }
 
-export function FeedCard({ workspaceId, item, isAdmin, reviewing, busy, onAction, onUse }: FeedCardProps) {
+export function FeedCard({ workspaceId, item, isAdmin, reviewing, highlighted, busy, onAction, onUse }: FeedCardProps) {
   const navigate = useNavigate()
   const post = isPost(item)
   const meta = [
@@ -119,8 +121,14 @@ export function FeedCard({ workspaceId, item, isAdmin, reviewing, busy, onAction
 
   return (
     <article
-      className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface-raised p-3"
+      id={`feed-card-${item.id}`}
+      tabIndex={-1}
+      className={cn(
+        'flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface-raised p-3 focus-visible:outline-none',
+        highlighted && 'ring-2 ring-fill-brand ring-offset-2 ring-offset-surface-canvas',
+      )}
       aria-labelledby={`feed-item-${item.id}`}
+      aria-current={highlighted ? 'true' : undefined}
     >
       <FeedPicture workspaceId={workspaceId} item={item} />
 

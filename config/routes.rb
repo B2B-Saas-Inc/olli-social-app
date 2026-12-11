@@ -424,6 +424,7 @@ Rails.application.routes.draw do
     scope path: "extension", controller: "extension" do
       post :analytics
       get  :status
+      post :clips
     end
 
     # -- Integration Webhooks (no auth, top-level) --

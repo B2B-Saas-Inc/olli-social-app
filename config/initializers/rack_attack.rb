@@ -157,6 +157,13 @@ class Rack::Attack
     signed_in_person(req) if req.post? && req.path.match?(%r{\A/v1/workspaces/[^/]+/feed_items/preview(\.[^/]*)?\z})
   end
 
+  # Extension clips (30 a minute per token, spec 14.2): each one makes the
+  # server fetch a page and a picture, like a Feed preview.
+  throttle("extension_clips/token", limit: 30, period: 1.minute) do |req|
+    token = req.get_header("HTTP_X_OLLI_EXTENSION_TOKEN").to_s
+    Digest::SHA256.hexdigest(token) if token.present? && post_to?(req, "/v1/extension/clips")
+  end
+
   # Limit invitation lookups (10 a minute per visitor). They need no sign-in and
   # answer to whoever holds a token.
   throttle("invitations/ip", limit: 10, period: 1.minute) do |req|

@@ -21,11 +21,13 @@ module Feed
       @user = user
     end
 
-    # A link clipped in the app or from the extension (6.4, 6.6). An admin's
-    # clip is approved at once; anyone else's waits. A second clip of a waiting
-    # link adds its quote and note to the waiting item; a second clip of an
-    # approved one raises Duplicate.
-    def clip!(url:, quote: nil, note: nil, origin: "app", page_metadata: nil)
+    # A link clipped in the app or from the extension (6.4, 6.6, 14.2). An
+    # admin's clip is approved at once; anyone else's waits. A second clip of a
+    # waiting link adds its quote and note to the waiting item; a second clip of
+    # an approved one raises Duplicate. image_url is a picture the person chose
+    # on the page ("Clip image"); like any picture, it is fetched and stored
+    # here by Feed::ImageJob, never shown from its source.
+    def clip!(url:, quote: nil, note: nil, origin: "app", page_metadata: nil, image_url: nil)
       url = url.to_s.strip
       raise Invalid, "Enter a web address that starts with http:// or https://." unless LinkPreview.web_address?(url)
 
@@ -41,10 +43,11 @@ module Feed
       raise Duplicate, existing if existing
 
       admin = admin?
+      chosen_image = image_url.to_s.strip if LinkPreview.web_address?(image_url.to_s.strip)
       item = @workspace.feed_items.create!(
         source_type: "clip", url: preview&.url || url, canonical_url: canonical,
         title: preview&.title, site_name: preview&.site_name || host(url), description: preview&.description,
-        image_source_url: preview&.image_url, quote: quote, note: note, clip_origin: origin,
+        image_source_url: chosen_image || preview&.image_url, quote: quote, note: note, clip_origin: origin,
         status: admin ? "approved" : "pending", submitted_by: @user,
         approved_by: (@user if admin), approved_at: (Time.current if admin)
       )

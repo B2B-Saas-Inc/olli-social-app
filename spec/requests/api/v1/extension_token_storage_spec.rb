@@ -6,6 +6,8 @@ require "rails_helper"
 # Added in 6922284, lost in merge 2bc17b1: tokens sat in the table as sent and
 # every GET returned them.
 RSpec.describe "Extension token storage", type: :request do
+  include_context "with every module on"
+
   let(:workspace) { create(:workspace) }
   let(:member) { member_of(workspace) }
   let(:path) { "/v1/workspaces/#{workspace.slug}/extension_token" }
