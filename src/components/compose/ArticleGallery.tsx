@@ -15,7 +15,8 @@ const PER_PAGE = 4
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
 // Latest articles as a list of titles, without the generated covers (spec 5.3).
-// Choosing one adds its link to the post.
+// Choosing one adds its link to the post. Compose shows it as a "Start from" tab,
+// so the tab names it and this has no heading of its own.
 export function ArticleGallery({ activeCampaignId, onArticleSelect }: ArticleGalleryProps) {
   const { workspaceId } = useWorkspace()
   const [page, setPage] = useState(1)
@@ -29,14 +30,16 @@ export function ArticleGallery({ activeCampaignId, onArticleSelect }: ArticleGal
   const items = query.data?.items ?? []
   const meta = query.data?.meta
 
-  if (!query.isLoading && !items.length && page === 1) return null
+  if (!query.isLoading && !items.length && page === 1) {
+    return <p className="text-sm text-text-secondary">No articles yet. New items from your workspace's RSS feeds show here.</p>
+  }
 
   return (
-    <section aria-labelledby="latest-articles">
-      <div className="flex items-center justify-between gap-3 border-b border-border-default pb-2">
-        <h3 id="latest-articles" className="text-sm font-semibold text-text-primary">Latest articles</h3>
+    <div>
+      <div className="flex min-h-8 items-center justify-between gap-3 border-b border-border-default pb-2">
+        <p className="text-sm text-text-secondary">Choose an article to add its link to the post.</p>
         {meta && meta.total_pages > 1 && (
-          <div className="flex items-center gap-1 text-sm text-text-secondary">
+          <div className="flex shrink-0 items-center gap-1 whitespace-nowrap text-sm text-text-secondary">
             <Button variant="ghost" size="icon" className="h-8 w-8" disabled={page === 1} onClick={() => setPage((p) => p - 1)} aria-label="Newer articles">
               <ChevronLeftIcon className="h-4 w-4" aria-hidden />
             </Button>
@@ -70,6 +73,6 @@ export function ArticleGallery({ activeCampaignId, onArticleSelect }: ArticleGal
           })}
         </ul>
       )}
-    </section>
+    </div>
   )
 }
