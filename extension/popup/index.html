@@ -1,62 +1,85 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Olli Social</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; width: 320px; padding: 20px; margin: 0; background: #fff; color: #1a1a1a; }
-    h1 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
-    .logo { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; }
-    .logo-mark { width: 28px; height: 28px; }
-    .status { padding: 12px; border-radius: 8px; margin-bottom: 16px; }
-    .status.connected { background: #f0fdf4; border: 1px solid #bbf7d0; }
-    .status.disconnected { background: #fff7ed; border: 1px solid #fed7aa; }
-    .status-label { font-size: 12px; font-weight: 600; }
-    .status.connected .status-label { color: #166534; }
-    .status.disconnected .status-label { color: #9a3412; }
-    .user-info { font-size: 12px; color: #4b5563; margin-top: 4px; }
-    label { font-size: 12px; font-weight: 500; color: #374151; display: block; margin-bottom: 6px; }
-    input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; margin-bottom: 10px; outline: none; }
-    input:focus { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.15); }
-    button { width: 100%; padding: 9px; background: #2563eb; color: white; border: none; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; }
-    button:hover { background: #1d4ed8; }
-    button.secondary { background: #f3f4f6; color: #374151; margin-top: 8px; }
-    button.secondary:hover { background: #e5e7eb; }
-    .hint { font-size: 11px; color: #6b7280; margin-top: 12px; text-align: center; }
-    a { color: #2563eb; }
-    .disclosure { font-size: 12px; line-height: 1.45; color: #374151; margin-bottom: 14px; }
-    .disclosure p { margin: 0 0 6px; }
-    .disclosure ul { margin: 0 0 6px; padding-left: 18px; }
-    .sync-info { font-size: 11px; color: #4b5563; margin-top: 8px; }
-    .sync-info.warning { color: #9a3412; }
-  </style>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <div class="logo">
-    <img class="logo-mark" src="../icons/icon-48.png" alt="">
-    <div>
-      <h1>Olli Social</h1>
+  <header class="header">
+    <img class="mark" src="../icons/olli-mark.svg" alt="" width="32" height="32">
+    <div class="header-text">
+      <h1 id="heading">Olli Social</h1>
+      <p class="workspace" id="workspace-name"></p>
     </div>
-  </div>
+  </header>
 
-  <div id="status-section" aria-live="polite"></div>
-  <div id="setup-section" hidden>
+  <!-- Shown until a token is accepted: missing, expired or revoked. -->
+  <section id="connect" class="connect" aria-labelledby="connect-title" hidden>
+    <h2 id="connect-title">Connect your workspace</h2>
+    <p id="connect-reason" class="secondary"></p>
     <div class="disclosure" id="disclosure">
-      <p>Once connected, this extension reads the following from LinkedIn pages you have open, and sends it to Olli Social:</p>
+      <p>Once connected, this extension sends Olli Social:</p>
       <ul>
-        <li>Impression counts on posts, with each post's LinkedIn ID</li>
-        <li>Profile views, search appearances, followers and connections</li>
-        <li>The address of the page each number came from, and the time</li>
+        <li>when you clip: the page's address, title and preview, any text you selected, the picture you chose and your note;</li>
+        <li>from LinkedIn pages you open: impression counts on your posts, profile views, search appearances, followers and connections, with each page's address and the time.</li>
       </ul>
-      <p>Some figures appear in analytics other workspace members can see. <a href="https://ollisocial.com/privacy#browser-extension" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
+      <p>Clips go to your team's Feed. Some LinkedIn figures appear in analytics other members can see. <a href="https://ollisocial.com/privacy#browser-extension" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
     </div>
-    <label for="token-input">Extension Token</label>
-    <input type="password" autocomplete="off" id="token-input" placeholder="Paste your token from Olli Settings" />
-    <button id="connect-btn" aria-describedby="disclosure">Agree and connect</button>
-    <p class="hint">Find your token in <a href="https://app.ollisocial.com/settings?tab=integrations" target="_blank">Olli Settings &rarr; Integrations</a></p>
+    <label for="token-input">Extension token</label>
+    <input type="password" autocomplete="off" id="token-input" placeholder="Paste your token from Olli Settings">
+    <button type="button" id="connect-btn" class="button primary" aria-describedby="disclosure">Agree and connect</button>
+    <p class="hint">Get a token in <a id="settings-link" href="https://app.ollisocial.com/settings?tab=integrations" target="_blank" rel="noopener noreferrer">Olli Settings → Integrations</a>.</p>
+  </section>
+
+  <section id="offline" class="panel warning" hidden>
+    <p class="panel-title">Cannot reach Olli</p>
+    <p>Your token is saved. Check your connection and open this window again.</p>
+    <button type="button" class="button secondary" id="offline-disconnect-btn">Disconnect</button>
+  </section>
+
+  <div id="views" hidden>
+    <div class="tabs" role="tablist" aria-label="What to do">
+      <button type="button" role="tab" id="tab-clip" aria-controls="view-clip" aria-selected="true">Clip</button>
+      <button type="button" role="tab" id="tab-analytics" aria-controls="view-analytics" aria-selected="false" tabindex="-1">LinkedIn analytics</button>
+    </div>
+
+    <section role="tabpanel" id="view-clip" aria-labelledby="tab-clip" tabindex="-1">
+      <p id="clip-state" class="secondary">Reading this page…</p>
+      <form id="clip-form" hidden>
+        <figure class="preview">
+          <div class="preview-picture" id="preview-picture" hidden><img id="preview-image" alt=""></div>
+          <figcaption>
+            <span class="site" id="preview-site"></span>
+            <span class="title" id="preview-title"></span>
+          </figcaption>
+        </figure>
+        <div id="quote-box" class="quote-box" hidden>
+          <blockquote id="quote"></blockquote>
+          <button type="button" class="link-button" id="quote-remove">Leave out the selected text</button>
+        </div>
+        <label for="note">Why share it <span class="optional">(optional)</span></label>
+        <textarea id="note" rows="2" maxlength="140" aria-describedby="note-count"></textarea>
+        <p class="count" id="note-count">140 characters left</p>
+        <button type="submit" class="button primary" id="clip-btn">Clip to feed</button>
+        <p class="destination" id="destination"></p>
+      </form>
+      <div id="clip-result" class="panel" hidden>
+        <p id="clip-result-text" class="panel-title"></p>
+        <a id="clip-result-link" target="_blank" rel="noopener noreferrer" hidden></a>
+      </div>
+      <p class="hint">Or right-click a page, a selection or an image. Shortcut: <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>.</p>
+    </section>
+
+    <section role="tabpanel" id="view-analytics" aria-labelledby="tab-analytics" tabindex="-1" hidden>
+      <div id="analytics-status"></div>
+      <button type="button" class="button secondary" id="disconnect-btn">Disconnect</button>
+    </section>
   </div>
 
+  <p id="live" class="sr-only" role="status" aria-live="polite"></p>
   <script src="popup.js"></script>
 </body>
 </html>

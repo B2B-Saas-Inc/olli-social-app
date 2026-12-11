@@ -1,6 +1,12 @@
 // Service worker: the only part of the extension that talks to the Olli API.
+// It syncs LinkedIn analytics, and clips pages to the team's Feed from the
+// context menu, the Alt+Shift+O shortcut and the popup (spec 14.2).
+
+import './lib/clip.js';
 
 const OLLI_API_BASE = 'https://api.ollisocial.com/v1';
+const OLLI_APP_BASE = 'https://app.ollisocial.com';
+const { MENU, isWebAddress, readPage, clipBody, resultMessage, showToast } = globalThis.OlliClip;
 const BATCH = 200;
 const MAX_PENDING = 600;
 
@@ -22,7 +28,10 @@ async function checkStatus(token) {
     if (response.status === 401) return { ok: false, reason: 'invalid' };
     if (!response.ok) return { ok: false, reason: 'offline' };
     const { data } = await response.json();
-    return { ok: true, user: data.user, workspace: data.workspace };
+    return {
+      ok: true, user: data.user, workspace: data.workspace, feed: data.feed || null,
+      appUrl: data.app_url || OLLI_APP_BASE,
+    };
   } catch (_) {
     return { ok: false, reason: 'offline' };
   }
@@ -89,13 +98,119 @@ async function connect(token) {
 async function currentStatus() {
   const stored = await read(['olli_extension_token', 'olli_last_sync', 'olli_error', 'olli_pending']);
   const status = await checkStatus(stored.olli_extension_token);
+  if (status.ok) await write({ olli_app_url: status.appUrl });
   return { ...status, lastSync: stored.olli_last_sync, error: stored.olli_error, pending: stored.olli_pending?.length || 0 };
 }
 
 async function disconnect() {
-  await chrome.storage.local.remove(['olli_extension_token', 'olli_last_sync', 'olli_error', 'olli_pending']);
+  await chrome.storage.local.remove(['olli_extension_token', 'olli_last_sync', 'olli_error', 'olli_pending', 'olli_app_url']);
   await setBadge(false);
   return { ok: false, reason: 'missing' };
+}
+
+// --- Clipping --------------------------------------------------------------
+
+// { ok: true, item } or { ok: false, reason | status, code, message, details }
+async function postClip(body) {
+  const { olli_extension_token: token } = await read(['olli_extension_token']);
+  if (!token) return { ok: false, reason: 'missing' };
+  if (!isWebAddress(body.url)) return { ok: false, reason: 'unclippable' };
+  try {
+    const response = await fetch(`${OLLI_API_BASE}/extension/clips`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Olli-Extension-Token': token },
+      body: JSON.stringify(body),
+    });
+    const json = await response.json().catch(() => ({}));
+    if (response.status === 201) return { ok: true, item: json.data };
+    if (response.status === 401) return { ok: false, reason: 'invalid' };
+    const error = json.error || {};
+    return { ok: false, status: response.status, code: error.code, message: error.message, details: error.details };
+  } catch (_) {
+    return { ok: false, reason: 'offline' };
+  }
+}
+
+// What the page says about itself. Null where Chrome lets no extension in
+// (the Web Store, chrome:// pages, the PDF viewer); the tab's address and
+// title are used then.
+async function readTab(tabId) {
+  try {
+    const [frame] = await chrome.scripting.executeScript({ target: { tabId }, func: readPage });
+    return frame?.result || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function appUrl() {
+  const { olli_app_url: stored } = await read(['olli_app_url']);
+  return stored || OLLI_APP_BASE;
+}
+
+// A clip from the menu or the shortcut, confirmed in the page or, where the
+// page cannot be written to, on the toolbar button.
+async function clipAndConfirm(entry, tab, info = {}) {
+  if (!tab?.id) return { ok: false, reason: 'unclippable' };
+  const page = await readTab(tab.id);
+  const result = await postClip(clipBody({ entry, page, tab, info }));
+  const message = resultMessage(result, await appUrl());
+  try {
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: showToast, args: [message] });
+  } catch (_) {
+    await flashBadge(result.ok || result.status === 409);
+  }
+  return result;
+}
+
+async function flashBadge(ok) {
+  await chrome.action.setBadgeText({ text: ok ? '✓' : '!' });
+  await chrome.action.setBadgeBackgroundColor({ color: ok ? '#047857' : '#c2410c' });
+  setTimeout(async () => {
+    const { olli_error: error } = await read(['olli_error']);
+    await setBadge(Boolean(error));
+  }, 4000);
+}
+
+async function handleMenuClick(info, tab) {
+  const entry = MENU.find((item) => item.id === info.menuItemId);
+  if (entry) return clipAndConfirm(entry.entry, tab, info);
+  return null;
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => {
+    MENU.forEach(({ id, title, contexts }) => chrome.contextMenus.create({ id, title, contexts }));
+  });
+});
+
+chrome.contextMenus.onClicked.addListener(handleMenuClick);
+
+chrome.commands.onCommand.addListener(async (command, tab) => {
+  if (command !== 'clip-page') return;
+  const target = tab || (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+  await clipAndConfirm('shortcut', target);
+});
+
+// The popup's Clip view: read the active tab, then clip it with a note.
+async function activePage() {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (!tab) return { ok: false, reason: 'unclippable' };
+  const page = await readTab(tab.id);
+  const url = page?.url || tab.url || '';
+  return {
+    ok: isWebAddress(url),
+    reason: isWebAddress(url) ? null : 'unclippable',
+    tab: { id: tab.id, url, title: tab.title || '' },
+    page,
+  };
+}
+
+async function clipFromPopup(message) {
+  const result = await postClip(clipBody({
+    entry: 'popup', page: message.page, tab: message.tab || {}, note: message.note, quote: message.quote,
+  }));
+  return { ...result, message: resultMessage(result, await appUrl()) };
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -106,6 +221,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     OLLI_CONNECT: () => connect(String(message.token || '').trim()),
     OLLI_CHECK_STATUS: currentStatus,
     OLLI_DISCONNECT: disconnect,
+    OLLI_ACTIVE_PAGE: activePage,
+    OLLI_CLIP: () => clipFromPopup(message),
   };
   const handler = handlers[message.type];
   if (!handler) return false;

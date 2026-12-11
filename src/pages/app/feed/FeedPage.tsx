@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
@@ -57,6 +57,9 @@ export default function FeedPage() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = searchParams.get('tab') === 'approvals' ? 'approvals' : 'feed'
+  // A link to one item (/feed?item=), as the extension and notifications give.
+  const linkedId = searchParams.get('item')
+  const shownLink = useRef<string | null>(null)
   const [filter, setFilter] = useState<'all' | FeedSourceFilter>('all')
   const [clipping, setClipping] = useState(false)
   const [announcement, setAnnouncement] = useState('')
@@ -73,6 +76,25 @@ export default function FeedPage() {
     enabled: !!workspaceId,
   })
   const counts = approved.data?.counts ?? pending.data?.counts
+
+  // Bring the linked card into view once its list has loaded, on the tab it
+  // is on now: an item approved since the link was made has left Approvals.
+  useEffect(() => {
+    if (!linkedId || shownLink.current === linkedId || !approved.data || !pending.data) return
+    const inFeed = approved.data.items.some((item) => item.id === linkedId)
+    const waiting = pending.data.items.some((item) => item.id === linkedId)
+    if (!inFeed && !waiting) return
+    const home = inFeed ? 'feed' : 'approvals'
+    if (home !== tab) {
+      setSearchParams(home === 'approvals' ? { tab: 'approvals', item: linkedId } : { item: linkedId }, { replace: true })
+      return
+    }
+    shownLink.current = linkedId
+    const card = document.getElementById(`feed-card-${linkedId}`)
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    card?.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' })
+    card?.focus({ preventScroll: true })
+  }, [linkedId, tab, approved.data, pending.data, setSearchParams])
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['feed', workspaceId] })
 
@@ -195,7 +217,7 @@ export default function FeedPage() {
               ) : approved.data?.items.length ? (
                 <Grid>
                   {approved.data.items.map((item) => (
-                    <FeedCard key={item.id} item={item} busy={act.isPending} {...cardProps} />
+                    <FeedCard key={item.id} item={item} highlighted={item.id === linkedId} busy={act.isPending} {...cardProps} />
                   ))}
                 </Grid>
               ) : (
@@ -218,7 +240,7 @@ export default function FeedPage() {
               ) : pending.data?.items.length ? (
                 <Grid>
                   {pending.data.items.map((item) => (
-                    <FeedCard key={item.id} item={item} reviewing busy={act.isPending} {...cardProps} />
+                    <FeedCard key={item.id} item={item} reviewing highlighted={item.id === linkedId} busy={act.isPending} {...cardProps} />
                   ))}
                 </Grid>
               ) : (

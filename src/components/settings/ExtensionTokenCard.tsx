@@ -62,7 +62,7 @@ export function ExtensionTokenCard() {
           <div className="flex-1">
             <CardTitle className="text-base">Chrome Extension</CardTitle>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Post impressions, profile views and search appearances from LinkedIn
+              Clip pages to your team's feed, and sync your LinkedIn analytics
             </p>
           </div>
           {token ? (
@@ -80,8 +80,9 @@ export function ExtensionTokenCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          Install the Olli Chrome extension, paste your token into it, then open your LinkedIn
-          analytics. Your token only reports your own data.
+          Install the Olli Chrome extension and paste your token into it. Then right-click any page,
+          selection or image to clip it to the feed, or open your LinkedIn analytics to sync them.
+          Your token only acts as you, in this workspace.
         </p>
 
         {token ? (
