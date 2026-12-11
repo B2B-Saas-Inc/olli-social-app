@@ -12,7 +12,8 @@
 /log/
 /storage/
 /tmp/
-/vendor/
+/vendor/*
+!/vendor/olli-social-design/
 
 # Ruby
 /Gemfile
