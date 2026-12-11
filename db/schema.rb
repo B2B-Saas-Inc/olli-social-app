@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_100400) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_100500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -600,6 +600,39 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100400) do
     t.index ["user_id"], name: "index_feature_usages_on_user_id"
     t.index ["workspace_id", "user_id", "feature", "period"], name: "idx_feature_usages_unique", unique: true
     t.index ["workspace_id"], name: "index_feature_usages_on_workspace_id"
+  end
+
+  create_table "feed_items", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.string "source_type", null: false
+    t.uuid "source_id"
+    t.string "url", null: false
+    t.string "canonical_url", null: false
+    t.string "title"
+    t.text "body_text"
+    t.string "site_name"
+    t.text "description"
+    t.string "image_source_url"
+    t.integer "image_width"
+    t.integer "image_height"
+    t.text "quote"
+    t.string "note"
+    t.jsonb "additional_clips", default: [], null: false
+    t.string "clip_origin"
+    t.string "status", default: "pending", null: false
+    t.uuid "submitted_by_id"
+    t.uuid "approved_by_id"
+    t.datetime "approved_at"
+    t.uuid "dismissed_by_id"
+    t.datetime "dismissed_at"
+    t.uuid "pinned_by_id"
+    t.datetime "pinned_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["source_type", "source_id"], name: "index_feed_items_on_source_type_and_source_id"
+    t.index ["submitted_by_id"], name: "index_feed_items_on_submitted_by_id"
+    t.index ["workspace_id", "canonical_url"], name: "index_feed_items_on_workspace_and_canonical_url", unique: true, where: "((status)::text <> 'dismissed'::text)"
+    t.index ["workspace_id", "status", "created_at"], name: "index_feed_items_on_workspace_id_and_status_and_created_at", order: { created_at: :desc }
   end
 
   create_table "follower_snapshots", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1596,6 +1629,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100400) do
   add_foreign_key "feature_flag_overrides", "workspaces"
   add_foreign_key "feature_usages", "users"
   add_foreign_key "feature_usages", "workspaces"
+  add_foreign_key "feed_items", "users", column: "approved_by_id", on_delete: :nullify
+  add_foreign_key "feed_items", "users", column: "dismissed_by_id", on_delete: :nullify
+  add_foreign_key "feed_items", "users", column: "pinned_by_id", on_delete: :nullify
+  add_foreign_key "feed_items", "users", column: "submitted_by_id", on_delete: :nullify
+  add_foreign_key "feed_items", "workspaces"
   add_foreign_key "follower_snapshots", "integrations"
   add_foreign_key "follower_snapshots", "workspaces"
   add_foreign_key "icps", "users", column: "created_by_id"

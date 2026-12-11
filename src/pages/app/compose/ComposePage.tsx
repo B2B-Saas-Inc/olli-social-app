@@ -103,6 +103,14 @@ export default function ComposePage() {
     }
   }, [draftParam, workspace?.id])
 
+  // Start from text another page passed (?text=), such as the Feed's "Write a
+  // post": the link and the clipped quote. Never over a draft being loaded.
+  const textParam = searchParams.get('text')
+  useEffect(() => {
+    if (!textParam || draftParam) return
+    setState((current) => (hasText(current) ? current : { ...emptyComposer(), text: textParam.slice(0, 10_000) }))
+  }, [textParam, draftParam])
+
   // Debounced draft auto-save while a draft is active
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => {

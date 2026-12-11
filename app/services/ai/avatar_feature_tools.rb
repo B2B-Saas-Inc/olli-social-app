@@ -24,7 +24,12 @@ module Ai
     private
 
     def feature_tools
-      post_metric_tools + mention_tools + link_tools + studio_tools
+      post_metric_tools + mention_tools + link_tools + studio_tools + feed_tools
+    end
+
+    # The Feed (spec 13.3): same service and policy as /feed_items.
+    def feed_tools
+      FeedToolDefinitions.call(workspace: @workspace, user: @user)
     end
 
     def post_metric_tools

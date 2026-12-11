@@ -27,6 +27,7 @@ class RssFeedSyncService
     items.each do |item_hash|
       next if RssFeedItem.exists?(rss_feed_id: @rss_feed.id, guid: item_hash[:guid])
 
+      item = nil
       ActiveRecord::Base.transaction do
         item = RssFeedItem.create!(
           rss_feed: @rss_feed,
@@ -51,10 +52,19 @@ class RssFeedSyncService
 
         item.update!(asset_id: asset.id)
       end
+      add_to_feed(item)
     rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
       Rails.logger.error("[RssFeedSyncService] Failed to persist item guid=#{item_hash[:guid]}: #{e.message}")
       # Continue with remaining items — one bad item should not abort the whole sync
     end
+  end
+
+  # New items go to the Feed, waiting for an admin unless the workspace turned
+  # that off (spec 12.1). A Feed problem never stops the sync.
+  def add_to_feed(item)
+    Feed::Items.new(workspace: @rss_feed.workspace).sync_rss!(item)
+  rescue StandardError => e
+    Rails.logger.warn("[RssFeedSyncService] Feed item not added for #{item.id}: #{e.class}")
   end
 
   def update_feed_name_if_blank(feed_title)

@@ -14,6 +14,7 @@ class Notification < ApplicationRecord
     bio_link_disabled
     system_announcement
     support_ticket_reply
+    feed_item_pending feed_item_approved feed_item_dismissed
   ].freeze
 
   # Validations
