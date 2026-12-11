@@ -56,6 +56,8 @@ tags:
     description: What the team is cleared to share, items waiting for approval, and clipping (module feed)
   - name: Automations
     description: Turn an RSS item or a signed webhook into an image, a post and a scheduled draft (module automations)
+  - name: Goals
+    description: Personal goals, the weekly streak and next actions. Personal to each person, and meeting a goal earns no points (module goals)
   - name: Health
     description: System health checks
   - name: Auth
@@ -826,6 +828,231 @@ components:
         message:
           type: string
 
+    # --- Goals (redesign phase 4) ---
+    Goal:
+      type: object
+      description: >-
+        A personal goal with its progress in the current period, worked out when read. Goals are personal: nobody
+        else can read them, admins and other people's API keys included. Meeting one earns no points.
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [goal] }
+        attributes:
+          type: object
+          properties:
+            kind: { type: string, enum: [publish_posts, join_amplifications, reach_impressions] }
+            target: { type: integer, minimum: 1, description: "At most 100 for publish_posts and join_amplifications, 10,000,000 for reach_impressions" }
+            period: { type: string, enum: [week, month], description: reach_impressions goals are always month }
+            sentence: { type: string, description: "The goal in words, such as Publish 2 posts a week" }
+            progress: { type: integer, description: The number so far in the current period }
+            met: { type: boolean }
+            behind: { type: boolean, description: Not met, and the share done is less than the share of the period gone }
+            days_left: { type: integer }
+            period_starts_at: { type: string, format: date-time }
+            period_ends_at: { type: string, format: date-time }
+            detail: { type: string, description: A line on what counted so far }
+            hint: { type: string, nullable: true, description: "join_amplifications goals that are not met: how many requests are open" }
+            created_at: { type: string, format: date-time }
+    GoalInput:
+      type: object
+      description: Send kind, target and period to create. Send target and period to change (kind cannot be changed).
+      properties:
+        kind: { type: string, enum: [publish_posts, join_amplifications, reach_impressions] }
+        target: { type: integer, minimum: 1 }
+        period: { type: string, enum: [week, month] }
+      example: { kind: publish_posts, target: 2, period: week }
+    GoalResponse:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/Goal" }
+    GoalListResponse:
+      type: object
+      description: The caller's active goals, oldest first
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/Goal" } }
+    GoalError:
+      type: object
+      description: >-
+        A goal that fails validation. message is the first problem; details maps each field (base for the limit of 10
+        active goals) to its messages.
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: UNPROCESSABLE_ENTITY }
+            message: { type: string, example: Period must be month for an impressions goal }
+            details:
+              type: object
+              additionalProperties: { type: array, items: { type: string } }
+              example: { period: [must be month for an impressions goal] }
+          required: [code, message]
+      required: [error]
+    Streak:
+      type: object
+      description: The caller's weekly streak. A week (Monday to Sunday, workspace time zone) counts when at least one of their posts publishes.
+      properties:
+        id: { type: string, format: uuid, description: The caller's user id }
+        type: { type: string, enum: [streak] }
+        attributes:
+          type: object
+          properties:
+            current_weeks: { type: integer }
+            longest_weeks: { type: integer }
+            this_week_counted: { type: boolean }
+            week_ends_at: { type: string, format: date-time }
+            weeks:
+              type: array
+              description: The last 12 weeks, oldest first
+              items:
+                type: object
+                properties:
+                  starts_on: { type: string, format: date, description: The Monday }
+                  posted: { type: boolean }
+            helper: { type: string, description: A sentence on what keeps or extends the streak }
+    StreakResponse:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/Streak" }
+    NextAction:
+      type: object
+      description: One thing for the caller to do, with a button that opens a page of the app
+      properties:
+        id: { type: string, example: schedule_draft }
+        type: { type: string, enum: [next_action] }
+        attributes:
+          type: object
+          properties:
+            title: { type: string }
+            reason: { type: string }
+            cta_label: { type: string }
+            target:
+              type: object
+              properties:
+                page: { type: string, description: "The page the button opens, such as compose, drafts, feed, amplification, campaigns or settings" }
+                params: { type: object, additionalProperties: { type: string } }
+            points_hint: { type: string, nullable: true, description: "Points the action can earn, such as +10 points when it publishes. Goals themselves earn none." }
+    NextActionListResponse:
+      type: object
+      description: Up to three actions. What waits on the person comes first, then what has a date, then habits.
+      properties:
+        data: { type: array, maxItems: 3, items: { $ref: "#/components/schemas/NextAction" } }
+    Dashboard:
+      type: object
+      description: The Dashboard's blocks in one call
+      properties:
+        id: { type: string, format: uuid, description: The caller's user id }
+        type: { type: string, enum: [dashboard] }
+        attributes:
+          type: object
+          properties:
+            needs_attention:
+              type: object
+              properties:
+                failed_posts:
+                  type: array
+                  description: Failed posts of the last 14 days, up to 5. Admins see the workspace's, others their own.
+                  items:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      platform: { type: string }
+                      content: { type: string }
+                      error: { type: string, nullable: true }
+                      failed_at: { type: string, format: date-time }
+                drafts:
+                  type: object
+                  description: The caller's drafts with no publish time
+                  properties:
+                    count: { type: integer }
+                    newest_saved_at: { type: string, format: date-time, nullable: true }
+                open_requests:
+                  type: array
+                  description: Up to 3 open amplification requests the caller has not joined
+                  items:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      platform: { type: string }
+                      content: { type: string }
+                      submitted_by: { type: string, nullable: true }
+                      created_at: { type: string, format: date-time }
+            next_action:
+              nullable: true
+              description: The first next action, flat (id with the attributes of NextAction)
+              type: object
+              properties:
+                id: { type: string }
+                title: { type: string }
+                reason: { type: string }
+                cta_label: { type: string }
+                target:
+                  type: object
+                  properties:
+                    page: { type: string }
+                    params: { type: object, additionalProperties: { type: string } }
+                points_hint: { type: string, nullable: true }
+            streak:
+              type: object
+              description: The attributes of Streak
+              properties:
+                current_weeks: { type: integer }
+                longest_weeks: { type: integer }
+                this_week_counted: { type: boolean }
+                week_ends_at: { type: string, format: date-time }
+                weeks:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      starts_on: { type: string, format: date }
+                      posted: { type: boolean }
+                helper: { type: string }
+            goals:
+              type: array
+              description: The caller's active goals, each as the attributes of Goal plus its id
+              items:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  kind: { type: string, enum: [publish_posts, join_amplifications, reach_impressions] }
+                  target: { type: integer }
+                  period: { type: string, enum: [week, month] }
+                  sentence: { type: string }
+                  progress: { type: integer }
+                  met: { type: boolean }
+                  behind: { type: boolean }
+                  days_left: { type: integer }
+                  period_starts_at: { type: string, format: date-time }
+                  period_ends_at: { type: string, format: date-time }
+                  detail: { type: string }
+                  hint: { type: string, nullable: true }
+                  created_at: { type: string, format: date-time }
+            ready_to_share:
+              type: array
+              description: Up to 3 approved Feed items, pinned first. Empty when the feed module is off.
+              items:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  url: { type: string }
+                  title: { type: string, nullable: true }
+                  body_text: { type: string }
+                  site_name: { type: string, nullable: true }
+                  image_path: { type: string, nullable: true }
+                  source_type: { type: string }
+                  pinned: { type: boolean }
+                  approved_at: { type: string, format: date-time, nullable: true }
+            last_30_days:
+              type: object
+              properties:
+                content_published: { type: integer }
+                active_campaigns: { type: integer }
+                active_members: { type: integer }
+    DashboardResponse:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/Dashboard" }
+
     # --- Automations (redesign phase 3) ---
     Automation:
       type: object
@@ -1037,6 +1264,14 @@ components:
       in: path
       required: true
       description: Automation UUID
+      schema:
+        type: string
+        format: uuid
+    GoalId:
+      name: id
+      in: path
+      required: true
+      description: Goal UUID
       schema:
         type: string
         format: uuid
@@ -1524,6 +1759,203 @@ paths:
                 $ref: "#/components/schemas/NavCountsResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/me/goals:
+    get:
+      operationId: listMyGoals
+      tags: [Goals]
+      summary: The caller's goals, oldest first, with progress
+      description: >-
+        Goals are personal: only their owner can read them, not other members, admins or other people's API keys.
+        Progress is worked out when read. Meeting a goal earns no points.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Active goals
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoalListResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The goals module is off (code module_disabled)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    post:
+      operationId: createMyGoal
+      tags: [Goals]
+      summary: Add a goal for the caller
+      description: >-
+        A person can have up to 10 active goals. reach_impressions goals must have period month. Errors carry the
+        first problem in error.message and every problem by field in error.details.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                goal: { $ref: "#/components/schemas/GoalInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoalResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The goals module is off (code module_disabled)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoalError" }
+  /v1/workspaces/{workspace_id}/me/goals/{id}:
+    patch:
+      operationId: updateMyGoal
+      tags: [Goals]
+      summary: Change the target or period of one of the caller's goals
+      description: Another person's goal is not found, whoever asks, admins included.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/GoalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                goal:
+                  type: object
+                  properties:
+                    target: { type: integer, minimum: 1 }
+                    period: { type: string, enum: [week, month] }
+            example:
+              goal: { target: 3 }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoalResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The goals module is off (code module_disabled), or the goal does not exist, is archived, or is someone else's (admins included)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoalError" }
+    delete:
+      operationId: deleteMyGoal
+      tags: [Goals]
+      summary: Remove one of the caller's goals
+      description: The goal is archived, not erased. Another person's goal is not found, admins included.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/GoalId"
+      responses:
+        "204":
+          description: Archived
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The goals module is off (code module_disabled), or the goal does not exist, is archived, or is someone else's (admins included)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /v1/workspaces/{workspace_id}/me/streak:
+    get:
+      operationId: getMyStreak
+      tags: [Goals]
+      summary: The caller's weekly streak
+      description: Personal to the caller. A week counts when at least one of their posts publishes.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: The streak
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StreakResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The goals module is off (code module_disabled)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /v1/workspaces/{workspace_id}/me/next_actions:
+    get:
+      operationId: listMyNextActions
+      tags: [Goals]
+      summary: Up to three things for the caller to do next
+      description: What waits on the person comes first, then what has a date, then habits. Some actions are for admins only.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Actions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NextActionListResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The goals module is off (code module_disabled)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /v1/workspaces/{workspace_id}/me/dashboard:
+    get:
+      operationId: getMyDashboard
+      tags: [Goals]
+      summary: The Dashboard blocks for the caller in one call
+      description: >-
+        Needs attention, the first next action, the streak, the caller's goals, items ready to share and the last 30
+        days. The goals are the caller's own and are never shown to anyone else.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: The Dashboard
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The goals module is off (code module_disabled)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   /v1/workspaces/{workspace_id}/feed_items:
     get:

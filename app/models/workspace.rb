@@ -72,6 +72,7 @@ class Workspace < ApplicationRecord
   has_many :writing_samples, dependent: :destroy
   has_many :follower_snapshots, dependent: :destroy
   has_many :user_streaks, dependent: :destroy
+  has_many :goals, dependent: :delete_all
   has_many :user_achievements, dependent: :destroy
 
   has_many :onboarding_states, dependent: :destroy

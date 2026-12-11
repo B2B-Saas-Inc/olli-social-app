@@ -12,6 +12,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { formatRelative, statusColor } from '@/lib/utils'
+import { goalsApi } from '@/api/goals'
+import { useModuleFlag } from '@/hooks/usePlanFeatures'
+import { attentionSentence } from '@/utils/goals'
+import { NeedsAttention, ReadyToShare, YourWeek } from './DashboardBlocks'
 
 export default function DashboardPage() {
 const { workspaceId } = useWorkspace()
@@ -34,6 +38,15 @@ queryFn: () => notificationsApi.list(workspaceId, { per_page: 5 }),
 enabled: !!workspaceId,
 })
 
+// Needs attention, Ready to share and Your week come with the goals module (spec 10).
+const goalsOn = useModuleFlag('goals')
+const dashboardQuery = useQuery({
+queryKey: ['goals', workspaceId, 'dashboard'],
+queryFn: () => goalsApi.dashboard(workspaceId),
+enabled: !!workspaceId && goalsOn,
+})
+const dashboard = goalsOn ? dashboardQuery.data : undefined
+
 const analytics = analyticsQuery.data
 const campaigns = campaignsQuery.data?.campaigns || []
 const notifications = notificationsQuery.data?.notifications || []
@@ -51,7 +64,8 @@ return (
 <div>
 <PageHeader
 title="Dashboard"
-description="Welcome back! Here is an overview of your workspace."
+className="flex-wrap gap-4"
+description={dashboard ? attentionSentence(dashboard.needs_attention, new Date()) : 'Welcome back! Here is an overview of your workspace.'}
 action={
 <div className="flex gap-2">
 <SideColumnToggle page="dashboard" />
@@ -60,7 +74,8 @@ action={
 <Plus className="mr-2 h-4 w-4" /> New Draft
 </Link>
 </Button>
-<Button asChild>
+{/* With Your week, its action is the page's only filled button (spec 10.1). */}
+<Button asChild variant={goalsOn ? 'outline' : 'default'}>
 <Link to="/campaigns">
 <Plus className="mr-2 h-4 w-4" /> New Campaign
 </Link>
@@ -69,7 +84,9 @@ action={
 }
 />
 
-<SideColumnLayout page="dashboard" sideLabel="Notifications" side={
+<SideColumnLayout page="dashboard" sideLabel={dashboard ? 'Your week' : 'Notifications'} side={
+  <div className="space-y-10">
+    {dashboard && <YourWeek dashboard={dashboard} />}
     <Card>  
       <CardHeader className="flex flex-row items-center justify-between">  
         <CardTitle className="text-lg">Recent Notifications</CardTitle>  
@@ -99,7 +116,14 @@ action={
         )}  
       </CardContent>  
     </Card>  
+  </div>
 }>
+  {dashboard && (
+    <div className="space-y-10">
+      <NeedsAttention attention={dashboard.needs_attention} />
+      {dashboard.ready_to_share.length > 0 && <ReadyToShare workspaceId={workspaceId} items={dashboard.ready_to_share} />}
+    </div>
+  )}
   {/* Stats cards */}  
   <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 ">  
     {stats.map((stat) => (  

@@ -23,6 +23,7 @@ import {
   Share2Icon,
   ShieldIcon,
   SquarePenIcon,
+  TargetIcon,
   TrophyIcon,
   WorkflowIcon,
   UserIcon,
@@ -58,8 +59,7 @@ export interface NavItem {
   count?: keyof NavCounts
 }
 
-// Groups are separated by space, not rules (spec 4.1). Goals joins its group when
-// its module ships.
+// Groups are separated by space, not rules (spec 4.1).
 export const NAV_GROUPS: NavItem[][] = [
   [{ label: 'Dashboard', icon: LayoutDashboardIcon, path: 'dashboard' }],
   [
@@ -79,6 +79,7 @@ export const NAV_GROUPS: NavItem[][] = [
     { label: 'Analytics', icon: ChartColumnIcon, path: 'analytics', flag: 'analytics' },
     { label: 'Amplification', icon: ZapIcon, path: 'amplification', flag: 'amplify', count: 'amplification_open' },
     { label: 'Leaderboard', icon: TrophyIcon, path: 'leaderboard', flag: 'leaderboard' },
+    { label: 'Goals', icon: TargetIcon, path: 'goals', flag: 'goals' },
     { label: 'Prospecting', icon: SearchIcon, path: 'prospecting', flag: 'prospecting' },
     { label: 'Inbox', icon: InboxIcon, path: 'inbox', flag: 'social_inbox' },
     { label: 'Incentives', icon: GiftIcon, path: 'incentives', flag: 'incentives' },

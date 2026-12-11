@@ -595,6 +595,7 @@ export type ModuleFlags = {
   feed: boolean
   posting_windows: boolean
   automations: boolean
+  goals: boolean
 }
 
 export interface PlanFeaturesResponse {

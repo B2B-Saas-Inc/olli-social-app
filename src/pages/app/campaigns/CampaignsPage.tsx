@@ -1,6 +1,6 @@
 import { apiValidationMessage } from '@/utils/apiError'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Target, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -45,7 +45,13 @@ export default function CampaignsPage() {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 300)
   const { page, goToPage, paginationParams } = usePagination()
-  const [createOpen, setCreateOpen] = useState(false)
+  // "Add a second campaign" on Goals and the Dashboard opens the form (?new=1).
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [createOpen, setCreateOpenState] = useState(() => searchParams.get('new') === '1')
+  const setCreateOpen = (open: boolean) => {
+    setCreateOpenState(open)
+    if (!open && searchParams.has('new')) setSearchParams((p) => { p.delete('new'); return p }, { replace: true })
+  }
   const [deleteId, setDeleteId] = useState<string | null>(null)
 
   const campaignsQuery = useQuery({
