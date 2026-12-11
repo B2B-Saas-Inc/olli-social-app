@@ -24,7 +24,7 @@ module Ai
     private
 
     def feature_tools
-      post_metric_tools + mention_tools + link_tools + studio_tools + feed_tools + posting_tools + automation_tools
+      post_metric_tools + mention_tools + link_tools + studio_tools + feed_tools + posting_tools + automation_tools + goal_tools
     end
 
     # The Feed (spec 13.3): same service and policy as /feed_items.
@@ -32,9 +32,10 @@ module Ai
       FeedToolDefinitions.call(workspace: @workspace, user: @user)
     end
 
-    def posting_tools
-      PostingToolDefinitions.call(workspace: @workspace, user: @user)
-    end
+    def posting_tools = PostingToolDefinitions.call(workspace: @workspace, user: @user)
+
+    # Goals, streak and next actions (spec 9, 13.3): the caller's own only.
+    def goal_tools = GoalToolDefinitions.call(workspace: @workspace, user: @user)
 
     # Automations (spec 13.3). Turning one on waits for the user's confirmation.
     def automation_tools

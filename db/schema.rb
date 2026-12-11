@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_100700) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_100800) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -706,6 +706,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100700) do
     t.index ["integration_id"], name: "index_follower_snapshots_on_integration_id"
     t.index ["workspace_id", "platform", "snapshot_date"], name: "idx_follower_snapshots_on_workspace_platform_date"
     t.index ["workspace_id"], name: "index_follower_snapshots_on_workspace_id"
+  end
+
+  create_table "goals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.uuid "user_id", null: false
+    t.string "kind", null: false
+    t.integer "target", null: false
+    t.string "period", null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_goals_on_user_id"
+    t.index ["workspace_id", "user_id"], name: "index_goals_active_per_person", where: "(archived_at IS NULL)"
   end
 
   create_table "icps", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1467,6 +1480,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100700) do
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
     t.uuid "workspace_id", null: false
+    t.integer "current_weeks", default: 0, null: false
+    t.integer "longest_weeks", default: 0, null: false
+    t.date "last_active_week"
     t.index ["user_id", "workspace_id"], name: "index_user_streaks_on_user_id_and_workspace_id", unique: true
     t.index ["user_id"], name: "index_user_streaks_on_user_id"
     t.index ["workspace_id"], name: "index_user_streaks_on_workspace_id"
@@ -1723,6 +1739,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100700) do
   add_foreign_key "feed_items", "workspaces"
   add_foreign_key "follower_snapshots", "integrations"
   add_foreign_key "follower_snapshots", "workspaces"
+  add_foreign_key "goals", "users", on_delete: :cascade
+  add_foreign_key "goals", "workspaces", on_delete: :cascade
   add_foreign_key "icps", "users", column: "created_by_id"
   add_foreign_key "icps", "workspaces"
   add_foreign_key "incentive_rewards", "workspaces"

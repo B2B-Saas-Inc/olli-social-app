@@ -301,6 +301,7 @@ export default function ComposePage() {
                 state={state}
                 accountsQuery={accountsQuery}
                 slot={slot}
+                preselect={searchParams.get('accounts') === 'company' ? 'company' : null}
                 campaignId={activeCampaignId}
                 xLocked={plan.workspaceData?.features.x_publishing === false}
                 onLinksChange={(links) => setState((current) => ({ ...current, links }))}

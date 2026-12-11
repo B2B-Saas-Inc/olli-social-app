@@ -63,6 +63,7 @@ class User < ApplicationRecord
   has_many :extension_analytics_snapshots, dependent: :delete_all
 
   has_many :user_streaks, dependent: :delete_all
+  has_many :goals, dependent: :delete_all
   has_many :user_point_balances, dependent: :delete_all
   has_many :point_entries, dependent: :delete_all
   has_many :user_achievements, dependent: :delete_all

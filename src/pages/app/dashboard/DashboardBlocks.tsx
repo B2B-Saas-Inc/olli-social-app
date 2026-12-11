@@ -1,0 +1,149 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import type { Dashboard, ReadyItem } from '@/api/goals'
+import { feedApi } from '@/api/feed'
+import { CompactGoal, FirstAction, StreakStrip } from '@/components/goals/GoalPieces'
+import { Button } from '@/components/ui/button'
+import { trackEvent } from '@/lib/posthog'
+import { daysAgo, networkName } from '@/utils/goals'
+
+// The Dashboard's additions behind the goals module (spec 10): Needs attention
+// and Ready to share in the main column, Your week at the top of the side column.
+
+const heading = 'text-lg font-semibold text-text-primary'
+const rule = 'divide-y divide-border-default border-y border-border-default'
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+
+export function NeedsAttention({ attention }: { attention: Dashboard['needs_attention'] }) {
+  const now = new Date()
+  const { failed_posts: failed, drafts, open_requests: requests } = attention
+  const empty = failed.length === 0 && drafts.count === 0 && requests.length === 0
+
+  return (
+    <section aria-labelledby="needs-attention" className="space-y-3">
+      <h2 id="needs-attention" className={heading}>Needs attention</h2>
+      {empty ? (
+        <p className="border-t border-border-default py-4 text-sm text-text-secondary">Nothing needs your attention.</p>
+      ) : (
+        <ul className={rule}>
+          {failed.map((post) => (
+            <Row key={post.id} action={<Button asChild variant="outline" size="sm"><Link to={`/calendar/${post.id}`}>Review</Link></Button>}>
+              <p className="font-semibold text-status-negative-text">{networkName(post.platform)} post failed to publish</p>
+              <p className="line-clamp-2 text-text-primary">{post.content}</p>
+              <p className="text-sm text-text-secondary">{[post.error, daysAgo(post.failed_at, now)].filter(Boolean).join(' · ')}</p>
+            </Row>
+          ))}
+          {drafts.count > 0 && (
+            <Row action={<Button asChild variant="outline" size="sm"><Link to="/drafts">Open drafts</Link></Button>}>
+              <p className="font-semibold text-text-primary">{drafts.count === 1 ? '1 draft is waiting' : `${drafts.count} drafts are waiting`}</p>
+              <p className="text-sm text-text-secondary">
+                {drafts.newest_saved_at ? `Newest saved ${shortDate(drafts.newest_saved_at)}. ` : ''}
+                {drafts.count === 1 ? 'It has no publish time.' : 'None has a publish time.'}
+              </p>
+            </Row>
+          )}
+          {requests.map((request) => (
+            <Row key={request.id} action={<Button asChild variant="outline" size="sm"><Link to={`/amplification?id=${request.id}`}>Open request</Link></Button>}>
+              <p className="font-semibold text-text-primary">An amplification request is waiting for you</p>
+              <p className="text-sm text-text-secondary">
+                {request.submitted_by ? `Submitted by ${request.submitted_by} ` : 'Submitted '}{daysAgo(request.created_at, now)}
+              </p>
+            </Row>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function Row({ children, action }: { children: React.ReactNode; action: React.ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4">
+      <div className="min-w-0 flex-1 basis-64 space-y-0.5">{children}</div>
+      {action}
+    </li>
+  )
+}
+
+const isPost = (item: ReadyItem) => item.source_type === 'company_post' || item.source_type === 'member_post'
+
+export function ReadyToShare({ workspaceId, items }: { workspaceId: string; items: ReadyItem[] }) {
+  const navigate = useNavigate()
+  const use = (item: ReadyItem) => {
+    const action = isPost(item) ? 'reshare' : 'write_post'
+    trackEvent('feed_item_used', { action, source_type: item.source_type, surface: 'dashboard' })
+    const text = isPost(item) ? item.url : [item.title, item.url].filter(Boolean).join('\n\n')
+    navigate(`/compose?${new URLSearchParams({ text })}`)
+  }
+
+  return (
+    <section aria-labelledby="ready-to-share" className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 id="ready-to-share" className={heading}>Ready to share</h2>
+        <Link to="/feed" className="text-text-link underline underline-offset-4">Open feed</Link>
+      </div>
+      {items.length === 0 ? (
+        <p className="border-t border-border-default py-4 text-sm text-text-secondary">Nothing is approved to share yet.</p>
+      ) : (
+        <ul className={rule}>
+          {items.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 py-4">
+              <div className="min-w-0 flex-1 basis-56 space-y-0.5">
+                <p className={isPost(item) ? 'line-clamp-2 text-text-primary' : 'font-semibold text-text-primary'}>
+                  {isPost(item) ? item.body_text || item.title : item.title || item.url}
+                </p>
+                <p className="text-sm text-text-secondary">
+                  {[item.site_name, item.approved_at && shortDate(item.approved_at), item.pinned && 'Pinned'].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+              <Thumb workspaceId={workspaceId} item={item} />
+              <Button variant="outline" size="sm" onClick={() => use(item)}>{isPost(item) ? 'Reshare' : 'Write a post'}</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+// The item's picture from Olli's own copy; the API needs the session, so it is fetched.
+function Thumb({ workspaceId, item }: { workspaceId: string; item: ReadyItem }) {
+  const [src, setSrc] = useState<string | null>(null)
+  useEffect(() => {
+    if (!item.image_path) return
+    let url: string | null = null
+    let stale = false
+    feedApi.image(workspaceId, item.id, 'card')
+      .then((blob) => { if (!stale) { url = URL.createObjectURL(blob); setSrc(url) } })
+      .catch(() => undefined)
+    return () => { stale = true; if (url) URL.revokeObjectURL(url) }
+  }, [workspaceId, item.id, item.image_path])
+  if (!item.image_path) return null
+  return src
+    ? <img src={src} alt="" width={96} height={50} className="h-[50px] w-[96px] shrink-0 rounded-md border border-border-default object-cover" />
+    : <div aria-hidden className="h-[50px] w-[96px] shrink-0 rounded-md bg-surface-muted" />
+}
+
+export function YourWeek({ dashboard }: { dashboard: Dashboard }) {
+  const { next_action: action, streak, goals } = dashboard
+  return (
+    <section aria-labelledby="your-week" className="space-y-3">
+      <div className="flex items-center justify-between border-b border-border-default pb-3">
+        <h2 id="your-week" className={heading}>Your week</h2>
+        <Link to="/goals" className="text-text-link underline underline-offset-4">All goals</Link>
+      </div>
+      {action && <div className="border-b border-border-default pb-4"><FirstAction action={action} /></div>}
+      <div className="space-y-3 border-b border-border-default pb-4">
+        <p className="text-sm text-text-primary">
+          <span className="font-semibold">{streak.current_weeks} {streak.current_weeks === 1 ? 'week' : 'weeks'}</span> in a row with a post
+        </p>
+        <StreakStrip streak={streak} labels={false} />
+      </div>
+      {goals.length === 0 ? (
+        <p className="text-sm text-text-secondary"><Link to="/goals" className="text-text-link underline underline-offset-4">Add a goal</Link> to track your week.</p>
+      ) : (
+        <ul className="divide-y divide-border-default">{goals.map((goal) => <CompactGoal key={goal.id} goal={goal} />)}</ul>
+      )}
+    </section>
+  )
+}

@@ -51,6 +51,11 @@ production:
     class: RssFeedSyncAllJob
     queue: integrations
     schedule: every hour at minute 30
+  goals_weekly_streaks:
+    class: Goals::WeeklyStreakJob
+    queue: low_priority
+    schedule: every hour at minute 15
+    description: "End weekly streaks after a week with no post, at the start of Monday in each workspace's time zone"
   feed_purge_dismissed:
     class: Feed::PurgeDismissedJob
     queue: low_priority

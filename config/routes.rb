@@ -121,6 +121,15 @@ Rails.application.routes.draw do
       patch "me/preferences", to: "preferences#update"
       get "me/nav_counts", to: "nav_counts#show", as: :my_nav_counts
 
+      # The caller's goals, streak, next actions and dashboard blocks (spec 9, 10, 12.4)
+      get "me/goals", to: "me/goals#index", as: :my_goals
+      post "me/goals", to: "me/goals#create"
+      match "me/goals/:id", to: "me/goals#update", via: %i[patch put], as: :my_goal
+      delete "me/goals/:id", to: "me/goals#destroy"
+      get "me/streak", to: "me/streaks#show", as: :my_streak
+      get "me/next_actions", to: "me/next_actions#index", as: :my_next_actions
+      get "me/dashboard", to: "me/dashboards#show", as: :my_dashboard
+
       # Invitations
       resources :invitations, controller: "workspace_invitations", only: %i[index create destroy] do
         post :resend, on: :member

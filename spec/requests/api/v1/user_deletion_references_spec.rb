@@ -8,6 +8,7 @@ module UserReferenceRows
   # Rows that are only about the user.
   PERSONAL = {
     "user_streaks.user_id" => -> { UserStreak.create!(user: user, workspace: workspace) },
+    "goals.user_id" => -> { Goal.create!(user: user, workspace: workspace, kind: "publish_posts", target: 1, period: "week") },
     "user_point_balances.user_id" => -> { UserPointBalance.create!(user: user, workspace: workspace) },
     "user_achievements.user_id" => lambda {
       UserAchievement.create!(user: user, workspace: workspace,

@@ -36,6 +36,8 @@ interface Props {
   onLinksChange?: (links: LinkChoice) => void
   /** An open slot picked on the Calendar (spec 8.2): its time and its window's networks. */
   slot?: { at: string; networks: string[] } | null
+  /** "company" from a next action (spec 9.3): the organization accounts are picked. */
+  preselect?: 'company' | null
 }
 
 /** How one account's post will go out: a single post or a thread. */
@@ -44,7 +46,7 @@ function shape(state: ComposerState, account: SocialAccount): string {
   return count > 1 ? `thread of ${count}` : '1 post'
 }
 
-export function PublishPanel({ workspaceId, state, accountsQuery: query, campaignId, xLocked = false, signoff = false, onPublished, onLinksChange, slot = null }: Props) {
+export function PublishPanel({ workspaceId, state, accountsQuery: query, campaignId, xLocked = false, signoff = false, onPublished, onLinksChange, slot = null, preselect = null }: Props) {
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<string[]>([])
   const [mode, setMode] = useState<'now' | 'later' | null>(null)
@@ -63,6 +65,13 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
     setSelected(eligible.filter((a) => slot.networks.includes(a.platform)).map((a) => a.id))
     setSlotApplied(true)
   }, [slot, slotApplied, query.data]) // eslint-disable-line react-hooks/exhaustive-deps
+  // "Write a company post" picks the company pages, once they load.
+  const [preselectApplied, setPreselectApplied] = useState(false)
+  useEffect(() => {
+    if (preselect !== 'company' || slot || preselectApplied || !query.data) return
+    setSelected(eligible.filter((a) => a.account_type === 'organization').map((a) => a.id))
+    setPreselectApplied(true)
+  }, [preselect, slot, preselectApplied, query.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const slack = query.data?.slackAmplification
   const [amplify, setAmplify] = useState(false)
   const [channelId, setChannelId] = useState('')
