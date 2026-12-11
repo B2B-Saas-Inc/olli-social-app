@@ -118,4 +118,67 @@ RSpec.describe LinkedinSyncJob do
 
     expect(Rails.error).not_to have_received(:report)
   end
+
+  describe "company page posts" do
+    let(:settings) { { "linkedin_user_id" => "abc123", "selected_organization_id" => "42" } }
+    let(:statistics_url) { %r{\Ahttps://api\.linkedin\.com/rest/organizationalEntityShareStatistics\?} }
+    let!(:page_posts) do
+      %w[urn:li:share:101 urn:li:share:102 urn:li:ugcPost:103].map do |urn|
+        create(:calendar_event, workspace: workspace, user: integration.user, status: :published,
+                                author_type: "organization", linkedin_post_id: urn, scheduled_for: 2.days.ago,
+                                linkedin_metrics: { "impressions" => 670, "clicks" => 1,
+                                                    "impressions_source" => "aggregate_distribution" })
+      end
+    end
+
+    def statistics(*elements)
+      { status: 200, body: { elements: elements }.to_json }
+    end
+
+    def share(urn, impressions, clicks)
+      { share: urn, totalShareStatistics: { impressionCount: impressions, clickCount: clicks } }
+    end
+
+    before do
+      # The page's lifetime total. WebMock tries the stubs below it first.
+      stub_request(:get, statistics_url)
+        .to_return(statistics({ totalShareStatistics: { impressionCount: 2010, clickCount: 3 } }))
+      stub_request(:get, /shares=List/)
+        .to_return(statistics(share("urn:li:share:101", 812, 9), share("urn:li:share:102", 145, 2)))
+      stub_request(:get, /ugcPosts=List/).to_return(statistics)
+    end
+
+    it "gives each post its own impressions and clicks instead of a share of the page total" do
+      job.perform(workspace.id)
+
+      expect(page_posts.map { |post| post.reload.linkedin_metrics.slice("impressions", "clicks", "impressions_source") })
+        .to eq([
+                 { "impressions" => 812, "clicks" => 9, "impressions_source" => "post_statistics" },
+                 { "impressions" => 145, "clicks" => 2, "impressions_source" => "post_statistics" },
+                 { "impressions" => 0, "clicks" => 0, "impressions_source" => "post_statistics" }
+               ])
+      expect(integration.reload.platform_settings)
+        .to include("org_aggregate_impressions" => 2010, "org_aggregate_clicks" => 3)
+      expect(Rails.error).not_to have_received(:report)
+    end
+
+    it "drops an old split estimate from a post older than LinkedIn keeps statistics for" do
+      old = page_posts.last
+      old.update!(scheduled_for: 13.months.ago)
+
+      job.perform(workspace.id)
+
+      expect(old.reload.linkedin_metrics.keys).not_to include("impressions", "clicks", "impressions_source")
+      expect(a_request(:get, /ugcPosts=List/)).not_to have_been_made
+    end
+
+    it "reports a failed statistics read once and leaves the posts as they were" do
+      stub_request(:get, /shares=List/).to_return(status: 400)
+
+      job.perform(workspace.id)
+
+      expect_report(Faraday::BadRequestError, sync_stage: "org_post_statistics")
+      expect(page_posts.first.reload.linkedin_metrics).to include("impressions" => 670)
+    end
+  end
 end

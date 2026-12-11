@@ -143,9 +143,8 @@ module Linkedin
     #
     # Impressions and clicks are not read here. A personal post's analytics are
     # given to its author only, so Linkedin::MemberAnalyticsSync reads them
-    # through the author's own connection. Company page posts have no per-post
-    # impressions in the current REST API (per-share filtering answers 400);
-    # LinkedinSyncJob spreads the page's aggregate over them.
+    # through the author's own connection. Company page posts get theirs from
+    # #fetch_org_post_statistics.
     #
     # A failure is handed back as :exception rather than reported here, so the
     # caller can report each cause once per run.
@@ -171,24 +170,38 @@ module Linkedin
       { success: false, error: e.message, exception: e }
     end
 
-    # Fetch share statistics for a single post within an organization
-    def fetch_single_post_statistics(share_urn, organization_id)
-      data = @client.get(SHARE_STATISTICS_ENDPOINT, params: {
-                           q: "organizationalEntity",
-                           organizationalEntity: "urn:li:organization:#{organization_id}",
-                           shares: "List(#{share_urn})"
-                         })
+    # Most URNs sent in one statistics request. LinkedIn states no limit; this
+    # keeps the URL well under the usual 8 KB.
+    POST_STATISTICS_BATCH = 20
 
-      element = (data["elements"] || []).first
-      stats = element&.dig("totalShareStatistics") || {}
+    # Lifetime impressions and clicks of a page's own posts, keyed by post URN.
+    #
+    # LinkedIn answers with one element per post that has any impressions or
+    # actions; a post it leaves out has counts of 0. It covers posts from the
+    # past 12 months only. Share URNs and UGC post URNs go in separate lists.
+    def fetch_org_post_statistics(organization_id, post_urns)
+      urns = post_urns.compact_blank.uniq
+      stats = urns.index_with { { impressions: 0, clicks: 0 } }
 
-      {
-        impressions: stats["impressionCount"].to_i,
-        clicks: stats["clickCount"].to_i
-      }
-    rescue StandardError => e
-      Rails.logger.warn("[Linkedin::PostService] Could not fetch share statistics: #{e.message}")
-      { impressions: 0, clicks: 0 }
+      urns.group_by { |urn| urn.start_with?("urn:li:ugcPost:") ? "ugcPosts" : "shares" }.each do |param, group|
+        group.each_slice(POST_STATISTICS_BATCH) do |batch|
+          data = @client.get(SHARE_STATISTICS_ENDPOINT, restli: true, params: {
+                               q: "organizationalEntity",
+                               organizationalEntity: ERB::Util.url_encode("urn:li:organization:#{organization_id}"),
+                               param => "List(#{batch.map { |urn| ERB::Util.url_encode(urn) }.join(",")})"
+                             })
+
+          (data["elements"] || []).each do |element|
+            urn = element["share"] || element["ugcPost"]
+            next unless stats.key?(urn)
+
+            totals = element["totalShareStatistics"] || {}
+            stats[urn] = { impressions: totals["impressionCount"].to_i, clicks: totals["clickCount"].to_i }
+          end
+        end
+      end
+
+      stats
     end
 
     private
