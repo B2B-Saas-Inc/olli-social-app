@@ -24,6 +24,7 @@ const ComposePage = lazy(() => import('@/pages/app/compose/ComposePage'))
 const DraftsPage = lazy(() => import('@/pages/app/drafts/DraftsPage'))
 const CalendarPage = lazy(() => import('@/pages/app/calendar/CalendarPage'))
 const LibraryPage = lazy(() => import('@/pages/app/library/LibraryPage'))
+const FeedPage = lazy(() => import('@/pages/app/feed/FeedPage'))
 const StudioPage = lazy(() => import('@/pages/app/studio/StudioPage'))
 const LinkInBioPage = lazy(() => import('@/pages/app/bio/LinkInBioPage'))
 const StudioTemplatePage = lazy(() => import('@/pages/app/studio/StudioTemplatePage'))
@@ -102,6 +103,9 @@ export default function App() {
             <Route path="calendar" element={<AppSuspense><CalendarPage /></AppSuspense>} />
             {/* Notification links (Slack, email, the bell) name one event or post */}
             <Route path="calendar/:eventId" element={<AppSuspense><CalendarPage /></AppSuspense>} />
+            <Route path="feed" element={
+              <FlaggedRoute flag="feed"><AppSuspense><FeedPage /></AppSuspense></FlaggedRoute>
+            } />
             <Route path="library" element={<AppSuspense><LibraryPage /></AppSuspense>} />
             <Route path="studio" element={
               <FlaggedRoute flag="studio"><AppSuspense><StudioPage /></AppSuspense></FlaggedRoute>

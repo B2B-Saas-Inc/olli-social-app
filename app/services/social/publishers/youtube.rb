@@ -60,6 +60,7 @@ module Social
                      .update_all(status: :published, publishing_state: confirmed, published_at: Time.current,
                                  updated_at: Time.current, publish_error: nil)
         BroadcastService.announce_activity(workspace_id: @event.workspace_id, event_type: "calendar_event_updated", id: @event.id)
+        Feed::SyncPostJob.perform_later(@event.id)
       rescue Faraday::Error, JSON::ParserError
         raise PublishError, "Could not confirm YouTube processing. Retry to check the existing video.", cause: nil
       end

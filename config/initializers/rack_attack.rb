@@ -32,6 +32,18 @@ class Rack::Attack
     req.delete? && routed_to?(req, "/v1/profile")
   end
 
+  # The person a request is signed in as: the user id in a valid session
+  # token, so a new sign-in does not reset a per-person limit. Other tokens
+  # (API keys, extension tokens) fall back to their digest.
+  def self.signed_in_person(req)
+    token = req.get_header("HTTP_AUTHORIZATION").to_s.split.last
+    return unless token
+
+    Warden::JWTAuth::TokenDecoder.new.call(token)["sub"].presence || session_token_digest(req)
+  rescue JWT::DecodeError
+    session_token_digest(req)
+  end
+
   # A digest of the session token a request carries, so a throttle can follow
   # one token across addresses without keeping it in the cache.
   def self.session_token_digest(req)
@@ -132,6 +144,12 @@ class Rack::Attack
 
   throttle("account_deletion/token", limit: 5, period: 1.hour) do |req|
     session_token_digest(req) if account_deletion?(req)
+  end
+
+  # Feed link previews (30 a minute per person, spec 12.1): each one makes the
+  # server fetch a page, so nobody may turn it into a crawler.
+  throttle("feed_previews/person", limit: 30, period: 1.minute) do |req|
+    signed_in_person(req) if req.post? && req.path.match?(%r{\A/v1/workspaces/[^/]+/feed_items/preview(\.[^/]*)?\z})
   end
 
   # Limit invitation lookups (10 a minute per visitor). They need no sign-in and

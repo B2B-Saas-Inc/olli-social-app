@@ -51,6 +51,11 @@ production:
     class: RssFeedSyncAllJob
     queue: integrations
     schedule: every hour at minute 30
+  feed_purge_dismissed:
+    class: Feed::PurgeDismissedJob
+    queue: low_priority
+    schedule: at 3:20am every day
+    description: "Delete Feed items dismissed more than 30 days ago"
   follower_snapshot:
     class: FollowerSnapshotJob
     queue: default

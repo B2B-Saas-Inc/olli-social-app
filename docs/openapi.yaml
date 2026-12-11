@@ -52,6 +52,8 @@ servers:
         description: API hostname
 
 tags:
+  - name: Feed
+    description: What the team is cleared to share, items waiting for approval, and clipping (module feed)
   - name: Health
     description: System health checks
   - name: Auth
@@ -610,6 +612,125 @@ components:
             type: { type: string, enum: [ui_preferences] }
             attributes:
               $ref: "#/components/schemas/UiPreferences"
+    FeedItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [feed_item] }
+        attributes:
+          type: object
+          properties:
+            source_type: { type: string, enum: [company_post, member_post, rss_item, clip] }
+            status: { type: string, enum: [pending, approved, dismissed] }
+            url: { type: string }
+            canonical_url: { type: string }
+            title: { type: string, nullable: true }
+            body_text: { type: string, nullable: true, description: The post text, for company and member posts }
+            site_name: { type: string, nullable: true }
+            description: { type: string, nullable: true }
+            quote: { type: string, nullable: true, maxLength: 500 }
+            note: { type: string, nullable: true, maxLength: 140 }
+            clip_origin: { type: string, nullable: true, enum: [app, extension] }
+            image_path: { type: string, nullable: true, description: "API path of the stored picture; null while there is none" }
+            image_pending: { type: boolean, description: The picture is still being copied }
+            image_width: { type: integer, nullable: true }
+            image_height: { type: integer, nullable: true }
+            pinned: { type: boolean }
+            pinned_at: { type: string, format: date-time, nullable: true }
+            approved_at: { type: string, format: date-time, nullable: true }
+            dismissed_at: { type: string, format: date-time, nullable: true }
+            submitted_by: { $ref: "#/components/schemas/FeedPerson" }
+            approved_by: { $ref: "#/components/schemas/FeedPerson" }
+            additional_clips:
+              type: array
+              description: Further clips of the same waiting link
+              items:
+                type: object
+                properties:
+                  quote: { type: string, nullable: true }
+                  note: { type: string, nullable: true }
+                  at: { type: string, format: date-time }
+                  submitted_by: { $ref: "#/components/schemas/FeedPerson" }
+            calendar_event_id: { type: string, format: uuid, nullable: true, description: The post a synced item came from }
+            impressions: { type: integer, nullable: true, description: "A post's impressions or views, as last read" }
+            amplify_requested_by: { $ref: "#/components/schemas/FeedPerson" }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    FeedPerson:
+      type: object
+      nullable: true
+      properties:
+        id: { type: string, format: uuid }
+        display_name: { type: string }
+        photo_url: { type: string, nullable: true }
+    FeedItemResponse:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/FeedItem" }
+    FeedItemListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/FeedItem" }
+        meta:
+          allOf:
+            - $ref: "#/components/schemas/PaginationMeta"
+            - type: object
+              properties:
+                counts:
+                  type: object
+                  properties:
+                    approved: { type: integer }
+                    pending: { type: integer, description: "Every waiting item for admins; one's own clips for others" }
+                    by_source:
+                      type: object
+                      properties:
+                        team: { type: integer }
+                        rss: { type: integer }
+                        clip: { type: integer }
+                    by_source_type:
+                      type: object
+                      description: Approved and waiting items per source type (waiting as the caller may see them)
+                      additionalProperties:
+                        type: object
+                        properties:
+                          approved: { type: integer }
+                          pending: { type: integer }
+                    clipped_this_week: { type: integer }
+    LinkPreviewResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            type: { type: string, enum: [link_preview] }
+            attributes:
+              type: object
+              properties:
+                url: { type: string }
+                canonical_url: { type: string, nullable: true }
+                title: { type: string, nullable: true }
+                site_name: { type: string, nullable: true }
+                description: { type: string, nullable: true }
+                image_url: { type: string, nullable: true }
+                existing_item_id: { type: string, format: uuid, nullable: true }
+                existing_status: { type: string, nullable: true, enum: [pending, approved] }
+    FeedSettings:
+      type: object
+      properties:
+        approve_company_posts: { type: boolean, description: Company page posts join the Feed at once }
+        hold_member_posts: { type: boolean, description: "Members' own posts wait for an admin" }
+        hold_rss_items: { type: boolean, description: RSS items wait for an admin }
+    FeedSettingsResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            type: { type: string, enum: [feed_settings] }
+            attributes: { $ref: "#/components/schemas/FeedSettings" }
     NavCountsResponse:
       type: object
       properties:
@@ -670,6 +791,14 @@ components:
       description: Workspace slug or UUID
       schema:
         type: string
+    FeedItemId:
+      name: id
+      in: path
+      required: true
+      description: Feed item UUID
+      schema:
+        type: string
+        format: uuid
     PageParam:
       name: page
       in: query
@@ -1154,6 +1283,317 @@ paths:
                 $ref: "#/components/schemas/NavCountsResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/feed_items:
+    get:
+      operationId: listFeedItems
+      tags: [Feed]
+      summary: List Feed items
+      description: >
+        approved (default) for every member, pinned first; pending returns every waiting item for admins and only
+        one's own clips for others; dismissed (admins, last 30 days) for restoring. Newest first.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - { name: status, in: query, schema: { type: string, enum: [approved, pending, dismissed] } }
+        - { name: source, in: query, schema: { type: string, enum: [team, rss, clip] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        "200":
+          description: Items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: The feed module is off (code MODULE_DISABLED)
+    post:
+      operationId: clipToFeed
+      tags: [Feed]
+      summary: Clip a link to the Feed
+      description: >
+        Approved at once for admins, pending for others. A second clip of a waiting link adds its quote and note to
+        that item. page_metadata is what the extension read off a page the server could not open.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [feed_item]
+              properties:
+                feed_item:
+                  type: object
+                  required: [url]
+                  properties:
+                    url: { type: string }
+                    quote: { type: string, maxLength: 500 }
+                    note: { type: string, maxLength: 140 }
+                    origin: { type: string, enum: [app, extension] }
+                    page_metadata:
+                      type: object
+                      properties:
+                        title: { type: string }
+                        description: { type: string }
+                        site_name: { type: string }
+                        image_url: { type: string }
+                        canonical_url: { type: string }
+      responses:
+        "201":
+          description: The new or merged item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemResponse"
+        "409":
+          description: The same link is already in the Feed (code DUPLICATE, details.existing_id)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/feed_items/preview:
+    post:
+      operationId: previewLink
+      tags: [Feed]
+      summary: Read a link's title, site, description and picture without saving
+      description: >
+        Fetched safely: http and https only, public addresses only, three redirects, 2 MB page cap. Limited to 30 a
+        minute per person (429 after that).
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string }
+      responses:
+        "200":
+          description: What the page says
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkPreviewResponse"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          description: More than 30 previews in a minute
+
+  /v1/workspaces/{workspace_id}/feed_items/{id}:
+    get:
+      operationId: getFeedItem
+      tags: [Feed]
+      summary: Get a Feed item
+      description: Members; a waiting clip only for admins and the person who clipped it.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/FeedItemId"
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/workspaces/{workspace_id}/feed_items/{id}/approve:
+    post:
+      operationId: approveFeedItem
+      tags: [Feed]
+      summary: Approve a waiting item
+      description: Admins. Tells the person who clipped it.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/FeedItemId"
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/workspaces/{workspace_id}/feed_items/{id}/dismiss:
+    post:
+      operationId: dismissFeedItem
+      tags: [Feed]
+      summary: Dismiss an item
+      description: Admins, or the person who clipped it while it waits. Restorable for 30 days.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/FeedItemId"
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/workspaces/{workspace_id}/feed_items/{id}/restore:
+    post:
+      operationId: restoreFeedItem
+      tags: [Feed]
+      summary: Restore a dismissed item, as approved
+      description: Admins, within 30 days of dismissing.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/FeedItemId"
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemResponse"
+        "409":
+          description: The same link is already in the Feed (code DUPLICATE, details.existing_id)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/workspaces/{workspace_id}/feed_items/{id}/pin:
+    post:
+      operationId: pinFeedItem
+      tags: [Feed]
+      summary: Pin an approved item to the top of the Feed
+      description: Admins.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/FeedItemId"
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemResponse"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: unpinFeedItem
+      tags: [Feed]
+      summary: Unpin an item
+      description: Admins.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/FeedItemId"
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/workspaces/{workspace_id}/feed_items/{id}/image:
+    get:
+      operationId: getFeedItemImage
+      tags: [Feed]
+      summary: The item's stored picture
+      description: Olli's own copy, never the third party's. size=card returns the 640px-wide copy.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/FeedItemId"
+        - { name: size, in: query, schema: { type: string, enum: [card] } }
+      responses:
+        "200":
+          description: The picture
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/workspaces/{workspace_id}/feed_settings:
+    get:
+      operationId: getFeedSettings
+      tags: [Feed]
+      summary: The Feed's three approval settings
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedSettingsResponse"
+    patch:
+      operationId: updateFeedSettings
+      tags: [Feed]
+      summary: Change the Feed's approval settings (admins)
+      description: Only the keys sent change.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                feed_settings: { $ref: "#/components/schemas/FeedSettings" }
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedSettingsResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /v1/workspaces/{workspace_id}/ai/generate:
     post:

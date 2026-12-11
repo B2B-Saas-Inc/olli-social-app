@@ -61,6 +61,10 @@ module UserReferenceRows
     "campaigns.created_by_id" => -> { campaign_by(user) },
     "assets.uploaded_by_id" => -> { workspace.assets.create!(name: "a", asset_type: :link, uploader: user) },
     "rss_feeds.creator_id" => -> { workspace.rss_feeds.create!(url: "https://example.com/feed", creator: user) },
+    "feed_items.submitted_by_id" => -> { feed_item_by(submitted_by: user) },
+    "feed_items.approved_by_id" => -> { feed_item_by(approved_by: user, status: "approved") },
+    "feed_items.dismissed_by_id" => -> { feed_item_by(dismissed_by: user, status: "dismissed", dismissed_at: Time.current) },
+    "feed_items.pinned_by_id" => -> { feed_item_by(pinned_by: user, status: "approved", pinned_at: Time.current) },
     "teams.created_by_id" => -> { workspace.teams.create!(name: "T", creator: user) },
     "products.created_by_id" => -> { workspace.products.create!(name: "P", creator: user) },
     "icps.created_by_id" => -> { workspace.icps.create!(name: "I", creator: user) },
@@ -121,6 +125,11 @@ RSpec.describe "Deleting a user with rows in other tables", type: :request do
 
   def campaign_by(author)
     create(:campaign, workspace: workspace, creator: author)
+  end
+
+  def feed_item_by(**attributes)
+    url = "https://example.com/#{SecureRandom.hex(4)}"
+    workspace.feed_items.create!(source_type: "clip", url: url, canonical_url: url, **attributes)
   end
 
   def amplification_post_by(author)

@@ -143,6 +143,20 @@ Rails.application.routes.draw do
       end
       resources :rss_feed_items, only: %i[index show]
 
+      # Feed (redesign phase 1)
+      resources :feed_items, only: %i[index show create] do
+        collection { post :preview }
+        member do
+          post :approve
+          post :dismiss
+          post :restore
+          post :pin
+          delete :pin, action: :unpin
+          get :image
+        end
+      end
+      resource :feed_settings, only: %i[show update]
+
       # -- Phase 5: ICPs, Industries, Products --
       resources :icps do
         collection { post :import }

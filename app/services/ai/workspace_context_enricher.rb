@@ -39,7 +39,8 @@ module Ai
         ai_instructions_section,
         active_campaigns_section,
         icp_section,
-        recent_activity_section
+        recent_activity_section,
+        feed_section
       ].compact
 
       sections.join("\n\n")
@@ -61,6 +62,26 @@ module Ai
       TEXT
     rescue StandardError => e
       Rails.logger.warn("[WorkspaceContextEnricher] workspace_section failed: #{e.message}")
+      nil
+    end
+
+    # Feed items waiting for approval (spec 13.2), so the avatar can bring them
+    # up without a tool call. Admins see every waiting item; members their own.
+    # Nothing when the Feed module is off or nothing waits.
+    #
+    # @return [String, nil]
+    def feed_section
+      waiting = @workspace.feed_items.pending
+      admin = FeedItemPolicy.new(@user, FeedItem.new(workspace: @workspace)).approve?
+      waiting = waiting.where(submitted_by_id: @user.id) unless admin
+      count = waiting.count
+      return if count.zero?
+      return if FeatureFlagService.flags_for(workspace: @workspace, user: @user)["feed"] != true
+
+      whose = admin ? "waiting for approval" : "of your clips waiting for an admin"
+      "## Feed\nOpen approvals: #{count} #{count == 1 ? "item" : "items"} #{whose} (get_feed_approvals lists them)."
+    rescue StandardError => e
+      Rails.logger.warn("[WorkspaceContextEnricher] feed_section failed: #{e.message}")
       nil
     end
 

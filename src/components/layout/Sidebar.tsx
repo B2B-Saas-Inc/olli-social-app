@@ -15,6 +15,7 @@ import {
   LinkIcon,
   LogOutIcon,
   MegaphoneIcon,
+  NewspaperIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   SearchIcon,
@@ -56,8 +57,8 @@ export interface NavItem {
   count?: keyof NavCounts
 }
 
-// Groups are separated by space, not rules (spec 4.1). Feed, Automations and Goals
-// join their groups when their modules ship.
+// Groups are separated by space, not rules (spec 4.1). Automations and Goals join
+// their groups when their modules ship.
 export const NAV_GROUPS: NavItem[][] = [
   [{ label: 'Dashboard', icon: LayoutDashboardIcon, path: 'dashboard' }],
   [
@@ -67,6 +68,7 @@ export const NAV_GROUPS: NavItem[][] = [
     { label: 'Calendar', icon: CalendarIcon, path: 'calendar' },
   ],
   [
+    { label: 'Feed', icon: NewspaperIcon, path: 'feed', flag: 'feed' },
     { label: 'Library', icon: FolderOpenIcon, path: 'library' },
     { label: 'Studio', icon: WandSparklesIcon, path: 'studio', flag: 'studio' },
     { label: 'Link in bio', icon: LinkIcon, path: 'link-in-bio', flag: 'link_in_bio' },
