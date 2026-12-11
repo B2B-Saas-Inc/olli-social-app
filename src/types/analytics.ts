@@ -126,7 +126,6 @@ export type AchievementType =
 
 export interface EnhancedLeaderboardEntry {
   rank: number
-  previous_rank?: number | null
   user: {
     id: string
     display_name: string | null
@@ -138,7 +137,6 @@ export interface EnhancedLeaderboardEntry {
   emv_usd: number
   post_count: number
   trend: 'up' | 'down' | 'same'
-  trend_delta: number
   drafts_count: number
   published_count: number
   amplifications_count: number

@@ -35,7 +35,7 @@ module Ai
 
     # Schema version — bump when tool definitions change.
     # The MCP server uses this to detect schema staleness.
-    SCHEMA_VERSION = "3.5.0"
+    SCHEMA_VERSION = "3.6.0"
 
     # Returns tool schemas in OpenAI function format for MCP consumption.
     # Does not require user/workspace context — schema only, no implementations.
@@ -957,6 +957,26 @@ module Ai
 
     def workspace_tools
       [
+        # ── get_workspace ──
+        # The workspace's settings that shape answers: plan and time zone.
+        ::RubyPi::Tool.define(
+          name: "get_workspace",
+          description: "Get the current workspace: name, plan and time zone. Posting windows, goal weeks and streaks follow the time zone.",
+          category: :workspace,
+          parameters: ::RubyPi::Schema.object
+        ) do |_args|
+          {
+            id: @workspace.id,
+            name: @workspace.name,
+            slug: @workspace.slug,
+            industry: @workspace.industry,
+            company_size: @workspace.company_size,
+            plan: @workspace.current_plan&.name,
+            time_zone: @workspace.tz.tzinfo.name,
+            local_time: Time.current.in_time_zone(@workspace.tz).iso8601
+          }
+        end,
+
         # ── get_industries ──
         # Lists industries configured for the workspace with optional name search.
         ::RubyPi::Tool.define(

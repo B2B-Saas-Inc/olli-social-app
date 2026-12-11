@@ -1,48 +1,131 @@
-import { NavLink } from 'react-router-dom'
+import type { ComponentType, ReactNode } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import {
-  LayoutDashboard, Megaphone, FolderOpen, BarChart3, Calendar,
-  PenSquare, FileText, Trophy, Search, Gift, Settings,
-  HelpCircle, Zap, Inbox, UserCheck, Share2, Handshake, Wand2, Link2,
-} from 'lucide-react'
-import { cn } from '@/lib/utils'
+  BotIcon,
+  CalendarIcon,
+  ChartColumnIcon,
+  CircleQuestionMarkIcon,
+  FileTextIcon,
+  FolderOpenIcon,
+  GiftIcon,
+  HandshakeIcon,
+  InboxIcon,
+  LayoutDashboardIcon,
+  LinkIcon,
+  LogOutIcon,
+  MegaphoneIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  SearchIcon,
+  SettingsIcon,
+  Share2Icon,
+  ShieldIcon,
+  SquarePenIcon,
+  TrophyIcon,
+  UserIcon,
+  WandSparklesIcon,
+  ZapIcon,
+  type IconProps,
+} from '@olli-social/icons/react'
+import { cn, getInitials } from '@/lib/utils'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 import { McpSetupTile } from './McpSetupTile'
+import { NotificationBell } from './NotificationBell'
 import { useModuleFlag } from '@/hooks/usePlanFeatures'
 import { useRole } from '@/hooks/useRole'
+import { useWorkspace } from '@/hooks/useWorkspace'
+import { useAuth } from '@/hooks/useAuth'
+import { useAuthStore } from '@/stores/authStore'
+import { navCountsApi, type NavCounts } from '@/api/navCounts'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
-interface NavItem {
+type Icon = ComponentType<IconProps>
+
+export interface NavItem {
   label: string
-  icon: React.ComponentType<{ className?: string }>
+  icon: Icon
   path: string
   flag?: string
   adminOnly?: boolean
+  count?: keyof NavCounts
 }
 
-const navItems: NavItem[] = [
-  { label: 'Dashboard',     icon: LayoutDashboard, path: 'dashboard' },
-  { label: 'Campaigns',     icon: Megaphone,       path: 'campaigns' },
-  { label: 'Compose',       icon: PenSquare,       path: 'compose' },
-  { label: 'Drafts',        icon: FileText,        path: 'drafts' },
-  { label: 'Calendar',      icon: Calendar,        path: 'calendar' },
-  { label: 'Library',       icon: FolderOpen,      path: 'library' },
-  { label: 'Studio',        icon: Wand2,           path: 'studio',        flag: 'studio' },
-  { label: 'Link in bio',   icon: Link2,           path: 'link-in-bio',   flag: 'link_in_bio' },
-  { label: 'Analytics',     icon: BarChart3,       path: 'analytics',     flag: 'analytics' },
-  { label: 'Amplification', icon: Zap,             path: 'amplification', flag: 'amplify' },
-  { label: 'Leaderboard',   icon: Trophy,          path: 'leaderboard',   flag: 'leaderboard' },
-  { label: 'Prospecting',   icon: Search,          path: 'prospecting',   flag: 'prospecting' },
-  { label: 'Inbox',         icon: Inbox,           path: 'inbox',         flag: 'social_inbox' },
-  { label: 'Incentives',    icon: Gift,            path: 'incentives',    flag: 'incentives' },
-  { label: 'Partnerships',  icon: Handshake,       path: 'partnerships',  flag: 'partnerships' },
+// Groups are separated by space, not rules (spec 4.1). Feed, Automations and Goals
+// join their groups when their modules ship.
+export const NAV_GROUPS: NavItem[][] = [
+  [{ label: 'Dashboard', icon: LayoutDashboardIcon, path: 'dashboard' }],
+  [
+    { label: 'Campaigns', icon: MegaphoneIcon, path: 'campaigns' },
+    { label: 'Compose', icon: SquarePenIcon, path: 'compose' },
+    { label: 'Drafts', icon: FileTextIcon, path: 'drafts', count: 'drafts_unscheduled' },
+    { label: 'Calendar', icon: CalendarIcon, path: 'calendar' },
+  ],
+  [
+    { label: 'Library', icon: FolderOpenIcon, path: 'library' },
+    { label: 'Studio', icon: WandSparklesIcon, path: 'studio', flag: 'studio' },
+    { label: 'Link in bio', icon: LinkIcon, path: 'link-in-bio', flag: 'link_in_bio' },
+  ],
+  [
+    { label: 'Analytics', icon: ChartColumnIcon, path: 'analytics', flag: 'analytics' },
+    { label: 'Amplification', icon: ZapIcon, path: 'amplification', flag: 'amplify', count: 'amplification_open' },
+    { label: 'Leaderboard', icon: TrophyIcon, path: 'leaderboard', flag: 'leaderboard' },
+    { label: 'Prospecting', icon: SearchIcon, path: 'prospecting', flag: 'prospecting' },
+    { label: 'Inbox', icon: InboxIcon, path: 'inbox', flag: 'social_inbox' },
+    { label: 'Incentives', icon: GiftIcon, path: 'incentives', flag: 'incentives' },
+    { label: 'Partnerships', icon: HandshakeIcon, path: 'partnerships', flag: 'partnerships' },
+  ],
 ]
 
-const bottomItems: NavItem[] = [
-  { label: 'Settings',     icon: Settings,   path: 'settings',  adminOnly: true },
-  { label: 'Refer + Earn', icon: Share2,     path: 'referrals', flag: 'referrals' },
-  { label: 'Help',         icon: HelpCircle, path: 'help' },
+const FOOT_ITEMS: NavItem[] = [
+  { label: 'Settings', icon: SettingsIcon, path: 'settings', adminOnly: true },
+  { label: 'Refer + Earn', icon: Share2Icon, path: 'referrals', flag: 'referrals' },
+  { label: 'Help', icon: CircleQuestionMarkIcon, path: 'help' },
 ]
 
-function NavItemLink({ item }: { item: NavItem }) {
+// Row styles shared by links and buttons in the sidebar.
+export const navRowClass =
+  'relative flex min-h-[34px] w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start text-sm text-text-secondary ' +
+  'hover:bg-fill-ghost-neutral-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring'
+
+// In the rail a label leaves the screen but stays in the accessibility tree, and a
+// tooltip gives the name to mouse users (spec 4.2).
+export function RailTooltip({ label, collapsed, children }: { label: string; collapsed: boolean; children: ReactNode }) {
+  if (!collapsed) return <>{children}</>
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="right" className="z-floating">
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+function Count({ value, collapsed }: { value?: number; collapsed: boolean }) {
+  // A count of zero shows nothing (spec 4.1).
+  if (!value) return null
+  return (
+    <span
+      className={cn(
+        'tabular-nums',
+        collapsed
+          ? 'absolute right-0 top-0 min-w-[15px] rounded-full bg-fill-selected px-[3px] text-center text-[10px] font-semibold leading-[15px] text-text-primary'
+          : 'ms-auto text-[13px] text-text-tertiary',
+      )}
+    >
+      <span className="sr-only">, </span>
+      {value}
+    </span>
+  )
+}
+
+function NavItemLink({ item, collapsed, counts }: { item: NavItem; collapsed: boolean; counts?: NavCounts }) {
   const enabled = useModuleFlag(item.flag)
   const { isAdmin } = useRole()
 
@@ -51,56 +134,188 @@ function NavItemLink({ item }: { item: NavItem }) {
 
   return (
     <li>
-      <NavLink
-        to={`/${item.path}`}
-        className={({ isActive }) =>
-          cn(
-            'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-            isActive
-              ? 'bg-sidebar-active text-white'
-              : 'text-sidebar-foreground hover:bg-sidebar-muted/20 hover:text-white'
-          )
-        }
-      >
-        <item.icon className="h-5 w-5" />
-        {item.label}
-      </NavLink>
+      <RailTooltip label={item.label} collapsed={collapsed}>
+        <NavLink
+          to={`/${item.path}`}
+          className={({ isActive }) =>
+            cn(
+              navRowClass,
+              collapsed && 'justify-center px-0',
+              isActive && 'bg-fill-selected font-semibold text-text-primary hover:bg-fill-selected',
+            )
+          }
+        >
+          {({ isActive }) => (
+            <>
+              <item.icon size={16} aria-hidden className={cn('shrink-0', isActive ? 'text-icon-link' : 'text-icon-secondary')} />
+              <span className={cn('olli-nav-label', collapsed && 'sr-only')}>{item.label}</span>
+              {item.count && <Count value={counts?.[item.count]} collapsed={collapsed} />}
+            </>
+          )}
+        </NavLink>
+      </RailTooltip>
     </li>
   )
 }
 
-export function Sidebar() {
+function AccountMenu({ collapsed }: { collapsed: boolean }) {
+  const { logout } = useAuth()
+  const user = useAuthStore((s) => s.user)
+  const navigate = useNavigate()
+  const name = user?.display_name || user?.email || 'Your account'
+
   return (
-    <aside className="flex h-screen w-64 flex-col bg-sidebar text-sidebar-foreground">
-      {/* Logo */}
-      <div className="flex h-16 items-center gap-2 px-6">
-        <img src="/logo.png" alt="Olli Social" className="h-8 w-auto" />
-        <span className="text-xl font-bold text-white">Olli Social</span>
-      </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={collapsed ? `Account: ${name}` : undefined}
+          className={cn(
+            'flex min-w-0 items-center gap-2.5 rounded-lg p-1 text-start hover:bg-fill-ghost-neutral-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring',
+            !collapsed && 'flex-1',
+          )}
+        >
+          <Avatar className="h-7 w-7 shrink-0 border border-border-edge">
+            <AvatarImage src={user?.photo_url || undefined} alt="" />
+            <AvatarFallback className="bg-surface-muted text-[11px] font-semibold text-text-secondary">
+              {getInitials(user?.display_name || user?.email)}
+            </AvatarFallback>
+          </Avatar>
+          <span className={cn('olli-nav-label min-w-0 flex-1 truncate text-sm font-medium text-text-primary', collapsed && 'sr-only')}>
+            {name}
+          </span>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="right" align="end" className="w-56">
+        <DropdownMenuLabel>
+          <div className="flex flex-col space-y-1">
+            <p className="text-sm font-medium">{user?.display_name || 'User'}</p>
+            <p className="text-xs text-muted-foreground">{user?.email}</p>
+          </div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => navigate('/settings')}>
+          <UserIcon className="mr-2" aria-hidden />
+          Settings
+        </DropdownMenuItem>
+        {user?.superadmin && (
+          <DropdownMenuItem asChild>
+            <Link to="/superadmin">
+              <ShieldIcon className="mr-2" aria-hidden />
+              Super Admin
+            </Link>
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={logout}>
+          <LogOutIcon className="mr-2" aria-hidden />
+          Log out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
 
-      {/* Workspace Switcher */}
-      <div className="px-3 pb-2">
-        <WorkspaceSwitcher />
-      </div>
+/**
+ * The app's sidebar (spec 4.1, 4.2): grouped navigation with counts, Ask Olli and
+ * the account in the foot, and a button that collapses it to a rail of icons.
+ * Below 960px wide it becomes a horizontal bar (see shell.css).
+ */
+export function Sidebar({
+  collapsed,
+  onToggle,
+  onAskOlli,
+}: {
+  collapsed: boolean
+  onToggle: () => void
+  /** Opens Ask Olli. Leave out when the workspace cannot use it. */
+  onAskOlli?: () => void
+}) {
+  const { workspaceId } = useWorkspace()
+  const { data: counts } = useQuery({
+    queryKey: ['nav-counts', workspaceId],
+    queryFn: () => navCountsApi.get(workspaceId),
+    enabled: !!workspaceId,
+    staleTime: 1000 * 60,
+  })
+  const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar'
 
-      {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto px-3 py-2">
-        <ul className="space-y-1">
-          {navItems.map((item) => (
-            <NavItemLink key={item.path} item={item} />
+  return (
+    <TooltipProvider delayDuration={300}>
+      <aside
+        data-collapsed={collapsed || undefined}
+        className="olli-sidebar flex min-h-0 flex-col overflow-y-auto border-e border-border-subtle bg-surface-raised"
+      >
+        <div className={cn('olli-sidebar-brand flex items-center gap-2.5 px-5 pb-3 pt-[18px]', collapsed && 'flex-col gap-2 px-0 pb-2.5 pt-4')}>
+          <img src="/logo.png" alt="" className="h-7 w-7 shrink-0" />
+          <span className={cn('olli-nav-label text-[17px] font-semibold tracking-tight text-text-primary', collapsed && 'sr-only')}>
+            Olli Social
+          </span>
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={!collapsed}
+            aria-label={toggleLabel}
+            title={toggleLabel}
+            className={cn(
+              'olli-sidebar-toggle grid h-8 w-8 place-items-center rounded-lg text-icon-secondary hover:bg-fill-ghost-neutral-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring',
+              !collapsed && 'ms-auto',
+            )}
+          >
+            {collapsed ? <PanelLeftOpenIcon aria-hidden /> : <PanelLeftCloseIcon aria-hidden />}
+          </button>
+        </div>
+
+        <div className={cn('olli-sidebar-workspace px-3 pb-3', collapsed && 'px-2.5')}>
+          <WorkspaceSwitcher compact={collapsed} />
+        </div>
+
+        <nav aria-label="Main" className={cn('olli-sidebar-nav px-3', collapsed && 'px-2.5')}>
+          {NAV_GROUPS.map((group, index) => (
+            <ul key={index} className={cn('space-y-0.5', index > 0 && 'mt-3.5')}>
+              {group.map((item) => (
+                <NavItemLink key={item.path} item={item} collapsed={collapsed} counts={counts} />
+              ))}
+            </ul>
           ))}
-        </ul>
-      </nav>
+        </nav>
 
-      {/* Bottom nav */}
-      <div className="border-t border-white/10 px-3 py-2">
-        <McpSetupTile />
-        <ul className="space-y-1">
-          {bottomItems.map((item) => (
-            <NavItemLink key={item.path} item={item} />
-          ))}
-        </ul>
-      </div>
-    </aside>
+        <div className="olli-sidebar-foot mt-auto pt-4">
+          <ul className={cn('olli-sidebar-foot-links space-y-0.5 px-3', collapsed && 'px-2.5')}>
+            {onAskOlli && (
+              <li>
+                <RailTooltip label="Ask Olli" collapsed={collapsed}>
+                  <button
+                    type="button"
+                    onClick={onAskOlli}
+                    className={cn(
+                      navRowClass,
+                      'font-medium text-text-link hover:bg-fill-ghost-hover hover:text-text-link',
+                      collapsed && 'justify-center px-0',
+                    )}
+                  >
+                    <BotIcon size={16} className="shrink-0 text-icon-link" aria-hidden />
+                    <span className={cn('olli-nav-label', collapsed && 'sr-only')}>Ask Olli</span>
+                  </button>
+                </RailTooltip>
+              </li>
+            )}
+            <McpSetupTile collapsed={collapsed} />
+            {FOOT_ITEMS.map((item) => (
+              <NavItemLink key={item.path} item={item} collapsed={collapsed} />
+            ))}
+          </ul>
+          <div
+            className={cn(
+              'olli-sidebar-me mt-3 flex items-center gap-1 border-t border-border-subtle py-3 pe-3 ps-4',
+              collapsed && 'flex-col px-0 py-2.5',
+            )}
+          >
+            <AccountMenu collapsed={collapsed} />
+            <NotificationBell />
+          </div>
+        </div>
+      </aside>
+    </TooltipProvider>
   )
 }

@@ -86,7 +86,7 @@ function FAQAccordion({ items }: { items: FAQItem[] }) {
   return (
     <div className="space-y-2">
       {items.map((item, index) => (
-        <div key={index} className="rounded-lg border bg-white">
+        <div key={index} className="rounded-lg border bg-surface-raised">
           <button
             onClick={() => setOpenIndex(openIndex === index ? null : index)}
             className="flex w-full items-center justify-between px-4 py-3 text-left"

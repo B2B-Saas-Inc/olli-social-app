@@ -49,11 +49,11 @@ return (
       <CardContent>  
         <ol className="space-y-3">  
           <li className="flex gap-3">  
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">1</span>  
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-text-on-brand">1</span>  
             <span className="text-sm">Share your referral link</span>  
           </li>  
           <li className="flex gap-3">  
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">2</span>  
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-text-on-brand">2</span>  
             <span className="text-sm">They create an account and set up their own workspace</span>  
           </li>  
         </ol>  

@@ -50,6 +50,8 @@ doc/api/
 # ============================================================
 node_modules/
 dist/
+# The vendored design system ships its built files (scripts/sync-design-system.mjs).
+!vendor/olli-social-design/**/dist/
 dist-ssr/
 .vite/
 *.local

@@ -80,7 +80,7 @@ export function ConversationList({
           </div>
         ) : isError ? (
           <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-            <AlertCircle className="h-8 w-8 text-red-500 mb-2" />
+            <AlertCircle className="h-8 w-8 text-status-negative-text mb-2" />
             <p className="text-xs text-muted-foreground">
               Couldn't load your conversations.
             </p>

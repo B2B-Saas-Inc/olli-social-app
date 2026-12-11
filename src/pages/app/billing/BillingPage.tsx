@@ -221,16 +221,16 @@ export default function BillingPage() {
     <div className="space-y-6">
       {/* Task 4: Optimistic checkout success banner */}
       {showSuccessBanner && (
-        <div className="rounded-lg bg-green-50 border border-green-200 p-4 mb-6">
+        <div className="rounded-lg bg-status-positive-subtle border border-status-positive-border p-4 mb-6">
           <div className="flex items-center justify-between">
-            <p className="text-green-800 font-medium">
+            <p className="text-status-positive-text font-medium">
               {isBlocked
                 ? 'Checkout complete. We are waiting for Stripe to confirm your subscription.'
                 : 'Your plan has been upgraded! Your new features will be available shortly.'}
             </p>
             <button
               onClick={() => setShowSuccessBanner(false)}
-              className="text-green-600 hover:text-green-800 text-sm"
+              className="text-status-positive-text hover:text-status-positive-text text-sm"
             >
               Dismiss
             </button>
@@ -482,9 +482,9 @@ export default function BillingPage() {
                 {/* Task 5: Contact Sales success state */}
                 {contactSubmitted && (
                   <div className="border-t pt-4">
-                    <div className="rounded-lg bg-green-50 border border-green-200 p-4 text-center">
-                      <CheckCircle2 className="h-8 w-8 text-green-600 mx-auto mb-2" />
-                      <p className="text-green-800 font-medium">
+                    <div className="rounded-lg bg-status-positive-subtle border border-status-positive-border p-4 text-center">
+                      <CheckCircle2 className="h-8 w-8 text-status-positive-text mx-auto mb-2" />
+                      <p className="text-status-positive-text font-medium">
                         Thanks! We will be in touch shortly.
                       </p>
                       <button
@@ -492,7 +492,7 @@ export default function BillingPage() {
                           setContactSubmitted(false)
                           setShowContactForm(false)
                         }}
-                        className="text-sm text-green-600 hover:text-green-800 mt-2"
+                        className="text-sm text-status-positive-text hover:text-status-positive-text mt-2"
                       >
                         Done
                       </button>
@@ -566,7 +566,7 @@ export default function BillingPage() {
                   <TrendingUp className="h-5 w-5" />
                   Usage This Month
                 </CardTitle>
-                <span className="flex items-center gap-1.5 text-xs text-green-500">
+                <span className="flex items-center gap-1.5 text-xs text-status-positive-text">
                   <Activity className="h-3 w-3" />
                   Real-time
                 </span>

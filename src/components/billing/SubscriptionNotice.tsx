@@ -50,7 +50,7 @@ export function SubscriptionNotice({ variant, status, isLoadingStatus }: Subscri
     return (
       <div
         role="alert"
-        className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-6 py-3 text-amber-950"
+        className="flex flex-wrap items-center justify-between gap-3 border-b border-status-warning-border bg-status-warning-subtle px-6 py-3 text-status-warning-text"
       >
         <p className="text-sm">
           <strong className="font-semibold">{title}.</strong> {help} {reassurance}
@@ -62,8 +62,8 @@ export function SubscriptionNotice({ variant, status, isLoadingStatus }: Subscri
 
   return (
     <div role="alert" className="mx-auto flex max-w-md flex-col items-center py-16 text-center">
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-100">
-        <Lock className="h-6 w-6 text-amber-700" />
+      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-status-warning-subtle">
+        <Lock className="h-6 w-6 text-status-warning-text" />
       </div>
       <h1 className="text-xl font-semibold">{title}</h1>
       <p className="mt-2 text-sm text-muted-foreground">

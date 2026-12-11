@@ -17,6 +17,7 @@ import type { PostAnalyticsEntry, PostAnalyticsSummary } from '@/types/analytics
 import { NetworkBreakdown, networkName } from './NetworkBreakdown'
 import { EmployeeReach } from './EmployeeReach'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { SideColumnLayout, SideColumnToggle } from '@/components/layout/SideColumn'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -35,7 +36,7 @@ const PERIOD_OPTIONS = [
   { value: 'last_90_days', label: 'Last 90 Days' },
 ]
 
-const PIE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16']
+const PIE_COLORS = ['var(--olli-color-chart-1)', 'var(--olli-color-chart-3)', 'var(--olli-color-chart-7)', 'var(--olli-color-chart-9)', 'var(--olli-color-chart-5)', 'var(--olli-color-chart-8)', 'var(--olli-color-chart-4)', 'var(--olli-color-chart-6)']
 
 function OverviewCard({ title, value, icon: Icon, color, delta, deltaLabel }: {
   title: string
@@ -53,7 +54,7 @@ function OverviewCard({ title, value, icon: Icon, color, delta, deltaLabel }: {
             <p className="text-sm text-muted-foreground">{title}</p>
             <p className="text-2xl font-bold mt-1">{typeof value === 'number' ? formatNumber(value) : value}</p>
             {delta != null && (
-              <div className={cn('flex items-center gap-1 mt-1 text-xs', delta >= 0 ? 'text-green-600' : 'text-red-600')}>
+              <div className={cn('flex items-center gap-1 mt-1 text-xs', delta >= 0 ? 'text-status-positive-text' : 'text-status-negative-text')}>
                 {delta >= 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
                 <span>{delta >= 0 ? '+' : ''}{formatNumber(delta)} {deltaLabel}</span>
               </div>
@@ -169,7 +170,7 @@ function ExtensionMetricsSection() {
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <h3 className="font-semibold text-lg">Extension Insights</h3>
-        <Badge variant="secondary" className="bg-green-100 text-green-700 text-xs">
+        <Badge variant="secondary" className="bg-status-positive-subtle text-status-positive-text text-xs">
           Via Chrome Extension
         </Badge>
       </div>
@@ -179,19 +180,19 @@ function ExtensionMetricsSection() {
           title="Profile Views (90d)"
           value={latestProfileViews ?? '--'}
           icon={Users}
-          color="bg-indigo-100 text-indigo-600"
+          color="bg-fill-selected text-text-link"
         />
         <OverviewCard
           title="Search Appearances (7d)"
           value={latestSearchAppearances ?? '--'}
           icon={Eye}
-          color="bg-teal-100 text-teal-600"
+          color="bg-status-positive-subtle text-status-positive-text"
         />
         <OverviewCard
           title="SSI Score"
           value={latestSSI != null ? `${latestSSI}/100` : '--'}
           icon={Target}
-          color="bg-orange-100 text-orange-600"
+          color="bg-status-warning-subtle text-status-warning-text"
         />
       </div>
     </div>
@@ -206,25 +207,25 @@ function SocialPerformanceSection({ totals }: { totals: PostAnalyticsSummary }) 
           title="Impressions / views"
           value={totals.total_impressions}
           icon={Eye}
-          color="bg-blue-100 text-blue-600"
+          color="bg-status-info-subtle text-status-info-text"
         />
         <OverviewCard
           title="Total Engagement"
           value={totals.total_engagement}
           icon={Heart}
-          color="bg-pink-100 text-pink-600"
+          color="bg-fill-selected text-text-link"
         />
         <OverviewCard
           title="Engagement Rate"
           value={`${totals.engagement_rate.toFixed(2)}%`}
           icon={BarChart3}
-          color="bg-green-100 text-green-600"
+          color="bg-status-positive-subtle text-status-positive-text"
         />
         <OverviewCard
           title="Total Shares"
           value={totals.total_shares}
           icon={Share2}
-          color="bg-purple-100 text-purple-600"
+          color="bg-fill-selected text-text-link"
         />
       </div>
       <NetworkBreakdown networks={totals.networks ?? []} coverage={totals.coverage ?? []} />
@@ -270,7 +271,7 @@ function ContentActivityChart({ data }: { data: Array<{ date: string; count: num
               labelFormatter={(v) => formatDate(v as string)}
               formatter={(value: number) => [value, 'Posts']}
             />
-            <Area type="monotone" dataKey="count" stroke="#3b82f6" fill="#3b82f680" />
+            <Area type="monotone" dataKey="count" stroke="var(--olli-color-chart-1)" fill="var(--olli-color-chart-2)" />
           </AreaChart>
         </ResponsiveContainer>
       </CardContent>
@@ -340,13 +341,13 @@ function AIUsageSection({ tokensUsed, costCents, usageByFeature }: {
           title="Total Tokens Used"
           value={tokensUsed}
           icon={Cpu}
-          color="bg-indigo-100 text-indigo-600"
+          color="bg-fill-selected text-text-link"
         />
         <OverviewCard
           title="Total Cost"
           value={formatCurrency(costCents)}
           icon={DollarSign}
-          color="bg-amber-100 text-amber-600"
+          color="bg-status-warning-subtle text-status-warning-text"
         />
       </div>
       {chartData.length > 0 && (
@@ -361,7 +362,7 @@ function AIUsageSection({ tokensUsed, costCents, usageByFeature }: {
                 <XAxis type="number" allowDecimals={false} fontSize={12} />
                 <YAxis type="category" dataKey="feature" width={120} fontSize={12} />
                 <RechartsTooltip formatter={(value: number) => [formatNumber(value), 'Requests']} />
-                <Bar dataKey="count" fill="#6366f1" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="count" fill="var(--olli-color-chart-1)" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -431,6 +432,8 @@ export default function AnalyticsPage() {
         title="Analytics"
         description="Track your workspace performance and engagement"
         action={
+          <div className="flex items-center gap-2">
+          <SideColumnToggle page="analytics" />
           <Select value={period} onValueChange={setPeriod}>
             <SelectTrigger className="w-44">
               <SelectValue />
@@ -441,6 +444,7 @@ export default function AnalyticsPage() {
               ))}
             </SelectContent>
           </Select>
+          </div>
         }
       />
 
@@ -453,14 +457,52 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
       ) : (
-        <>
+        <SideColumnLayout page="analytics" sideLabel="Workspace activity" side={<>
+          {/* Section 7: Overview cards */}
+          <div className="grid gap-4 grid-cols-2">
+            <OverviewCard
+              title="Active Campaigns"
+              value={data.campaigns.active}
+              icon={Target}
+              color="bg-status-info-subtle text-status-info-text"
+            />
+            <OverviewCard
+              title="Content Published"
+              value={data.content.events_published}
+              icon={FileText}
+              color="bg-status-positive-subtle text-status-positive-text"
+            />
+            <OverviewCard
+              title="Assets"
+              value={data.assets.total}
+              icon={Image}
+              color="bg-status-warning-subtle text-status-warning-text"
+            />
+            <OverviewCard
+              title="AI Requests"
+              value={data.ai_usage.total_requests}
+              icon={Zap}
+              color="bg-fill-selected text-text-link"
+            />
+          </div>
+
+          {/* Section 8: AI Usage */}
+          <AIUsageSection
+            tokensUsed={data.ai_usage.total_tokens}
+            costCents={data.ai_usage.total_cost_cents}
+            usageByFeature={{}}
+          />
+
+          {/* Section 9: Asset Breakdown */}
+          <AssetBreakdownSection assetsByType={data.assets.by_type} />
+        </>}>
           {/* Section 1: Key Metrics (enhanced with EMV + follower delta) */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <OverviewCard
               title="Impressions / views"
               value={postData?.total_impressions ?? data.linkedin?.total_impressions ?? 0}
               icon={Eye}
-              color="bg-blue-100 text-blue-600"
+              color="bg-status-info-subtle text-status-info-text"
             />
             <OverviewCard
               title="Earned Media Value"
@@ -469,13 +511,13 @@ export default function AnalyticsPage() {
                 : '$0'
               }
               icon={DollarSign}
-              color="bg-emerald-100 text-emerald-600"
+              color="bg-status-positive-subtle text-status-positive-text"
             />
             <OverviewCard
               title="Followers"
               value={postData?.follower_count ?? '—'}
               icon={Users}
-              color="bg-indigo-100 text-indigo-600"
+              color="bg-fill-selected text-text-link"
               delta={postData?.follower_delta}
               deltaLabel="vs 30d ago"
             />
@@ -483,7 +525,7 @@ export default function AnalyticsPage() {
               title="Engagement Rate"
               value={`${(postData?.engagement_rate ?? data.linkedin?.engagement_rate ?? 0).toFixed(2)}%`}
               icon={TrendingUp}
-              color="bg-green-100 text-green-600"
+              color="bg-status-positive-subtle text-status-positive-text"
             />
           </div>
 
@@ -514,45 +556,7 @@ export default function AnalyticsPage() {
 
           {/* Section 6: Top Posts (legacy) */}
           <TopPostsTable posts={data.top_posts} />
-
-          {/* Section 7: Overview cards */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <OverviewCard
-              title="Active Campaigns"
-              value={data.campaigns.active}
-              icon={Target}
-              color="bg-blue-100 text-blue-600"
-            />
-            <OverviewCard
-              title="Content Published"
-              value={data.content.events_published}
-              icon={FileText}
-              color="bg-green-100 text-green-600"
-            />
-            <OverviewCard
-              title="Assets"
-              value={data.assets.total}
-              icon={Image}
-              color="bg-amber-100 text-amber-600"
-            />
-            <OverviewCard
-              title="AI Requests"
-              value={data.ai_usage.total_requests}
-              icon={Zap}
-              color="bg-purple-100 text-purple-600"
-            />
-          </div>
-
-          {/* Section 8: AI Usage */}
-          <AIUsageSection
-            tokensUsed={data.ai_usage.total_tokens}
-            costCents={data.ai_usage.total_cost_cents}
-            usageByFeature={{}}
-          />
-
-          {/* Section 9: Asset Breakdown */}
-          <AssetBreakdownSection assetsByType={data.assets.by_type} />
-        </>
+        </SideColumnLayout>
       )}
     </div>
   )

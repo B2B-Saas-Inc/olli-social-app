@@ -64,6 +64,8 @@ export interface Workspace {
   settings: WorkspaceSettings
   industry: string | null
   company_size: string | null
+  /** IANA name, for example Europe/London. Posting windows, goal weeks and streaks follow it. */
+  time_zone: string
   suspended: boolean
   active_member_count: number
   current_plan_name: string | null
@@ -742,6 +744,7 @@ export interface UpdateWorkspaceInput {
   domain?: string
   industry?: string
   company_size?: string
+  time_zone?: string
   logo_url?: string
   settings?: Partial<WorkspaceSettings>
 }

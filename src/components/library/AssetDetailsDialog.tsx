@@ -115,7 +115,7 @@ export function AssetDetailsDialog({ workspaceId, asset: listed, onOpenChange }:
               poster={asset.thumbnail_url ?? undefined}
               controls
               preload="metadata"
-              className="max-h-72 w-full rounded-lg bg-black object-contain"
+              className="max-h-72 w-full rounded-lg bg-surface-backdrop object-contain"
             />
           ) : (
             <AssetThumb asset={asset} className="h-56 w-full" />

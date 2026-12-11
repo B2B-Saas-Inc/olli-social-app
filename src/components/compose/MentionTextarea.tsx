@@ -154,7 +154,7 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function M
   const optionId = (index: number) => `${listId}-option-${index}`
 
   return (
-    <div className="relative w-full min-w-0 rounded-md bg-white">
+    <div className="relative w-full min-w-0 rounded-md bg-surface-raised">
       <div
         ref={backdrop}
         aria-hidden="true"

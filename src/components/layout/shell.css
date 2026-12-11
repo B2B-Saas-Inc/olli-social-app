@@ -1,0 +1,126 @@
+/* App shell (spec 4.2): sidebar beside the page, collapsible to a rail of icons.
+ Below 960px wide the sidebar is a horizontal bar above the page. */
+.olli-shell {
+  display: grid;
+  grid-template-columns: var(--olli-size-sidebar) minmax(0, 1fr);
+  block-size: 100dvh;
+  overflow: hidden;
+  transition: grid-template-columns var(--olli-motion-disclosure);
+}
+.olli-shell[data-sidebar-collapsed] {
+  grid-template-columns: var(--olli-size-sidebar-rail) minmax(0, 1fr);
+}
+
+/* Page content: 1,200px wide, 1,400px with the sidebar collapsed. The Calendar
+   has no maximum. */
+.olli-page {
+  max-inline-size: 1200px;
+  padding-block: 40px 80px;
+  padding-inline: 48px;
+}
+.olli-shell[data-sidebar-collapsed] .olli-page {
+  max-inline-size: 1400px;
+}
+.olli-page[data-full-width] {
+  max-inline-size: none;
+}
+
+@media (max-width: 959.98px) {
+  .olli-shell,
+  .olli-shell[data-sidebar-collapsed] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .olli-sidebar {
+    flex-direction: row;
+    align-items: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--olli-color-border-subtle);
+  }
+  .olli-sidebar .olli-sidebar-brand {
+    flex-direction: row;
+    padding: 8px 12px;
+  }
+  .olli-sidebar .olli-sidebar-toggle,
+  .olli-sidebar .olli-sidebar-workspace,
+  .olli-sidebar .olli-sidebar-foot-links {
+    display: none;
+  }
+  .olli-sidebar .olli-sidebar-nav {
+    display: flex;
+    gap: 4px;
+    padding: 8px 0;
+  }
+  .olli-sidebar .olli-sidebar-nav ul {
+    display: flex;
+    gap: 4px;
+    margin: 0;
+  }
+  .olli-sidebar .olli-sidebar-nav a {
+    inline-size: auto;
+    white-space: nowrap;
+    padding-inline: 8px;
+  }
+  /* In the bar every label shows, whatever the desktop choice was. */
+  .olli-sidebar .olli-nav-label.sr-only {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: nowrap;
+  }
+  .olli-sidebar .olli-sidebar-foot {
+    margin: 0 0 0 auto;
+    padding: 0;
+  }
+  .olli-sidebar .olli-sidebar-me {
+    flex-direction: row;
+    margin: 0;
+    border: 0;
+    padding: 0 8px;
+  }
+  .olli-sidebar .olli-sidebar-me .olli-nav-label {
+    display: none;
+  }
+  .olli-page {
+    padding: 24px 16px 64px;
+  }
+}
+
+/* Touch targets are at least 44px on phones (spec 16). */
+@media (max-width: 959.98px) and (pointer: coarse) {
+  .olli-sidebar a,
+  .olli-sidebar button {
+    min-block-size: var(--olli-size-lg);
+  }
+}
+
+/* Two-column pages (spec 4.3): main and side in the golden ratio. Hidden, the main
+   column takes the full width. Below 960px the side column stacks under the main
+   one and the toggle is not shown. */
+.olli-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+}
+.olli-split[data-side-hidden] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.olli-split-main,
+.olli-split-side {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-inline-size: 0;
+}
+@media (max-width: 959.98px) {
+  .olli-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+}

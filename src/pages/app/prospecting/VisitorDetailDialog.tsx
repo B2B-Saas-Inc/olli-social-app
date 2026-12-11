@@ -69,7 +69,7 @@ export function VisitorDetailDialog({
                       href={detail.linkedin_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-sm text-blue-600 hover:underline truncate block max-w-[200px]"
+                      className="text-sm text-status-info-text hover:underline truncate block max-w-[200px]"
                     >
                       View Profile
                     </a>
@@ -82,7 +82,7 @@ export function VisitorDetailDialog({
               <div className="flex items-center gap-2">
                 <SourceBadge source={detail.referrer_source} />
                 {detail.enriched ? (
-                  <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                  <Badge variant="outline" className="bg-status-positive-subtle text-status-positive-text border-status-positive-border">
                     <Sparkles className="h-3 w-3 mr-1" />
                     Enriched
                     {detail.enrichment_provider && ` (${detail.enrichment_provider})`}

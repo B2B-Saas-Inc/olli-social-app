@@ -96,14 +96,14 @@ function WorkspaceTools({ workspaceId }: { workspaceId: string }) {
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-4 p-6">
           <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-muted text-purple-600">
+            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-muted text-text-link">
               <MessageSquare className="h-6 w-6" />
             </div>
             <div>
               <h3 className="font-semibold">Slack</h3>
               <p className="text-sm text-muted-foreground">Send notifications and content to Slack channels</p>
               {slack && (
-                <Badge variant="secondary" className="mt-2 bg-green-100 text-green-700">
+                <Badge variant="secondary" className="mt-2 bg-status-positive-subtle text-status-positive-text">
                   <CheckCircle className="mr-1 h-3 w-3" /> Connected
                 </Badge>
               )}

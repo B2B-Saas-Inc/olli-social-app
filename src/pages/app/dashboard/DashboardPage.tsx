@@ -6,6 +6,7 @@ import { campaignsApi } from '@/api/campaigns'
 import { analyticsApi } from '@/api/analytics'
 import { notificationsApi } from '@/api/notifications'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { SideColumnLayout, SideColumnToggle } from '@/components/layout/SideColumn'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -40,10 +41,10 @@ const notifications = notificationsQuery.data?.notifications || []
 if (!workspaceId) return <LoadingSpinner />
 
 const stats = [
-{ label: 'Active Campaigns', value: analytics?.campaigns?.active ?? '--', icon: Megaphone, color: 'text-indigo-600 bg-indigo-100' },
-{ label: 'Content Published', value: analytics?.content?.events_published ?? '--', icon: BarChart3, color: 'text-green-600 bg-green-100' },
-{ label: 'Active Members', value: analytics?.workspace?.active_members ?? '--', icon: Users, color: 'text-blue-600 bg-blue-100' },
-{ label: 'AI Requests', value: analytics?.ai_usage?.total_requests ?? '--', icon: FileText, color: 'text-purple-600 bg-purple-100' },
+{ label: 'Active Campaigns', value: analytics?.campaigns?.active ?? '--', icon: Megaphone, color: 'text-text-link bg-fill-selected' },
+{ label: 'Content Published', value: analytics?.content?.events_published ?? '--', icon: BarChart3, color: 'text-status-positive-text bg-status-positive-subtle' },
+{ label: 'Active Members', value: analytics?.workspace?.active_members ?? '--', icon: Users, color: 'text-status-info-text bg-status-info-subtle' },
+{ label: 'AI Requests', value: analytics?.ai_usage?.total_requests ?? '--', icon: FileText, color: 'text-text-link bg-fill-selected' },
 ]
 
 return (
@@ -53,6 +54,7 @@ title="Dashboard"
 description="Welcome back! Here is an overview of your workspace."
 action={
 <div className="flex gap-2">
+<SideColumnToggle page="dashboard" />
 <Button asChild variant="outline">
 <Link to="/compose">
 <Plus className="mr-2 h-4 w-4" /> New Draft
@@ -67,8 +69,39 @@ action={
 }
 />
 
+<SideColumnLayout page="dashboard" sideLabel="Notifications" side={
+    <Card>  
+      <CardHeader className="flex flex-row items-center justify-between">  
+        <CardTitle className="text-lg">Recent Notifications</CardTitle>  
+      </CardHeader>  
+      <CardContent>  
+        {notificationsQuery.isLoading ? (  
+          <LoadingSpinner size="sm" />  
+        ) : notifications.length === 0 ? (  
+          <p className="text-sm text-muted-foreground py-4 text-center">No notifications</p>  
+        ) : (  
+          <div className="space-y-3">  
+            {notifications.slice(0, 5).map((n) => (  
+              <div key={n.id} className="flex items-start gap-3 rounded-lg border p-3">  
+                {n.read ? (  
+                  <CheckCircle className="h-5 w-5 text-muted-foreground mt-0.5 shrink-0" />  
+                ) : (  
+                  <Circle className="h-5 w-5 text-primary mt-0.5 shrink-0" />  
+                )}  
+                <div className="min-w-0">  
+                  <p className="text-sm font-medium">{n.title}</p>  
+                  {n.body && <p className="text-xs text-muted-foreground line-clamp-1">{n.body}</p>}  
+                  <p className="text-xs text-muted-foreground mt-1">{formatRelative(n.created_at)}</p>  
+                </div>  
+              </div>  
+            ))}  
+          </div>  
+        )}  
+      </CardContent>  
+    </Card>  
+}>
   {/* Stats cards */}  
-  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">  
+  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 ">  
     {stats.map((stat) => (  
       <Card key={stat.label}>  
         <CardContent className="p-6">  
@@ -86,7 +119,6 @@ action={
     ))}  
   </div>
 
-  <div className="grid gap-6 lg:grid-cols-2">  
     {/* Recent Campaigns */}  
     <Card>  
       <CardHeader className="flex flex-row items-center justify-between">  
@@ -126,37 +158,7 @@ action={
       </CardContent>  
     </Card>
 
-    {/* Recent Notifications */}  
-    <Card>  
-      <CardHeader className="flex flex-row items-center justify-between">  
-        <CardTitle className="text-lg">Recent Notifications</CardTitle>  
-      </CardHeader>  
-      <CardContent>  
-        {notificationsQuery.isLoading ? (  
-          <LoadingSpinner size="sm" />  
-        ) : notifications.length === 0 ? (  
-          <p className="text-sm text-muted-foreground py-4 text-center">No notifications</p>  
-        ) : (  
-          <div className="space-y-3">  
-            {notifications.slice(0, 5).map((n) => (  
-              <div key={n.id} className="flex items-start gap-3 rounded-lg border p-3">  
-                {n.read ? (  
-                  <CheckCircle className="h-5 w-5 text-muted-foreground mt-0.5 shrink-0" />  
-                ) : (  
-                  <Circle className="h-5 w-5 text-primary mt-0.5 shrink-0" />  
-                )}  
-                <div className="min-w-0">  
-                  <p className="text-sm font-medium">{n.title}</p>  
-                  {n.body && <p className="text-xs text-muted-foreground line-clamp-1">{n.body}</p>}  
-                  <p className="text-xs text-muted-foreground mt-1">{formatRelative(n.created_at)}</p>  
-                </div>  
-              </div>  
-            ))}  
-          </div>  
-        )}  
-      </CardContent>  
-    </Card>  
-  </div>  
+</SideColumnLayout>
 </div>  
 )
 }

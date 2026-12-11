@@ -12,7 +12,7 @@ function formatCents(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`
 }
 
-const COLORS = ['#6366f1', '#22c55e', '#f59e0b', '#ef4444', '#3b82f6', '#a855f7', '#ec4899', '#14b8a6']
+const COLORS = ['var(--olli-color-chart-1)', 'var(--olli-color-chart-3)', 'var(--olli-color-chart-7)', 'var(--olli-color-chart-9)', 'var(--olli-color-chart-1)', 'var(--olli-color-chart-5)', 'var(--olli-color-chart-8)', 'var(--olli-color-chart-4)']
 
 export default function AIDashboardPage() {
   const navigate = useNavigate()
@@ -80,8 +80,8 @@ export default function AIDashboardPage() {
                 <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11 }} tickFormatter={(v) => `$${(v / 100).toFixed(0)}`} />
                 <Tooltip formatter={(value: number, name: string) => name === 'cost_cents' ? formatCents(value) : value.toLocaleString()} />
                 <Legend />
-                <Line yAxisId="left" type="monotone" dataKey="tokens" stroke="#6366f1" name="Tokens" strokeWidth={2} dot={false} />
-                <Line yAxisId="right" type="monotone" dataKey="cost_cents" stroke="#22c55e" name="Cost" strokeWidth={2} dot={false} />
+                <Line yAxisId="left" type="monotone" dataKey="tokens" stroke="var(--olli-color-chart-1)" name="Tokens" strokeWidth={2} dot={false} />
+                <Line yAxisId="right" type="monotone" dataKey="cost_cents" stroke="var(--olli-color-chart-3)" name="Cost" strokeWidth={2} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </CardContent>
@@ -123,8 +123,8 @@ export default function AIDashboardPage() {
                   <YAxis tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(value: number, name: string) => name === 'cost_cents' ? formatCents(value) : value.toLocaleString()} />
                   <Legend />
-                  <Bar dataKey="tokens" fill="#6366f1" name="Tokens" />
-                  <Bar dataKey="cost_cents" fill="#22c55e" name="Cost (cents)" />
+                  <Bar dataKey="tokens" fill="var(--olli-color-chart-1)" name="Tokens" />
+                  <Bar dataKey="cost_cents" fill="var(--olli-color-chart-3)" name="Cost (cents)" />
                 </BarChart>
               </ResponsiveContainer>
             )}

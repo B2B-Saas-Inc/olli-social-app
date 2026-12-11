@@ -69,10 +69,10 @@ const PURPOSE_LABELS: Record<string, string> = {
 }
 
 const PURPOSE_COLORS: Record<string, string> = {
-  awareness: 'bg-blue-100 text-blue-800',
-  engagement: 'bg-green-100 text-green-800',
-  conversion: 'bg-orange-100 text-orange-800',
-  nurture: 'bg-purple-100 text-purple-800',
+  awareness: 'bg-status-info-subtle text-status-info-text',
+  engagement: 'bg-status-positive-subtle text-status-positive-text',
+  conversion: 'bg-status-warning-subtle text-status-warning-text',
+  nurture: 'bg-fill-selected text-text-primary',
 }
 
 const LENGTH_LABELS: Record<string, string> = {
@@ -95,12 +95,12 @@ const COMPOSE_CATEGORIES: { value: ComposePromptCategory; label: string }[] = [
 ]
 
 const COMPOSE_CATEGORY_COLORS: Record<string, string> = {
-  thought_leadership: 'bg-blue-100 text-blue-800',
-  storytelling: 'bg-purple-100 text-purple-800',
-  engagement: 'bg-green-100 text-green-800',
-  educational: 'bg-amber-100 text-amber-800',
-  product: 'bg-rose-100 text-rose-800',
-  custom: 'bg-gray-100 text-gray-800',
+  thought_leadership: 'bg-status-info-subtle text-status-info-text',
+  storytelling: 'bg-fill-selected text-text-primary',
+  engagement: 'bg-status-positive-subtle text-status-positive-text',
+  educational: 'bg-status-warning-subtle text-status-warning-text',
+  product: 'bg-status-negative-subtle text-status-negative-text',
+  custom: 'bg-surface-muted text-text-primary',
 }
 
 // -- Snippet Card --
@@ -166,11 +166,11 @@ function PerformanceTab({ campaignId }: { campaignId: string }) {
     <div className="space-y-6">
       {/* Summary bar */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <PerformanceMetricCard title="Total Posts" value={metrics.total_posts} icon={BarChart3} color="bg-blue-100 text-blue-600" />
-        <PerformanceMetricCard title="Total Impressions" value={metrics.total_impressions} icon={Eye} color="bg-indigo-100 text-indigo-600" />
-        <PerformanceMetricCard title="EMV" value={`$${formatNumber(Math.round(metrics.emv_usd))}`} icon={DollarSign} color="bg-emerald-100 text-emerald-600" />
-        <PerformanceMetricCard title="Engagement Rate" value={`${metrics.engagement_rate.toFixed(2)}%`} icon={Heart} color="bg-pink-100 text-pink-600" />
-        <PerformanceMetricCard title="Participants" value={metrics.participating_members} icon={Users} color="bg-purple-100 text-purple-600" />
+        <PerformanceMetricCard title="Total Posts" value={metrics.total_posts} icon={BarChart3} color="bg-status-info-subtle text-status-info-text" />
+        <PerformanceMetricCard title="Total Impressions" value={metrics.total_impressions} icon={Eye} color="bg-fill-selected text-text-link" />
+        <PerformanceMetricCard title="EMV" value={`$${formatNumber(Math.round(metrics.emv_usd))}`} icon={DollarSign} color="bg-status-positive-subtle text-status-positive-text" />
+        <PerformanceMetricCard title="Engagement Rate" value={`${metrics.engagement_rate.toFixed(2)}%`} icon={Heart} color="bg-fill-selected text-text-link" />
+        <PerformanceMetricCard title="Participants" value={metrics.participating_members} icon={Users} color="bg-fill-selected text-text-link" />
       </div>
 
       {/* Daily impressions chart */}
@@ -184,7 +184,7 @@ function PerformanceTab({ campaignId }: { campaignId: string }) {
                 <XAxis dataKey="date" tickFormatter={(v) => { const d = new Date(v); return `${d.getMonth() + 1}/${d.getDate()}` }} fontSize={12} />
                 <YAxis allowDecimals={false} fontSize={12} />
                 <RechartsTooltip labelFormatter={(v) => formatDate(v as string)} formatter={(value: number) => [formatNumber(value), 'Impressions']} />
-                <Area type="monotone" dataKey="impressions" stroke="#6366f1" fill="#6366f180" />
+                <Area type="monotone" dataKey="impressions" stroke="var(--olli-color-chart-1)" fill="var(--olli-color-chart-2)" />
               </AreaChart>
             </ResponsiveContainer>
           </CardContent>
@@ -225,7 +225,7 @@ function PerformanceTab({ campaignId }: { campaignId: string }) {
                         <td className="py-3 text-right">{member.posts_count}</td>
                         <td className="py-3 text-right">{formatNumber(member.impressions)}</td>
                         <td className="py-3 text-right">{formatNumber(member.engagement)}</td>
-                        <td className="py-3 text-right text-emerald-600">${formatNumber(Math.round(member.emv_usd))}</td>
+                        <td className="py-3 text-right text-status-positive-text">${formatNumber(Math.round(member.emv_usd))}</td>
                         <td className="py-3 text-right text-muted-foreground">{member.pct_of_total.toFixed(1)}%</td>
                       </tr>
                     ))}

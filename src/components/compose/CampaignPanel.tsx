@@ -44,7 +44,7 @@ type View = 'campaigns' | 'snippets' | 'results'
 function Spinner() {
   return (
     <div className="flex justify-center py-6">
-      <div className="w-6 h-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+      <div className="w-6 h-6 border-2 border-fill-brand border-t-transparent rounded-full animate-spin" />
     </div>
   )
 }
@@ -63,20 +63,20 @@ function CampaignCard({
     <button
       type="button"
       onClick={onClick}
-      className="w-full text-left px-4 py-4 rounded-lg border border-gray-200 hover:border-indigo-300 hover:bg-indigo-50 transition-colors group"
+      className="w-full text-left px-4 py-4 rounded-lg border border-border-subtle hover:border-border-brand-subtle hover:bg-fill-brand-subtle transition-colors group"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium text-gray-900 group-hover:text-indigo-700 truncate">
+        <span className="text-sm font-medium text-text-primary group-hover:text-text-link truncate">
           {campaign.title}
         </span>
         {snippetCount > 0 && (
-          <span className="flex-shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-700">
+          <span className="flex-shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-fill-selected text-text-link">
             {snippetCount}
           </span>
         )}
       </div>
       {campaign.description && (
-        <p className="mt-1 text-xs text-gray-500 line-clamp-2">{campaign.description}</p>
+        <p className="mt-1 text-xs text-text-secondary line-clamp-2">{campaign.description}</p>
       )}
     </button>
   )
@@ -99,8 +99,8 @@ function SnippetButton({
       onClick={onClick}
       className={`w-full text-left px-3 py-2.5 rounded-lg border text-sm transition-colors ${
         selected
-          ? 'border-indigo-400 bg-indigo-50 text-indigo-800'
-          : 'border-gray-200 text-gray-700 hover:border-indigo-300 hover:bg-gray-50'
+          ? 'border-fill-brand bg-fill-brand-subtle text-text-primary'
+          : 'border-border-subtle text-text-primary hover:border-border-brand-subtle hover:bg-surface-canvas'
       }`}
     >
       {snippet.text}
@@ -118,15 +118,15 @@ function RecommendationCard({
   onUse: () => void
 }) {
   return (
-    <div className="border border-gray-200 rounded-lg p-3 space-y-2">
-      <p className="text-sm text-gray-800 whitespace-pre-wrap">{recommendation.content}</p>
+    <div className="border border-border-subtle rounded-lg p-3 space-y-2">
+      <p className="text-sm text-text-primary whitespace-pre-wrap">{recommendation.content}</p>
       {recommendation.explanation && (
-        <p className="text-xs text-gray-500">{recommendation.explanation}</p>
+        <p className="text-xs text-text-secondary">{recommendation.explanation}</p>
       )}
       <button
         type="button"
         onClick={onUse}
-        className="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-md text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-colors"
+        className="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-md text-text-link bg-fill-brand-subtle hover:bg-fill-selected transition-colors"
       >
         Use this
       </button>
@@ -182,13 +182,13 @@ function GenerationForm({
   return (
     <div className="space-y-4 max-w-2xl">
       {/* Selected snippet preview */}
-      <div className="px-3 py-2 bg-gray-50 rounded-lg border border-gray-200">
-        <p className="text-xs font-medium text-gray-500 mb-1">Selected snippet</p>
-        <p className="text-xs text-gray-700 line-clamp-3">{snippet.text}</p>
+      <div className="px-3 py-2 bg-surface-canvas rounded-lg border border-border-subtle">
+        <p className="text-xs font-medium text-text-secondary mb-1">Selected snippet</p>
+        <p className="text-xs text-text-primary line-clamp-3">{snippet.text}</p>
         <button
           type="button"
           onClick={onBack}
-          className="mt-1.5 text-xs text-indigo-600 hover:text-indigo-800 underline"
+          className="mt-1.5 text-xs text-text-link hover:text-text-primary underline"
         >
           Change snippet
         </button>
@@ -197,10 +197,10 @@ function GenerationForm({
       {/* Variable inputs */}
       {variables.length > 0 && (
         <div className="space-y-2">
-          <p className="text-sm font-medium text-gray-700">Fill in variables</p>
+          <p className="text-sm font-medium text-text-primary">Fill in variables</p>
           {variables.map((varName) => (
             <div key={varName}>
-              <label className="block text-xs font-medium text-gray-500 mb-0.5">
+              <label className="block text-xs font-medium text-text-secondary mb-0.5">
                 {`{{${varName}}}`}
               </label>
               <input
@@ -208,14 +208,14 @@ function GenerationForm({
                 value={varValues[varName] ?? ''}
                 onChange={(e) => setVarValues((prev) => ({ ...prev, [varName]: e.target.value }))}
                 placeholder={varName}
-                className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                className="w-full rounded-md border border-border-default px-3 py-1.5 text-sm focus:border-fill-brand focus:ring-1 focus:ring-focus-ring"
               />
             </div>
           ))}
           {allVarsFilled && (
-            <div className="px-3 py-2 bg-indigo-50 rounded-lg border border-indigo-200">
-              <p className="text-xs font-medium text-indigo-600 mb-0.5">Preview</p>
-              <p className="text-xs text-indigo-800">{resolvedSnippet}</p>
+            <div className="px-3 py-2 bg-fill-brand-subtle rounded-lg border border-border-brand-subtle">
+              <p className="text-xs font-medium text-text-link mb-0.5">Preview</p>
+              <p className="text-xs text-text-primary">{resolvedSnippet}</p>
             </div>
           )}
         </div>
@@ -223,15 +223,15 @@ function GenerationForm({
 
       {/* Post / DM toggle */}
       <div>
-        <p className="text-sm font-medium text-gray-700 mb-2">Content type</p>
+        <p className="text-sm font-medium text-text-primary mb-2">Content type</p>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={() => setIsDm(false)}
             className={`flex-1 py-2 text-sm font-medium rounded-md border transition-colors ${
               !isDm
-                ? 'bg-indigo-600 border-indigo-600 text-white'
-                : 'border-gray-300 text-gray-600 hover:bg-gray-50'
+                ? 'bg-fill-brand border-fill-brand text-text-on-brand'
+                : 'border-border-default text-text-secondary hover:bg-surface-canvas'
             }`}
           >
             Post
@@ -241,8 +241,8 @@ function GenerationForm({
             onClick={() => setIsDm(true)}
             className={`flex-1 py-2 text-sm font-medium rounded-md border transition-colors ${
               isDm
-                ? 'bg-indigo-600 border-indigo-600 text-white'
-                : 'border-gray-300 text-gray-600 hover:bg-gray-50'
+                ? 'bg-fill-brand border-fill-brand text-text-on-brand'
+                : 'border-border-default text-text-secondary hover:bg-surface-canvas'
             }`}
           >
             DM
@@ -252,7 +252,7 @@ function GenerationForm({
 
       {/* Instructions */}
       <div>
-        <label htmlFor="campaign-prompt" className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor="campaign-prompt" className="block text-sm font-medium text-text-primary mb-1">
           Instructions
         </label>
         <textarea
@@ -261,7 +261,7 @@ function GenerationForm({
           onChange={(e) => setPrompt(e.target.value)}
           placeholder="Optional: any specific instructions for this post..."
           rows={3}
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 resize-none"
+          className="w-full rounded-md border border-border-default px-3 py-2 text-sm focus:border-fill-brand focus:ring-1 focus:ring-focus-ring resize-none"
         />
       </div>
 
@@ -270,7 +270,7 @@ function GenerationForm({
         type="button"
         onClick={handleGenerate}
         disabled={generateMutation.isPending || !allVarsFilled}
-        className="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        className="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-text-on-brand bg-fill-brand hover:bg-fill-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
       >
         {generateMutation.isPending ? 'Generating...' : 'Generate'}
       </button>
@@ -280,8 +280,8 @@ function GenerationForm({
 
       {/* Error */}
       {generateMutation.error && (
-        <div className="rounded-md bg-red-50 p-3">
-          <p className="text-sm text-red-700">
+        <div className="rounded-md bg-status-negative-subtle p-3">
+          <p className="text-sm text-status-negative-text">
             {apiErrorMessage(generateMutation.error, 'Failed to generate. Please try again.')}
           </p>
         </div>
@@ -290,7 +290,7 @@ function GenerationForm({
       {/* Results */}
       {generateMutation.data && (
         <div className="space-y-3">
-          <p className="text-xs font-medium text-gray-500 uppercase">Recommendations</p>
+          <p className="text-xs font-medium text-text-secondary uppercase">Recommendations</p>
           {generateMutation.data.recommendations.map((rec, i) => (
             <RecommendationCard
               key={i}
@@ -315,9 +315,9 @@ function GenerationForm({
             />
           ))}
           {savingIndex !== null && (
-            <p className="text-xs text-gray-400 animate-pulse">Saving draft...</p>
+            <p className="text-xs text-text-tertiary animate-pulse">Saving draft...</p>
           )}
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-text-tertiary">
             Tokens used: {generateMutation.data.tokens_used}
           </p>
         </div>
@@ -381,20 +381,20 @@ export function CampaignPanel({ platform, onInsert }: CampaignPanelProps) {
         : 'Generate Content'
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200">
+    <div className="bg-surface-raised rounded-lg border border-border-subtle">
       {/* Header */}
-      <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-200">
+      <div className="flex items-center gap-2 px-4 py-3 border-b border-border-subtle">
         {showBack && (
           <button
             type="button"
             onClick={handleBack}
-            className="p-1 text-gray-400 hover:text-gray-600 rounded-md -ml-1"
+            className="p-1 text-text-tertiary hover:text-text-secondary rounded-md -ml-1"
             aria-label="Go back"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
         )}
-        <h2 className="text-sm font-semibold text-gray-900 truncate">{headerTitle}</h2>
+        <h2 className="text-sm font-semibold text-text-primary truncate">{headerTitle}</h2>
       </div>
 
       {/* Content */}
@@ -406,13 +406,13 @@ export function CampaignPanel({ platform, onInsert }: CampaignPanelProps) {
             {campaignsQuery.isLoading && <Spinner />}
 
             {campaignsQuery.error && (
-              <div className="rounded-md bg-red-50 p-3">
-                <p className="text-sm text-red-700">Failed to load campaigns.</p>
+              <div className="rounded-md bg-status-negative-subtle p-3">
+                <p className="text-sm text-status-negative-text">Failed to load campaigns.</p>
               </div>
             )}
 
             {!campaignsQuery.isLoading && !campaignsQuery.error && campaigns.length === 0 && (
-              <p className="text-sm text-gray-500 text-center py-6">No active campaigns</p>
+              <p className="text-sm text-text-secondary text-center py-6">No active campaigns</p>
             )}
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -432,10 +432,10 @@ export function CampaignPanel({ platform, onInsert }: CampaignPanelProps) {
           <div className="space-y-2 max-w-2xl">
             {(!selectedCampaign.messaging_snippets ||
               selectedCampaign.messaging_snippets.length === 0) ? (
-              <p className="text-sm text-gray-500 text-center py-6">No snippets available</p>
+              <p className="text-sm text-text-secondary text-center py-6">No snippets available</p>
             ) : (
               <>
-                <p className="text-xs text-gray-500 mb-3">
+                <p className="text-xs text-text-secondary mb-3">
                   Select a snippet to generate content from
                 </p>
                 {selectedCampaign.messaging_snippets.map((snippet, i) => (

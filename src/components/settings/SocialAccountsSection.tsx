@@ -31,16 +31,16 @@ const PLATFORMS: PlatformSetup[] = [
   {
     key: 'linkedin',
     icon: Linkedin,
-    color: 'text-blue-600',
+    color: 'text-status-info-text',
     note: 'Connects your profile and the company pages you administer.',
     buttons: [{ label: 'Connect LinkedIn' }],
   },
   {
-    key: 'youtube', icon: Youtube, color: 'text-red-600',
+    key: 'youtube', icon: Youtube, color: 'text-status-negative-text',
     note: 'Upload videos to a YouTube channel you manage.', buttons: [{ label: 'Connect YouTube' }],
   },
   {
-    key: 'bluesky', icon: Cloud, color: 'text-sky-600',
+    key: 'bluesky', icon: Cloud, color: 'text-status-info-text',
     note: 'Publish text and images from a Bluesky-hosted account.',
     buttons: [{ label: 'Connect Bluesky' }],
   },
@@ -54,7 +54,7 @@ const PLATFORMS: PlatformSetup[] = [
   {
     key: 'instagram',
     icon: Instagram,
-    color: 'text-pink-600',
+    color: 'text-text-link',
     note: 'Needs a creator or business account and a Meta business portfolio. Instagram does not let apps post to other accounts.',
     buttons: [
       { label: 'Add creator account', accountType: 'personal' },
@@ -64,7 +64,7 @@ const PLATFORMS: PlatformSetup[] = [
   {
     key: 'twitter',
     icon: Twitter,
-    color: 'text-sky-500',
+    color: 'text-status-info-text',
     note: 'To add a second handle, switch accounts on x.com before connecting.',
     buttons: [
       { label: 'Add personal account', accountType: 'personal' },
@@ -74,7 +74,7 @@ const PLATFORMS: PlatformSetup[] = [
   {
     key: 'facebook',
     icon: Facebook,
-    color: 'text-indigo-600',
+    color: 'text-text-link',
     note: 'Connects the Pages you manage. Facebook does not let apps post to personal profiles.',
     buttons: [{ label: 'Connect Facebook Pages' }],
   },

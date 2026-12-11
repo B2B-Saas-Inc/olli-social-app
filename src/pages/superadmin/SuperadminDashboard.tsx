@@ -51,47 +51,47 @@ export default function SuperadminDashboard() {
       label: 'Total Workspaces',
       value: workspacesQ.data?.meta?.total_count ?? '--',
       icon: Building2,
-      color: 'text-indigo-600 bg-indigo-100',
+      color: 'text-text-link bg-fill-selected',
       onClick: () => navigate('/superadmin/workspaces'),
     },
     {
       label: 'Total Users',
       value: usersQ.data?.meta?.total_count ?? '--',
       icon: Users,
-      color: 'text-green-600 bg-green-100',
+      color: 'text-status-positive-text bg-status-positive-subtle',
       onClick: () => navigate('/superadmin/users'),
     },
     {
       label: 'Active Plans',
       value: plansQ.data?.filter((p: any) => p.active).length ?? '--',
       icon: CreditCard,
-      color: 'text-blue-600 bg-blue-100',
+      color: 'text-status-info-text bg-status-info-subtle',
     },
     {
       label: 'Open Tickets',
       value: ticketsQ.data?.meta?.total_count ?? '--',
       icon: HelpCircle,
-      color: 'text-orange-600 bg-orange-100',
+      color: 'text-status-warning-text bg-status-warning-subtle',
       onClick: () => navigate('/superadmin/support'),
     },
     {
       label: 'AI Tokens (Month)',
       value: aiQ.data?.summary?.total_tokens_this_month?.toLocaleString() ?? '--',
       icon: Brain,
-      color: 'text-purple-600 bg-purple-100',
+      color: 'text-text-link bg-fill-selected',
       onClick: () => navigate('/superadmin/ai-dashboard'),
     },
     {
       label: 'AI Cost (Month)',
       value: aiQ.data?.summary ? formatCents(aiQ.data.summary.total_cost_cents_this_month) : '--',
       icon: DollarSign,
-      color: 'text-emerald-600 bg-emerald-100',
+      color: 'text-status-positive-text bg-status-positive-subtle',
       onClick: () => navigate('/superadmin/ai-dashboard'),
     },
   ]
 
   const aiStatus = aiConfigQ.data?.status ?? 'unknown'
-  const statusColor = aiStatus === 'healthy' ? 'bg-green-500' : aiStatus === 'degraded' ? 'bg-yellow-500' : 'bg-red-500'
+  const statusColor = aiStatus === 'healthy' ? 'bg-status-positive-fill' : aiStatus === 'degraded' ? 'bg-status-warning-icon' : 'bg-status-negative-fill'
 
   return (
     <div>

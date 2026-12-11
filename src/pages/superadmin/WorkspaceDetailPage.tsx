@@ -20,10 +20,10 @@ function formatCents(cents: number): string {
 
 function HealthBar({ score }: { score: number | null }) {
   if (score === null || score === undefined) return <span className="text-sm text-muted-foreground">N/A</span>
-  const color = score >= 80 ? 'bg-green-500' : score >= 50 ? 'bg-yellow-500' : 'bg-red-500'
+  const color = score >= 80 ? 'bg-status-positive-fill' : score >= 50 ? 'bg-status-warning-icon' : 'bg-status-negative-fill'
   return (
     <div className="flex items-center gap-2">
-      <div className="h-2 w-24 rounded-full bg-gray-200">
+      <div className="h-2 w-24 rounded-full bg-surface-skeleton">
         <div className={`h-2 rounded-full ${color}`} style={{ width: `${score}%` }} />
       </div>
       <span className="text-sm font-medium">{score}</span>
@@ -242,7 +242,7 @@ export default function WorkspaceDetailPage() {
                     {ws.subscription.stripe_customer_id && (
                       <div>
                         <span className="text-muted-foreground">Stripe:</span>{' '}
-                        <a href={`https://dashboard.stripe.com/customers/${ws.subscription.stripe_customer_id}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline inline-flex items-center gap-1">
+                        <a href={`https://dashboard.stripe.com/customers/${ws.subscription.stripe_customer_id}`} target="_blank" rel="noopener noreferrer" className="text-status-info-text hover:underline inline-flex items-center gap-1">
                           {ws.subscription.stripe_customer_id.slice(0, 20)}... <ExternalLink className="h-3 w-3" />
                         </a>
                       </div>
@@ -348,7 +348,7 @@ export default function WorkspaceDetailPage() {
                         <TableCell>{formatCents(inv.amount_cents)}</TableCell>
                         <TableCell><Badge variant={inv.status === 'paid' ? 'default' : 'secondary'}>{inv.status ?? 'unknown'}</Badge></TableCell>
                         <TableCell>{inv.period_start ? `${new Date(inv.period_start).toLocaleDateString()} - ${new Date(inv.period_end!).toLocaleDateString()}` : '--'}</TableCell>
-                        <TableCell>{inv.invoice_url ? <a href={inv.invoice_url} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline inline-flex items-center gap-1">View <ExternalLink className="h-3 w-3" /></a> : '--'}</TableCell>
+                        <TableCell>{inv.invoice_url ? <a href={inv.invoice_url} target="_blank" rel="noopener noreferrer" className="text-status-info-text hover:underline inline-flex items-center gap-1">View <ExternalLink className="h-3 w-3" /></a> : '--'}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

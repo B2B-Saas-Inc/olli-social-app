@@ -101,7 +101,7 @@ function RewardCard({ reward, userPoints }: { reward: IncentiveReward; userPoint
         <div className="flex items-center justify-between">
           <CardTitle className="text-base">{reward.name}</CardTitle>
           {!reward.available && (
-            <Badge variant="secondary" className="bg-red-100 text-red-700 text-xs">Unavailable</Badge>
+            <Badge variant="secondary" className="bg-status-negative-subtle text-status-negative-text text-xs">Unavailable</Badge>
           )}
         </div>
         {reward.description && (
@@ -111,7 +111,7 @@ function RewardCard({ reward, userPoints }: { reward: IncentiveReward; userPoint
       <CardContent className="flex-1 flex flex-col justify-end gap-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1">
-            <Star className="h-4 w-4 text-yellow-500" />
+            <Star className="h-4 w-4 text-status-warning-text" />
             <span className="font-bold">{formatNumber(reward.point_cost)}</span>
             <span className="text-xs text-muted-foreground">pts</span>
           </div>

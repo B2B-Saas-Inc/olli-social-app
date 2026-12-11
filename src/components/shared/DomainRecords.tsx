@@ -4,10 +4,10 @@ import type { ShortLinkDomain } from '@/api/shortLinks'
 import { Button } from '@/components/ui/button'
 
 export const DOMAIN_STATUS: Record<ShortLinkDomain['status'], { label: string; tone: string }> = {
-  pending_dns: { label: 'Waiting for DNS', tone: 'bg-amber-100 text-amber-800' },
-  pending_certificate: { label: 'Issuing certificate', tone: 'bg-sky-100 text-sky-800' },
-  active: { label: 'Ready', tone: 'bg-green-100 text-green-700' },
-  failed: { label: 'Not found', tone: 'bg-red-100 text-red-700' },
+  pending_dns: { label: 'Waiting for DNS', tone: 'bg-status-warning-subtle text-status-warning-text' },
+  pending_certificate: { label: 'Issuing certificate', tone: 'bg-status-info-subtle text-status-info-text' },
+  active: { label: 'Ready', tone: 'bg-status-positive-subtle text-status-positive-text' },
+  failed: { label: 'Not found', tone: 'bg-status-negative-subtle text-status-negative-text' },
   retired: { label: 'Removed', tone: '' },
 }
 

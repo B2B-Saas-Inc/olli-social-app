@@ -29,7 +29,7 @@ function SyncStatusBadge({ feed }: { feed: RssFeed }) {
   switch (feed.sync_status) {
     case 'success':
       return (
-        <Badge variant="secondary" className="bg-green-100 text-green-700 gap-1">
+        <Badge variant="secondary" className="bg-status-positive-subtle text-status-positive-text gap-1">
           <CheckCircle2 className="h-3 w-3" /> Synced
         </Badge>
       )

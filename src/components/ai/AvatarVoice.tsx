@@ -25,7 +25,7 @@ function WaveformIndicator() {
       {Array.from({ length: 5 }).map((_, i) => (
         <div
           key={i}
-          className="w-1 bg-red-500 rounded-full animate-pulse"
+          className="w-1 bg-status-negative-fill rounded-full animate-pulse"
           style={{
             height: `${8 + Math.random() * 12}px`,
             animationDelay: `${i * 100}ms`,

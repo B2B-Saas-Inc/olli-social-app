@@ -77,7 +77,7 @@ function ParticipantAvatars({ participants, max = 5 }: {
           title={`${p.display_name || 'Member'}: ${verificationLabel(p.verification)}`}
           className={cn(
             'h-7 w-7 border-2 border-background',
-            p.verification === 'verified' && 'border-green-500',
+            p.verification === 'verified' && 'border-status-positive-border',
           )}
         >
           <AvatarImage src={p.photo_url || undefined} />
@@ -228,7 +228,7 @@ function AmplificationCard({
         <div className="mt-auto">
           {participated ? (
             <div className="flex items-center gap-2">
-              <Badge variant="secondary" className="bg-green-50 text-green-700 border-green-200">
+              <Badge variant="secondary" className="bg-status-positive-subtle text-status-positive-text border-status-positive-border">
                 {currentParticipant?.verification === 'verified'
                   ? <BadgeCheck className="h-3 w-3 mr-1" />
                   : <Check className="h-3 w-3 mr-1" />}
@@ -549,19 +549,19 @@ export default function AmplificationPage() {
           title="Total Amplifications"
           value={totalAmplifications}
           icon={Zap}
-          color="bg-yellow-100 text-yellow-600"
+          color="bg-status-warning-subtle text-status-warning-text"
         />
         <StatCard
           title="My Participations"
           value={myParticipations}
           icon={Check}
-          color="bg-green-100 text-green-600"
+          color="bg-status-positive-subtle text-status-positive-text"
         />
         <StatCard
           title="Team Engagement"
           value={teamEngagement}
           icon={Users}
-          color="bg-blue-100 text-blue-600"
+          color="bg-status-info-subtle text-status-info-text"
         />
       </div>
 

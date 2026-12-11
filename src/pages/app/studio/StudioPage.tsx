@@ -264,7 +264,7 @@ function TemplateCard({ template, canChange, onOpen, onRetry, onDuplicate, onDel
         )}
         {template.status === 'failed' && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/85 p-3 text-center text-xs">
-            <AlertTriangle className="h-5 w-5 text-amber-600" />
+            <AlertTriangle className="h-5 w-5 text-status-warning-text" />
             <span>{template.failure_reason || 'Olli could not read this post.'}</span>
             {canChange && (
               <Button size="sm" variant="outline" onClick={onRetry}>

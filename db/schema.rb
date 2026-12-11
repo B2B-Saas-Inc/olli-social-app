@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_100300) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_100400) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1446,6 +1446,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100300) do
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
     t.uuid "workspace_id", null: false
+    t.jsonb "ui_preferences", default: {}, null: false
     t.index ["invited_by_id"], name: "index_workspace_memberships_on_invited_by_id"
     t.index ["role"], name: "index_workspace_memberships_on_role"
     t.index ["status"], name: "index_workspace_memberships_on_status"
@@ -1498,6 +1499,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100300) do
     t.string "suspension_reason"
     t.datetime "updated_at", null: false
     t.datetime "points_started_at", default: -> { "timezone('utc'::text, now())" }, null: false
+    t.string "time_zone", default: "UTC", null: false
     t.index ["domain"], name: "index_workspaces_on_domain", unique: true, where: "(domain IS NOT NULL)"
     t.index ["owner_id"], name: "index_workspaces_on_owner_id"
     t.index ["slug"], name: "index_workspaces_on_slug", unique: true

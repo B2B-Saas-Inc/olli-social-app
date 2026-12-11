@@ -19,7 +19,7 @@ function ConnectionNote({ entry }: { entry: EmployeeReachEntry }) {
     return <span className="text-xs text-muted-foreground">LinkedIn not connected</span>
   }
   if (entry.connection === 'reconnect') {
-    return <span className="text-xs text-amber-700">Needs to reconnect LinkedIn</span>
+    return <span className="text-xs text-status-warning-text">Needs to reconnect LinkedIn</span>
   }
   return null
 }

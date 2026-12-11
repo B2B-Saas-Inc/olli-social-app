@@ -243,7 +243,7 @@ function VisitorsTab({ workspaceId }: { workspaceId: string }) {
                 </TableCell>
                 <TableCell className="text-center">
                   {visitor.enriched ? (
-                    <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                    <Badge variant="outline" className="bg-status-positive-subtle text-status-positive-text border-status-positive-border">
                       Enriched
                     </Badge>
                   ) : (
@@ -429,7 +429,7 @@ function PixelSetupTab({ workspaceId }: { workspaceId: string }) {
                     <div className="flex items-center gap-3">
                       <div
                         className={`w-2 h-2 rounded-full ${
-                          config.is_active ? 'bg-green-500' : 'bg-gray-400'
+                          config.is_active ? 'bg-status-positive-fill' : 'bg-icon-secondary'
                         }`}
                       />
                       <div>
@@ -470,7 +470,7 @@ function PixelSetupTab({ workspaceId }: { workspaceId: string }) {
                   {selectedConfigId === config.id && snippetQuery.data && (
                     <div className="mt-4 space-y-3">
                       <div className="relative">
-                        <pre className="bg-gray-950 text-green-400 text-xs rounded-lg p-4 overflow-x-auto whitespace-pre-wrap">
+                        <pre className="bg-fill-strong text-status-positive-text text-xs rounded-lg p-4 overflow-x-auto whitespace-pre-wrap">
                           {snippetQuery.data.snippet}
                         </pre>
                         <Button
@@ -487,19 +487,19 @@ function PixelSetupTab({ workspaceId }: { workspaceId: string }) {
                         </Button>
                       </div>
 
-                      <Card className="bg-blue-50 border-blue-200">
+                      <Card className="bg-status-info-subtle border-status-info-border">
                         <CardContent className="pt-4 pb-4">
-                          <h4 className="text-sm font-medium text-blue-900 mb-2">Setup Instructions</h4>
-                          <ol className="text-sm text-blue-800 space-y-1.5 list-decimal list-inside">
+                          <h4 className="text-sm font-medium text-status-info-text mb-2">Setup Instructions</h4>
+                          <ol className="text-sm text-status-info-text space-y-1.5 list-decimal list-inside">
                             <li>Copy the tracking snippet above</li>
                             <li>
-                              Paste it into the <code className="bg-blue-100 px-1 rounded text-xs">&lt;head&gt;</code> section of every page on{' '}
+                              Paste it into the <code className="bg-status-info-subtle px-1 rounded text-xs">&lt;head&gt;</code> section of every page on{' '}
                               <strong>{config.domain}</strong>
                             </li>
                             <li>The pixel will automatically track page views from visitors</li>
                             <li>
                               To identify visitors, call{' '}
-                              <code className="bg-blue-100 px-1 rounded text-xs">
+                              <code className="bg-status-info-subtle px-1 rounded text-xs">
                                 {"olli('identify', { email: '...', company: '...' })"}
                               </code>
                             </li>
@@ -509,15 +509,15 @@ function PixelSetupTab({ workspaceId }: { workspaceId: string }) {
                       </Card>
 
                       {/* Vector Bridge Instructions */}
-                      <Card className="bg-purple-50 border-purple-200">
+                      <Card className="bg-fill-brand-subtle border-border-brand-subtle">
                         <CardContent className="pt-4 pb-4">
-                          <h4 className="text-sm font-medium text-purple-900 mb-2">
+                          <h4 className="text-sm font-medium text-text-primary mb-2">
                             Vector Integration (Optional)
                           </h4>
-                          <p className="text-sm text-purple-800 mb-2">
+                          <p className="text-sm text-text-primary mb-2">
                             Bridge Vector visitor identifications to enrich your visitor data automatically:
                           </p>
-                          <pre className="bg-purple-100 text-purple-900 text-xs rounded p-3 overflow-x-auto whitespace-pre-wrap">{`// Bridge Vector identifications to Olli
+                          <pre className="bg-fill-selected text-text-primary text-xs rounded p-3 overflow-x-auto whitespace-pre-wrap">{`// Bridge Vector identifications to Olli
 if (window.vector) {
   window.vector.on('identify', function(data) {
     olli('identify', {

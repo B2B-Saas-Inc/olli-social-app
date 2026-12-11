@@ -36,7 +36,7 @@ return (
 <Card className="w-full max-w-md text-center">
 <CardHeader>
 <div className="mx-auto mb-4">
-<CheckCircle className="h-16 w-16 text-green-500" />
+<CheckCircle className="h-16 w-16 text-status-positive-text" />
 </div>
 <CardTitle>Check your email</CardTitle>
 <CardDescription>

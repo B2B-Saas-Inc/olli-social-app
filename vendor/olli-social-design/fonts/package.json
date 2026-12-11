@@ -1,0 +1,20 @@
+{
+  "name": "@olli-social/fonts",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "The two Olli Social typefaces, Inter and JetBrains Mono, as variable WOFF2 with their SIL Open Font License files.",
+  "license": "OFL-1.1",
+  "exports": {
+    "./inter.css": "./inter.css",
+    "./jetbrains-mono.css": "./jetbrains-mono.css",
+    "./index.json": "./index.json",
+    "./files/*": "./files/*",
+    "./licenses/*": "./licenses/*"
+  },
+  "files": [
+    "files",
+    "licenses",
+    "*.css",
+    "index.json"
+  ]
+}

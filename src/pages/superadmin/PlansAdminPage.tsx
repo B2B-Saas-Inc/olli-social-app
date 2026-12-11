@@ -230,7 +230,7 @@ export default function PlansAdminPage() {
                         type="checkbox"
                         checked={form.features.includes(feature)}
                         onChange={() => toggleFeature(feature)}
-                        className="rounded border-gray-300"
+                        className="rounded border-border-default"
                       />
                       {FEATURE_LABELS[feature] || feature}
                     </label>
@@ -249,7 +249,7 @@ export default function PlansAdminPage() {
                   rows={6}
                   className="font-mono text-sm"
                 />
-                {limitsError && <p className="text-sm text-red-500 mt-1">{limitsError}</p>}
+                {limitsError && <p className="text-sm text-status-negative-text mt-1">{limitsError}</p>}
               </div>
             </div>
             <DialogFooter>

@@ -8,7 +8,7 @@ module Ai
   # and injected into the system prompt before the first LLM call.
   #
   # Context sections injected:
-  # - Workspace identity (name, industry, company size)
+  # - Workspace identity (name, industry, company size, time zone)
   # - Current user identity and role
   # - Brand voice guidelines (from workspace settings or writing samples)
   # - User-specific AI instructions
@@ -57,6 +57,7 @@ module Ai
         Name: #{@workspace.name}
         Industry: #{@workspace.industry || "Not specified"}
         Company Size: #{@workspace.company_size || "Not specified"}
+        Time Zone: #{@workspace.tz.tzinfo.name} (local time now #{Time.current.in_time_zone(@workspace.tz).strftime("%a %-d %b %H:%M")})
       TEXT
     rescue StandardError => e
       Rails.logger.warn("[WorkspaceContextEnricher] workspace_section failed: #{e.message}")
