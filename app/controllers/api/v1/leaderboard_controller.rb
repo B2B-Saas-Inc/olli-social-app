@@ -70,7 +70,8 @@ module Api
             linkedin_shares: score[:shares],
             linkedin_impressions: score[:impressions],
             linkedin_members_reached: score[:members_reached],
-            impressions_per_point: LeaderboardService::IMPRESSIONS_PER_POINT
+            impressions_per_point: LeaderboardService::IMPRESSIONS_PER_POINT,
+            points: score[:points]
           }
         }
       end

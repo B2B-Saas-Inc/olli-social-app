@@ -44,7 +44,8 @@ RSpec.describe "Api::V1::Leaderboard", type: :request do
     expect(entries.first["engagement_breakdown"])
       .to eq("drafts" => 0, "published" => 1, "amplifications" => 0, "verified_amplifications" => 0,
              "self_reported_amplifications" => 0, "linkedin_likes" => 4, "linkedin_comments" => 2, "linkedin_shares" => 1,
-             "linkedin_impressions" => 0, "linkedin_members_reached" => 0, "impressions_per_point" => 100)
+             "linkedin_impressions" => 0, "linkedin_members_reached" => 0, "impressions_per_point" => 100,
+             "points" => { "drafts" => 0, "published" => 3, "amplifications" => 0, "linkedin" => 11 })
     expect(UserPointBalance.find_by(user: teammate, workspace: workspace).total_earned).to eq(14)
   end
 

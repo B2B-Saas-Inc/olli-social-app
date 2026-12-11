@@ -3165,7 +3165,14 @@ paths:
                     items:
                       $ref: "#/components/schemas/DraftResource"
                   meta:
-                    $ref: "#/components/schemas/PaginationMeta"
+                    allOf:
+                      - $ref: "#/components/schemas/PaginationMeta"
+                      - type: object
+                        properties:
+                          scheduled_count:
+                            type: integer
+                            description: How many of the listed drafts (every page, after filters) have a publish time.
+                            example: 0
         "401":
           $ref: "#/components/responses/Unauthorized"
     post:
@@ -3477,7 +3484,7 @@ paths:
             type: boolean
         - name: q
           in: query
-          description: Search by campaign title
+          description: Search by campaign title. search is accepted as the same filter.
           schema:
             type: string
         - $ref: "#/components/parameters/PageParam"
@@ -3499,7 +3506,14 @@ paths:
                     items:
                       type: object
                   meta:
-                    $ref: "#/components/schemas/PaginationMeta"
+                    allOf:
+                      - $ref: "#/components/schemas/PaginationMeta"
+                      - type: object
+                        properties:
+                          active_count:
+                            type: integer
+                            description: How many of the listed campaigns (every page, after filters) are active.
+                            example: 1
         "401":
           $ref: "#/components/responses/Unauthorized"
     post:

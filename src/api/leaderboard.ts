@@ -29,6 +29,8 @@ export interface LeaderboardEntry {
     linkedin_members_reached?: number
     /** One point per this many impressions. */
     impressions_per_point?: number
+    /** The score split by source. */
+    points?: { drafts: number; published: number; amplifications: number; linkedin: number }
   }
 }
 

@@ -1,22 +1,17 @@
 import { apiValidationMessage } from '@/utils/apiError'
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Target, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { EllipsisIcon, PlusIcon } from '@olli-social/icons/react'
 import toast from 'react-hot-toast'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { usePostHog } from '@/hooks/usePostHog'
 import { campaignsApi } from '@/api/campaigns'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
-import { EmptyState } from '@/components/shared/EmptyState'
 import { SearchInput } from '@/components/shared/SearchInput'
-import { StatusBadge } from '@/components/shared/StatusBadge'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Pagination } from '@/components/shared/Pagination'
-import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
@@ -24,17 +19,26 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { formatDate } from '@/lib/utils'
+import { networkName } from '@/lib/social'
+import { campaignsSentence, counted } from '@/utils/tabSentences'
 import { usePagination } from '@/hooks/usePagination'
 import { useDebounce } from '@/hooks/useDebounce'
 import { CampaignForm } from './CampaignForm'
 import type { Campaign, CreateCampaignInput } from '@/types'
 import { RequireAdmin } from '@/components/shared/RequireAdmin'
 
-const PURPOSE_COLORS: Record<string, string> = {
-  awareness: 'bg-status-info-subtle text-status-info-text',
-  engagement: 'bg-status-positive-subtle text-status-positive-text',
-  conversion: 'bg-status-warning-subtle text-status-warning-text',
-  nurture: 'bg-fill-selected text-text-primary',
+const PURPOSE_LABEL: Record<string, string> = {
+  awareness: 'Awareness',
+  engagement: 'Engagement',
+  conversion: 'Conversion',
+  nurture: 'Nurture',
+}
+
+const STATUS: Record<Campaign['status'], { label: string; dot: string; text: string }> = {
+  active: { label: 'Active', dot: 'bg-status-positive-fill', text: 'text-status-positive-text' },
+  draft: { label: 'Draft', dot: 'bg-text-tertiary', text: 'text-text-secondary' },
+  completed: { label: 'Completed', dot: 'bg-text-tertiary', text: 'text-text-secondary' },
+  archived: { label: 'Archived', dot: 'bg-border-default', text: 'text-text-tertiary' },
 }
 
 export default function CampaignsPage() {
@@ -87,56 +91,46 @@ export default function CampaignsPage() {
 
   const campaigns = campaignsQuery.data?.campaigns || []
   const meta = campaignsQuery.data?.meta
+  const sentence = campaignsQuery.isLoading || !meta
+    ? 'Your content campaigns.'
+    : debouncedSearch
+      ? `${counted(meta.total_count, 'campaign').replace(/^./, (c) => c.toUpperCase())} ${meta.total_count === 1 ? 'matches' : 'match'} "${debouncedSearch}".`
+      : campaignsSentence(meta.total_count, meta.active_count ?? campaigns.filter((c) => c.status === 'active').length)
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Campaigns"
-        description="Organize and track your content campaigns"
+        description={sentence}
         action={
           <RequireAdmin>
             <Button onClick={() => setCreateOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              New Campaign
+              <PlusIcon className="mr-2 h-4 w-4" aria-hidden />
+              New campaign
             </Button>
           </RequireAdmin>
         }
       />
 
-      <div className="flex items-center gap-4">
-        <SearchInput
-          onSearch={setSearch}
-          placeholder="Search campaigns..."
-          className="max-w-sm"
-        />
-      </div>
+      <SearchInput
+        onSearch={setSearch}
+        placeholder="Search campaigns"
+        className="max-w-sm"
+      />
 
       {campaignsQuery.isLoading ? (
-        <LoadingSpinner />
+        <p className="text-text-tertiary">Loading campaigns…</p>
       ) : campaigns.length === 0 ? (
-        <EmptyState
-          icon={Target}
-          title="No campaigns yet"
-          description={
-            debouncedSearch
-              ? 'No campaigns match your search.'
-              : 'Create your first campaign to start organizing content.'
-          }
-          actionLabel={debouncedSearch ? undefined : 'Create Campaign'}
-          onAction={debouncedSearch ? undefined : () => setCreateOpen(true)}
-        />
+        <p className="text-text-secondary">
+          {debouncedSearch ? 'No campaign title matches that search.' : 'No campaigns yet. A campaign gives the team a brief, prompts and the networks to post on.'}
+        </p>
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <ul className="border-t border-border-default" aria-label="Campaigns">
             {campaigns.map((campaign) => (
-              <CampaignCard
-                key={campaign.id}
-                campaign={campaign}
-
-                onDelete={() => setDeleteId(campaign.id)}
-              />
+              <CampaignRow key={campaign.id} campaign={campaign} onDelete={() => setDeleteId(campaign.id)} />
             ))}
-          </div>
+          </ul>
           {meta && <Pagination meta={meta} page={page} onPageChange={goToPage} />}
         </>
       )}
@@ -144,7 +138,7 @@ export default function CampaignsPage() {
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Create Campaign</DialogTitle>
+            <DialogTitle>New campaign</DialogTitle>
           </DialogHeader>
           <CampaignForm
             workspaceId={workspaceId}
@@ -158,8 +152,8 @@ export default function CampaignsPage() {
       <ConfirmDialog
         open={!!deleteId}
         onOpenChange={(open) => !open && setDeleteId(null)}
-        title="Delete Campaign"
-        description="Are you sure you want to delete this campaign? This action cannot be undone."
+        title="Delete this campaign?"
+        description="The campaign is deleted for good. Its prompts stay as general prompts. This cannot be undone."
         confirmLabel="Delete"
         onConfirm={() => deleteId && deleteMutation.mutate(deleteId)}
         loading={deleteMutation.isPending}
@@ -168,107 +162,64 @@ export default function CampaignsPage() {
   )
 }
 
-function CampaignCard({
-  campaign,
-  onDelete,
-}: {
-  campaign: Campaign
-  onDelete: () => void
-}) {
+// One full-width record per campaign, so the brief can be read (spec 5.2).
+function CampaignRow({ campaign, onDelete }: { campaign: Campaign; onDelete: () => void }) {
   const navigate = useNavigate()
+  const status = STATUS[campaign.status] ?? STATUS.draft
+  const values = [
+    { label: 'Purpose', value: campaign.purpose ? PURPOSE_LABEL[campaign.purpose] ?? campaign.purpose : null },
+    { label: 'Networks', value: (campaign.platforms ?? []).map(networkName).join(', ') || null },
+    { label: 'Teams', value: (campaign.teams ?? []).map((t) => t.name).join(', ') || null },
+    { label: 'Tags', value: (campaign.tags ?? []).join(', ') || null },
+  ].filter((v) => v.value)
+  const dates = campaign.start_date
+    ? `Runs ${formatDate(campaign.start_date)}${campaign.end_date ? ` to ${formatDate(campaign.end_date)}` : ''}`
+    : `Created ${formatDate(campaign.created_at)}`
 
   return (
-    <Card
-      className="cursor-pointer hover:border-primary/50 transition-colors"
-      onClick={() => navigate(`/campaigns/${campaign.id}`)}
-    >
-      <CardContent className="p-5 space-y-3">
-        <div className="flex items-start justify-between">
-          <h3 className="font-semibold text-sm line-clamp-1 flex-1 mr-2">{campaign.title}</h3>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 shrink-0"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.stopPropagation()
-                  navigate(`/campaigns/${campaign.id}`)
-                }}
-              >
-                <Pencil className="h-4 w-4 mr-2" />
-                View
-              </DropdownMenuItem>
-              <RequireAdmin>
-                <DropdownMenuItem
-                  className="text-destructive"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onDelete()
-                  }}
-                >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Delete
-                </DropdownMenuItem>
-              </RequireAdmin>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+    <li className="grid gap-4 border-b border-border-subtle py-6 md:grid-cols-[minmax(0,1fr)_minmax(0,320px)_auto] md:gap-8">
+      <div className="min-w-0">
+        <h2 className="text-lg font-semibold text-text-primary">
+          <Link to={`/campaigns/${campaign.id}`} className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {campaign.title}
+          </Link>
+        </h2>
+        {campaign.description && <p className="mt-1 line-clamp-2 text-text-secondary">{campaign.description}</p>}
+        <p className="mt-3 text-sm text-text-secondary">
+          {dates} · {counted(campaign.assigned_user_count, 'member')} assigned
+        </p>
+      </div>
 
-        {campaign.description && (
-          <p className="text-xs text-muted-foreground line-clamp-2">{campaign.description}</p>
-        )}
+      {values.length > 0 ? (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1.5 text-sm">
+          {values.map((v) => (
+            <div key={v.label} className="contents">
+              <dt className="text-text-secondary">{v.label}</dt>
+              <dd className="text-text-primary">{v.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : <div className="hidden md:block" />}
 
-        <div className="flex flex-wrap gap-1">
-          <StatusBadge status={campaign.status} />
-          {campaign.purpose && (
-            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${PURPOSE_COLORS[campaign.purpose] ?? ''}`}>
-              {campaign.purpose}
-            </span>
-          )}
-        </div>
-
-        {(campaign.platforms?.length ?? 0) > 0 && (
-          <div className="flex flex-wrap gap-1">
-            {campaign.platforms!.map((p) => (
-              <Badge key={p} variant="outline" className="text-xs">{p}</Badge>
-            ))}
-          </div>
-        )}
-
-        {(campaign.tags?.length ?? 0) > 0 && (
-          <div className="flex flex-wrap gap-1">
-            {campaign.tags!.slice(0, 3).map((tag) => (
-              <Badge key={tag} variant="secondary" className="text-xs">{tag}</Badge>
-            ))}
-            {campaign.tags!.length > 3 && (
-              <Badge variant="secondary" className="text-xs">+{campaign.tags!.length - 3}</Badge>
-            )}
-          </div>
-        )}
-
-        {(campaign.teams?.length ?? 0) > 0 && (
-          <p className="text-xs text-muted-foreground">
-            Teams: {campaign.teams!.map((t) => t.name).join(', ')}
-          </p>
-        )}
-
-        <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t">
-          {campaign.start_date ? (
-            <span>{formatDate(campaign.start_date)}{campaign.end_date ? ` → ${formatDate(campaign.end_date)}` : ''}</span>
-          ) : (
-            <span>{formatDate(campaign.created_at)}</span>
-          )}
-          <span>{campaign.assigned_user_count} assigned</span>
-        </div>
-      </CardContent>
-    </Card>
+      <div className="flex items-start gap-2 md:justify-end">
+        <span className={`flex items-center gap-1.5 pt-1.5 text-sm font-medium ${status.text}`}>
+          <span className={`h-2 w-2 rounded-full ${status.dot}`} aria-hidden />
+          {status.label}
+        </span>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-9 w-9 text-text-secondary" aria-label={`More for ${campaign.title}`}>
+              <EllipsisIcon className="h-4 w-4" aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => navigate(`/campaigns/${campaign.id}`)}>Open</DropdownMenuItem>
+            <RequireAdmin>
+              <DropdownMenuItem className="text-status-negative-text" onSelect={onDelete}>Delete</DropdownMenuItem>
+            </RequireAdmin>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </li>
   )
 }

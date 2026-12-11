@@ -20,7 +20,7 @@ import type {
 
 // ── Post Analytics ──
 
-export function usePostAnalytics(dateRange?: string) {
+export function usePostAnalytics(dateRange?: string, { enabled = true }: { enabled?: boolean } = {}) {
   const { workspaceId } = useWorkspace()
   return useQuery({
     queryKey: ['post-analytics', workspaceId, dateRange],
@@ -30,7 +30,7 @@ export function usePostAnalytics(dateRange?: string) {
       })
       return (response.data.data || response.data) as PostAnalyticsSummary
     },
-    enabled: !!workspaceId,
+    enabled: !!workspaceId && enabled,
   })
 }
 

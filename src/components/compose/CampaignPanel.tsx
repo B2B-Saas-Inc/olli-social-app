@@ -63,21 +63,12 @@ function CampaignCard({
     <button
       type="button"
       onClick={onClick}
-      className="w-full text-left px-4 py-4 rounded-lg border border-border-subtle hover:border-border-brand-subtle hover:bg-fill-brand-subtle transition-colors group"
+      className="group block w-full py-3 text-left hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium text-text-primary group-hover:text-text-link truncate">
-          {campaign.title}
-        </span>
-        {snippetCount > 0 && (
-          <span className="flex-shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-fill-selected text-text-link">
-            {snippetCount}
-          </span>
-        )}
-      </div>
-      {campaign.description && (
-        <p className="mt-1 text-xs text-text-secondary line-clamp-2">{campaign.description}</p>
-      )}
+      <span className="block text-sm font-semibold text-text-primary group-hover:text-text-link">{campaign.title}</span>
+      <span className="mt-0.5 line-clamp-2 text-sm text-text-secondary">
+        {[snippetCount > 0 && `${snippetCount} ${snippetCount === 1 ? 'snippet' : 'snippets'}`, campaign.description].filter(Boolean).join(' · ')}
+      </span>
     </button>
   )
 }
@@ -381,9 +372,9 @@ export function CampaignPanel({ platform, onInsert }: CampaignPanelProps) {
         : 'Generate Content'
 
   return (
-    <div className="bg-surface-raised rounded-lg border border-border-subtle">
-      {/* Header */}
-      <div className="flex items-center gap-2 px-4 py-3 border-b border-border-subtle">
+    <div>
+      {/* Header, once a campaign is open; the list sits under the Start from tabs. */}
+      {view !== 'campaigns' && <div className="flex items-center gap-2 pb-3">
         {showBack && (
           <button
             type="button"
@@ -394,11 +385,11 @@ export function CampaignPanel({ platform, onInsert }: CampaignPanelProps) {
             <ChevronLeft className="w-4 h-4" />
           </button>
         )}
-        <h2 className="text-sm font-semibold text-text-primary truncate">{headerTitle}</h2>
-      </div>
+        <h3 className="text-sm font-semibold text-text-primary truncate">{headerTitle}</h3>
+      </div>}
 
       {/* Content */}
-      <div className="p-4">
+      <div>
 
         {/* Campaign list view -- responsive grid */}
         {view === 'campaigns' && (
@@ -415,15 +406,13 @@ export function CampaignPanel({ platform, onInsert }: CampaignPanelProps) {
               <p className="text-sm text-text-secondary text-center py-6">No active campaigns</p>
             )}
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <ul className="divide-y divide-border-subtle border-b border-border-subtle">
               {campaigns.map((campaign) => (
-                <CampaignCard
-                  key={campaign.id}
-                  campaign={campaign}
-                  onClick={() => handleSelectCampaign(campaign)}
-                />
+                <li key={campaign.id}>
+                  <CampaignCard campaign={campaign} onClick={() => handleSelectCampaign(campaign)} />
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         )}
 

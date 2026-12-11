@@ -7,6 +7,8 @@ export interface SocialAccountsResponse {
   configured: Record<SocialPlatform, boolean>
   /** Networks with several company pages connected and none chosen yet. */
   companyPagesNeeded: SocialPlatform[]
+  /** Each network's text limit, from the publishing service's rules. */
+  textLimits?: Partial<Record<SocialPlatform, number>>
 }
 
 export interface EngagementInput {
@@ -45,6 +47,7 @@ export const socialAccountsApi = {
       accounts: response.data.data,
       configured: response.data.meta.configured,
       companyPagesNeeded: response.data.meta.company_pages_needed ?? [],
+      textLimits: response.data.meta.text_limits ?? undefined,
     }
   },
 

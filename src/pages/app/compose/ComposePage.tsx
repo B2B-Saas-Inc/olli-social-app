@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Sparkles } from 'lucide-react'
+import { SparklesIcon } from '@olli-social/icons/react'
 import toast from 'react-hot-toast'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { usePostHog } from '@/hooks/usePostHog'
@@ -17,11 +17,10 @@ import { DraftLinkImage } from '@/components/compose/DraftLinkImage'
 import { PublishPanel } from '@/components/compose/PublishPanel'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { SideColumnLayout, SideColumnToggle } from '@/components/layout/SideColumn'
-import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Progress } from '@/components/ui/progress'
-import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useUiPreferences } from '@/hooks/useUiPreferences'
+import { aiUsageLine, composeSentence } from '@/utils/tabSentences'
 import { assetsApi } from '@/api/assets'
 import { draftsApi } from '@/api/drafts'
 import { socialAccountsApi } from '@/api/socialAccounts'
@@ -50,6 +49,9 @@ export default function ComposePage() {
   const [draftStatus, setDraftStatus] = useState<DraftStatus>('unsaved')
 
   const [searchParams] = useSearchParams()
+  // Publishing is never hidden: with the side column off it moves under the text.
+  const { isSideColumnHidden } = useUiPreferences()
+  const sideHidden = isSideColumnHidden('compose')
 
   const accountsQuery = useQuery({
     queryKey: ['social-accounts', workspace?.id],
@@ -201,83 +203,48 @@ export default function ComposePage() {
     setDraftStatus('unsaved')
   }
 
+  const TAB = 'rounded-none border-b-2 border-transparent px-0 pb-2.5 text-text-secondary data-[state=active]:border-fill-brand data-[state=active]:bg-transparent data-[state=active]:text-text-primary data-[state=active]:shadow-none'
+  const usageLine = aiUsageLine(usage)
+
+  const publish = workspace && (
+    <PublishPanel key={workspace.id}
+      workspaceId={workspace.id}
+      state={state}
+      accountsQuery={accountsQuery}
+      slot={slot}
+      preselect={searchParams.get('accounts') === 'company' ? 'company' : null}
+      campaignId={activeCampaignId}
+      xLocked={plan.workspaceData?.features.x_publishing === false}
+      onLinksChange={(links) => setState((current) => ({ ...current, links }))}
+      signoff={plan.workspaceData?.features.remove_olli_signoff === false}
+      onPublished={(scheduled, published) => {
+        track(scheduled ? 'post_scheduled' : 'post_published', { platforms: published, method: scheduled ? 'schedule' : 'post_now' })
+        handleClear()
+      }}
+    />
+  )
+
   return (
-    <div className="space-y-6">
+    <div>
       <PageHeader
         title="Compose"
-        description="Create and refine content with AI assistance"
+        description={<span role="status">{composeSentence(draftStatus, hasText(state))}</span>}
         action={
-          <div className="flex items-center gap-2">
+          <>
             <SideColumnToggle page="compose" />
-            <Button
-              variant="outline"
-              onClick={() => setIsAIPanelOpen(!isAIPanelOpen)}
-            >
-              <Sparkles className="h-4 w-4 mr-2" />
+            <Button variant="outline" onClick={() => setIsAIPanelOpen(!isAIPanelOpen)} aria-expanded={isAIPanelOpen}>
+              <SparklesIcon className="mr-2 h-4 w-4" aria-hidden />
               {isAIPanelOpen ? 'Hide AI Assist' : 'AI Assist'}
             </Button>
-          </div>
+          </>
         }
       />
 
-      {/* Article gallery -- scrolls horizontally across top */}
-      <ArticleGallery
-        activeCampaignId={activeCampaignId}
-        onArticleSelect={(item: RssFeedItem) => {
-          writeToTab((current) => (current ? `${current}\n\n${item.url}` : item.url))
-          track('compose_article_selected', { feed_item_id: item.id })
-        }}
-      />
-
-      {/* Main content area: tabs + editor; AI usage in the side column */}
-      <SideColumnLayout page="compose" sideLabel="AI usage" side={
-          <Card>
-            <CardContent className="space-y-2 p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">AI Usage This Month</span>
-                {usage?.percent != null && <Badge variant="secondary">{usage.percent}%</Badge>}
-              </div>
-              {usage ? (
-                <>
-                  {usage.percent != null && <Progress aria-label="Monthly AI request allowance used" aria-valuenow={usage.percent} value={usage.percent} />}
-                  <p className="text-sm">
-                    {usage.requests.toLocaleString()} {usage.limit === null ? 'requests · Unlimited plan allowance'
-                      : `of ${usage.limit.toLocaleString()} requests used`}
-                  </p>
-                  <p className="text-xs text-muted-foreground">{usage.tokens.toLocaleString()} tokens used</p>
-                </>
-              ) : <p className="text-sm text-muted-foreground">{plan.isLoading ? 'Loading usage…' : 'Usage unavailable.'}</p>}
-            </CardContent>
-          </Card>
-      }>
-        {/* Tabbed panels */}
-        <Tabs defaultValue="campaigns" className="w-full">
-          <TabsList>
-            <TabsTrigger value="campaigns">Campaigns</TabsTrigger>
-            <TabsTrigger value="prompts">Prompts</TabsTrigger>
-            <TabsTrigger value="freeform">Free Form</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="campaigns" className="mt-4">
-            <CampaignPanel platform={platform} onInsert={handleInsertContent} />
-          </TabsContent>
-
-          <TabsContent value="prompts" className="mt-4">
-            <PromptsPanel
-              platform={platform}
-              onInsert={(content, draftId) => handleInsertContent(content, draftId)}
-            />
-          </TabsContent>
-
-          <TabsContent value="freeform" className="mt-4">
-            <FreeFormPanel />
-          </TabsContent>
-        </Tabs>
-
-        {/* Shared Editor */}
-        <div className="space-y-4">
+      {/* The text first, Publish to beside it (spec 5.3). */}
+      <SideColumnLayout page="compose" sideLabel="Publish to" side={publish}>
+        <div className="space-y-12">
           {workspace && (
-            <>
+            <div className="space-y-4">
               {(!draftParam || activeDraftId === draftParam) && (
                 <DraftLinkImage key={workspace.id + (draftParam ?? '')} workspaceId={workspace.id} state={state} onChange={setState} />
               )}
@@ -296,23 +263,45 @@ export default function ComposePage() {
                 onClear={handleClear}
                 signoff={plan.workspaceData?.features.remove_olli_signoff === false}
               />
-              <PublishPanel key={workspace.id}
-                workspaceId={workspace.id}
-                state={state}
-                accountsQuery={accountsQuery}
-                slot={slot}
-                preselect={searchParams.get('accounts') === 'company' ? 'company' : null}
-                campaignId={activeCampaignId}
-                xLocked={plan.workspaceData?.features.x_publishing === false}
-                onLinksChange={(links) => setState((current) => ({ ...current, links }))}
-                signoff={plan.workspaceData?.features.remove_olli_signoff === false}
-                onPublished={(scheduled, published) => {
-                  track(scheduled ? 'post_scheduled' : 'post_published', { platforms: published, method: scheduled ? 'schedule' : 'post_now' })
-                  handleClear()
+              {sideHidden && publish}
+            </div>
+          )}
+
+          <div className="grid gap-10 lg:grid-cols-2">
+            <section aria-labelledby="start-from" className="min-w-0 space-y-3">
+              <h2 id="start-from" className="text-lg font-semibold text-text-primary">Start from</h2>
+              <Tabs defaultValue="campaigns" className="w-full">
+                <TabsList className="h-auto w-full justify-start gap-6 rounded-none border-b border-border-subtle bg-transparent p-0">
+                  <TabsTrigger value="campaigns" className={TAB}>Campaigns</TabsTrigger>
+                  <TabsTrigger value="prompts" className={TAB}>Prompts</TabsTrigger>
+                  <TabsTrigger value="freeform" className={TAB}>Free form</TabsTrigger>
+                </TabsList>
+                <TabsContent value="campaigns" className="mt-4">
+                  <CampaignPanel platform={platform} onInsert={handleInsertContent} />
+                </TabsContent>
+                <TabsContent value="prompts" className="mt-4">
+                  <PromptsPanel platform={platform} onInsert={(content, draftId) => handleInsertContent(content, draftId)} />
+                </TabsContent>
+                <TabsContent value="freeform" className="mt-4">
+                  <FreeFormPanel />
+                </TabsContent>
+              </Tabs>
+            </section>
+
+            <div className="min-w-0 lg:pt-11">
+              <ArticleGallery
+                activeCampaignId={activeCampaignId}
+                onArticleSelect={(item: RssFeedItem) => {
+                  writeToTab((current) => (current ? `${current}\n\n${item.url}` : item.url))
+                  track('compose_article_selected', { feed_item_id: item.id })
                 }}
               />
-            </>
-          )}
+            </div>
+          </div>
+
+          <p className="text-sm text-text-secondary">
+            {usageLine ?? (plan.isLoading ? 'Loading AI usage…' : 'AI usage is unavailable.')}
+          </p>
         </div>
       </SideColumnLayout>
 

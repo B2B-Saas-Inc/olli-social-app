@@ -21,7 +21,8 @@ module Api
 
         drafts = drafts.order(updated_at: :desc)
 
-        render_paginated(drafts, DraftSerializer)
+        # The page's state sentence counts the whole list, not one page of it.
+        render_paginated(drafts, DraftSerializer, meta: { scheduled_count: drafts.scheduled.count })
       end
 
       # GET /api/v1/workspaces/:workspace_id/drafts/:id

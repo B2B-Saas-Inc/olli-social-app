@@ -8,6 +8,13 @@
 class LeaderboardService
   AMPLIFICATION_KINDS = %w[amplification_like amplification_comment amplification_repost].freeze
   IMPRESSIONS_PER_POINT = Points::Ledger::IMPRESSIONS_PER_POINT
+  # Which ledger kinds make up each source of points the leaderboard shows.
+  POINT_SOURCES = {
+    drafts: %w[draft_created],
+    published: %w[post_published],
+    amplifications: AMPLIFICATION_KINDS + %w[amplification_self_reported],
+    linkedin: %w[engagement_likes engagement_comments engagement_shares linkedin_reach]
+  }.freeze
 
   # The calendar period behind each of the avatar tool's period names.
   def self.calendar_range(period)
@@ -42,14 +49,17 @@ class LeaderboardService
 
   # => { drafts:, published:, amplifications:, verified_amplifications:,
   #      self_reported_amplifications:, likes:, comments:, shares:,
-  #      impressions:, members_reached:, total: }
-  # Counts are how many things earned points; total is the points.
+  #      impressions:, members_reached:, points:, total: }
+  # Counts are how many things earned points; total is the points, and
+  # points splits it by source: drafts, published, amplifications and linkedin
+  # (likes, comments and shares on the member's posts, and their reach).
   # impressions and members_reached are what LinkedIn gave the member as author
   # on personal posts published in the period; their points (one per
   # IMPRESSIONS_PER_POINT) are in the ledger, credited as the numbers arrive.
   def score(user, start_date, end_date)
     rows = period(start_date, end_date).fetch(user.id, {})
     quantity = ->(kind) { rows.dig(kind, :quantity).to_i }
+    points = ->(kinds) { kinds.sum { |kind| rows.dig(kind, :points).to_i } }
     verified = AMPLIFICATION_KINDS.sum { |kind| quantity.call(kind) }
     self_reported = quantity.call("amplification_self_reported")
 
@@ -62,6 +72,7 @@ class LeaderboardService
       likes: quantity.call("engagement_likes"),
       comments: quantity.call("engagement_comments"),
       shares: quantity.call("engagement_shares"),
+      points: POINT_SOURCES.transform_values(&points),
       total: rows.values.sum { |row| row[:points] }
     }.merge(reach(user, start_date..end_date))
   end
