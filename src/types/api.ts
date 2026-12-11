@@ -175,6 +175,9 @@ export interface Draft {
   media_items?: import('@/lib/composer').MediaItem[]
   fit_media_sizes?: boolean
   scheduled_for: string | null
+  /** 'waiting' when a held automation wrote it and an admin has not approved it (spec 11.5). */
+  approval_state?: 'none' | 'waiting' | 'approved'
+  automation_run_id?: string | null
   user?: User
   campaign?: Campaign
   created_at: string
@@ -591,6 +594,7 @@ export type ModuleFlags = {
   link_in_bio: boolean
   feed: boolean
   posting_windows: boolean
+  automations: boolean
 }
 
 export interface PlanFeaturesResponse {

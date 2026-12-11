@@ -7,6 +7,7 @@ import {
   QuoteIcon,
   Repeat2Icon,
   SquarePenIcon,
+  WorkflowIcon,
   ZapIcon,
 } from '@olli-social/icons/react'
 import { feedApi, type FeedItem } from '@/api/feed'
@@ -138,7 +139,7 @@ export function FeedCard({ workspaceId, item, isAdmin, reviewing, busy, onAction
         <p className="text-sm text-text-tertiary">{meta.join(' · ')}</p>
       </div>
 
-      {(item.quote || item.note || item.amplify_requested_by || item.additional_clips.length > 0 || reviewing) && (
+      {(item.quote || item.note || item.amplify_requested_by || item.automation_scheduled || item.additional_clips.length > 0 || reviewing) && (
         <ul className="flex flex-col gap-2 px-1">
           {item.quote && (
             <Mark icon={QuoteIcon}>
@@ -155,6 +156,9 @@ export function FeedCard({ workspaceId, item, isAdmin, reviewing, busy, onAction
           ))}
           {item.amplify_requested_by && (
             <Mark icon={ZapIcon}>{item.amplify_requested_by.display_name} asked the team to amplify this</Mark>
+          )}
+          {item.automation_scheduled && (
+            <Mark icon={WorkflowIcon}>An automation has already scheduled a post from it</Mark>
           )}
           {reviewing && item.submitted_by && (
             <Mark icon={SquarePenIcon}>Clipped by {item.submitted_by.display_name}</Mark>

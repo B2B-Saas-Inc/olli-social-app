@@ -93,6 +93,11 @@ class Rack::Attack
     client_ip(req) if req.get? && req.path.end_with?("/bio_page/handle_check")
   end
 
+  # Automation webhooks: 60 a minute per automation (spec 7.3), whoever sends.
+  throttle("automation_hooks/token", limit: 60, period: 1.minute) do |req|
+    req.path.delete_prefix("/v1/hooks/in/") if req.post? && req.path.start_with?("/v1/hooks/in/")
+  end
+
   # Limit login attempts by visitor (5 per 20 seconds)
   throttle("logins/ip", limit: 5, period: 20.seconds) do |req|
     client_ip(req) if post_to?(req, "/v1/auth/sign_in")

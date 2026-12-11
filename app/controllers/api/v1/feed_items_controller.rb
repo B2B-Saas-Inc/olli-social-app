@@ -140,7 +140,7 @@ module Api
 
       def render_feed_page(collection)
         pagy, records = paginate(collection)
-        context = { events: FeedItemSerializer.events_for(records) }
+        context = { events: FeedItemSerializer.events_for(records), automated: FeedItemSerializer.automated_ids(records) }
         render json: { data: FeedItemSerializer.new(records, params: context).serializable_hash[:data],
                        meta: pagination_meta(pagy).merge(counts: counts) }
       end

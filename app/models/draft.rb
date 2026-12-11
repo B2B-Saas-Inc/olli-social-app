@@ -10,6 +10,10 @@ class Draft < ApplicationRecord
   # The first file. media_items holds them all, in order, with their image
   # descriptions (as on CalendarEvent); media_asset_id always names the first.
   belongs_to :media_asset, class_name: "Asset", optional: true
+  # The automation run that wrote it, if any (spec 11.5).
+  belongs_to :automation_run, optional: true
+
+  APPROVAL_STATES = %w[none waiting approved].freeze
 
   before_validation { self.link_settings = ShortLinks::Plan.normalize(link_settings) }
   before_validation :keep_media_in_step
@@ -32,6 +36,7 @@ class Draft < ApplicationRecord
   validates :content, presence: true, unless: :written_for_a_network?
   validates :content, length: { maximum: MAX_LENGTH }
   validates :platform, inclusion: { in: PLATFORMS }, allow_blank: true
+  validates :approval_state, inclusion: { in: APPROVAL_STATES }
   validate :variants_are_well_formed, if: :variants_changed?
   validate :files_are_in_workspace, if: -> { variants_changed? || setting_media_asset? || media_items_changed? }
   validate(if: :media_items_changed?) { (problem = Social::MediaList.problem(media_items)) && errors.add(:media_items, problem) }
@@ -43,6 +48,7 @@ class Draft < ApplicationRecord
   scope :unscheduled, -> { where(scheduled_for: nil) }
   scope :upcoming, -> { where("scheduled_for > ?", Time.current).order(scheduled_for: :asc) }
   scope :by_campaign, ->(campaign_id) { where(campaign_id: campaign_id) }
+  scope :waiting_for_approval, -> { where(approval_state: "waiting") }
   scope :search_content, ->(query) { where("content ILIKE ?", "%#{sanitize_sql_like(query)}%") }
 
   # What this draft posts to one network. media_items are its files in order,

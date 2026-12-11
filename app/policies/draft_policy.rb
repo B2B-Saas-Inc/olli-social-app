@@ -23,12 +23,18 @@ class DraftPolicy < ApplicationPolicy
 
   # Non-CRUD actions used by DraftPublishingController
 
+  # A draft waiting for approval (spec 11.5) goes out only through an admin.
   def publish_now?
-    member_or_above?
+    member_or_above? && (record.approval_state != "waiting" || admin?)
   end
 
   def schedule?
-    member_or_above?
+    member_or_above? && (record.approval_state != "waiting" || admin?)
+  end
+
+  # Approving a draft a held automation wrote.
+  def approve?
+    admin?
   end
 
   class Scope < Scope

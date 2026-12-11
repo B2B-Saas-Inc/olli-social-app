@@ -20,8 +20,9 @@ module Studio
       @user = user
     end
 
-    # +files+ are uploaded JPEGs (or PNGs) the browser drew: the main design
-    # first, then any of the other standard shapes, each once. +feed_item+ is
+    # +files+ are uploaded JPEGs (or PNGs) the browser drew, or the hashes
+    # Studio::ServerRender#call makes (an +io+ with the JPEG, among other keys):
+    # the main design first, then any of the other standard shapes, each once. +feed_item+ is
     # the RSS item they were filled from, whose link the draft carries. Raises
     # Refused for a file of the wrong size, and ActiveRecord::RecordInvalid when
     # the draft or an asset cannot be saved.
@@ -76,7 +77,7 @@ module Studio
       refuse "Make at most #{SHAPES.size + 1} sizes at once." if files.size > SHAPES.size + 1
 
       sized = files.map do |file|
-        header = ImageHeader.read(file) || refuse("An image could not be read.")
+        header = ImageHeader.read(io_of(file)) || refuse("An image could not be read.")
         [file, [header.width, header.height, TemplateSchema.shape_key(header.width, header.height), header]]
       end
       check_stack!(sized.map(&:last)) if sized.size > 1
@@ -101,6 +102,11 @@ module Studio
       (((width.to_f / height) / (other_width.to_f / other_height)) - 1).abs < 0.02
     end
 
+    # The readable part of an uploaded file or of a ServerRender result.
+    def io_of(file)
+      file.is_a?(Hash) ? file[:io] : file
+    end
+
     def refuse(message)
       raise Refused, message
     end
@@ -111,7 +117,7 @@ module Studio
       name = [name, shape || "#{width} × #{height}"].join(" · ") if stacked
       asset = @workspace.assets.build(uploaded_by_id: @user.id, asset_type: :image, tags: [TAG], name: name.slice(0, 255))
       # The type is the one the bytes show, so networks get what the Library says.
-      asset.file.attach(io: file, filename: "#{@template.name.parameterize.presence || "studio"}-#{width}x#{height}.#{header.extension}",
+      asset.file.attach(io: io_of(file), filename: "#{@template.name.parameterize.presence || "studio"}-#{width}x#{height}.#{header.extension}",
                         content_type: header.content_type)
       # The size is known from the header, so Compose can fit it at once.
       asset.file.blob.metadata = asset.file.blob.metadata.merge("width" => width, "height" => height,

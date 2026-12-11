@@ -53,6 +53,7 @@ class RssFeedSyncService
         item.update!(asset_id: asset.id)
       end
       add_to_feed(item)
+      start_automations(item)
     rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
       Rails.logger.error("[RssFeedSyncService] Failed to persist item guid=#{item_hash[:guid]}: #{e.message}")
       # Continue with remaining items — one bad item should not abort the whole sync
@@ -65,6 +66,14 @@ class RssFeedSyncService
     Feed::Items.new(workspace: @rss_feed.workspace).sync_rss!(item)
   rescue StandardError => e
     Rails.logger.warn("[RssFeedSyncService] Feed item not added for #{item.id}: #{e.class}")
+  end
+
+  # Enabled automations on this feed run on the new item (spec 7.4). An
+  # automation problem never stops the sync.
+  def start_automations(item)
+    Automations::Trigger.rss_item!(item)
+  rescue StandardError => e
+    Rails.logger.warn("[RssFeedSyncService] Automations not started for #{item.id}: #{e.class}")
   end
 
   def update_feed_name_if_blank(feed_title)

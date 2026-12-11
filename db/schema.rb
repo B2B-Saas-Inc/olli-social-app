@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_100600) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_100700) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -190,6 +190,60 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100600) do
     t.index ["uploaded_by_id"], name: "index_assets_on_uploaded_by_id"
     t.index ["workspace_id", "asset_type"], name: "index_assets_on_workspace_id_and_asset_type"
     t.index ["workspace_id"], name: "index_assets_on_workspace_id"
+  end
+
+  create_table "automation_runs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "automation_id", null: false
+    t.uuid "workspace_id", null: false
+    t.boolean "test", default: false, null: false
+    t.string "status", default: "running", null: false
+    t.uuid "rss_feed_item_id"
+    t.uuid "feed_item_id"
+    t.jsonb "payload", default: {}, null: false
+    t.string "idempotency_key"
+    t.uuid "studio_render_id"
+    t.uuid "draft_id"
+    t.uuid "calendar_event_ids", default: [], null: false, array: true
+    t.datetime "scheduled_for"
+    t.integer "failed_step"
+    t.text "error"
+    t.string "title"
+    t.datetime "finished_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["automation_id", "created_at"], name: "index_automation_runs_on_automation_id_and_created_at"
+    t.index ["automation_id", "idempotency_key"], name: "index_automation_runs_on_automation_id_and_idempotency_key", where: "(idempotency_key IS NOT NULL)"
+    t.index ["automation_id", "rss_feed_item_id"], name: "index_automation_runs_one_per_item", unique: true, where: "((rss_feed_item_id IS NOT NULL) AND (test = false))"
+    t.index ["feed_item_id"], name: "index_automation_runs_on_feed_item_id"
+    t.index ["workspace_id"], name: "index_automation_runs_on_workspace_id"
+  end
+
+  create_table "automations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.uuid "created_by_id"
+    t.string "name", null: false
+    t.boolean "enabled", default: false, null: false
+    t.string "trigger_type", null: false
+    t.uuid "rss_feed_id"
+    t.string "webhook_token"
+    t.text "encrypted_webhook_secret"
+    t.string "encrypted_webhook_secret_iv"
+    t.jsonb "field_map", default: {}, null: false
+    t.uuid "studio_template_id"
+    t.uuid "campaign_id"
+    t.string "prompt_mode", default: "rotate", null: false
+    t.integer "prompt_cursor", default: 0, null: false
+    t.uuid "social_account_ids", default: [], null: false, array: true
+    t.string "schedule_mode", default: "next_open_slot", null: false
+    t.boolean "hold_for_approval", default: false, null: false
+    t.integer "consecutive_failures", default: 0, null: false
+    t.datetime "enabled_at"
+    t.datetime "last_run_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["rss_feed_id"], name: "index_automations_on_rss_feed_id"
+    t.index ["webhook_token"], name: "index_automations_on_webhook_token", unique: true, where: "(webhook_token IS NOT NULL)"
+    t.index ["workspace_id"], name: "index_automations_on_workspace_id"
   end
 
   create_table "billing_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -524,6 +578,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100600) do
     t.uuid "media_asset_id"
     t.boolean "fit_media_sizes", default: true, null: false
     t.jsonb "media_items", default: [], null: false
+    t.string "approval_state", default: "none", null: false
+    t.uuid "automation_run_id"
+    t.index ["automation_run_id"], name: "index_drafts_on_automation_run_id"
     t.index ["campaign_id"], name: "index_drafts_on_campaign_id"
     t.index ["media_asset_id"], name: "index_drafts_on_media_asset_id"
     t.index ["scheduled_for"], name: "index_drafts_on_scheduled_for", where: "(scheduled_for IS NOT NULL)"
@@ -1588,6 +1645,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100600) do
   add_foreign_key "assets", "assets", column: "rendition_of_id", on_delete: :nullify
   add_foreign_key "assets", "users", column: "uploaded_by_id"
   add_foreign_key "assets", "workspaces"
+  add_foreign_key "automation_runs", "automations", on_delete: :cascade
+  add_foreign_key "automation_runs", "drafts", on_delete: :nullify
+  add_foreign_key "automation_runs", "feed_items", on_delete: :nullify
+  add_foreign_key "automation_runs", "rss_feed_items", on_delete: :nullify
+  add_foreign_key "automation_runs", "studio_renders", on_delete: :nullify
+  add_foreign_key "automation_runs", "workspaces"
+  add_foreign_key "automations", "campaigns", on_delete: :nullify
+  add_foreign_key "automations", "rss_feeds", on_delete: :nullify
+  add_foreign_key "automations", "studio_templates", on_delete: :nullify
+  add_foreign_key "automations", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "automations", "workspaces"
   add_foreign_key "billing_events", "workspaces"
   add_foreign_key "bio_items", "assets", column: "thumbnail_asset_id", on_delete: :nullify
   add_foreign_key "bio_items", "bio_pages", on_delete: :cascade
@@ -1635,6 +1703,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100600) do
   add_foreign_key "compose_prompts", "workspaces"
   add_foreign_key "domain_verifications", "workspaces"
   add_foreign_key "drafts", "assets", column: "media_asset_id", on_delete: :nullify
+  add_foreign_key "drafts", "automation_runs", on_delete: :nullify
   add_foreign_key "drafts", "campaigns"
   add_foreign_key "drafts", "users"
   add_foreign_key "drafts", "workspaces"
