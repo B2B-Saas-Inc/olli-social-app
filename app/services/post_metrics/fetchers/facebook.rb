@@ -6,9 +6,11 @@ module PostMetrics
     # The comment count is user content on the Page, which Meta can also tie to
     # pages_read_user_content. Views need read_insights. Meta retired
     # post_impressions; post_media_view is its replacement.
+    #
+    # Graph API v26.0 and later refuse the ids= parameter, so each post is read
+    # on its own with GET /{post-id}?fields=...
     class Facebook < Base
       INSIGHTS_SCOPE = "read_insights"
-      BATCH = 50
       REACTIONS = "reactions.summary(total_count).limit(0)"
       COMMENTS = "comments.summary(total_count).limit(0)"
       SHARES = "shares"
@@ -19,14 +21,22 @@ module PostMetrics
 
       def fetch(events)
         @refused = {}
+        @error = nil
         found = {}
         # Each Page answers with its own token.
         events.group_by(&:social_account).each do |account, page_events|
-          videos, posts = page_events.partition { |event| event.external_post_url.to_s.include?("/videos/") }
-          read(posts, post_fields, account.publishing_token, found)
-          # A video is not a post: it has no shares field.
-          read(videos, [REACTIONS, COMMENTS], account.publishing_token, found)
+          # A video is not a post: it has no shares field. A field Facebook
+          # refuses once is not asked for again for the rest of the Page.
+          fields = { post: post_fields, video: [REACTIONS, COMMENTS] }
+          page_events.each do |event|
+            kind = event.external_post_url.to_s.include?("/videos/") ? :video : :post
+            values = read(event.external_post_id, fields[kind], account.publishing_token)
+            found[event] = values if values.present?
+          end
         end
+        # Not one post could be read: the read failed, and says why.
+        raise @error if found.empty? && @error
+
         found
       end
 
@@ -48,46 +58,45 @@ module PostMetrics
         insights? ? fields + [VIEWS] : fields
       end
 
-      def read(events, fields, token, found)
-        events.each_slice(BATCH) do |slice|
-          by_id = slice.index_by(&:external_post_id)
-          answers(by_id.keys, fields, token).each do |asked, body|
-            body.each do |id, post|
-              event = by_id[id]
-              next unless event && post.is_a?(Hash)
-
-              (found[event] ||= {}).merge!(values(post, asked))
-            end
-          end
-        end
-      end
-
       # Facebook turns the whole request down when it refuses one field, so each
-      # field is then asked for alone and the ones it answers are kept. Only when
-      # it refuses every one is the read a failure. An expired token is not
-      # retried. Returns [[fields asked, response]].
-      def answers(ids, fields, token)
-        [[fields, get(ids, fields, token)]]
+      # field is then asked for alone and the ones it answers are kept. When it
+      # answers none, the post itself could not be read (deleted, say) and is
+      # skipped. An expired token is not retried.
+      def read(id, fields, token)
+        values(get(id, fields, token), fields)
+      rescue Faraday::UnauthorizedError
+        raise
       rescue Faraday::ClientError => e
-        raise if fields.one? || e.is_a?(Faraday::UnauthorizedError)
-
-        answered = fields.filter_map { |field| answer(ids, field, token) }
-        raise e if answered.empty?
-
-        answered
+        fields.one? ? skip(e) : read_each(id, fields, token, e)
       end
 
-      def answer(ids, field, token)
-        [[field], get(ids, [field], token)]
-      rescue Faraday::ClientError => e
-        raise if e.is_a?(Faraday::UnauthorizedError)
+      def read_each(id, fields, token, error)
+        given = {}
+        refused = {}
+        fields.each do |field|
+          given.merge!(values(get(id, [field], token), [field]))
+        rescue Faraday::UnauthorizedError
+          raise
+        rescue Faraday::ClientError => e
+          refused[field] = e
+        end
+        return skip(error) if given.empty?
 
-        @refused[NAMES.fetch(field)] ||= Social::ErrorMessage.from(e)
+        refused.each do |field, e|
+          @refused[NAMES.fetch(field)] ||= Social::ErrorMessage.from(e)
+          fields.delete(field)
+        end
+        given
+      end
+
+      def skip(error)
+        @error = error
         nil
       end
 
-      def get(ids, fields, token)
-        Social::Http.get("#{::Meta::OAuthService.graph_url}/", ids: ids.join(","), fields: fields.join(","), access_token: token)
+      def get(id, fields, token)
+        Social::Http.get("#{::Meta::OAuthService.graph_url}/#{ERB::Util.url_encode(id)}",
+                         fields: fields.join(","), access_token: token)
       end
 
       def values(post, asked)

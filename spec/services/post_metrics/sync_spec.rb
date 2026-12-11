@@ -73,14 +73,14 @@ RSpec.describe PostMetrics::Sync do
   end
 
   describe "Facebook" do
-    it "reads reactions, comments and shares with the Page's token, and views only with read_insights" do
+    it "reads reactions, comments and shares one post at a time with the Page's token, and views only with read_insights" do
       account = account_for("facebook", account_type: "organization", external_id: "page1", access_token: "page-token")
       post = published_post(account, "page1_99")
-      request = stub_request(:get, "#{graph}/")
-                .with(query: hash_including("ids" => "page1_99", "access_token" => "page-token")) { |req| req.uri.query.exclude?("insights") }
-                .to_return(body: { "page1_99" => { reactions: { summary: { total_count: 9 } },
-                                                   comments: { summary: { total_count: 4 } },
-                                                   shares: { count: 2 } } }.to_json)
+      request = stub_request(:get, "#{graph}/page1_99")
+                .with(query: hash_including("access_token" => "page-token")) { |req| req.uri.query.exclude?("insights") }
+                .to_return(body: { reactions: { summary: { total_count: 9 } },
+                                   comments: { summary: { total_count: 4 } },
+                                   shares: { count: 2 } }.to_json)
 
       sync("facebook")
 
@@ -89,14 +89,28 @@ RSpec.describe PostMetrics::Sync do
       expect(post.post_metrics).not_to have_key("views")
     end
 
+    it "never sends the ids parameter, which Graph API v26.0 and later refuse" do
+      account = account_for("facebook", account_type: "organization", external_id: "page1", access_token: "page-token")
+      first = published_post(account, "page1_1")
+      second = published_post(account, "page1_2")
+      [["page1_1", 5], ["page1_2", 7]].each do |id, likes|
+        stub_request(:get, "#{graph}/#{id}").with(query: hash_including({}))
+                                            .to_return(body: { reactions: { summary: { total_count: likes } } }.to_json)
+      end
+
+      expect(sync("facebook").synced).to eq(2)
+      expect(a_request(:get, /graph\.facebook\.com/).with { |req| req.uri.query.to_s.include?("ids=") }).not_to have_been_made
+      expect([first.reload.post_metrics["likes"], second.reload.post_metrics["likes"]]).to eq([5, 7])
+    end
+
     it "adds post_media_view views when read_insights was granted" do
       account = account_for("facebook", scopes: %w[pages_read_engagement read_insights], account_type: "organization",
                                         external_id: "page1", access_token: "page-token")
       post = published_post(account, "page1_99")
-      stub_request(:get, "#{graph}/")
+      stub_request(:get, "#{graph}/page1_99")
         .with(query: hash_including("fields" => /insights\.metric\(post_media_view\)/))
-        .to_return(body: { "page1_99" => { reactions: { summary: { total_count: 1 } }, comments: { summary: { total_count: 0 } },
-                                           insights: { data: [{ name: "post_media_view", values: [{ value: 340 }] }] } } }.to_json)
+        .to_return(body: { reactions: { summary: { total_count: 1 } }, comments: { summary: { total_count: 0 } },
+                           insights: { data: [{ name: "post_media_view", values: [{ value: 340 }] }] } }.to_json)
 
       sync("facebook")
 
@@ -106,9 +120,9 @@ RSpec.describe PostMetrics::Sync do
     it "asks a video for no shares, which videos do not have" do
       account = account_for("facebook", account_type: "organization", external_id: "page1", access_token: "page-token")
       video = published_post(account, "777", external_post_url: "https://www.facebook.com/page1/videos/777")
-      stub_request(:get, "#{graph}/")
-        .with(query: hash_including("ids" => "777", "fields" => PostMetrics::Fetchers::Facebook::COUNTS))
-        .to_return(body: { "777" => { reactions: { summary: { total_count: 3 } }, comments: { summary: { total_count: 1 } } } }.to_json)
+      stub_request(:get, "#{graph}/777")
+        .with(query: hash_including("fields" => PostMetrics::Fetchers::Facebook::COUNTS))
+        .to_return(body: { reactions: { summary: { total_count: 3 } }, comments: { summary: { total_count: 1 } } }.to_json)
 
       sync("facebook")
 
@@ -116,35 +130,56 @@ RSpec.describe PostMetrics::Sync do
       expect(video.post_metrics).not_to have_key("shares")
     end
 
+    it "skips a post Facebook can no longer find and keeps reading the others" do
+      account = account_for("facebook", account_type: "organization", external_id: "page1", access_token: "page-token")
+      gone = published_post(account, "page1_1")
+      kept = published_post(account, "page1_2")
+      stub_request(:get, "#{graph}/page1_1").with(query: hash_including({}))
+                                            .to_return(status: 400, body: { error: { message: "Object does not exist" } }.to_json)
+      stub_request(:get, "#{graph}/page1_2").with(query: hash_including({}))
+                                            .to_return(body: { reactions: { summary: { total_count: 2 } } }.to_json)
+
+      result = sync("facebook")
+
+      expect(result.failed).to eq(0)
+      expect(kept.reload.post_metrics["likes"]).to eq(2)
+      expect(gone.reload.post_metrics).to be_blank
+      expect(account.integration.reload.platform_settings.to_h).not_to have_key(described_class::PROBLEM)
+    end
+
     describe "when Facebook refuses part of the request" do
       let(:account) { account_for("facebook", account_type: "organization", external_id: "page1", access_token: "page-token") }
       let(:refusal) { { status: 403, body: { error: { message: "(#10) Requires pages_read_user_content permission" } }.to_json } }
       let(:fields) { PostMetrics::Fetchers::Facebook }
 
-      def answer(fields, **response)
-        stub_request(:get, "#{graph}/").with(query: hash_including("fields" => fields)).to_return(**response)
+      def answer(id, fields, **response)
+        stub_request(:get, "#{graph}/#{id}").with(query: hash_including("fields" => fields)).to_return(**response)
       end
 
-      it "keeps the counts it gives, and says which one it refused" do
-        post = published_post(account, "page1_99")
-        answer([fields::REACTIONS, fields::COMMENTS, fields::SHARES].join(","), **refusal)
-        answer(fields::REACTIONS, body: { "page1_99" => { reactions: { summary: { total_count: 9 } } } }.to_json)
-        answer(fields::COMMENTS, **refusal)
-        answer(fields::SHARES, body: { "page1_99" => { shares: { count: 2 } } }.to_json)
+      it "keeps the counts it gives, says which one it refused, and stops asking for it" do
+        # Posts are read newest first, so page1_100 is read after the refusal.
+        post = published_post(account, "page1_99", published_at: 1.day.ago)
+        later = published_post(account, "page1_100", published_at: 3.days.ago)
+        answer("page1_99", [fields::REACTIONS, fields::COMMENTS, fields::SHARES].join(","), **refusal)
+        answer("page1_99", fields::REACTIONS, body: { reactions: { summary: { total_count: 9 } } }.to_json)
+        answer("page1_99", fields::COMMENTS, **refusal)
+        answer("page1_99", fields::SHARES, body: { shares: { count: 2 } }.to_json)
+        answer("page1_100", [fields::REACTIONS, fields::SHARES].join(","),
+               body: { reactions: { summary: { total_count: 1 } }, shares: { count: 0 } }.to_json)
 
         result = sync("facebook")
 
-        expect(result.synced).to eq(1)
+        expect(result.synced).to eq(2)
         expect(post.reload.post_metrics).to include("likes" => 9, "shares" => 2)
         expect(post.post_metrics).not_to have_key("comments")
+        expect(later.reload.post_metrics).to include("likes" => 1)
         problem = account.integration.reload.platform_settings[described_class::PROBLEM]
-        expect(problem).to include("failed" => false)
-        expect(problem["message"]).to include("comments count", "pages_read_user_content")
+        expect(problem).to include("failed" => false, "message" => a_string_including("comments count", "pages_read_user_content"))
       end
 
       it "fails the read only when every count is refused, and keeps the reason" do
         post = published_post(account, "page1_99")
-        stub_request(:get, "#{graph}/").with(query: hash_including({})).to_return(**refusal)
+        stub_request(:get, "#{graph}/page1_99").with(query: hash_including({})).to_return(**refusal)
 
         expect(sync("facebook").failed).to eq(1)
         expect(post.reload.post_metrics).to be_blank
@@ -154,19 +189,19 @@ RSpec.describe PostMetrics::Sync do
 
       it "does not retry field by field when the token has expired" do
         published_post(account, "page1_99")
-        stub_request(:get, "#{graph}/").with(query: hash_including({}))
-                                       .to_return(status: 401, body: { error: { message: "Session has expired" } }.to_json)
+        stub_request(:get, "#{graph}/page1_99").with(query: hash_including({}))
+                                               .to_return(status: 401, body: { error: { message: "Session has expired" } }.to_json)
 
         sync("facebook")
 
-        expect(a_request(:get, "#{graph}/").with(query: hash_including({}))).to have_been_made.once
+        expect(a_request(:get, "#{graph}/page1_99").with(query: hash_including({}))).to have_been_made.once
       end
 
       it "forgets the problem after a clean read" do
         post = published_post(account, "page1_99")
         account.integration.update!(platform_settings: { "keep" => 1, described_class::PROBLEM => { "message" => "old" } })
-        stub_request(:get, "#{graph}/").with(query: hash_including({}))
-                                       .to_return(body: { "page1_99" => { reactions: { summary: { total_count: 1 } } } }.to_json)
+        stub_request(:get, "#{graph}/page1_99").with(query: hash_including({}))
+                                               .to_return(body: { reactions: { summary: { total_count: 1 } } }.to_json)
 
         sync("facebook")
 
@@ -177,43 +212,55 @@ RSpec.describe PostMetrics::Sync do
   end
 
   describe "Instagram" do
-    let(:media) { { "m1" => { like_count: 11, comments_count: 3 } } }
+    let(:media) { { like_count: 11, comments_count: 3 } }
 
-    it "reads likes and comments without instagram_manage_insights" do
+    it "reads likes and comments one media item at a time without instagram_manage_insights" do
       account = account_for("instagram")
       post = published_post(account, "m1")
-      stub_request(:get, "#{graph}/").with(query: hash_including("fields" => "like_count,comments_count"))
-                                     .to_return(body: media.to_json)
+      stub_request(:get, "#{graph}/m1").with(query: hash_including("fields" => "like_count,comments_count"))
+                                       .to_return(body: media.to_json)
 
       sync("instagram")
 
       expect(post.reload.post_metrics).to include("likes" => 11, "comments" => 3)
       expect(post.post_metrics).not_to have_key("views")
+      expect(a_request(:get, /graph\.facebook\.com/).with { |req| req.uri.query.to_s.include?("ids=") }).not_to have_been_made
     end
 
     it "adds views and shares with instagram_manage_insights" do
       account = account_for("instagram", scopes: %w[instagram_basic instagram_manage_insights])
       post = published_post(account, "m1")
       insights = { data: [{ name: "views", values: [{ value: 500 }] }, { name: "shares", values: [{ value: 6 }] }] }
-      stub_request(:get, "#{graph}/").with(query: hash_including("fields" => /insights\.metric/))
-                                     .to_return(body: { "m1" => media["m1"].merge(insights: insights) }.to_json)
+      stub_request(:get, "#{graph}/m1").with(query: hash_including("fields" => /insights\.metric/))
+                                       .to_return(body: media.merge(insights: insights).to_json)
 
       sync("instagram")
 
       expect(post.reload.post_metrics).to include("likes" => 11, "comments" => 3, "views" => 500, "shares" => 6)
     end
 
-    it "falls back to likes and comments when Instagram refuses the insights in a batch" do
+    it "falls back to likes and comments when Instagram refuses an item's insights" do
       account = account_for("instagram", scopes: %w[instagram_manage_insights])
       post = published_post(account, "m1")
-      stub_request(:get, "#{graph}/").with(query: hash_including("fields" => /insights/))
-                                     .to_return(status: 400, body: { error: { message: "Unsupported" } }.to_json)
-      stub_request(:get, "#{graph}/").with(query: hash_including("fields" => "like_count,comments_count"))
-                                     .to_return(body: media.to_json)
+      stub_request(:get, "#{graph}/m1").with(query: hash_including("fields" => /insights/))
+                                       .to_return(status: 400, body: { error: { message: "Unsupported" } }.to_json)
+      stub_request(:get, "#{graph}/m1").with(query: hash_including("fields" => "like_count,comments_count"))
+                                       .to_return(body: media.to_json)
 
       sync("instagram")
 
       expect(post.reload.post_metrics).to include("likes" => 11)
+    end
+
+    it "skips an item it cannot read, and fails only when none can be read" do
+      account = account_for("instagram")
+      published_post(account, "gone")
+      stub_request(:get, "#{graph}/gone").with(query: hash_including({}))
+                                         .to_return(status: 400, body: { error: { message: "Object does not exist" } }.to_json)
+
+      expect(sync("instagram").failed).to eq(1)
+      expect(account.integration.reload.platform_settings[described_class::PROBLEM])
+        .to include("failed" => true, "message" => a_string_including("does not exist"))
     end
   end
 
