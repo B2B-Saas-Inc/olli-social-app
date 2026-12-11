@@ -119,6 +119,18 @@ RSpec.describe "A workspace's company page" do
       expect(teammate.reload.platform_settings).to eq("display_name" => "T")
     end
 
+    it "stops LinkedIn analytics and the post sync reading the old page when no page is chosen" do
+      teammate = create(:integration, workspace: workspace, user: member, platform: "linkedin",
+                                      platform_settings: { "selected_organization_id" => "old", "display_name" => "T" })
+      choose(brand)
+
+      choose(nil)
+
+      expect(response).to have_http_status(:ok)
+      expect(linkedin.reload.platform_settings).not_to include("selected_organization_id", "selected_organization_name")
+      expect(teammate.reload.platform_settings).to eq("display_name" => "T")
+    end
+
     it "keeps the workspace's other settings" do
       workspace.update!(settings: { "brand_voice" => "Plain" })
 
