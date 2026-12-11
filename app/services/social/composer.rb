@@ -15,9 +15,13 @@ module Social
       end
     end
 
+    # The outside-posting-window warning from the last call, if any (spec 8.5).
+    attr_reader :warnings
+
     def initialize(workspace:, user:)
       @workspace = workspace
       @user = user
+      @warnings = []
     end
 
     # scheduled_for: nil publishes now. media_items: the post's files in order,
@@ -33,6 +37,8 @@ module Social
       time = scheduled_for ? parse_time(scheduled_for) : Time.current
       events = check(account_ids: account_ids, content: content, time: time, media_items: media_items,
                      media_asset: media_asset, campaign: campaign, versions: versions, link_settings: link_settings)
+      # Publishing now sets no time; a scheduled post meets the posting windows.
+      @warnings = scheduled_for ? window_warnings(time, account_ids) : []
 
       if engagements.any?
         raise Invalid, ["Engagements require a scheduled post"] unless scheduled_for
@@ -82,6 +88,11 @@ module Social
     end
 
     private
+
+    # Raises Posting::WindowCheck::Refused when the workspace's policy refuses the time.
+    def window_warnings(time, account_ids)
+      [Posting::WindowCheck.new(workspace: @workspace, user: @user).call(times: [time], account_ids: account_ids)].compact
+    end
 
     # The post keeps the workspace default it was made under, so a later change
     # of default does not change a post already scheduled.

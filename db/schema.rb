@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_100500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_100600) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -886,6 +886,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100500) do
     t.index ["workspace_id"], name: "index_point_redemptions_on_workspace_id"
   end
 
+  create_table "posting_windows", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.string "name", null: false
+    t.integer "start_minute", null: false
+    t.integer "end_minute", null: false
+    t.integer "days", default: [], null: false, array: true
+    t.string "timing_mode", default: "fixed_times", null: false
+    t.integer "fixed_times", default: [], null: false, array: true
+    t.integer "max_posts"
+    t.integer "min_gap_minutes"
+    t.string "platforms", default: [], null: false, array: true
+    t.uuid "team_id"
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workspace_id", "position"], name: "index_posting_windows_on_workspace_id_and_position"
+  end
+
   create_table "product_memberships", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.uuid "product_id", null: false
@@ -1661,6 +1679,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100500) do
   add_foreign_key "point_redemptions", "users"
   add_foreign_key "point_redemptions", "users", column: "approved_by_id"
   add_foreign_key "point_redemptions", "workspaces"
+  add_foreign_key "posting_windows", "teams", on_delete: :nullify
+  add_foreign_key "posting_windows", "workspaces"
   add_foreign_key "product_memberships", "products"
   add_foreign_key "product_memberships", "users"
   add_foreign_key "products", "users", column: "created_by_id"

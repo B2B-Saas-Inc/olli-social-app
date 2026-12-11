@@ -79,8 +79,9 @@ export const socialAccountsApi = {
     await apiClient.post(`/workspaces/${workspaceId}/social_connections/${integrationId}/refresh`)
   },
 
-  async createPost(workspaceId: string, input: CreateSocialPostInput): Promise<CalendarEvent[]> {
+  /** The new events, and any outside-posting-window warning (spec 8.5). */
+  async createPost(workspaceId: string, input: CreateSocialPostInput): Promise<{ events: CalendarEvent[]; warnings: { code: string; message: string }[] }> {
     const response = await apiClient.post(`/workspaces/${workspaceId}/social_posts`, input)
-    return unwrapResources<Omit<CalendarEvent, 'id'>>(response.data.data)
+    return { events: unwrapResources<Omit<CalendarEvent, 'id'>>(response.data.data), warnings: response.data.meta?.warnings ?? [] }
   },
 }

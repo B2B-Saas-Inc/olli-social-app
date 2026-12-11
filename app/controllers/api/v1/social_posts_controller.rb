@@ -10,10 +10,11 @@ module Api
 
         media_asset = params[:media_asset_id].presence && current_workspace.assets.find(params[:media_asset_id])
         media_items = media_items_param(params[:media_items])
-        events = ::Social::Composer.new(workspace: current_workspace, user: current_user).call(
+        composer = ::Social::Composer.new(workspace: current_workspace, user: current_user)
+        events = composer.call(
           account_ids: params[:social_account_ids],
           content: params[:content],
-          scheduled_for: params[:scheduled_for].presence,
+          scheduled_for: scheduled_time(params[:scheduled_for].presence, params[:social_account_ids]),
           media_asset: media_asset, media_items: media_items,
           campaign: params[:campaign_id].presence && current_workspace.campaigns.find(params[:campaign_id]),
           versions: fitted(versions, media_asset, media_items), engagements: engagement_params, slack_amplification: slack_params,
@@ -21,7 +22,8 @@ module Api
         )
         track(events)
 
-        render json: { data: CalendarEventSerializer.new(events).serializable_hash[:data] }, status: :created
+        render json: { data: CalendarEventSerializer.new(events).serializable_hash[:data], meta: { warnings: composer.warnings } },
+               status: :created
       rescue ::Social::Composer::Invalid => e
         render_error(e.message, code: "invalid_post", details: e.details)
       end

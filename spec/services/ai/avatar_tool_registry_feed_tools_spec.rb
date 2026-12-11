@@ -21,13 +21,13 @@ RSpec.describe Ai::AvatarToolRegistry, "#feed_tools" do
     described_class.registry_for(user: as, workspace: workspace).find(name).call(args)
   end
 
-  it "registers the Feed tools in the schema the MCP reads, at schema 3.7.0" do
+  it "registers the Feed tools in the schema the MCP reads, at schema 3.7.0 or later" do
     names = described_class.schema_definitions.map { |tool| tool.dig(:function, :name).to_s }
 
     expect(names).to include("get_feed_items", "get_feed_approvals", "preview_link", "clip_to_feed",
                              "get_feed_item", "approve_feed_item", "dismiss_feed_item", "restore_feed_item",
                              "pin_feed_item", "get_feed_settings", "update_feed_settings")
-    expect(described_class::SCHEMA_VERSION).to eq("3.7.0")
+    expect(Gem::Version.new(described_class::SCHEMA_VERSION)).to be >= Gem::Version.new("3.7.0")
   end
 
   it "keeps a member's clip waiting and approves an admin's, as the endpoint does" do

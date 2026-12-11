@@ -25,7 +25,11 @@ module Ai
       them = posts.many? ? "them all" : "it"
       case posts.pluck("kind").uniq
       when [nil]
-        ["**Not published yet.** This is exactly what will be posted:", "Reply **publish** to send #{them}"]
+        if posts.all? { |post| post["scheduled_for"] }
+          ["**Not scheduled yet.** This is exactly what will be posted:", "Reply **confirm** to schedule #{them}"]
+        else
+          ["**Not published yet.** This is exactly what will be posted:", "Reply **publish** to send #{them}"]
+        end
       when ["rewrite"]
         ["**Not saved yet.** This is exactly what will be posted:", "Reply **confirm** to save #{them}"]
       when [LinkedinReplies::KIND]
@@ -60,7 +64,10 @@ module Ai
       replies = Array(post["replies"]).map.with_index(1) do |reply, number|
         "Reply #{number}:\n\n#{literal(as_sent(reply, platform))}"
       end
-      ["**#{name}**", literal(as_sent(post["content"], platform)), *replies, files_line(files)].compact.join("\n\n")
+      heading = "**#{name}**"
+      heading += ", scheduled for #{local_time(post["scheduled_for"])}" if post["scheduled_for"]
+      warning = "**Outside your posting windows.** #{post["window_warning"]}" if post["window_warning"]
+      [heading, warning, literal(as_sent(post["content"], platform)), *replies, files_line(files)].compact.join("\n\n")
     end
 
     def files_line(files)

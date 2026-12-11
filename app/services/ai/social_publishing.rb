@@ -16,6 +16,7 @@ module Ai
     include DraftVersions
     include PreparedXPosts
     include AccountChoice
+    include ScheduledPublishing
 
     PLATFORMS = %w[linkedin twitter facebook instagram].freeze
     DEFAULT_DIRECT_POST_PLATFORM = "linkedin"
@@ -91,7 +92,7 @@ module Ai
       return failure("This draft is written for #{platform.titleize}, which cannot be published to.") if platform && PLATFORMS.exclude?(platform)
 
       result = publish(input, platform: platform, content: draft.content, campaign: draft.workspace_campaign,
-                              draft: draft)
+                              draft: draft, schedule: input[:schedule])
       result[:draft_id] = draft.id if result[:success]
       result
     end
@@ -126,7 +127,7 @@ module Ai
 
     # platform: nil accepts an account on any network. A draft posts its version
     # for the network of the account chosen.
-    def publish(input, platform:, content:, campaign:, draft: nil)
+    def publish(input, platform:, content:, campaign:, draft: nil, schedule: nil)
       replaced = REPLACED_PARAMETERS.select { |name| input[name].present? }
       return failure("#{replaced.join(" and ")} no longer applies. Choose the account with social_account_id.") if replaced.any?
 
@@ -147,7 +148,7 @@ module Ai
       post = draft_post(draft, account, ids.any? ? chosen : nil) if draft
       return failure(DraftVersions::FILE_REMOVED) unless post
 
-      prepare(account, **post, campaign: campaign, draft_id: draft&.id)
+      prepare(account, **post, campaign: campaign, draft_id: draft&.id, schedule: schedule)
     rescue Social::Composer::Invalid => e
       failure(e.message, details: e.details)
     end
@@ -158,15 +159,18 @@ module Ai
       ids.presence || [input[:media_asset_id].presence].compact
     end
 
-    def prepare(account, content:, replies:, media_items:, campaign:, draft_id:)
+    def prepare(account, content:, replies:, media_items:, campaign:, draft_id:, schedule: nil)
       composer.check(account_ids: [account.id], content: content, media_items: media_items, campaign: campaign,
                      versions: thread_version(account, replies))
       return failure(Social::XDuplicate::MESSAGE) if repeats_a_prepared_x_post?(account, content)
 
+      timing, refusal = schedule_fields(schedule, account)
+      return refusal if refusal
+
       files = @workspace.assets.where(id: Social::MediaList.asset_ids(media_items)).index_by(&:id)
       shown = media_items.filter_map { |item| files[item["asset_id"]]&.then { |file| { id: file.id, name: file.name } } }
       @pending.add("account_id" => account.id, "content" => content.to_s, "media_items" => media_items.presence,
-                   "replies" => replies.presence, "campaign_id" => campaign&.id, "draft_id" => draft_id)
+                   "replies" => replies.presence, "campaign_id" => campaign&.id, "draft_id" => draft_id, **timing)
 
       {
         success: true,
@@ -175,9 +179,8 @@ module Ai
         account: summary(account),
         preview: { content: content.to_s, replies: replies.presence,
                    media_asset: shown.first, media_assets: (shown if shown.size > 1) }.compact,
-        message: "Nothing has been published. The post to #{describe(account)} is shown to the user under " \
-                 "your reply. Ask them to reply \"publish\" to send it, and end your turn."
-      }
+        message: prepared_message(account, timing)
+      }.merge(timing.symbolize_keys)
     end
 
     def carry_out(post)
@@ -198,10 +201,7 @@ module Ai
       removed = @workspace.assets.where(id: Social::MediaList.asset_ids(items)).count != items.size
       return failure("An image for the post to #{describe(account)} was removed.") if removed
 
-      event = composer.call(account_ids: [account.id], content: post["content"], media_items: items,
-                            campaign: post["campaign_id"] && @workspace.campaigns.find_by(id: post["campaign_id"]),
-                            versions: thread_version(account, post["replies"])).first
-      success(event, account).merge({ draft_id: post["draft_id"] }.compact)
+      deliver(account, post, items).merge({ draft_id: post["draft_id"] }.compact)
     rescue Social::Composer::Invalid => e
       failure(e.message, details: e.details)
     end

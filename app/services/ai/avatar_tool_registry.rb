@@ -35,7 +35,7 @@ module Ai
 
     # Schema version — bump when tool definitions change.
     # The MCP server uses this to detect schema staleness.
-    SCHEMA_VERSION = "3.7.0"
+    SCHEMA_VERSION = "3.8.0"
 
     # Returns tool schemas in OpenAI function format for MCP consumption.
     # Does not require user/workspace context — schema only, no implementations.
@@ -421,6 +421,22 @@ module Ai
           )
         ) do |args|
           social_publishing.publish_draft(args)
+        end,
+
+        # ── schedule_draft ──
+        # Prepares a saved draft to go out at a time or the next open slot. See ScheduledPublishing.
+        ::RubyPi::Tool.define(
+          name: "schedule_draft",
+          description: ScheduledPublishing::SCHEDULE_DRAFT_DESCRIPTION,
+          category: :drafts,
+          parameters: ::RubyPi::Schema.object(
+            draft_id: ::RubyPi::Schema.string("The UUID of the draft to schedule", required: true),
+            scheduled_for: ::RubyPi::Schema.string("When to publish (ISO 8601)", format: "date-time"),
+            at: ::RubyPi::Schema.string("next_open_slot for the first open posting slot", enum: [ScheduledPublishing::NEXT_OPEN_SLOT]),
+            social_account_id: ::RubyPi::Schema.string(SocialPublishing::ACCOUNT_PARAMETER)
+          )
+        ) do |args|
+          social_publishing.schedule_draft(args)
         end,
 
         # ── confirm_publish ──
