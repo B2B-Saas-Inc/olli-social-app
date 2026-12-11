@@ -39,6 +39,11 @@ module Api
         render_error(error.message, code: "member_limit_reached")
       end
 
+      # A time the workspace's posting-window policy refuses (spec 8.5).
+      rescue_from ::Posting::WindowCheck::Refused do |error|
+        render_error(error.message, status: error.status, code: error.code)
+      end
+
       # Closes a module's endpoints while its feature flag is off for the
       # workspace. Declare it above the controller's other filters, so a closed
       # module neither looks up records nor offers an upgrade.
@@ -47,6 +52,18 @@ module Api
       end
 
       private
+
+      # A requested post time: an ISO 8601 string passes through; "next_open_slot"
+      # becomes the first open posting slot for these accounts and this person.
+      # Raises Social::Composer::Invalid when there is none.
+      def scheduled_time(requested, account_ids)
+        return requested unless requested.to_s == "next_open_slot"
+
+        slot = ::Posting::Slots.new(workspace: current_workspace, account_ids: account_ids, author: current_user).next_slot
+        raise ::Social::Composer::Invalid, ["There is no open posting slot in the next four weeks."] unless slot
+
+        slot[:at].iso8601
+      end
 
       # Finds and sets the current workspace from the URL UUID or slug. The UUID
       # is tried first: a slug may look like one, and must not take over the
@@ -173,11 +190,12 @@ module Api
       end
 
       # Renders a single resource with a serializer.
-      def render_resource(resource, serializer_class, status: :ok, **options)
+      def render_resource(resource, serializer_class, status: :ok, meta: nil, **options)
         hash = serializer_class.new(resource, options).serializable_hash
         render json: {
           data: hash[:data],
-          included: hash[:included]
+          included: hash[:included],
+          meta: meta
         }.compact, status: status
       end
     end

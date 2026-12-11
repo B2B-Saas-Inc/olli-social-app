@@ -590,6 +590,7 @@ export type ModuleFlags = {
   studio: boolean
   link_in_bio: boolean
   feed: boolean
+  posting_windows: boolean
 }
 
 export interface PlanFeaturesResponse {

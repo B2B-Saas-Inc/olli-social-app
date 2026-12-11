@@ -156,6 +156,10 @@ Rails.application.routes.draw do
         end
       end
       resource :feed_settings, only: %i[show update]
+      resources :posting_windows, only: %i[index show create update destroy]
+      resource :posting_settings, only: %i[show update]
+      get "posting_slots", to: "posting_slots#index"
+      get "posting_slots/next", to: "posting_slots#next"
 
       # -- Phase 5: ICPs, Industries, Products --
       resources :icps do

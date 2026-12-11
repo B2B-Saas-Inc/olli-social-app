@@ -42,6 +42,7 @@ class Workspace < ApplicationRecord
 
   has_many :amplification_posts, dependent: :destroy
   has_many :feed_items, dependent: :destroy
+  has_many :posting_windows, dependent: :destroy
   has_many :amplification_actions, dependent: :delete_all
   has_many :extension_analytics_snapshots, dependent: :destroy
 

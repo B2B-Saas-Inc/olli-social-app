@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
@@ -106,6 +106,13 @@ export default function ComposePage() {
   // Start from text another page passed (?text=), such as the Feed's "Write a
   // post": the link and the clipped quote. Never over a draft being loaded.
   const textParam = searchParams.get('text')
+  // An open slot from the Calendar's week view: its time and its window's networks.
+  const slotAt = searchParams.get('at')
+  const slotNetworks = searchParams.get('networks')
+  const slot = useMemo(
+    () => (slotAt && !Number.isNaN(Date.parse(slotAt)) ? { at: slotAt, networks: (slotNetworks ?? '').split(',').filter(Boolean) } : null),
+    [slotAt, slotNetworks],
+  )
   useEffect(() => {
     if (!textParam || draftParam) return
     setState((current) => (hasText(current) ? current : { ...emptyComposer(), text: textParam.slice(0, 10_000) }))
@@ -293,6 +300,7 @@ export default function ComposePage() {
                 workspaceId={workspace.id}
                 state={state}
                 accountsQuery={accountsQuery}
+                slot={slot}
                 campaignId={activeCampaignId}
                 xLocked={plan.workspaceData?.features.x_publishing === false}
                 onLinksChange={(links) => setState((current) => ({ ...current, links }))}

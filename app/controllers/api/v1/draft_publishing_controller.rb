@@ -18,13 +18,19 @@ module Api
       end
 
       # POST /api/v1/workspaces/:workspace_id/drafts/:draft_id/schedule
+      # scheduled_for: an ISO 8601 time, or "next_open_slot" (also accepted as
+      # at: "next_open_slot") for the first open posting slot (spec 12.3).
       def schedule
-        return render_error("scheduled_for is required") if params[:scheduled_for].blank?
+        requested = params[:at].presence || params[:scheduled_for].presence
+        return render_error("scheduled_for is required") if requested.blank?
 
-        event = compose(scheduled_for: params[:scheduled_for])
+        event = compose(scheduled_for: scheduled_time(requested, [@social_account_id]))
         return unless event
 
-        render json: { data: { calendar_event_id: event.id, scheduled_for: event.scheduled_for } }, status: :created
+        render json: { data: { calendar_event_id: event.id, scheduled_for: event.scheduled_for },
+                       meta: { warnings: @composer.warnings } }, status: :created
+      rescue ::Social::Composer::Invalid => e
+        render_error(e.message, code: "invalid_post", details: e.details)
       end
 
       private
@@ -66,7 +72,8 @@ module Api
         media_items = attachments(version)
         return if performed?
 
-        ::Social::Composer.new(workspace: current_workspace, user: current_user).call(
+        @composer = ::Social::Composer.new(workspace: current_workspace, user: current_user)
+        @composer.call(
           account_ids: [@social_account_id],
           content: version[:content],
           scheduled_for: scheduled_for,

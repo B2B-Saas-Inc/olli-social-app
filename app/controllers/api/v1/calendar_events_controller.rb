@@ -68,6 +68,7 @@ module Api
         problem = edit.problem
         return render_error(problem) if problem
 
+        warnings = update_window_warnings
         update_params = edit.attributes
 
         if @calendar_event.recurrence_series_id.present?
@@ -87,7 +88,7 @@ module Api
         end
 
         render_resource(@calendar_event.reload, CalendarEventSerializer,
-                        include: [:campaign])
+                        include: [:campaign], meta: { warnings: warnings })
       end
 
       # POST /api/v1/workspaces/:workspace_id/calendar_events/:id/retry
@@ -146,6 +147,27 @@ module Api
 
       def set_calendar_event
         @calendar_event = current_workspace.calendar_events.find(params[:id])
+      end
+
+      # The outside-posting-window rule (spec 8.5) for a post that publishes to
+      # an account. Raises Posting::WindowCheck::Refused when the policy refuses.
+      def window_warnings(times:, account_id:)
+        return [] if account_id.blank?
+
+        times = times.map { |time| time.is_a?(String) ? Time.zone.parse(time) : time }
+        [::Posting::WindowCheck.new(workspace: current_workspace, user: current_user)
+                               .call(times: times, account_ids: [account_id])].compact
+      end
+
+      # An edit is checked when it gives a publishing post a new time or account.
+      def update_window_warnings
+        changes = calendar_event_params
+        account_id = changes.key?(:social_account_id) ? changes[:social_account_id].presence : @calendar_event.social_account_id
+        time = changes[:scheduled_for].present? ? Time.zone.parse(changes[:scheduled_for].to_s) : @calendar_event.scheduled_for
+        moved = time && @calendar_event.scheduled_for && time.beginning_of_minute != @calendar_event.scheduled_for.beginning_of_minute
+        return [] unless moved || account_id != @calendar_event.social_account_id
+
+        window_warnings(times: [time], account_id: account_id)
       end
 
       def event_edit(event)
@@ -233,6 +255,7 @@ module Api
         event = current_workspace.calendar_events.build(calendar_event_params.except(:recurrence))
         event.status = :scheduled if event.social_account
         event.user = current_user
+        warnings = window_warnings(times: [event.scheduled_for], account_id: event.social_account_id)
 
         if event.save
           PosthogService.capture(
@@ -247,7 +270,7 @@ module Api
           )
 
           notify_assignee(event)
-          render_resource(event, CalendarEventSerializer, status: :created)
+          render_resource(event, CalendarEventSerializer, status: :created, meta: { warnings: warnings })
         else
           render json: {
             error: { code: "unprocessable_entity", message: "Calendar event creation failed.",
@@ -282,6 +305,7 @@ module Api
                                                    workspace_id: current_workspace.id)
         shared_attrs["status"] = "scheduled" if shared_attrs["social_account_id"].present?
 
+        warnings = window_warnings(times: datetimes, account_id: shared_attrs["social_account_id"])
         first_event = nil
         saved_count = 0
 
@@ -311,7 +335,7 @@ module Api
         )
 
         notify_assignee(first_event)
-        render_resource(first_event.reload, CalendarEventSerializer, status: :created)
+        render_resource(first_event.reload, CalendarEventSerializer, status: :created, meta: { warnings: warnings })
       rescue ActiveRecord::RecordInvalid => e
         render json: {
           error: { code: "unprocessable_entity", message: "Calendar event creation failed.",

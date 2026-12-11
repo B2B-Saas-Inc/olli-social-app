@@ -45,6 +45,8 @@ import { cn, platformColor, formatDate, getInitials } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import type { CalendarEvent, UpdateCalendarEventInput } from '@/types'
 import type { RecurrenceRule, SocialPlatform } from '@/types'
+import { useModuleFlag } from '@/hooks/usePlanFeatures'
+import { CalendarWeek } from './CalendarWeek'
 
 const eventSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -86,6 +88,10 @@ export default function CalendarPage() {
   const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
   const [currentMonth, setCurrentMonth] = useState(new Date())
+  // Spec 8.2: Week is the default while posting windows are on; Month keeps today's layout.
+  const windowsOn = useModuleFlag('posting_windows')
+  const [view, setView] = useState<'week' | 'month'>('week')
+  const showWeek = windowsOn && view === 'week'
   const [createOpen, setCreateOpen] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
   // Which post is open, for answers that arrive after another was opened.
@@ -350,24 +356,43 @@ export default function CalendarPage() {
     }
   }
 
+  const header = (description: string) => (
+    <PageHeader
+      title="Content Calendar"
+      description={description}
+      className="items-start [&_p]:max-w-2xl"
+      action={
+        <Button onClick={() => setCreateOpen(true)}>
+          <Plus className="mr-2 h-4 w-4" /> New Event
+        </Button>
+      }
+    />
+  )
+
+  const viewSwitch = (
+    <div role="group" aria-label="Calendar view" className="inline-flex rounded-md border border-border-subtle bg-surface-muted p-0.5">
+      {(['week', 'month'] as const).map((v) => (
+        <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
+          className={cn('rounded px-3 py-1 text-sm capitalize', view === v ? 'bg-surface-raised font-semibold shadow-sm' : 'text-text-secondary')}>
+          {v}
+        </button>
+      ))}
+    </div>
+  )
+
   return (
     <div>
-      <PageHeader
-        title="Content Calendar"
-        description="Plan and schedule your content"
-        action={
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" /> New Event
-          </Button>
-        }
-      />
+      {!showWeek && header('Plan and schedule your content')}
 
-      {query.isLoading ? (
+      {showWeek ? (
+        <CalendarWeek header={header} viewSwitch={viewSwitch} onOpenEvent={openDetail} />
+      ) : query.isLoading ? (
         <LoadingSpinner />
       ) : (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <div className="flex items-center gap-4">
+              {windowsOn && viewSwitch}
               <Button variant="outline" size="icon" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>

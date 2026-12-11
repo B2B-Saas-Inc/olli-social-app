@@ -731,6 +731,74 @@ components:
             id: { type: string, format: uuid }
             type: { type: string, enum: [feed_settings] }
             attributes: { $ref: "#/components/schemas/FeedSettings" }
+    PostingWindow:
+      type: object
+      properties:
+        name: { type: string }
+        start_minute: { type: integer, minimum: 0, maximum: 1439, description: Minutes after midnight, workspace time zone }
+        end_minute: { type: integer, minimum: 0, maximum: 1439, description: After start_minute; windows do not cross midnight }
+        days: { type: array, items: { type: integer, minimum: 0, maximum: 6 }, description: 0 is Monday, 6 is Sunday }
+        timing_mode: { type: string, enum: [fixed_times, spread] }
+        fixed_times: { type: array, items: { type: integer }, description: "For fixed_times: minutes after midnight" }
+        max_posts: { type: integer, minimum: 1, maximum: 20, nullable: true, description: "For spread" }
+        min_gap_minutes: { type: integer, nullable: true, description: "For spread: minutes between posts in the window" }
+        platforms: { type: array, items: { type: string, enum: [linkedin, twitter, facebook, instagram, threads, bluesky, youtube] } }
+        team_id: { type: string, format: uuid, nullable: true, description: Null means everyone }
+        position: { type: integer, description: Breaks a tie between overlapping windows that start together }
+    PostingWindowResource:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [posting_window] }
+        attributes:
+          allOf:
+            - $ref: "#/components/schemas/PostingWindow"
+            - type: object
+              properties:
+                team_name: { type: string, nullable: true }
+                sentence: { type: string, description: "For example: 9 AM to 12 PM, Mon to Fri. Posts go out at 9:30 AM on LinkedIn, from anyone." }
+    PostingWindowWarning:
+      type: object
+      properties:
+        code: { type: string, enum: [overlap, time_outside_hours, no_platforms, no_days] }
+        message: { type: string }
+        window_id: { type: string, format: uuid }
+    PostingSettings:
+      type: object
+      properties:
+        min_gap_minutes: { type: integer, minimum: 0, maximum: 720, default: 45 }
+        min_gap_scope: { type: string, enum: [account, workspace], default: account }
+        outside_window_policy: { type: string, enum: [warn, admins_only, block], default: warn }
+    PostingSlot:
+      type: object
+      properties:
+        at: { type: string, format: date-time }
+        window_id: { type: string, format: uuid }
+        window_name: { type: string }
+    OutsideWindowWarning:
+      type: object
+      description: "Returned in meta.warnings when a post is scheduled outside the posting windows under the warn policy (or admins_only, for an admin)"
+      properties:
+        code: { type: string, enum: [outside_posting_window] }
+        message: { type: string }
+        window_ids: { type: array, items: { type: string, format: uuid } }
+    PostingWindowSaved:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/PostingWindowResource" }
+        meta:
+          type: object
+          properties:
+            warnings: { type: array, items: { $ref: "#/components/schemas/PostingWindowWarning" } }
+    PostingSettingsResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            type: { type: string, enum: [posting_settings] }
+            attributes: { $ref: "#/components/schemas/PostingSettings" }
     NavCountsResponse:
       type: object
       properties:
@@ -1595,6 +1663,182 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  # ===================== POSTING WINDOWS =====================
+  /v1/workspaces/{workspace_id}/posting_windows:
+    get:
+      operationId: listPostingWindows
+      tags: [Posting windows]
+      summary: The workspace's posting windows, with the rules across them
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Windows, earliest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/PostingWindowResource" } }
+                  meta:
+                    type: object
+                    properties:
+                      settings: { $ref: "#/components/schemas/PostingSettings" }
+                      time_zone: { type: string, example: America/New_York }
+    post:
+      operationId: createPostingWindow
+      tags: [Posting windows]
+      summary: Add a posting window (admins)
+      description: Overlaps and set times outside the hours are saved and returned as warnings. An end time not after the start is refused.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                posting_window: { $ref: "#/components/schemas/PostingWindow" }
+      responses:
+        "201":
+          description: Window added
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingWindowSaved" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /v1/workspaces/{workspace_id}/posting_windows/{id}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPostingWindow
+      tags: [Posting windows]
+      summary: One posting window
+      responses:
+        "200":
+          description: Window
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/PostingWindowResource" }
+    patch:
+      operationId: updatePostingWindow
+      tags: [Posting windows]
+      summary: Change a posting window (admins)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                posting_window: { $ref: "#/components/schemas/PostingWindow" }
+      responses:
+        "200":
+          description: Window saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingWindowSaved" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+    delete:
+      operationId: deletePostingWindow
+      tags: [Posting windows]
+      summary: Delete a posting window (admins)
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/workspaces/{workspace_id}/posting_settings:
+    get:
+      operationId: getPostingSettings
+      tags: [Posting windows]
+      summary: The rules across all posting windows
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingSettingsResponse" }
+    patch:
+      operationId: updatePostingSettings
+      tags: [Posting windows]
+      summary: Change the rules across all posting windows (admins)
+      description: Only the keys sent change.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                posting_settings: { $ref: "#/components/schemas/PostingSettings" }
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingSettingsResponse" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /v1/workspaces/{workspace_id}/posting_slots:
+    get:
+      operationId: listPostingSlots
+      tags: [Posting windows]
+      summary: Open posting slots between two dates
+      description: "Spec 8.6. Days are in the workspace's time zone. author_id defaults to the caller; only admins may pass another person."
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - { name: from, in: query, schema: { type: string, format: date }, description: Default today }
+        - { name: to, in: query, schema: { type: string, format: date }, description: "Default six days after from; at most 62 days after it" }
+        - { name: "social_account_ids[]", in: query, schema: { type: array, items: { type: string, format: uuid } } }
+        - { name: author_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Slots, earliest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/PostingSlot" } }
+                  meta: { type: object, properties: { time_zone: { type: string } } }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/workspaces/{workspace_id}/posting_slots/next:
+    get:
+      operationId: getNextPostingSlot
+      tags: [Posting windows]
+      summary: The first open posting slot from now, or null
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - { name: "social_account_ids[]", in: query, schema: { type: array, items: { type: string, format: uuid } } }
+      responses:
+        "200":
+          description: Slot or null
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { allOf: [{ $ref: "#/components/schemas/PostingSlot" }], nullable: true }
+                  meta: { type: object, properties: { time_zone: { type: string } } }
+
   /v1/workspaces/{workspace_id}/ai/generate:
     post:
       operationId: aiGenerate
@@ -2078,18 +2322,36 @@ paths:
                   description: LinkedIn integration to publish through
                 scheduled_for:
                   type: string
-                  format: date-time
-                  description: Future datetime to publish (must be in the future)
+                  description: "A future date-time, or next_open_slot for the first open posting slot"
+                at:
+                  type: string
+                  enum: [next_open_slot]
+                  description: Same as scheduled_for next_open_slot
+                social_account_id:
+                  type: string
+                  format: uuid
                 author_type:
                   type: string
-              required: [integration_id, scheduled_for]
+      description: >-
+        Runs the outside-posting-window check (spec 8.5). Under the warn policy the response's meta.warnings
+        carries an outside_posting_window warning; admins_only refuses non-admins with 403 and block refuses
+        everyone with 422, both with code OUTSIDE_POSTING_WINDOW.
       responses:
         "201":
           description: Post scheduled
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ScheduleResponse"
+                allOf:
+                  - $ref: "#/components/schemas/ScheduleResponse"
+                  - type: object
+                    properties:
+                      meta:
+                        type: object
+                        properties:
+                          warnings: { type: array, items: { $ref: "#/components/schemas/OutsideWindowWarning" } }
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
 

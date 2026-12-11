@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { Calendar, Send } from 'lucide-react'
@@ -20,6 +20,8 @@ import type { SocialAccount } from '@/types'
 import { cn } from '@/lib/utils'
 import { apiErrorMessage } from '@/utils/apiError'
 import { BILLING_PATH } from '@/utils/subscription'
+import { NextSlotField, WindowNotice } from '@/components/posting/NextSlotField'
+import { useWindowNotice } from '@/hooks/usePostingWindows'
 
 interface Props {
   workspaceId: string
@@ -32,6 +34,8 @@ interface Props {
   signoff?: boolean
   onPublished: (scheduled: boolean, platforms: string[]) => void
   onLinksChange?: (links: LinkChoice) => void
+  /** An open slot picked on the Calendar (spec 8.2): its time and its window's networks. */
+  slot?: { at: string; networks: string[] } | null
 }
 
 /** How one account's post will go out: a single post or a thread. */
@@ -40,11 +44,11 @@ function shape(state: ComposerState, account: SocialAccount): string {
   return count > 1 ? `thread of ${count}` : '1 post'
 }
 
-export function PublishPanel({ workspaceId, state, accountsQuery: query, campaignId, xLocked = false, signoff = false, onPublished, onLinksChange }: Props) {
+export function PublishPanel({ workspaceId, state, accountsQuery: query, campaignId, xLocked = false, signoff = false, onPublished, onLinksChange, slot = null }: Props) {
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<string[]>([])
   const [mode, setMode] = useState<'now' | 'later' | null>(null)
-  const [scheduledAt, setScheduledAt] = useState('')
+  const [scheduledAt, setScheduledAt] = useState(slot ? toLocalInput(slot.at) : '')
 
   const [engagements, setEngagements] = useState<EngagementInput[]>([])
   const shortLinks = knownShortLinkSettings()
@@ -52,6 +56,13 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
   const planLocked = (account: SocialAccount) => xLocked && account.platform === 'twitter'
   const unusable = (account: SocialAccount) => account.needs_reconnect || planLocked(account)
   const eligible = accounts.filter(account => !unusable(account))
+  // A slot from the Calendar picks the accounts on its window's networks, once they load.
+  const [slotApplied, setSlotApplied] = useState(false)
+  useEffect(() => {
+    if (!slot || slotApplied || !query.data) return
+    setSelected(eligible.filter((a) => slot.networks.includes(a.platform)).map((a) => a.id))
+    setSlotApplied(true)
+  }, [slot, slotApplied, query.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const slack = query.data?.slackAmplification
   const [amplify, setAmplify] = useState(false)
   const [channelId, setChannelId] = useState('')
@@ -78,7 +89,8 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
       return [...problemsFor(a.platform, posts, files, state.links, signoff), ...(a.platform === 'youtube' ? [...youtubeProblems(state.versions.youtube), ...((a.youtube_visibilities ?? ['private']).includes(state.versions.youtube?.visibility ?? 'private') ? [] : [`${a.name} does not allow the selected visibility.`])] : [])]
     }),
   ].filter((problem): problem is string => problem !== null))]
-  const ready = chosen.length > 0 && problems.length === 0 && (!slack || !amplify || !!channel)
+  const windowNotice = useWindowNotice(workspaceId, mode === 'later' && scheduledAt ? new Date(scheduledAt) : null, [...new Set(chosen.map((a) => a.platform))])
+  const ready = chosen.length > 0 && problems.length === 0 && (!slack || !amplify || !!channel) && !windowNotice?.refused
 
   const publish = useMutation({
     mutationFn: () =>
@@ -96,10 +108,11 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
           : undefined,
         campaign_id: campaignId ?? undefined,
       }),
-    onSuccess: () => {
+    onSuccess: ({ warnings }) => {
       const scheduled = mode === 'later'
       const count = `${chosen.length} ${chosen.length === 1 ? 'account' : 'accounts'}`
       toast.success(scheduled ? `Scheduled for ${count}.` : `Publishing to ${count}. Check the calendar for the result.`)
+      if (warnings[0]) toast(warnings[0].message)
       queryClient.invalidateQueries({ queryKey: ['calendar_events', workspaceId] })
       queryClient.invalidateQueries({ queryKey: ['drafts'] })
       onPublished(scheduled, chosen.map((a) => a.platform))
@@ -254,6 +267,11 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
           {chosen.length === 0 && accounts.length > 0 && (
             <span className="text-xs text-muted-foreground">Choose at least one account.</span>
           )}
+          {slot && scheduledAt && (
+            <span className="text-xs text-muted-foreground">
+              Schedule is set to the open slot you picked, {new Date(slot.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.
+            </span>
+          )}
         </div>
       </CardContent>
 
@@ -275,6 +293,11 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
           </p>}
           {mode === 'later' && (
             <div className="space-y-1.5">
+              <NextSlotField
+                workspaceId={workspaceId}
+                accountIds={chosen.map((a) => a.id)}
+                onPick={(at) => setScheduledAt(toLocalInput(at))}
+              />
               <Label htmlFor="publish-at">Date and time</Label>
               <Input
                 id="publish-at"
@@ -286,6 +309,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
               <p className="text-xs text-muted-foreground">
                 In your time zone, {Intl.DateTimeFormat().resolvedOptions().timeZone}.
               </p>
+              <WindowNotice notice={windowNotice} />
             </div>
           )}
           {mode === 'later' && chosen.map(target => {
