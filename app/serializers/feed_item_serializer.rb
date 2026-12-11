@@ -62,6 +62,20 @@ class FeedItemSerializer
     FeedItemSerializer.person(request&.submitted_by)
   end
 
+  # Whether an automation has already scheduled a post from this item (spec 7.2),
+  # loaded once per page (params[:automated]).
+  attribute :automation_scheduled do |item, params|
+    automated = params.is_a?(Hash) ? params[:automated] : nil
+    automated ? automated.include?(item.id) : FeedItemSerializer.automated_ids([item]).include?(item.id)
+  end
+
+  def self.automated_ids(items)
+    ids = items.map(&:id)
+    return Set.new if ids.empty?
+
+    AutomationRun.real.where(feed_item_id: ids, status: %w[scheduled held]).distinct.pluck(:feed_item_id).to_set
+  end
+
   # The calendar events behind a page of post items, loaded once (params[:events]).
   def self.event_for(item, params)
     return unless item.post? && item.source_id

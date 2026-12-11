@@ -24,7 +24,7 @@ module Ai
     private
 
     def feature_tools
-      post_metric_tools + mention_tools + link_tools + studio_tools + feed_tools + posting_tools
+      post_metric_tools + mention_tools + link_tools + studio_tools + feed_tools + posting_tools + automation_tools
     end
 
     # The Feed (spec 13.3): same service and policy as /feed_items.
@@ -34,6 +34,11 @@ module Ai
 
     def posting_tools
       PostingToolDefinitions.call(workspace: @workspace, user: @user)
+    end
+
+    # Automations (spec 13.3). Turning one on waits for the user's confirmation.
+    def automation_tools
+      AutomationToolDefinitions.call(workspace: @workspace, user: @user, conversation: @conversation, turn: @turn)
     end
 
     def post_metric_tools

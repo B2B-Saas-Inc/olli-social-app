@@ -93,6 +93,7 @@ module UserReferenceRows
     "feature_usages.user_id" => -> { FeatureUsage.increment_usage!(workspace_id: workspace.id, feature: "drafts", user_id: user.id) },
     "users.referred_by_id" => -> { owner.tap { |o| o.update_column(:referred_by_id, user.id) } },
     "studio_templates.created_by_id" => -> { studio_template_by(user) },
+    "automations.created_by_id" => -> { workspace.automations.create!(name: "A", trigger_type: "webhook", created_by: user) },
     "studio_renders.created_by_id" => lambda {
       studio_template_by(owner).studio_renders.create!(
         created_by: user, asset: workspace.assets.create!(name: "r", asset_type: :image, uploader: owner)

@@ -31,12 +31,12 @@ RSpec.describe Ai::AvatarToolRegistry, "#posting_tools" do
                           fixed_times: [570, 660], platforms: %w[linkedin twitter])
   end
 
-  it "registers the tools in the schema the MCP reads, at schema 3.8.0" do
+  it "registers the tools in the schema the MCP reads, at schema 3.8.0 or later" do
     names = described_class.schema_definitions.map { |tool| tool.dig(:function, :name).to_s }
 
     expect(names).to include("get_posting_windows", "create_posting_window", "update_posting_window", "update_posting_settings",
                              "get_posting_slots", "get_next_posting_slot", "schedule_draft")
-    expect(described_class::SCHEMA_VERSION).to eq("3.8.0")
+    expect(Gem::Version.new(described_class::SCHEMA_VERSION)).to be >= Gem::Version.new("3.8.0")
   end
 
   describe "windows" do

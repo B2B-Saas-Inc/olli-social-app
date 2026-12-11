@@ -54,6 +54,8 @@ servers:
 tags:
   - name: Feed
     description: What the team is cleared to share, items waiting for approval, and clipping (module feed)
+  - name: Automations
+    description: Turn an RSS item or a signed webhook into an image, a post and a scheduled draft (module automations)
   - name: Health
     description: System health checks
   - name: Auth
@@ -824,6 +826,169 @@ components:
         message:
           type: string
 
+    # --- Automations (redesign phase 3) ---
+    Automation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [automation] }
+        attributes:
+          type: object
+          properties:
+            name: { type: string, maxLength: 80 }
+            enabled: { type: boolean, description: New automations start off; enable checks every step }
+            trigger_type: { type: string, enum: [rss_item, webhook] }
+            rss_feed_id: { type: string, format: uuid, nullable: true }
+            field_map:
+              type: object
+              description: Which webhook body field holds each value. A missing key means the field of the same name.
+              properties:
+                title: { type: string }
+                url: { type: string }
+                summary: { type: string }
+                image_url: { type: string }
+            studio_template_id: { type: string, format: uuid, nullable: true }
+            campaign_id: { type: string, format: uuid, nullable: true }
+            prompt_mode: { type: string, enum: [rotate, first], description: Which of the campaign's prompts writes the post }
+            social_account_ids: { type: array, items: { type: string, format: uuid } }
+            schedule_mode: { type: string, enum: [next_open_slot, next_weekday_9am, immediately] }
+            hold_for_approval: { type: boolean, description: Save the post as a draft for an admin to approve instead of scheduling it }
+            consecutive_failures: { type: integer, description: Three failed runs in a row turn the automation off }
+            last_run_at: { type: string, format: date-time, nullable: true }
+            created_by_id: { type: string, format: uuid, nullable: true, description: The admin the automation writes and posts as }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+            summary: { type: string, description: The sentence the list and form show }
+            webhook_url: { type: string, nullable: true, description: "Webhook trigger only. Post signed JSON here (POST /v1/hooks/in/{token})." }
+            has_secret: { type: boolean, description: Whether a signing secret exists. The secret itself is never returned here. }
+            rss_feed_name: { type: string, nullable: true }
+            studio_template_name: { type: string, nullable: true }
+            campaign_title: { type: string, nullable: true }
+            prompt_count: { type: integer }
+            run_count: { type: integer, description: Real runs; test runs are not counted }
+            problems: { type: array, items: { type: string }, description: What stops it being turned on, in the words the form shows }
+    AutomationInput:
+      type: object
+      properties:
+        name: { type: string, maxLength: 80 }
+        trigger_type: { type: string, enum: [rss_item, webhook] }
+        rss_feed_id: { type: string, format: uuid, nullable: true }
+        studio_template_id: { type: string, format: uuid, nullable: true }
+        campaign_id: { type: string, format: uuid, nullable: true }
+        prompt_mode: { type: string, enum: [rotate, first] }
+        schedule_mode: { type: string, enum: [next_open_slot, next_weekday_9am, immediately] }
+        hold_for_approval: { type: boolean }
+        social_account_ids: { type: array, items: { type: string, format: uuid } }
+        field_map:
+          type: object
+          properties:
+            title: { type: string }
+            url: { type: string }
+            summary: { type: string }
+            image_url: { type: string }
+    AutomationResponse:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/Automation" }
+        meta:
+          type: object
+          properties:
+            webhook_secret:
+              type: string
+              example: whsec_0123abcd
+              description: Shown once, only on create (webhook trigger), on switching an automation to a webhook, and on rotate_secret. Never returned by get or list.
+            warnings:
+              type: array
+              description: Present when an edit turned an enabled automation off
+              items:
+                type: object
+                properties:
+                  code: { type: string, example: automation_turned_off }
+                  message: { type: string }
+    AutomationListResponse:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/Automation" } }
+        meta:
+          type: object
+          properties:
+            total: { type: integer }
+            enabled: { type: integer }
+            runs_this_month: { type: integer, description: Real runs this month, in the workspace's time zone }
+    AutomationRun:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [automation_run] }
+        attributes:
+          type: object
+          properties:
+            automation_id: { type: string, format: uuid }
+            test: { type: boolean, description: A test run saves a draft and schedules nothing }
+            status: { type: string, enum: [running, scheduled, held, drafted, failed] }
+            title: { type: string, nullable: true }
+            rss_feed_item_id: { type: string, format: uuid, nullable: true }
+            feed_item_id: { type: string, format: uuid, nullable: true }
+            studio_render_id: { type: string, format: uuid, nullable: true }
+            draft_id: { type: string, format: uuid, nullable: true }
+            calendar_event_ids: { type: array, items: { type: string, format: uuid } }
+            scheduled_for: { type: string, format: date-time, nullable: true }
+            failed_step: { type: integer, nullable: true, minimum: 1, maximum: 5 }
+            error: { type: string, nullable: true }
+            created_at: { type: string, format: date-time }
+            finished_at: { type: string, format: date-time, nullable: true }
+            outcome: { type: string, description: "A short line, for example: Scheduled for 2026-12-14T14:00:00Z" }
+            failed_step_name:
+              type: string
+              nullable: true
+              enum: [When, Make an image, Write the post, Attach the image, Schedule it]
+              description: "Steps 1 to 5, in order"
+            platforms: { type: array, items: { type: string }, description: Networks the run scheduled to }
+            image_asset_id: { type: string, format: uuid, nullable: true }
+    AutomationRunResponse:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/AutomationRun" }
+    AutomationRunListResponse:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/AutomationRun" } }
+        meta: { $ref: "#/components/schemas/PaginationMeta" }
+    AutomationWebhookBody:
+      type: object
+      description: >
+        A JSON object. title is required. Each field name can be remapped per automation with field_map,
+        and the mapped name is the one that must be present.
+      additionalProperties: true
+      properties:
+        title: { type: string }
+        url: { type: string }
+        summary: { type: string }
+        image_url: { type: string }
+      required: [title]
+    AutomationWebhookAccepted:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            run_id: { type: string, format: uuid }
+            status: { type: string, enum: [running, scheduled, held, drafted, failed] }
+            repeat: { type: boolean, description: True when the Idempotency-Key or url matched a run in the last 24 hours and that run is returned }
+    DraftApprovalResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            draft_id: { type: string, format: uuid }
+            calendar_event_ids: { type: array, items: { type: string, format: uuid } }
+            scheduled_for: { type: string, format: date-time, nullable: true }
+        meta:
+          type: object
+          properties:
+            warnings: { type: array, items: { type: object } }
+
     # --- Publish / Schedule ---
     PublishResponse:
       type: object
@@ -864,6 +1029,14 @@ components:
       in: path
       required: true
       description: Feed item UUID
+      schema:
+        type: string
+        format: uuid
+    AutomationId:
+      name: id
+      in: path
+      required: true
+      description: Automation UUID
       schema:
         type: string
         format: uuid
@@ -2056,6 +2229,337 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  # ===================== AUTOMATIONS =====================
+  /v1/workspaces/{workspace_id}/automations:
+    get:
+      operationId: listAutomations
+      tags: [Automations]
+      summary: The workspace's automations, oldest first
+      description: Members read. meta carries the numbers for the state sentence.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Automations
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationListResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    post:
+      operationId: createAutomation
+      tags: [Automations]
+      summary: Create an automation (admins)
+      description: It is created off; turn it on with enable. A webhook automation returns its signing secret once, in meta.webhook_secret. Errors use code INVALID_AUTOMATION with the messages in details.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                automation: { $ref: "#/components/schemas/AutomationInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /v1/workspaces/{workspace_id}/automations/{id}:
+    get:
+      operationId: getAutomation
+      tags: [Automations]
+      summary: One automation
+      description: The signing secret is never returned.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/AutomationId"
+      responses:
+        "200":
+          description: The automation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    patch:
+      operationId: updateAutomation
+      tags: [Automations]
+      summary: Change an automation (admins)
+      description: Saving makes the admin the person it writes and posts as. An edit that leaves an enabled automation unable to run turns it off and says so in meta.warnings. Switching an automation to a webhook trigger returns a new signing secret once in meta.webhook_secret.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/AutomationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                automation: { $ref: "#/components/schemas/AutomationInput" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+    delete:
+      operationId: deleteAutomation
+      tags: [Automations]
+      summary: Delete an automation and its runs (admins)
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/AutomationId"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /v1/workspaces/{workspace_id}/automations/{id}/enable:
+    post:
+      operationId: enableAutomation
+      tags: [Automations]
+      summary: Turn an automation on (admins)
+      description: Checks every step first.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/AutomationId"
+      responses:
+        "200":
+          description: Turned on
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Not ready (code AUTOMATION_NOT_READY, with the problems in details)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+  /v1/workspaces/{workspace_id}/automations/{id}/disable:
+    post:
+      operationId: disableAutomation
+      tags: [Automations]
+      summary: Turn an automation off (admins)
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/AutomationId"
+      responses:
+        "200":
+          description: Turned off
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /v1/workspaces/{workspace_id}/automations/{id}/test:
+    post:
+      operationId: testAutomation
+      tags: [Automations]
+      summary: Run an automation once as a test (admins)
+      description: Uses the newest feed item, or a sample webhook body. Saves a draft and schedules nothing. The run finishes in the background; read it from the runs list.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/AutomationId"
+      responses:
+        "202":
+          description: The run, still running
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationRunResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Not ready (code AUTOMATION_NOT_READY, with the problems in details)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+  /v1/workspaces/{workspace_id}/automations/{id}/rotate_secret:
+    post:
+      operationId: rotateAutomationSecret
+      tags: [Automations]
+      summary: Issue a new signing secret (admins)
+      description: Webhook automations only. The old secret stops working. The new one is returned once, in meta.webhook_secret. Any other trigger gets code NOT_WEBHOOK.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/AutomationId"
+      responses:
+        "200":
+          description: The automation, with meta.webhook_secret
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Not a webhook automation (code NOT_WEBHOOK)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /v1/workspaces/{workspace_id}/automations/{automation_id}/runs:
+    get:
+      operationId: listAutomationRuns
+      tags: [Automations]
+      summary: An automation's runs, newest first
+      description: Paginated.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - { name: automation_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PerPageParam"
+        - { name: test, in: query, required: false, schema: { type: string, enum: ["false"] }, description: "Pass false to leave out test runs" }
+      responses:
+        "200":
+          description: Runs
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationRunListResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /v1/hooks/in/{token}:
+    post:
+      operationId: receiveAutomationHook
+      tags: [Automations]
+      summary: Trigger a webhook automation
+      description: >
+        No bearer token or API key; the signature is the credential. Send a JSON object, signed with the
+        automation's secret in X-Olli-Signature: `t=<unix>,v1=<hex HMAC-SHA256 of "t.body">`, where t is the
+        Unix time in seconds, body is the raw request body, and t must be within 5 minutes of the server's clock.
+        Up to 256 KB. Limited to 60 requests a minute per address. Errors here use lowercase codes.
+        The address is the automation's webhook_url.
+      security: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string }, description: The token in the automation's webhook_url }
+        - name: X-Olli-Signature
+          in: header
+          required: true
+          schema: { type: string, example: "t=1765456800,v1=9f2c...e1" }
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string }
+          description: A repeat with the same key (or the same url) within 24 hours returns the first run, with repeat true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AutomationWebhookBody" }
+      responses:
+        "202":
+          description: Accepted. The run finishes in the background.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationWebhookAccepted" }
+        "400":
+          description: The body is not a JSON object (code bad_request)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: The token is unknown, or the signature is missing, wrong or more than 5 minutes old (code unauthorized)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: The automation is off, or its module is off (code automation_off)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413":
+          description: The body is larger than 256 KB (code payload_too_large)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: The body has no value for the title field (code missing_title)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429":
+          description: More than 60 requests a minute to this address
+
   # ===================== DRAFTS =====================
   /v1/workspaces/{workspace_id}/drafts:
     get:
@@ -2354,6 +2858,33 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+
+  /v1/workspaces/{workspace_id}/drafts/{id}/approve:
+    post:
+      operationId: approveDraft
+      tags: [Automations]
+      summary: Approve a draft an automation held (admins)
+      description: Schedules it at the run's planned slot, or the next open slot if that time has passed.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201":
+          description: Scheduled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DraftApprovalResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: The draft cannot be approved (code NOT_APPROVABLE), or its post is not valid (code INVALID_POST, with details)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
 
   # ===================== CAMPAIGNS =====================
   /v1/workspaces/{workspace_id}/campaigns:

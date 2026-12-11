@@ -34,6 +34,8 @@ module Ai
         ["**Not saved yet.** This is exactly what will be posted:", "Reply **confirm** to save #{them}"]
       when [LinkedinReplies::KIND]
         ["**Not sent yet.** This is exactly what will be sent:", "Reply **confirm** to send #{them}"]
+      when [AutomationTools::KIND]
+        ["**Not turned on yet.** This is what it will do:", "Reply **confirm** to turn #{them} on"]
       else
         mixed_wording(posts)
       end
@@ -47,6 +49,7 @@ module Ai
 
     def preview_block(post)
       return reply_preview(post) if post["kind"] == LinkedinReplies::KIND
+      return AutomationTools.preview(@workspace, post) if post["kind"] == AutomationTools::KIND
 
       account = SocialAccount.find_by(id: post["account_id"], workspace_id: @workspace.id)
       name = account ? describe(account) : "Unknown account"

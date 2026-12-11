@@ -161,6 +161,17 @@ Rails.application.routes.draw do
       get "posting_slots", to: "posting_slots#index"
       get "posting_slots/next", to: "posting_slots#next"
 
+      # Automations (redesign phase 3)
+      resources :automations, only: %i[index show create update destroy] do
+        member do
+          post :enable
+          post :disable
+          post :test
+          post :rotate_secret
+        end
+        resources :runs, only: :index, controller: "automation_runs"
+      end
+
       # -- Phase 5: ICPs, Industries, Products --
       resources :icps do
         collection { post :import }
@@ -197,6 +208,7 @@ Rails.application.routes.draw do
         member do
           post :publish_now, controller: "draft_publishing"
           post :schedule,    controller: "draft_publishing"
+          post :approve,     controller: "draft_approvals"
         end
       end
       resources :assets, only: %i[index show create update destroy] do
@@ -428,6 +440,9 @@ Rails.application.routes.draw do
       post :stripe, to: "stripe#receive"
       post :enrichment, to: "enrichment#receive"
     end
+
+    # Automation webhooks (redesign phase 3): signed per automation (spec 7.3).
+    post "hooks/in/:token", to: "webhooks/automation_hooks#receive", as: :automation_hook
 
     # Public pixel tracking (no auth)
     scope path: "pixel/:pixel_id" do

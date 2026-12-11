@@ -36,6 +36,8 @@ export interface FeedItem {
   calendar_event_id?: string | null
   impressions?: number | null
   amplify_requested_by?: FeedPerson | null
+  /** An automation has already scheduled a post from this item (spec 7.2). */
+  automation_scheduled?: boolean
   created_at: string
 }
 

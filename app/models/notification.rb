@@ -15,6 +15,7 @@ class Notification < ApplicationRecord
     system_announcement
     support_ticket_reply
     feed_item_pending feed_item_approved feed_item_dismissed
+    automation_failed automation_disabled automation_draft_waiting
   ].freeze
 
   # Validations
