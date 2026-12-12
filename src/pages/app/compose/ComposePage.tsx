@@ -263,37 +263,6 @@ export default function ComposePage() {
             </div>
           )}
 
-          <section aria-labelledby="start-from" className="min-w-0 space-y-3">
-            <h2 id="start-from" className="text-lg font-semibold text-text-primary">Start from</h2>
-            <Tabs defaultValue="campaigns" className="w-full">
-              <TabsList className="h-auto w-full justify-start gap-4 overflow-x-auto rounded-none sm:gap-6 border-b border-border-subtle bg-transparent p-0">
-                <TabsTrigger value="campaigns" className={TAB}>Campaigns</TabsTrigger>
-                <TabsTrigger value="prompts" className={TAB}>Prompts</TabsTrigger>
-                <TabsTrigger value="freeform" className={TAB}>Free form</TabsTrigger>
-                <TabsTrigger value="articles" className={TAB}>Latest articles</TabsTrigger>
-              </TabsList>
-              <TabsContent value="campaigns" className="mt-4">
-                <CampaignPanel platform={platform} onInsert={handleInsertContent} />
-              </TabsContent>
-              <TabsContent value="prompts" className="mt-4">
-                <PromptsPanel platform={platform} onInsert={(content, draftId) => handleInsertContent(content, draftId)} />
-              </TabsContent>
-              <TabsContent value="freeform" className="mt-4">
-                <FreeFormPanel />
-              </TabsContent>
-              {/* Kept mounted while hidden so the article page survives a tab switch. */}
-              <TabsContent value="articles" forceMount className="mt-4 data-[state=inactive]:hidden">
-                <ArticleGallery
-                  activeCampaignId={activeCampaignId}
-                  onArticleSelect={(item: RssFeedItem) => {
-                    writeToTab((current) => (current ? `${current}\n\n${item.url}` : item.url))
-                    track('compose_article_selected', { feed_item_id: item.id })
-                  }}
-                />
-              </TabsContent>
-            </Tabs>
-          </section>
-
           <p className="text-sm text-text-secondary">
             {usageLine ?? (plan.isLoading ? 'Loading AI usage…' : 'AI usage is unavailable.')}
           </p>
@@ -311,6 +280,38 @@ export default function ComposePage() {
           </aside>
         )}
       </div>
+
+      {/* Full width below the editor and preview (owner feedback, 2026-12-12). */}
+      <section aria-labelledby="start-from" className="mt-12 min-w-0 space-y-3">
+        <h2 id="start-from" className="text-lg font-semibold text-text-primary">Start from</h2>
+        <Tabs defaultValue="campaigns" className="w-full">
+          <TabsList className="h-auto w-full justify-start gap-4 overflow-x-auto rounded-none sm:gap-6 border-b border-border-subtle bg-transparent p-0">
+            <TabsTrigger value="campaigns" className={TAB}>Campaigns</TabsTrigger>
+            <TabsTrigger value="prompts" className={TAB}>Prompts</TabsTrigger>
+            <TabsTrigger value="freeform" className={TAB}>Free form</TabsTrigger>
+            <TabsTrigger value="articles" className={TAB}>Latest articles</TabsTrigger>
+          </TabsList>
+          <TabsContent value="campaigns" className="mt-4">
+            <CampaignPanel platform={platform} onInsert={handleInsertContent} />
+          </TabsContent>
+          <TabsContent value="prompts" className="mt-4">
+            <PromptsPanel platform={platform} onInsert={(content, draftId) => handleInsertContent(content, draftId)} />
+          </TabsContent>
+          <TabsContent value="freeform" className="mt-4">
+            <FreeFormPanel />
+          </TabsContent>
+          {/* Kept mounted while hidden so the article page survives a tab switch. */}
+          <TabsContent value="articles" forceMount className="mt-4 data-[state=inactive]:hidden">
+            <ArticleGallery
+              activeCampaignId={activeCampaignId}
+              onArticleSelect={(item: RssFeedItem) => {
+                writeToTab((current) => (current ? `${current}\n\n${item.url}` : item.url))
+                track('compose_article_selected', { feed_item_id: item.id })
+              }}
+            />
+          </TabsContent>
+        </Tabs>
+      </section>
 
       {/* AI Assist Panel (slide-out overlay) */}
       {isAIPanelOpen && (
