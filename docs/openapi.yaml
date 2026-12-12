@@ -1250,6 +1250,60 @@ components:
               type: string
               format: date-time
 
+    PostPreviewLink:
+      type: object
+      nullable: true
+      properties:
+        token: { type: string }
+        url: { type: string, format: uri }
+        created_at: { type: string, format: date-time }
+    PostPreview:
+      type: object
+      properties:
+        platform: { type: string, nullable: true, enum: [linkedin, twitter, facebook, instagram, threads, bluesky, youtube] }
+        status: { type: string, enum: [scheduled, published, failed, publishing, processing] }
+        scheduled_for: { type: string, format: date-time }
+        published_at: { type: string, format: date-time, nullable: true }
+        content: { type: string, description: The text as it will publish }
+        thread_replies: { type: array, items: { type: string } }
+        external_post_url: { type: string, nullable: true, description: Only once published }
+        account:
+          type: object
+          nullable: true
+          properties:
+            name: { type: string }
+            handle: { type: string, nullable: true }
+            avatar_url: { type: string, nullable: true }
+            account_type: { type: string }
+            platform: { type: string }
+        media:
+          type: array
+          items:
+            type: object
+            properties:
+              kind: { type: string, enum: [image, video] }
+              url: { type: string }
+              thumbnail_url: { type: string, nullable: true }
+              alt_text: { type: string, nullable: true }
+              width: { type: integer, nullable: true }
+              height: { type: integer, nullable: true }
+        link_preview:
+          type: object
+          nullable: true
+          description: The first link in the text, only when the post has no files
+          properties:
+            url: { type: string }
+            title: { type: string, nullable: true }
+            description: { type: string, nullable: true }
+            image_url: { type: string, nullable: true }
+            site_name: { type: string, nullable: true }
+        youtube:
+          type: object
+          nullable: true
+          properties:
+            title: { type: string }
+            description: { type: string }
+
   parameters:
     WorkspaceId:
       name: workspace_id
@@ -4091,3 +4145,158 @@ paths:
                     properties:
                       disconnected:
                         type: boolean
+
+  /v1/workspaces/{workspace_id}/calendar_events/{id}/preview:
+    get:
+      operationId: calendarEventPreview
+      tags: [Calendar]
+      summary: Preview a post as it will look in its network's feed
+      description: Same access as reading the event. The payload is the one the shared preview link returns.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The post preview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PostPreview"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/workspaces/{workspace_id}/calendar_events/{id}/preview_link:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: calendarEventPreviewLink
+      tags: [Calendar]
+      summary: The post's open preview link, or null
+      description: Needs the access that editing the event needs (an admin, or the event's creator).
+      responses:
+        "200":
+          description: The open link, or null when there is none
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PostPreviewLink"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: createCalendarEventPreviewLink
+      tags: [Calendar]
+      summary: Create the post's preview link, or return the open one
+      responses:
+        "200":
+          description: A link was already open
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PostPreviewLink"
+        "201":
+          description: A new link
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PostPreviewLink"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: revokeCalendarEventPreviewLink
+      tags: [Calendar]
+      summary: Revoke the post's preview link
+      description: The token stops working at once.
+      responses:
+        "204":
+          description: Revoked, or there was none
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/public/post_previews/{token}:
+    get:
+      operationId: publicPostPreview
+      tags: [Calendar]
+      summary: A shared post preview, without signing in
+      description: Holds the post and nothing else of the workspace. Sent with Cache-Control no-store.
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The post preview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PostPreview"
+        "404":
+          description: Unknown or revoked token, or the post is gone
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string, example: not_found }
+        "429":
+          description: Rate limited
+
+  /v1/post_previews/{token}/resolve:
+    get:
+      operationId: resolvePostPreview
+      tags: [Calendar]
+      summary: Where a shared preview lives in the app, for a member of its workspace
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The workspace and post
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      workspace_id: { type: string, format: uuid }
+                      calendar_event_id: { type: string, format: uuid }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+

@@ -9,9 +9,11 @@ import { workspacesApi } from '@/api/workspaces'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { WeekView } from '@/components/posting/WeekView'
 import { WindowSettings } from '@/components/posting/WindowSettings'
+import { WeekViewOptions } from '@/components/posting/WeekViewOptions'
 import { Button } from '@/components/ui/button'
 import { usePostingWindows } from '@/hooks/usePostingWindows'
 import { useRole } from '@/hooks/useRole'
+import { useUiPreferences } from '@/hooks/useUiPreferences'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import type { CalendarEvent } from '@/types'
 import { apiErrorMessage } from '@/utils/apiError'
@@ -39,6 +41,7 @@ export function CalendarWeek({ header, viewSwitch, onOpenEvent }: Props) {
   const [monday, setMonday] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [showSettings, setShowSettings] = useState(true)
+  const { calendarWeek, setCalendarWeek } = useUiPreferences()
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60_000)
@@ -104,13 +107,15 @@ export function CalendarWeek({ header, viewSwitch, onOpenEvent }: Props) {
         </div>
         <Button variant="outline" size="sm" onClick={() => setMonday(null)} disabled={week === thisMonday}>Today</Button>
         <span className="ml-auto text-sm text-text-secondary">Times are in the workspace's time zone, {timeZone}.</span>
+        <WeekViewOptions value={calendarWeek} onChange={setCalendarWeek} />
         <Button variant="outline" size="sm" aria-expanded={showSettings} aria-controls="window-settings" onClick={() => setShowSettings((s) => !s)}>
           <SlidersHorizontal className="mr-2 h-4 w-4" aria-hidden />
           {showSettings ? 'Hide window settings' : 'Show window settings'}
         </Button>
       </div>
 
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      {/* With the settings hidden the week takes the whole width. */}
+      <div className={showSettings ? 'grid gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]' : 'grid'}>
         <div>
           {eventsQuery.isLoading ? <LoadingSpinner /> : (
             <WeekView
@@ -124,6 +129,9 @@ export function CalendarWeek({ header, viewSwitch, onOpenEvent }: Props) {
               onSelectWindow={(id) => { setSelectedId(id); setShowSettings(true) }}
               onOpenEvent={onOpenEvent}
               onOpenSlot={openSlot}
+              weekdaysOnly={calendarWeek.weekdays_only}
+              hourRange={calendarWeek.start_hour != null && calendarWeek.end_hour != null ? { from: calendarWeek.start_hour, to: calendarWeek.end_hour } : null}
+              onShowAll={() => setCalendarWeek({ weekdays_only: false, start_hour: null, end_hour: null })}
             />
           )}
           {eventsQuery.isError && <p className="mt-2 text-sm text-destructive">{apiErrorMessage(eventsQuery.error, 'This week\'s posts could not be loaded.')}</p>}

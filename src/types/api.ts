@@ -247,7 +247,7 @@ export interface CalendarEvent {
   /** True when the event posts to a social account at scheduled_for. */
   auto_publish: boolean
   social_account_id: string | null
-  social_account: Pick<SocialAccount, 'id' | 'platform' | 'account_type' | 'name' | 'handle'> & { owner_id: string } | null
+  social_account: Pick<SocialAccount, 'id' | 'platform' | 'account_type' | 'name' | 'handle'> & { owner_id: string; avatar_url?: string | null } | null
   media_asset_id: string | null
   /** Every file, in order. The first is media_asset_id. */
   media_items?: import('@/lib/composer').MediaItem[]

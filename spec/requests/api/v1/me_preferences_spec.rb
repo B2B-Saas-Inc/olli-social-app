@@ -17,7 +17,8 @@ RSpec.describe "My interface preferences", type: :request do
     get path, headers: auth_headers_for(member)
 
     expect(response).to have_http_status(:ok)
-    expect(attributes).to eq("sidebar_collapsed" => false, "side_column_hidden" => {})
+    expect(attributes).to eq("sidebar_collapsed" => false, "side_column_hidden" => {},
+                             "calendar_week" => { "weekdays_only" => false, "start_hour" => nil, "end_hour" => nil })
   end
 
   it "saves a change and reads it back, as another device would" do
@@ -26,7 +27,8 @@ RSpec.describe "My interface preferences", type: :request do
     expect(response).to have_http_status(:ok)
 
     get path, headers: auth_headers_for(member)
-    expect(attributes).to eq("sidebar_collapsed" => true, "side_column_hidden" => { "feed" => true })
+    expect(attributes).to eq("sidebar_collapsed" => true, "side_column_hidden" => { "feed" => true },
+                             "calendar_week" => { "weekdays_only" => false, "start_hour" => nil, "end_hour" => nil })
   end
 
   it "changes only the keys it is sent" do
@@ -34,7 +36,8 @@ RSpec.describe "My interface preferences", type: :request do
     patch path, params: { side_column_hidden: { compose: true } }, headers: auth_headers_for(member), as: :json
     patch path, params: { sidebar_collapsed: true }, headers: auth_headers_for(member), as: :json
 
-    expect(attributes).to eq("sidebar_collapsed" => true, "side_column_hidden" => { "feed" => true, "compose" => true })
+    expect(attributes).to eq("sidebar_collapsed" => true, "side_column_hidden" => { "feed" => true, "compose" => true },
+                             "calendar_week" => { "weekdays_only" => false, "start_hour" => nil, "end_hour" => nil })
   end
 
   it "ignores pages that have no side column" do
@@ -64,5 +67,80 @@ RSpec.describe "My interface preferences", type: :request do
     get path, headers: auth_headers_for(create(:user))
 
     expect(response.status).to be_in([403, 404])
+  end
+
+  describe "the calendar week view" do
+    def save(week)
+      patch path, params: { preferences: { calendar_week: week } }, headers: auth_headers_for(member), as: :json
+    end
+
+    it "saves weekdays only and a range of hours, and reads them back" do
+      save(weekdays_only: true, start_hour: 8, end_hour: 18)
+      expect(response).to have_http_status(:ok)
+      expect(attributes["calendar_week"]).to eq("weekdays_only" => true, "start_hour" => 8, "end_hour" => 18)
+
+      get path, headers: auth_headers_for(member)
+      expect(attributes["calendar_week"]).to eq("weekdays_only" => true, "start_hour" => 8, "end_hour" => 18)
+    end
+
+    it "changes only the keys it is sent" do
+      save(start_hour: 7, end_hour: 20)
+      save(weekdays_only: true)
+      expect(attributes["calendar_week"]).to eq("weekdays_only" => true, "start_hour" => 7, "end_hour" => 20)
+
+      save(end_hour: 22)
+      expect(attributes["calendar_week"]).to eq("weekdays_only" => true, "start_hour" => 7, "end_hour" => 22)
+    end
+
+    it "goes back to the automatic range with nulls" do
+      save(start_hour: 7, end_hour: 20)
+      save(start_hour: nil, end_hour: nil)
+
+      expect(response).to have_http_status(:ok)
+      expect(attributes["calendar_week"]).to eq("weekdays_only" => false, "start_hour" => nil, "end_hour" => nil)
+    end
+
+    it "keeps the sidebar settings it is not sent" do
+      patch path, params: { sidebar_collapsed: true }, headers: auth_headers_for(member), as: :json
+      save(weekdays_only: true)
+
+      expect(attributes).to include("sidebar_collapsed" => true)
+    end
+
+    it "accepts the whole day, 0 to 24" do
+      save(start_hour: 0, end_hour: 24)
+
+      expect(response).to have_http_status(:ok)
+      expect(attributes["calendar_week"]).to include("start_hour" => 0, "end_hour" => 24)
+    end
+
+    [
+      [{ start_hour: 18, end_hour: 8 }, "earlier than"],
+      [{ start_hour: 9, end_hour: 9 }, "earlier than"],
+      [{ start_hour: 24 }, "start_hour must be"],
+      [{ start_hour: -1 }, "start_hour must be"],
+      [{ end_hour: 0 }, "end_hour must be"],
+      [{ end_hour: 25 }, "end_hour must be"],
+      [{ end_hour: 9.5 }, "end_hour must be"],
+      [{ start_hour: "soon" }, "start_hour must be"],
+      [{ weekdays_only: "maybe" }, "weekdays_only must be"]
+    ].each do |week, message|
+      it "refuses #{week.inspect} and changes nothing" do
+        save(start_hour: 6, end_hour: 12)
+        save(week)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body.dig("error", "message")).to include(message)
+        get path, headers: auth_headers_for(member)
+        expect(attributes["calendar_week"]).to eq("weekdays_only" => false, "start_hour" => 6, "end_hour" => 12)
+      end
+    end
+
+    it "checks a new start hour against the end hour already saved" do
+      save(start_hour: 6, end_hour: 12)
+      save(start_hour: 14)
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
   end
 end

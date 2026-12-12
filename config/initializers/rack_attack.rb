@@ -170,6 +170,12 @@ class Rack::Attack
     client_ip(req) if invitation_lookup?(req)
   end
 
+  # Shared post previews (60 a minute per visitor): they need no sign-in and
+  # answer to whoever holds a token, and a first view may read a link's page.
+  throttle("post_previews/ip", limit: 60, period: 1.minute) do |req|
+    client_ip(req) if req.get? && req.path.start_with?("/v1/public/post_previews/")
+  end
+
   # Limit Google sign-in callbacks (5 a minute per visitor)
   throttle("google_callback/ip", limit: 5, period: 1.minute) do |req|
     client_ip(req) if routed_to?(req, "/v1/auth/google_oauth2/callback")

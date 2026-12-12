@@ -22,6 +22,7 @@ class CalendarEvent < ApplicationRecord
   belongs_to :media_asset, class_name: "Asset", optional: true
   # The database clears calendar_event_id when an event goes; its links keep working.
   has_many :short_links, dependent: nil
+  has_many :post_preview_links, dependent: :delete_all
 
   AUTHOR_TYPES = %w[personal organization].freeze
   validates :author_type, inclusion: { in: AUTHOR_TYPES }, allow_nil: true

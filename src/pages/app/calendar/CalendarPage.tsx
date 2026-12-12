@@ -20,9 +20,10 @@ import { assetMedia } from '@/lib/mediaInfo'
 import { ThreadEditor } from '@/components/compose/ThreadEditor'
 import { MentionTextarea } from '@/components/compose/MentionTextarea'
 import { useMentionDirectory } from '@/hooks/useMentionDirectory'
-import { displayText } from '@/lib/mentions'
 import { toMediaItems, type ComposerMedia } from '@/lib/composer'
-import { accountLabel, fromLocalInput, toLocalInput } from '@/lib/social'
+import { accountLabel, fromLocalInput, networkName, toLocalInput } from '@/lib/social'
+import { AccountBadge, NetworkLogo } from '@/components/social/NetworkLogo'
+import { EventPreviewPane, ShareLinkControl } from './EventPreview'
 import { apiErrorMessage } from '@/utils/apiError'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
@@ -437,12 +438,19 @@ export default function CalendarPage() {
                         <button
                           key={event.id}
                           onClick={() => openDetail(event)}
+                          aria-label={`${event.social_account ? `${event.social_account.name} on ${networkName(event.social_account.platform)}` : event.platform ? networkName(event.platform) : 'Planning entry'}: ${event.title}`}
                           className={cn(
                             'w-full text-left rounded px-1 py-0.5 text-[11px] truncate',
                             event.platform ? platformColor(event.platform) : 'bg-primary/10 text-primary'
                           )}
                         >
-                          <span className="flex items-center gap-0.5 truncate">
+                          <span className="flex items-center gap-1 truncate">
+                            <AccountBadge
+                              platform={event.social_account?.platform ?? event.platform}
+                              name={event.social_account?.name ?? event.creator?.display_name}
+                              avatarUrl={event.social_account?.avatar_url ?? (event.social_account ? null : event.creator?.photo_url)}
+                              size="xs"
+                            />
                             {event.recurrence_series_id && (
                               <RefreshCw className="h-2.5 w-2.5 shrink-0 opacity-70" />
                             )}
@@ -670,7 +678,7 @@ export default function CalendarPage() {
 
       {/* Event Detail / Edit Dialog */}
       <Dialog open={!!selectedEvent} onOpenChange={closeDetail}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent className={cn('max-h-[90vh] overflow-y-auto', !editMode && 'sm:max-w-5xl')}>
           {selectedEvent && !editMode && (
             <>
               <DialogHeader>
@@ -699,21 +707,36 @@ export default function CalendarPage() {
                   </div>
                 </div>
               </DialogHeader>
-              <div className="space-y-3">
+              <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
+              <EventPreviewPane workspaceId={workspaceId} event={selectedEvent} />
+              <div className="space-y-4 md:border-l md:border-border-subtle md:pl-6">
                 <div className="flex items-center gap-2">
                   {(selectedEvent.auto_publish || selectedEvent.status !== 'scheduled') && (
                     <StatusBadge status={selectedEvent.status} />
                   )}
                   {selectedEvent.platform && (
-                    <Badge variant="secondary" className={platformColor(selectedEvent.platform)}>
-                      {selectedEvent.platform}
+                    <Badge variant="secondary" className="gap-1">
+                      <NetworkLogo platform={selectedEvent.platform} className="h-3 w-3" />
+                      {networkName(selectedEvent.platform)}
                     </Badge>
                   )}
                 </div>
+                {selectedEvent.external_post_url && (
+                  <Button asChild size="sm" className="w-full">
+                    <a href={selectedEvent.external_post_url} target="_blank" rel="noreferrer noopener">
+                      View live post <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                    </a>
+                  </Button>
+                )}
+                {selectedEvent.social_account ? (
+                  <div className="flex items-center gap-2 text-sm">
+                    <AccountBadge platform={selectedEvent.social_account.platform} name={selectedEvent.social_account.name} avatarUrl={selectedEvent.social_account.avatar_url} size="sm" />
+                    <span>{selectedEvent.status === 'published' ? 'Posted to' : 'Publishes to'} <span className="font-medium">{selectedEvent.social_account.name}</span>{/[.!?]$/.test(selectedEvent.social_account.name) ? '' : '.'}</span>
+                  </div>
+                ) : (
+                  <p className="text-sm">Planning entry. Nothing is posted automatically.</p>
+                )}
                 <p className="text-sm">
-                  {selectedEvent.social_account
-                    ? `Publishes to ${selectedEvent.social_account.name}.`
-                    : 'Planning entry. Nothing is posted automatically.'}
                   {eventItems(selectedEvent).length > 1 && ` ${eventItems(selectedEvent).length} images, posted in order.`}
                 </p>
                 {selectedEvent.platform === 'youtube' && <section aria-label="YouTube delivery" className="space-y-1 text-sm">
@@ -743,11 +766,6 @@ export default function CalendarPage() {
                     </ul>
                   </section>
                 )}
-                {selectedEvent.external_post_url && (
-                  <a href={selectedEvent.external_post_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary underline">
-                    View post <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
                 <div>
                   <p className="text-sm text-muted-foreground">Scheduled for</p>
                   <p className="text-sm font-medium">{formatDate(selectedEvent.scheduled_for, 'MMM d, yyyy h:mm a')}</p>
@@ -768,22 +786,8 @@ export default function CalendarPage() {
                     </div>
                   </div>
                 )}
-                {selectedEvent.content && (
-                  <div>
-                    <p className="text-sm text-muted-foreground">Content</p>
-                    <p className="text-sm whitespace-pre-wrap">{displayText(selectedEvent.content)}</p>
-                  </div>
-                )}
-                {!!selectedEvent.thread_replies?.length && (
-                  <div>
-                    <p className="text-sm text-muted-foreground">Replies in the thread</p>
-                    <ol className="mt-1 space-y-2">
-                      {selectedEvent.thread_replies.map((reply, index) => (
-                        <li key={index} className="whitespace-pre-wrap border-l-2 pl-3 text-sm">{displayText(reply)}</li>
-                      ))}
-                    </ol>
-                  </div>
-                )}
+                <ShareLinkControl workspaceId={workspaceId} event={selectedEvent} />
+              </div>
               </div>
             </>
           )}

@@ -92,6 +92,10 @@ Rails.application.routes.draw do
     get  "invitations/:token",        to: "invitation_acceptances#show"
     post "invitations/:token/accept", to: "invitation_acceptances#accept"
 
+    # -- Post previews: a shared link anyone can open, and its resolution for people who are signed in --
+    get "public/post_previews/:token", to: "public_post_previews#show", format: false
+    get "post_previews/:token/resolve", to: "post_preview_resolutions#show", format: false
+
     # -- Contact Sales (no workspace needed) --
     post "contact_sales", to: "contact_sales#create"
 
@@ -245,6 +249,12 @@ Rails.application.routes.draw do
       resources :calendar_events, only: %i[index show create update destroy] do
         post :retry, on: :member
         post :retry_thumbnail, on: :member
+        member do
+          get :preview, to: "post_previews#show"
+          get :preview_link, to: "post_preview_links#show"
+          post :preview_link, to: "post_preview_links#create"
+          delete :preview_link, to: "post_preview_links#destroy"
+        end
       end
 
       # Personal profiles and company pages, and publishing to them

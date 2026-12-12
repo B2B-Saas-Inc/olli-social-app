@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_100800) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -956,6 +956,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100800) do
     t.index ["workspace_id"], name: "index_point_redemptions_on_workspace_id"
   end
 
+  create_table "post_preview_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "calendar_event_id", null: false
+    t.uuid "workspace_id", null: false
+    t.string "token", null: false
+    t.uuid "created_by_id"
+    t.datetime "revoked_at"
+    t.datetime "last_viewed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["calendar_event_id"], name: "index_post_preview_links_one_active_per_event", unique: true, where: "(revoked_at IS NULL)"
+    t.index ["token"], name: "index_post_preview_links_on_token", unique: true
+    t.index ["workspace_id"], name: "index_post_preview_links_on_workspace_id"
+  end
+
   create_table "posting_windows", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "workspace_id", null: false
     t.string "name", null: false
@@ -1766,6 +1780,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100800) do
   add_foreign_key "point_redemptions", "users"
   add_foreign_key "point_redemptions", "users", column: "approved_by_id"
   add_foreign_key "point_redemptions", "workspaces"
+  add_foreign_key "post_preview_links", "calendar_events", on_delete: :cascade
+  add_foreign_key "post_preview_links", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "post_preview_links", "workspaces", on_delete: :cascade
   add_foreign_key "posting_windows", "teams", on_delete: :nullify
   add_foreign_key "posting_windows", "workspaces"
   add_foreign_key "product_memberships", "products"

@@ -16,10 +16,9 @@ import { PostEditor, type DraftStatus, type EditorTab } from '@/components/compo
 import { DraftLinkImage } from '@/components/compose/DraftLinkImage'
 import { PublishPanel } from '@/components/compose/PublishPanel'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { SideColumnLayout, SideColumnToggle } from '@/components/layout/SideColumn'
+import { ComposePreview } from '@/components/compose/ComposePreview'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useUiPreferences } from '@/hooks/useUiPreferences'
 import { aiUsageLine, composeSentence } from '@/utils/tabSentences'
 import { assetsApi } from '@/api/assets'
 import { draftsApi } from '@/api/drafts'
@@ -49,9 +48,6 @@ export default function ComposePage() {
   const [draftStatus, setDraftStatus] = useState<DraftStatus>('unsaved')
 
   const [searchParams] = useSearchParams()
-  // Publishing is never hidden: with the side column off it moves under the text.
-  const { isSideColumnHidden } = useUiPreferences()
-  const sideHidden = isSideColumnHidden('compose')
 
   const accountsQuery = useQuery({
     queryKey: ['social-accounts', workspace?.id],
@@ -231,7 +227,6 @@ export default function ComposePage() {
         description={<span role="status">{composeSentence(draftStatus, hasText(state))}</span>}
         action={
           <>
-            <SideColumnToggle page="compose" />
             <Button variant="outline" onClick={() => setIsAIPanelOpen(!isAIPanelOpen)} aria-expanded={isAIPanelOpen}>
               <SparklesIcon className="mr-2 h-4 w-4" aria-hidden />
               {isAIPanelOpen ? 'Hide AI Assist' : 'AI Assist'}
@@ -240,9 +235,10 @@ export default function ComposePage() {
         }
       />
 
-      {/* The text first, Publish to beside it (spec 5.3). */}
-      <SideColumnLayout page="compose" sideLabel="Publish to" side={publish}>
-        <div className="space-y-12">
+      {/* The text and Publish to first, a live preview of the network being edited beside them
+          (owner feedback, 2026-12-11). Below 960px the preview follows the editor. */}
+      <div className="olli-split">
+        <div className="olli-split-main space-y-12">
           {workspace && (
             <div className="space-y-4">
               {(!draftParam || activeDraftId === draftParam) && (
@@ -263,7 +259,7 @@ export default function ComposePage() {
                 onClear={handleClear}
                 signoff={plan.workspaceData?.features.remove_olli_signoff === false}
               />
-              {sideHidden && publish}
+              {publish}
             </div>
           )}
 
@@ -302,7 +298,19 @@ export default function ComposePage() {
             {usageLine ?? (plan.isLoading ? 'Loading AI usage…' : 'AI usage is unavailable.')}
           </p>
         </div>
-      </SideColumnLayout>
+        {workspace && (
+          <aside className="olli-split-side lg:sticky lg:top-6" aria-label="Preview">
+            <ComposePreview
+              workspaceId={workspace.id}
+              state={state}
+              tab={tab}
+              platforms={platforms}
+              accounts={working.filter((a) => a.destination !== false)}
+              signoff={plan.workspaceData?.features.remove_olli_signoff === false}
+            />
+          </aside>
+        )}
+      </div>
 
       {/* AI Assist Panel (slide-out overlay) */}
       {isAIPanelOpen && (
