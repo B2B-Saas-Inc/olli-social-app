@@ -3,6 +3,8 @@
 # Orchestrates syncing a single RssFeed: fetches items, persists new ones as
 # RssFeedItems and corresponding link Assets, updates feed metadata.
 class RssFeedSyncService
+  BACKFILL_WINDOW = 7.days
+
   def initialize(rss_feed)
     @rss_feed = rss_feed
     @feed_service = RssFeedService.new(rss_feed)
@@ -25,7 +27,11 @@ class RssFeedSyncService
 
   def persist_items(items)
     items.each do |item_hash|
-      next if RssFeedItem.exists?(rss_feed_id: @rss_feed.id, guid: item_hash[:guid])
+      existing = RssFeedItem.find_by(rss_feed_id: @rss_feed.id, guid: item_hash[:guid])
+      if existing
+        backfill_feed(existing)
+        next
+      end
 
       item = nil
       ActiveRecord::Base.transaction do
@@ -66,6 +72,17 @@ class RssFeedSyncService
     Feed::Items.new(workspace: @rss_feed.workspace).sync_rss!(item)
   rescue StandardError => e
     Rails.logger.warn("[RssFeedSyncService] Feed item not added for #{item.id}: #{e.class}")
+  end
+
+  # Items stored before the Feed existed (or before a sync failure was fixed)
+  # never reached it, because only new items are added. Recent ones are added
+  # now. The window is well inside the 30 days dismissed items are kept, so a
+  # dismissed item still blocks its return (Feed::Items#sync_rss! checks).
+  def backfill_feed(item)
+    return if (item.published_at || item.created_at) < BACKFILL_WINDOW.ago
+    return if FeedItem.exists?(workspace_id: item.workspace_id, source_type: "rss_item", source_id: item.id)
+
+    add_to_feed(item)
   end
 
   # Enabled automations on this feed run on the new item (spec 7.4). An

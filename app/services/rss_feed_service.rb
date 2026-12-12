@@ -12,6 +12,8 @@ class RssFeedService
   MAX_ITEMS = 50
   OG_SCRAPE_LIMIT = 10
   FETCH_TIMEOUT = 10
+  MAX_REDIRECTS = 3
+  REDIRECT_STATUSES = [301, 302, 303, 307, 308].freeze
   OG_IMAGE_CONTENT_TYPES = %w[image/jpeg image/png image/gif image/webp image/svg+xml].freeze
 
   def initialize(rss_feed)
@@ -37,17 +39,33 @@ class RssFeedService
 
   private
 
-  def fetch_url(url)
-    conn = Faraday.new do |f|
-      f.options.timeout = FETCH_TIMEOUT
-      f.options.open_timeout = FETCH_TIMEOUT
+  # Follows up to MAX_REDIRECTS redirects (a feed that moved to www, https or
+  # a new path), checking every address it is sent to with the SSRF guard.
+  def fetch_url(url, redirects_left = MAX_REDIRECTS)
+    response = connection.get(url)
+    if REDIRECT_STATUSES.include?(response.status)
+      location = response.headers["location"].presence
+      raise ParseError, "Feed returned HTTP #{response.status} with no new address" unless location
+      raise ParseError, "Feed redirected too many times" unless redirects_left.positive?
+
+      next_url = URI.join(url, location).to_s
+      validate_url!(next_url)
+      return fetch_url(next_url, redirects_left - 1)
     end
-    response = conn.get(url)
     raise ParseError, "Feed returned HTTP #{response.status}" unless response.success?
 
     response.body
   rescue Faraday::Error => e
     raise ParseError, "Failed to fetch feed: #{e.message}"
+  rescue URI::InvalidURIError
+    raise ParseError, "Feed redirected to an address that could not be read"
+  end
+
+  def connection
+    @connection ||= Faraday.new do |f|
+      f.options.timeout = FETCH_TIMEOUT
+      f.options.open_timeout = FETCH_TIMEOUT
+    end
   end
 
   def parse_feed(xml)
