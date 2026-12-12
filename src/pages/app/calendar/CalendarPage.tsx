@@ -731,7 +731,7 @@ export default function CalendarPage() {
                 {selectedEvent.social_account ? (
                   <div className="flex items-center gap-2 text-sm">
                     <AccountBadge platform={selectedEvent.social_account.platform} name={selectedEvent.social_account.name} avatarUrl={selectedEvent.social_account.avatar_url} size="sm" />
-                    <span>{selectedEvent.status === 'published' ? 'Posted to' : 'Publishes to'} <span className="font-medium">{selectedEvent.social_account.name}</span>.</span>
+                    <span>{selectedEvent.status === 'published' ? 'Posted to' : 'Publishes to'} <span className="font-medium">{selectedEvent.social_account.name}</span>{/[.!?]$/.test(selectedEvent.social_account.name) ? '' : '.'}</span>
                   </div>
                 ) : (
                   <p className="text-sm">Planning entry. Nothing is posted automatically.</p>
