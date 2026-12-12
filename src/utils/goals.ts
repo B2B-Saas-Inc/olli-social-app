@@ -113,15 +113,16 @@ export function daysAgo(iso: string, now: Date): string {
 
 /**
  * The Dashboard's opening sentence (mock 1): "One post failed on X two days
- * ago. Three drafts are saved and not scheduled."
+ * ago. Three drafts are saved and not scheduled." The Dashboard passes
+ * `{ drafts: false }`: drafts live on their own page.
  */
-export function attentionSentence(attention: AttentionLike, now: Date): string {
+export function attentionSentence(attention: AttentionLike, now: Date, { drafts: withDrafts = true }: { drafts?: boolean } = {}): string {
   const parts: string[] = []
   const failed = attention.failed_posts
   const [only] = failed
   if (failed.length === 1 && only) parts.push(`One post failed on ${networkName(only.platform)} ${daysAgo(only.failed_at, now)}.`)
   else if (failed.length > 1) parts.push(`${Words(failed.length)} posts failed to publish.`)
-  const drafts = attention.drafts.count
+  const drafts = withDrafts ? attention.drafts.count : 0
   if (drafts === 1) parts.push('One draft is saved and not scheduled.')
   else if (drafts > 1) parts.push(`${Words(drafts)} drafts are saved and not scheduled.`)
   const open = attention.open_requests.length

@@ -57,3 +57,12 @@ test('the Dashboard opens with what needs attention', () => {
     'One amplification request is waiting for you.')
   assert.equal(attentionSentence({ failed_posts: [], drafts: { count: 0 }, open_requests: [] }, now), 'Nothing needs your attention.')
 })
+
+test('the Dashboard can leave drafts out of the sentence', () => {
+  const now = new Date('2026-12-11T15:00:00Z')
+  const without = { drafts: false }
+  assert.equal(attentionSentence({ failed_posts: [{ platform: 'twitter', failed_at: '2026-12-09T12:00:00Z' }], drafts: { count: 3 }, open_requests: [] }, now, without),
+    'One post failed on X two days ago.')
+  assert.equal(attentionSentence({ failed_posts: [], drafts: { count: 10 }, open_requests: [] }, now, without), 'Nothing needs your attention.')
+  assert.equal(attentionSentence({ failed_posts: [], drafts: { count: 10 }, open_requests: [{}] }, now, without), 'One amplification request is waiting for you.')
+})
