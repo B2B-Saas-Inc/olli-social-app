@@ -82,13 +82,18 @@ export default function DashboardPage() {
       : 'Your workspace at a glance.'
 
   const totals = analyticsOn ? postAnalytics.data : undefined
+  const before = analytics?.previous_period
+  const totalsBefore = totals?.previous_period
+  // Each figure against the 30 days before. Active campaigns and members are
+  // counts of now with no history behind them, so they carry no comparison.
+  // More AI requests is neither good nor bad news, so that change stays grey.
   const metrics: Metric[] = [
-    { label: 'Posts published', value: published, to: analyticsOn ? '/analytics' : undefined, detail: 'Last 30 days' },
-    { label: 'Impressions', value: totals?.total_impressions, to: analyticsOn ? '/analytics' : undefined, detail: 'Impressions and views' },
-    { label: 'Engagement', value: totals?.total_engagement, to: analyticsOn ? '/analytics' : undefined, detail: 'Likes, comments and shares' },
+    { label: 'Posts published', value: published, previous: before?.content?.events_published, riseIsGood: true, to: analyticsOn ? '/analytics' : undefined, detail: 'Last 30 days' },
+    { label: 'Impressions', value: totals?.total_impressions, previous: totalsBefore?.total_impressions, riseIsGood: true, to: analyticsOn ? '/analytics' : undefined, detail: 'Impressions and views' },
+    { label: 'Engagement', value: totals?.total_engagement, previous: totalsBefore?.total_engagement, riseIsGood: true, to: analyticsOn ? '/analytics' : undefined, detail: 'Likes, comments and shares' },
     { label: 'Active campaigns', value: analytics?.campaigns?.active, to: '/campaigns', detail: 'Running now' },
     { label: 'Active members', value: analytics?.workspace?.active_members, to: '/settings?tab=team', detail: 'In this workspace' },
-    { label: 'AI requests', value: analytics?.ai_usage?.total_requests, detail: 'Last 30 days' },
+    { label: 'AI requests', value: analytics?.ai_usage?.total_requests, previous: before?.ai_usage?.total_requests, detail: 'Last 30 days' },
   ]
 
   return (

@@ -59,6 +59,17 @@ export interface AnalyticsData {
     engagement: number
     engagement_rate: number
   }>
+  /**
+   * The same figures for the window of the same length before this one. Only
+   * what can be counted back: campaign and member counts are counts of now.
+   * null for all time.
+   */
+  previous_period: {
+    start_date: string
+    end_date: string
+    content: AnalyticsData['content']
+    ai_usage: AnalyticsData['ai_usage']
+  } | null
 }
 
 export const analyticsApi = {

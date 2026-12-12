@@ -48,7 +48,8 @@ module Api
           linkedin: linkedin_stats(start_date, end_date),
           networks: network_stats(published_posts(start_date, end_date)),
           content_by_day: content_by_day(start_date, end_date),
-          top_posts: top_published_posts(start_date, end_date)
+          top_posts: top_published_posts(start_date, end_date),
+          previous_period: previous_activity(period, start_date, end_date)
         }
 
         render json: {
@@ -89,30 +90,15 @@ module Api
         # Trigger an async background metrics sync if LinkedIn is connected and stale
         trigger_linkedin_sync_if_stale
 
-        posts = published_posts(start_date, end_date)
-        posts = posts.where(platform: params[:platform]) if SOCIAL_PLATFORMS.include?(params[:platform])
+        posts = posts_on_platform(start_date, end_date)
 
         # Build extension snapshot lookup for fallback impressions
         ext_impressions = extension_impression_snapshots(start_date, end_date)
 
-        networks = network_stats(posts)
-        # LinkedIn's API rarely reports impressions for personal posts; the
-        # Chrome extension's readings stand in when it reported none.
-        linkedin = networks.find { |network| network[:platform] == "linkedin" }
-        linkedin[:impressions] = ext_impressions.values.sum if linkedin && linkedin[:impressions].zero? && ext_impressions.any?
-
-        total_impressions, total_likes, total_comments, total_shares, total_clicks =
-          %i[impressions likes comments shares clicks].map { |key| networks.sum { |network| network[key] } }
-
-        total_engagement = total_likes + total_comments + total_shares
-        engagement_rate = if total_impressions > 0
-                            (total_engagement.to_f / total_impressions * 100).round(2)
-                          else
-                            0.0
-                          end
+        networks, totals = network_totals(posts, ext_impressions)
 
         # Earned Media Value: industry average ~$5.22 per 1000 impressions for LinkedIn
-        emv_usd = (total_impressions / 1000.0 * 5.22).round(2)
+        emv_usd = (totals[:total_impressions] / 1000.0 * 5.22).round(2)
 
         # Follower data
         follower_count, follower_delta = fetch_follower_data
@@ -124,19 +110,14 @@ module Api
 
         render json: {
           data: {
-            total_impressions: total_impressions,
-            total_likes: total_likes,
-            total_comments: total_comments,
-            total_shares: total_shares,
-            total_clicks: total_clicks,
-            total_engagement: total_engagement,
-            engagement_rate: engagement_rate,
+            **totals,
             emv_usd: emv_usd,
             follower_count: follower_count,
             follower_delta: follower_delta,
             networks: networks,
             coverage: PostMetrics::Coverage.for(current_workspace),
-            posts: post_entries
+            posts: post_entries,
+            previous_period: previous_post_totals(period, start_date, end_date)
           },
           meta: {
             period: period,
@@ -176,6 +157,52 @@ module Api
       def published_posts(start_date, end_date)
         current_workspace.calendar_events.where(platform: SOCIAL_PLATFORMS, status: :published,
                                                 scheduled_for: start_date..end_date)
+      end
+
+      # Published posts in the period, narrowed to one network when one is asked for.
+      def posts_on_platform(start_date, end_date)
+        posts = published_posts(start_date, end_date)
+        SOCIAL_PLATFORMS.include?(params[:platform]) ? posts.where(platform: params[:platform]) : posts
+      end
+
+      # Per-network stats and their totals. LinkedIn's API rarely reports
+      # impressions for personal posts; the Chrome extension's readings stand in
+      # when it reported none.
+      def network_totals(posts, ext_impressions)
+        networks = network_stats(posts)
+        linkedin = networks.find { |network| network[:platform] == "linkedin" }
+        linkedin[:impressions] = ext_impressions.values.sum if linkedin && linkedin[:impressions].zero? && ext_impressions.any?
+
+        impressions, likes, comments, shares, clicks =
+          %i[impressions likes comments shares clicks].map { |key| networks.sum { |network| network[key] } }
+        engagement = likes + comments + shares
+        rate = impressions.positive? ? (engagement.to_f / impressions * 100).round(2) : 0.0
+
+        [networks, { total_impressions: impressions, total_likes: likes, total_comments: comments,
+                     total_shares: shares, total_clicks: clicks, total_engagement: engagement,
+                     engagement_rate: rate }]
+      end
+
+      # The post totals for the window before this one, by the same rules.
+      def previous_post_totals(period, start_date, end_date)
+        previous_start, previous_end = previous_window(period, start_date, end_date)
+        return unless previous_start
+
+        posts = posts_on_platform(previous_start, previous_end)
+        _, totals = network_totals(posts, extension_impression_snapshots(previous_start, previous_end))
+        { start_date: previous_start, end_date: previous_end, **totals }
+      end
+
+      # What members did in the window before this one, by the same rules as
+      # the period's own figures. Campaign and member counts are left out: they
+      # are counts of now, and no history says what they were then.
+      def previous_activity(period, start_date, end_date)
+        previous_start, previous_end = previous_window(period, start_date, end_date)
+        return unless previous_start
+
+        { start_date: previous_start, end_date: previous_end,
+          content: content_stats(previous_start, previous_end),
+          ai_usage: ai_usage_stats(previous_start, previous_end) }
       end
 
       # Totals per network, in SQL. reach is impressions or views (REACH_SQL).
@@ -518,9 +545,10 @@ module Api
       end
 
       # Returns a Hash mapping linkedin_post_urn => impression_count from extension snapshots.
-      # Memoized per request to avoid repeated queries.
+      # Memoized per request and window to avoid repeated queries.
       def extension_impression_snapshots(start_date, end_date)
-        @_ext_impressions ||= begin
+        @_ext_impressions ||= {}
+        @_ext_impressions[[start_date, end_date]] ||= begin
           snapshots = ExtensionAnalyticsSnapshot
                       .where(workspace_id: current_workspace.id)
                       .by_type("post_impressions")
@@ -580,6 +608,19 @@ module Api
         else
           [Time.current.beginning_of_month, Time.current.end_of_month]
         end
+      end
+
+      # The window of the same length that ends just before this one starts. A
+      # window still running (this month) counts only the part already gone, so
+      # twelve days of December are set against the twelve days before them.
+      # All time has nothing before it.
+      def previous_window(period, start_date, end_date)
+        return if period == "all_time"
+
+        length = [end_date, Time.current].min - start_date
+        # The periods' ranges include both ends, so this one stops a microsecond,
+        # Postgres's finest step, before the current one begins.
+        [start_date - length, start_date - Rational(1, 1_000_000)]
       end
     end
   end
