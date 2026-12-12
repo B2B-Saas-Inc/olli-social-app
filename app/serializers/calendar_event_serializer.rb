@@ -35,7 +35,7 @@ class CalendarEventSerializer
     next unless account
 
     { id: account.id, platform: account.platform, account_type: account.account_type,
-      name: account.name, handle: account.handle, owner_id: account.user_id }
+      name: account.name, handle: account.handle, avatar_url: account.avatar_url, owner_id: account.user_id }
   end
 
   attribute :recurrence do |event|

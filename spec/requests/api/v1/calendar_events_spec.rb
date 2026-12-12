@@ -25,6 +25,15 @@ RSpec.describe "Api::V1::CalendarEvents", type: :request do
 
   # What the web app loads when someone follows a notification to one event
   describe "GET /calendar_events/:id" do
+    it "carries the account's picture" do
+      account = create(:social_account, workspace: workspace, user: owner, avatar_url: "https://img.example.com/a.jpg")
+      event = create(:calendar_event, workspace: workspace, user: owner, social_account: account, content: "Hi")
+
+      get "#{base_url}/#{event.id}", headers: headers
+
+      expect(response.parsed_body.dig("data", "attributes", "social_account", "avatar_url")).to eq("https://img.example.com/a.jpg")
+    end
+
     it "returns the event with its assignee and campaign" do
       assignee = create(:workspace_membership, workspace: workspace).user
       campaign = create(:campaign, workspace: workspace)

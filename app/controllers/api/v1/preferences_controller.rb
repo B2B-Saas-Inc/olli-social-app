@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # The caller's interface preferences in one workspace (spec 4.2, 4.3, 11.9):
-# whether the sidebar is collapsed, and which pages' side columns are hidden.
+# whether the sidebar is collapsed, which pages' side columns are hidden, and
+# how the calendar's week view is trimmed.
 # Kept on the membership, so they follow the person across devices.
 module Api
   module V1
@@ -15,10 +16,13 @@ module Api
       end
 
       # PATCH /v1/workspaces/:workspace_id/me/preferences
-      # Body: { preferences: { sidebar_collapsed: true, side_column_hidden: { feed: true } } }
+      # Body: { preferences: { sidebar_collapsed: true, side_column_hidden: { feed: true },
+      #   calendar_week: { weekdays_only: true, start_hour: 8, end_hour: 18 } } }
       def update
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         render_preferences(membership.merge_ui_preferences!(preference_params))
+      rescue WorkspaceMembership::InvalidPreference => e
+        render_error(e.message, code: "invalid_preference")
       end
 
       private
@@ -29,7 +33,8 @@ module Api
 
       def preference_params
         source = params[:preferences].presence || params
-        source.permit(:sidebar_collapsed, side_column_hidden: WorkspaceMembership::SIDE_COLUMN_PAGES).to_h
+        source.permit(:sidebar_collapsed, side_column_hidden: WorkspaceMembership::SIDE_COLUMN_PAGES,
+                                          calendar_week: %i[weekdays_only start_hour end_hour]).to_h
       end
 
       def render_preferences(prefs)
@@ -39,7 +44,8 @@ module Api
             type: "ui_preferences",
             attributes: {
               sidebar_collapsed: prefs["sidebar_collapsed"] == true,
-              side_column_hidden: prefs["side_column_hidden"] || {}
+              side_column_hidden: prefs["side_column_hidden"] || {},
+              calendar_week: WorkspaceMembership.calendar_week_from(prefs)
             }
           }
         }

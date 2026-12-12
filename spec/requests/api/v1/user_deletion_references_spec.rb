@@ -66,6 +66,10 @@ module UserReferenceRows
     "feed_items.approved_by_id" => -> { feed_item_by(approved_by: user, status: "approved") },
     "feed_items.dismissed_by_id" => -> { feed_item_by(dismissed_by: user, status: "dismissed", dismissed_at: Time.current) },
     "feed_items.pinned_by_id" => -> { feed_item_by(pinned_by: user, status: "approved", pinned_at: Time.current) },
+    "post_preview_links.created_by_id" => lambda {
+      event = create(:calendar_event, user: owner, workspace: workspace)
+      PostPreviewLink.create!(calendar_event: event, workspace: workspace, created_by: user)
+    },
     "teams.created_by_id" => -> { workspace.teams.create!(name: "T", creator: user) },
     "products.created_by_id" => -> { workspace.products.create!(name: "P", creator: user) },
     "icps.created_by_id" => -> { workspace.icps.create!(name: "I", creator: user) },
