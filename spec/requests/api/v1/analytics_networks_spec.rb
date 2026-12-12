@@ -50,6 +50,16 @@ RSpec.describe "Post numbers for every network in workspace analytics" do
     expect(posts["threads"]["synced_at"]).to be_nil
   end
 
+  it "shows mention tokens in a post's preview as the names they tag" do
+    profile = create(:mention_profile, workspace: workspace, name: "Haus")
+    workspace.calendar_events.find_by!(platform: "linkedin")
+             .update_columns(content: "Welcome #{Mentions::Renderer.token(profile)} to the team")
+
+    posts = analytics["posts"].index_by { |post| post["platform"] }
+
+    expect(posts["linkedin"]["content_preview"]).to eq("Welcome Haus to the team")
+  end
+
   it "narrows to one network" do
     data = analytics(platform: "youtube")
 
