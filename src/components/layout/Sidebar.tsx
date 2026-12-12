@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useMatch, useNavigate, useResolvedPath } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   BotIcon,
@@ -133,6 +133,10 @@ function Count({ value, collapsed }: { value?: number; collapsed: boolean }) {
 function NavItemLink({ item, collapsed, counts }: { item: NavItem; collapsed: boolean; counts?: NavCounts }) {
   const enabled = useModuleFlag(item.flag)
   const { isAdmin } = useRole()
+  // Worked out here, not by NavLink's className function: in the rail the tooltip's
+  // Slot joins className props as strings, so a function className was lost and
+  // rail links lost their centring and height.
+  const isActive = !!useMatch({ path: useResolvedPath(`/${item.path}`).pathname, end: false })
 
   if (item.adminOnly && !isAdmin) return null
   if (!enabled) return null
@@ -142,21 +146,15 @@ function NavItemLink({ item, collapsed, counts }: { item: NavItem; collapsed: bo
       <RailTooltip label={item.label} collapsed={collapsed}>
         <NavLink
           to={`/${item.path}`}
-          className={({ isActive }) =>
-            cn(
-              navRowClass,
-              collapsed && 'justify-center px-0',
-              isActive && 'bg-fill-selected font-semibold text-text-primary hover:bg-fill-selected',
-            )
-          }
-        >
-          {({ isActive }) => (
-            <>
-              <item.icon size={16} aria-hidden className={cn('shrink-0', isActive ? 'text-icon-link' : 'text-icon-secondary')} />
-              <span className={cn('olli-nav-label', collapsed && 'sr-only')}>{item.label}</span>
-              {item.count && <Count value={counts?.[item.count]} collapsed={collapsed} />}
-            </>
+          className={cn(
+            navRowClass,
+            collapsed && 'justify-center px-0',
+            isActive && 'bg-fill-selected font-semibold text-text-primary hover:bg-fill-selected',
           )}
+        >
+          <item.icon size={16} aria-hidden className={cn('shrink-0', isActive ? 'text-icon-link' : 'text-icon-secondary')} />
+          <span className={cn('olli-nav-label', collapsed && 'sr-only')}>{item.label}</span>
+          {item.count && <Count value={counts?.[item.count]} collapsed={collapsed} />}
         </NavLink>
       </RailTooltip>
     </li>
