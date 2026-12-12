@@ -494,23 +494,13 @@ function PromptCard({
 }) {
   return (
     <Card
-      className="cursor-pointer transition-all hover:shadow-md hover:border-primary/40"
+      className="flex cursor-pointer flex-col transition-all hover:shadow-md hover:border-primary/40"
       onClick={onClick}
     >
       <CardHeader className="pb-2">
-        {/* Badge above the title so a long category never squeezes the title away. */}
-        <div className="flex flex-col items-start gap-2">
-          <Badge
-            variant="secondary"
-            className={`text-xs ${CATEGORY_COLORS[prompt.category]}`}
-          >
-            {CATEGORIES.find((c) => c.value === prompt.category)?.label ??
-              prompt.category}
-          </Badge>
-          <CardTitle className="text-sm line-clamp-2">{prompt.title}</CardTitle>
-        </div>
+        <CardTitle className="text-sm line-clamp-2">{prompt.title}</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-1 flex-col">
         <p className="text-xs text-muted-foreground line-clamp-3">
           {prompt.body}
         </p>
@@ -526,11 +516,22 @@ function PromptCard({
             ))}
           </div>
         )}
-        {prompt.is_system && (
-          <Badge variant="outline" className="text-[10px] mt-2">
-            System
+        {/* Pills sit at the foot of the card, level across a row, so they never
+            compete with the title (owner feedback, 2026-12-12). */}
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+          <Badge
+            variant="secondary"
+            className={`text-xs ${CATEGORY_COLORS[prompt.category]}`}
+          >
+            {CATEGORIES.find((c) => c.value === prompt.category)?.label ??
+              prompt.category}
           </Badge>
-        )}
+          {prompt.is_system && (
+            <Badge variant="outline" className="text-[10px]">
+              System
+            </Badge>
+          )}
+        </div>
       </CardContent>
     </Card>
   )
