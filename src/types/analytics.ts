@@ -87,6 +87,12 @@ export interface PostAnalyticsSummary {
   networks: NetworkStats[]
   coverage: MetricsCoverage[]
   posts: PostAnalyticsEntry[]
+  /** The totals for the window of the same length before this one; null for all time. */
+  previous_period: (Pick<PostAnalyticsSummary, 'total_impressions' | 'total_likes' | 'total_comments' | 'total_shares' | 'total_engagement' | 'engagement_rate'> & {
+    total_clicks: number
+    start_date: string
+    end_date: string
+  }) | null
 }
 
 // ── Follower snapshots ──

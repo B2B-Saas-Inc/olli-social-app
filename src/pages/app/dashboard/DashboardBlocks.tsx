@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
+import { ArrowDownIcon, ArrowUpIcon } from '@olli-social/icons/react'
 import type { Dashboard, ReadyItem } from '@/api/goals'
 import { assetsApi } from '@/api/assets'
 import { feedApi } from '@/api/feed'
@@ -8,6 +9,7 @@ import { CompactGoal, FirstAction, StreakStrip } from '@/components/goals/GoalPi
 import { Button } from '@/components/ui/button'
 import { trackEvent } from '@/lib/posthog'
 import { daysAgo, networkName } from '@/utils/goals'
+import { periodChange, type PeriodChange } from '@/utils/periodChange'
 import { timeLabel, type DayGroup } from '@/utils/scheduledPosts'
 import { groupPosts } from '@/utils/tabSentences'
 import type { CalendarEvent, Campaign } from '@/types'
@@ -155,6 +157,13 @@ export interface Metric {
   /** The page with the detail, when there is one. */
   to?: string
   detail: string
+  /**
+   * The same figure for the 30 days before. Left out when there is no honest
+   * previous value (a count of now, such as active campaigns): no comparison is shown.
+   */
+  previous?: number | null
+  /** A rise is good news (posts, reach). Otherwise a rise is shown in neutral grey, like any fall. */
+  riseIsGood?: boolean
 }
 
 /** The last 30 days as a row of tiles under the page header: label, big number, link to the detail. */
@@ -165,6 +174,7 @@ export function MetricsGallery({ metrics }: { metrics: Metric[] }) {
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {metrics.map((metric) => {
           const known = metric.value != null
+          const change = periodChange(metric.value, metric.previous, 'the previous 30 days')
           const body = (
             <>
               <dt className="text-sm text-text-secondary">{metric.label}</dt>
@@ -172,9 +182,10 @@ export function MetricsGallery({ metrics }: { metrics: Metric[] }) {
                 {known ? metric.value!.toLocaleString('en-US') : <span aria-label="No reading" className="text-text-tertiary">{'\u2014'}</span>}
               </dd>
               <p className="mt-1 text-xs text-text-secondary">{metric.detail}</p>
+              {change && <ChangeLine change={change} riseIsGood={metric.riseIsGood ?? false} />}
             </>
           )
-          const box = 'block h-full rounded-lg border border-border-subtle bg-surface-raised p-4'
+          const box = 'flex h-full flex-col rounded-lg border border-border-subtle bg-surface-raised p-4'
           return (
             <div key={metric.label}>
               {metric.to ? (
@@ -189,6 +200,24 @@ export function MetricsGallery({ metrics }: { metrics: Metric[] }) {
         })}
       </dl>
     </section>
+  )
+}
+
+// The change against the previous 30 days, pinned to the foot of the tile so the
+// lines sit level across a row. The arrow carries the direction; colour only
+// marks good news, so a fall is grey rather than red.
+function ChangeLine({ change, riseIsGood }: { change: PeriodChange; riseIsGood: boolean }) {
+  const Arrow = change.direction === 'up' ? ArrowUpIcon : change.direction === 'down' ? ArrowDownIcon : null
+  const tone = change.direction === 'up' && riseIsGood ? 'text-status-positive-text' : 'text-text-secondary'
+  return (
+    <dd className={`mt-auto flex items-center gap-1 pt-3 text-xs font-medium tabular-nums ${tone}`} title={change.sentence}>
+      {Arrow && <Arrow className="h-3 w-3 shrink-0" aria-hidden />}
+      <span aria-hidden>
+        {change.direction === 'flat' ? 'No change' : change.amount}
+        {change.direction !== 'flat' && change.percent && <span className="font-normal"> · {change.percent}</span>}
+      </span>
+      <span className="sr-only">{change.sentence}</span>
+    </dd>
   )
 }
 
