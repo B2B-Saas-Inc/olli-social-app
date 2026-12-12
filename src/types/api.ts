@@ -873,6 +873,7 @@ export interface CalendarEventFilters extends PaginationParams {
   start_date?: string
   end_date?: string
   platform?: string
+  status?: string
   user_id?: string
   campaign_id?: string
 }

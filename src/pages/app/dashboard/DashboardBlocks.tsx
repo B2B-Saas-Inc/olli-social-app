@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import type { Dashboard, ReadyItem } from '@/api/goals'
+import { assetsApi } from '@/api/assets'
 import { feedApi } from '@/api/feed'
 import { CompactGoal, FirstAction, StreakStrip } from '@/components/goals/GoalPieces'
 import { Button } from '@/components/ui/button'
 import { trackEvent } from '@/lib/posthog'
 import { daysAgo, networkName } from '@/utils/goals'
+import { timeLabel, type DayGroup } from '@/utils/scheduledPosts'
 import { groupPosts } from '@/utils/tabSentences'
-import type { Campaign } from '@/types'
+import type { CalendarEvent, Campaign } from '@/types'
 import type { PostAnalyticsEntry } from '@/types/analytics'
 
 // The Dashboard's additions behind the goals module (spec 10): Needs attention
@@ -19,8 +22,9 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, {
 
 export function NeedsAttention({ attention }: { attention: Dashboard['needs_attention'] }) {
   const now = new Date()
-  const { failed_posts: failed, drafts, open_requests: requests } = attention
-  const empty = failed.length === 0 && drafts.count === 0 && requests.length === 0
+  // Drafts have their own page and are not listed here.
+  const { failed_posts: failed, open_requests: requests } = attention
+  const empty = failed.length === 0 && requests.length === 0
 
   return (
     <section aria-labelledby="needs-attention" className="space-y-3">
@@ -36,15 +40,6 @@ export function NeedsAttention({ attention }: { attention: Dashboard['needs_atte
               <p className="text-sm text-text-secondary">{[post.error, daysAgo(post.failed_at, now)].filter(Boolean).join(' · ')}</p>
             </Row>
           ))}
-          {drafts.count > 0 && (
-            <Row action={<Button asChild variant="outline" size="sm"><Link to="/drafts">Open drafts</Link></Button>}>
-              <p className="font-semibold text-text-primary">{drafts.count === 1 ? '1 draft is waiting' : `${drafts.count} drafts are waiting`}</p>
-              <p className="text-sm text-text-secondary">
-                {drafts.newest_saved_at ? `Newest saved ${shortDate(drafts.newest_saved_at)}. ` : ''}
-                {drafts.count === 1 ? 'It has no publish time.' : 'None has a publish time.'}
-              </p>
-            </Row>
-          )}
           {requests.map((request) => (
             <Row key={request.id} action={<Button asChild variant="outline" size="sm"><Link to={`/amplification/${request.id}`}>Open request</Link></Button>}>
               <p className="font-semibold text-text-primary">An amplification request is waiting for you</p>
@@ -153,20 +148,45 @@ export function YourWeek({ dashboard }: { dashboard: Dashboard }) {
 
 // Phase 6 (spec 5.1): the old count tiles, recent campaigns and recent posts.
 
-/** The four counts as one short list, with no coloured icon squares. */
-export function LastThirtyDays({ rows }: { rows: { label: string; value: number | null | undefined }[] }) {
+export interface Metric {
+  label: string
+  /** null when the figure is not available: shown as a dash, never a guess. */
+  value: number | null | undefined
+  /** The page with the detail, when there is one. */
+  to?: string
+  detail: string
+}
+
+/** The last 30 days as a row of tiles under the page header: label, big number, link to the detail. */
+export function MetricsGallery({ metrics }: { metrics: Metric[] }) {
   return (
-    <section aria-labelledby="last-30-days" className="space-y-3">
-      <h2 id="last-30-days" className={heading}>Last 30 days</h2>
-      <dl className={rule}>
-        {rows.map((row) => (
-          <div key={row.label} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
-            <dt className="text-text-primary">{row.label}</dt>
-            <dd className={row.value == null ? 'text-text-secondary' : 'font-semibold tabular-nums text-text-primary'}>
-              {row.value == null ? 'No reading' : row.value.toLocaleString('en-US')}
-            </dd>
-          </div>
-        ))}
+    <section aria-labelledby="last-30-days" className="mb-12 space-y-3">
+      <h2 id="last-30-days" className="sr-only">Last 30 days</h2>
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        {metrics.map((metric) => {
+          const known = metric.value != null
+          const body = (
+            <>
+              <dt className="text-sm text-text-secondary">{metric.label}</dt>
+              <dd className="mt-1 text-3xl font-semibold leading-tight tabular-nums text-text-primary">
+                {known ? metric.value!.toLocaleString('en-US') : <span aria-label="No reading" className="text-text-tertiary">{'\u2014'}</span>}
+              </dd>
+              <p className="mt-1 text-xs text-text-secondary">{metric.detail}</p>
+            </>
+          )
+          const box = 'block h-full rounded-lg border border-border-subtle bg-surface-raised p-4'
+          return (
+            <div key={metric.label}>
+              {metric.to ? (
+                <Link to={metric.to} className={`${box} transition-colors hover:border-border-default hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}>
+                  {body}
+                </Link>
+              ) : (
+                <div className={box}>{body}</div>
+              )}
+            </div>
+          )
+        })}
       </dl>
     </section>
   )
@@ -248,6 +268,86 @@ export function PublishedRecently({ posts }: { posts: PostAnalyticsEntry[] }) {
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  )
+}
+
+const eventNetwork = (event: CalendarEvent) => {
+  const platform = event.social_account?.platform ?? event.platform
+  return platform ? networkName(platform) : null
+}
+
+/** One line: the post's first line of text, else its title. */
+const firstLine = (event: CalendarEvent) => (event.content ?? '').split('\n').find((line) => line.trim())?.trim() || event.title || 'A post with no text'
+
+function ScheduledThumb({ workspaceId, event }: { workspaceId: string; event: CalendarEvent }) {
+  const assetId = event.media_items?.[0]?.asset_id ?? event.media_asset_id
+  const { data } = useQuery({
+    queryKey: ['assets', workspaceId, assetId],
+    queryFn: () => assetsApi.get(workspaceId, assetId!),
+    enabled: !!assetId,
+    staleTime: 5 * 60_000,
+  })
+  if (!assetId) return null
+  const src = data ? (data.thumbnail_url ?? (data.asset_type === 'image' ? data.file_url ?? data.url : null)) : null
+  return src
+    ? <img src={src} alt="" width={56} height={40} loading="lazy" className="h-10 w-14 shrink-0 rounded-md border border-border-default object-cover" />
+    : <div aria-hidden className="h-10 w-14 shrink-0 rounded-md bg-surface-muted" />
+}
+
+/** The next scheduled posts, earliest first, under day headings in the workspace's time zone. */
+export function ScheduledFeed({ workspaceId, groups, timeZone, loading, failed }: {
+  workspaceId: string
+  groups: DayGroup<CalendarEvent>[]
+  timeZone: string
+  loading: boolean
+  failed: boolean
+}) {
+  return (
+    <section aria-labelledby="scheduled" className="space-y-3">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="scheduled" className={heading}>Scheduled</h2>
+        <Link to="/calendar" className="text-sm text-text-link underline">See all in Calendar</Link>
+      </div>
+      {loading ? (
+        <p className="border-t border-border-default py-4 text-sm text-text-tertiary">Loading scheduled posts…</p>
+      ) : failed ? (
+        <p className="border-t border-border-default py-4 text-sm text-text-secondary">Scheduled posts could not be loaded.</p>
+      ) : groups.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-default py-4">
+          <p className="text-sm text-text-secondary">Nothing is scheduled.</p>
+          <Button asChild variant="outline" size="sm"><Link to="/compose">Schedule a post</Link></Button>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {groups.map((group) => (
+            <div key={group.ymd}>
+              <h3 className="mb-1 text-sm font-semibold text-text-secondary">{group.heading}</h3>
+              <ul className={rule}>
+                {group.events.map((event) => (
+                  <li key={event.id}>
+                    <Link
+                      to={`/calendar/${event.id}`}
+                      className="flex items-center gap-4 py-3 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <time dateTime={event.scheduled_for} className="w-[4.5rem] shrink-0 text-sm font-semibold tabular-nums text-text-primary">
+                        {timeLabel(event.scheduled_for, timeZone)}
+                      </time>
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 break-words text-text-primary">{firstLine(event)}</p>
+                        <p className="truncate text-sm text-text-secondary">
+                          {[eventNetwork(event), event.social_account?.name].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                      <ScheduledThumb workspaceId={workspaceId} event={event} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
       )}
     </section>
   )
