@@ -56,6 +56,7 @@ const InboxPage = lazy(() => import('@/pages/app/inbox/InboxPage'))
 const IncentivesPage = lazy(() => import('@/pages/app/incentives/IncentivesPage'))
 const TrackedProfilesPage = lazy(() => import('@/pages/app/influencer/TrackedProfilesPage'))
 const HelpPage = lazy(() => import('@/pages/app/help/HelpPage'))
+const PostPreviewPage = lazy(() => import('@/pages/public/PostPreviewPage'))
 
 function AppSuspense({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<LoadingSpinner />}>{children}</Suspense>
@@ -83,6 +84,9 @@ export default function App() {
           <Route path="/auth/confirm" element={<AppSuspense><ConfirmEmailPage /></AppSuspense>} />
           <Route path="/auth/reset-password" element={<AppSuspense><ResetPasswordPage /></AppSuspense>} />
           <Route path="/auth/callback" element={<AppSuspense><AuthCallbackPage /></AppSuspense>} />
+
+          {/* A post shared for review: public, no sign-in needed */}
+          <Route path="/p/:token" element={<AppSuspense><PostPreviewPage /></AppSuspense>} />
 
           {/* Invitation acceptance */}
           <Route path="/invitations/:token/accept" element={<AppSuspense><InvitationAcceptPage /></AppSuspense>} />

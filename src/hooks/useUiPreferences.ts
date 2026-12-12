@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { preferencesApi, type SideColumnPage, type UiPreferences, type UiPreferencesChange } from '@/api/preferences'
+import { DEFAULT_CALENDAR_WEEK, preferencesApi, type CalendarWeekPreferences, type SideColumnPage, type UiPreferences, type UiPreferencesChange } from '@/api/preferences'
 import { useWorkspace } from './useWorkspace'
 import { useTrack } from './useTrack'
 
@@ -31,6 +31,7 @@ function merge(prefs: UiPreferences, change: UiPreferencesChange): UiPreferences
   return {
     sidebar_collapsed: change.sidebar_collapsed ?? prefs.sidebar_collapsed,
     side_column_hidden: { ...prefs.side_column_hidden, ...change.side_column_hidden },
+    calendar_week: { ...DEFAULT_CALENDAR_WEEK, ...prefs.calendar_week, ...change.calendar_week },
   }
 }
 
@@ -93,8 +94,18 @@ export function useUiPreferences() {
     [mutation, track],
   )
 
+  const setCalendarWeek = useCallback(
+    (change: Partial<CalendarWeekPreferences>) => {
+      track('calendar_week_view_changed', change)
+      mutation.mutate({ calendar_week: change })
+    },
+    [mutation, track],
+  )
+
   return {
     sidebarCollapsed: prefs.sidebar_collapsed,
+    calendarWeek: { ...DEFAULT_CALENDAR_WEEK, ...prefs.calendar_week },
+    setCalendarWeek,
     isSideColumnHidden: (page: SideColumnPage) => prefs.side_column_hidden[page] === true,
     setSidebarCollapsed,
     setSideColumnHidden,
