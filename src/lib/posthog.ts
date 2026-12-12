@@ -79,6 +79,13 @@ export function setWorkspaceGroup(
   })
 }
 
+// Spec 17: every product event carries workspace_id, role and plan. Registered
+// once per workspace and role, so each capture after it includes them.
+export function setAnalyticsContext(context: { workspaceId: string; role: string; plan: string | null }) {
+  if (!POSTHOG_KEY) return
+  posthog.register({ workspace_id: context.workspaceId, role: context.role, plan: context.plan || 'free' })
+}
+
 export function trackEvent(event: string, properties?: Record<string, unknown>) {
   if (!POSTHOG_KEY) return
   posthog.capture(event, properties)

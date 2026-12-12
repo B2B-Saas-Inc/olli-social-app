@@ -29,6 +29,20 @@ module Goals
 
     def days_left = @period.days_left(@goal.period)
 
+    # Sends goal_met once per goal and period (spec 17), the first time its
+    # progress is seen at or past the target. Every kind: posts, joins and reach.
+    # Reach is only known when read, so reads are where a goal is noticed met.
+    def record_met
+      return unless met?
+
+      key = "goals/met/#{@goal.id}/#{@range.begin.to_date.iso8601}"
+      return if Rails.cache.exist?(key)
+
+      Rails.cache.write(key, true, expires_in: 40.days)
+      ProductEvent.capture("goal_met", user: @goal.user, workspace: @goal.workspace,
+                                       properties: { kind: @goal.kind, period: @goal.period })
+    end
+
     def as_json(*)
       {
         id: @goal.id, kind: @goal.kind, target: @goal.target, period: @goal.period,

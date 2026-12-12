@@ -63,6 +63,7 @@ module Api
 
       def save(window, status)
         if window.save
+          ::Posting::Telemetry.window_saved(window, user: current_user)
           render_resource(window, PostingWindowSerializer, status: status, meta: { warnings: window.warnings })
         else
           render_error(window.errors.full_messages.first, code: "invalid_posting_window", details: window.errors.full_messages)

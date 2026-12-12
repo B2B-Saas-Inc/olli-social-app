@@ -62,6 +62,9 @@ module Api
         slot = ::Posting::Slots.new(workspace: current_workspace, account_ids: account_ids, author: current_user).next_slot
         raise ::Social::Composer::Invalid, ["There is no open posting slot in the next four weeks."] unless slot
 
+        # The web app picks its slot first and sends the time; an API key here is
+        # nearly always the MCP server.
+        ::Posting::Telemetry.next_slot_used(api_key_request? ? "mcp" : "api", workspace: current_workspace, user: current_user)
         slot[:at].iso8601
       end
 

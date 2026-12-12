@@ -87,6 +87,7 @@ module Automations
       return save_draft(content, media, status: "drafted", reason: timing.reason) if timing.none?
 
       schedule(content, media, timing.now ? nil : timing.at)
+      ::Posting::Telemetry.next_slot_used("automation", workspace: @workspace, user: @automation.created_by) if timing.slot
     end
 
     def hold(content, media)
@@ -147,14 +148,10 @@ module Automations
     end
 
     def track
-      return unless @automation.created_by_id
-
-      PosthogService.capture(distinct_id: @automation.created_by_id, event: "automation_run", properties: {
-                               workspace_id: @workspace.id, trigger_type: @automation.trigger_type, status: @run.status,
-                               failed_step: @run.failed_step, held: @run.status == "held", test: @run.test
-                             })
-    rescue StandardError
-      nil
+      ProductEvent.capture("automation_run", user: @automation.created_by, workspace: @workspace, properties: {
+                             trigger_type: @automation.trigger_type, status: @run.status,
+                             failed_step: @run.failed_step, held: @run.status == "held", test: @run.test
+                           })
     end
   end
 end

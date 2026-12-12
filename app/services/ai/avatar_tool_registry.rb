@@ -33,14 +33,15 @@ module Ai
   class AvatarToolRegistry
     include AvatarFeatureTools
 
-    # Schema version — bump when tool definitions change.
-    # The MCP server uses this to detect schema staleness.
+    # Schema version: bump when tool definitions change. Served with the schemas
+    # by GET /v1/ai/avatar_schemas.
     SCHEMA_VERSION = "3.10.0"
 
-    # Returns tool schemas in OpenAI function format for MCP consumption.
-    # Does not require user/workspace context — schema only, no implementations.
-    # The MCP server calls this via the /api/v1/ai/avatar_schemas endpoint
-    # at startup to sync its tool definitions with the Rails source of truth.
+    # Returns tool schemas in OpenAI function format, served by
+    # GET /v1/ai/avatar_schemas. Does not require user/workspace context:
+    # schema only, no implementations. The MCP server keeps its own tool
+    # definitions and does not read this endpoint; parity between the two is
+    # kept by hand (spec 13.2), not synced at startup.
     #
     # @return [Array<Hash>] Tool schemas in OpenAI function-calling format.
     def self.schema_definitions

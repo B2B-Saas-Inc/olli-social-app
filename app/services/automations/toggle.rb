@@ -48,12 +48,9 @@ module Automations
     private
 
     def track(event)
-      PosthogService.capture(distinct_id: (@user || @automation.created_by)&.id, event: event, properties: {
-                               workspace_id: @automation.workspace_id, trigger_type: @automation.trigger_type,
-                               held: @automation.hold_for_approval
-                             })
-    rescue StandardError
-      nil
+      ProductEvent.capture(event, user: @user || @automation.created_by, workspace: @automation.workspace, properties: {
+                             trigger_type: @automation.trigger_type, held: @automation.hold_for_approval
+                           })
     end
   end
 end

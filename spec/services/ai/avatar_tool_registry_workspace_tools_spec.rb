@@ -8,7 +8,7 @@ RSpec.describe Ai::AvatarToolRegistry, "#workspace_tools" do
   let(:workspace) { create(:workspace, time_zone: "America/New_York") }
   let(:member) { member_of(workspace) }
 
-  it "is in the schema the MCP reads" do
+  it "is in the published tool schema" do
     names = described_class.schema_definitions.map { |tool| tool.dig(:function, :name).to_s }
 
     expect(names).to include("get_workspace")
@@ -22,6 +22,7 @@ RSpec.describe Ai::AvatarToolRegistry, "#workspace_tools" do
   end
 
   it "puts the time zone in the Avatar's context" do
+    allow(FeatureFlagService).to receive(:evaluate).and_return({})
     context = Ai::WorkspaceContextEnricher.new(user: member, workspace: workspace).build_context
 
     expect(context).to include("Time Zone: America/New_York")

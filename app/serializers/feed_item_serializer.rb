@@ -8,7 +8,7 @@ class FeedItemSerializer
   set_type :feed_item
 
   attributes :source_type, :status, :url, :canonical_url, :title, :body_text, :site_name, :description,
-             :quote, :note, :clip_origin, :image_width, :image_height,
+             :quote, :note, :clip_origin, :image_width, :image_height, :image_alt,
              :approved_at, :dismissed_at, :pinned_at, :created_at, :updated_at
 
   attribute :pinned, &:pinned?
@@ -65,15 +65,42 @@ class FeedItemSerializer
   # Whether an automation has already scheduled a post from this item (spec 7.2),
   # loaded once per page (params[:automated]).
   attribute :automation_scheduled do |item, params|
-    automated = params.is_a?(Hash) ? params[:automated] : nil
-    automated ? automated.include?(item.id) : FeedItemSerializer.automated_ids([item]).include?(item.id)
+    FeedItemSerializer.automation_post(item, params).present?
   end
 
-  def self.automated_ids(items)
-    ids = items.map(&:id)
-    return Set.new if ids.empty?
+  # What an automation did with this item, for the card's mark (spec 6.3):
+  # { state: "scheduled" | "posted" | "held", at: ISO 8601 or nil }, or nil.
+  attribute :automation_post do |item, params|
+    FeedItemSerializer.automation_post(item, params)
+  end
 
-    AutomationRun.real.where(feed_item_id: ids, status: %w[scheduled held]).distinct.pluck(:feed_item_id).to_set
+  def self.automation_post(item, params)
+    automated = params.is_a?(Hash) ? params[:automated] : nil
+    (automated || automation_posts([item]))[item.id]
+  end
+
+  # One mark per item, from its latest real run that scheduled or held a post.
+  # A run whose post has gone out says when; one still waiting says for when.
+  def self.automation_posts(items)
+    ids = items.map(&:id)
+    return {} if ids.empty?
+
+    runs = AutomationRun.real.where(feed_item_id: ids, status: %w[scheduled held]).order(:created_at).to_a
+    return {} if runs.empty?
+
+    events = CalendarEvent.where(id: runs.flat_map(&:calendar_event_ids)).index_by(&:id)
+    runs.to_h { |run| [run.feed_item_id, mark_for(run, events)] }
+  end
+
+  def self.mark_for(run, events)
+    return { state: "held", at: nil } if run.status == "held"
+
+    posted = run.calendar_event_ids.filter_map { |id| events[id] }.select { |e| e.status_published? && e.published_at }
+    if posted.any?
+      { state: "posted", at: posted.map(&:published_at).min.iso8601 }
+    else
+      { state: "scheduled", at: run.scheduled_for&.iso8601 }
+    end
   end
 
   # The calendar events behind a page of post items, loaded once (params[:events]).

@@ -87,6 +87,7 @@ module Api
           return render_update_failure(@calendar_event.errors.full_messages)
         end
 
+        ::Posting::Telemetry.scheduled_outside(warnings, workspace: current_workspace, user: current_user)
         render_resource(@calendar_event.reload, CalendarEventSerializer,
                         include: [:campaign], meta: { warnings: warnings })
       end
@@ -270,6 +271,7 @@ module Api
           )
 
           notify_assignee(event)
+          ::Posting::Telemetry.scheduled_outside(warnings, workspace: current_workspace, user: current_user)
           render_resource(event, CalendarEventSerializer, status: :created, meta: { warnings: warnings })
         else
           render json: {
@@ -335,6 +337,7 @@ module Api
         )
 
         notify_assignee(first_event)
+        ::Posting::Telemetry.scheduled_outside(warnings, workspace: current_workspace, user: current_user)
         render_resource(first_event.reload, CalendarEventSerializer, status: :created, meta: { warnings: warnings })
       rescue ActiveRecord::RecordInvalid => e
         render json: {

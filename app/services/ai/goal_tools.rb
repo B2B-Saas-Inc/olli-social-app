@@ -72,14 +72,11 @@ module Ai
     end
 
     def progress(goal)
-      ::Goals::Progress.new(goal).as_json
+      ::Goals::Progress.new(goal).tap(&:record_met).as_json
     end
 
     def track(goal)
-      PosthogService.capture(distinct_id: @user.id, event: "goal_created",
-                             properties: { workspace_id: @workspace.id, kind: goal.kind, period: goal.period })
-    rescue StandardError
-      nil
+      ProductEvent.capture("goal_created", user: @user, workspace: @workspace, properties: { kind: goal.kind, period: goal.period })
     end
 
     def failure(message)

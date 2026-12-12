@@ -17,6 +17,7 @@ import { useUiPreferences } from '@/hooks/useUiPreferences'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import type { CalendarEvent } from '@/types'
 import { apiErrorMessage } from '@/utils/apiError'
+import { trackEvent } from '@/lib/posthog'
 import { addDays, mondayOf, stateSentence, wallClock, weekLabel } from '@/utils/postingWindows'
 
 /** Remembers that an admin kept the workspace's time zone, so the question is asked once. */
@@ -89,6 +90,7 @@ export function CalendarWeek({ header, viewSwitch, onOpenEvent }: Props) {
   const openSlot = (slot: PostingSlot) => {
     const window = windows.find((w) => w.id === slot.window_id)
     const params = new URLSearchParams({ at: slot.at, networks: (window?.platforms ?? []).join(',') })
+    trackEvent('next_open_slot_used', { surface: 'calendar' })
     navigate(`/compose?${params}`)
   }
 

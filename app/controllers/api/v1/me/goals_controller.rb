@@ -56,14 +56,14 @@ module Api
         end
 
         def goal_json(goal, **)
-          { id: goal.id, type: "goal", attributes: ::Goals::Progress.new(goal, **).as_json.except(:id) }
+          progress = ::Goals::Progress.new(goal, **)
+          progress.record_met
+          { id: goal.id, type: "goal", attributes: progress.as_json.except(:id) }
         end
 
         def track(goal)
-          PosthogService.capture(distinct_id: current_user.id, event: "goal_created",
-                                 properties: { workspace_id: current_workspace.id, kind: goal.kind, period: goal.period })
-        rescue StandardError
-          nil
+          ProductEvent.capture("goal_created", user: current_user, workspace: current_workspace,
+                                               properties: { kind: goal.kind, period: goal.period })
         end
       end
     end

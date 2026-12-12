@@ -22,7 +22,7 @@ module Goals
         next_action: NextActions.new(@workspace, @user, at: @at).call(limit: 1).first,
         streak: Streak.new(@workspace, @user, at: @at).as_json,
         goals: Goal.for_person(@workspace, @user).active.order(:created_at)
-                   .map { |goal| Progress.new(goal, period: period, activity: @activity).as_json },
+                   .map { |goal| Progress.new(goal, period: period, activity: @activity).tap(&:record_met).as_json },
         ready_to_share: ready_to_share,
         last_30_days: last_30_days
       }

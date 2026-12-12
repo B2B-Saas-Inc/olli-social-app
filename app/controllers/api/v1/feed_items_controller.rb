@@ -66,16 +66,18 @@ module Api
       # POST /v1/workspaces/:workspace_id/feed_items/:id/approve
       def approve
         authorize @item
+        waiting = @item.minutes_waiting
         feed.approve!(@item)
-        track("feed_item_approved", source_type: @item.source_type)
+        track("feed_item_approved", source_type: @item.source_type, minutes_waiting: waiting)
         render_item(@item)
       end
 
       # POST /v1/workspaces/:workspace_id/feed_items/:id/dismiss
       def dismiss
         authorize @item
+        waiting = @item.minutes_waiting
         feed.dismiss!(@item)
-        track("feed_item_dismissed", source_type: @item.source_type)
+        track("feed_item_dismissed", source_type: @item.source_type, minutes_waiting: waiting)
         render_item(@item)
       end
 
@@ -140,7 +142,7 @@ module Api
 
       def render_feed_page(collection)
         pagy, records = paginate(collection)
-        context = { events: FeedItemSerializer.events_for(records), automated: FeedItemSerializer.automated_ids(records) }
+        context = { events: FeedItemSerializer.events_for(records), automated: FeedItemSerializer.automation_posts(records) }
         render json: { data: FeedItemSerializer.new(records, params: context).serializable_hash[:data],
                        meta: pagination_meta(pagy).merge(counts: counts) }
       end
@@ -175,14 +177,11 @@ module Api
 
       def clip_params
         source = params[:feed_item].presence || params
-        source.permit(:url, :quote, :note, :origin, page_metadata: %i[title description site_name image_url canonical_url])
+        source.permit(:url, :quote, :note, :origin, page_metadata: %i[title description site_name image_url image_alt canonical_url])
       end
 
       def track(event, **properties)
-        PosthogService.capture(distinct_id: current_user.id, event: event,
-                               properties: properties.merge(workspace_id: current_workspace.id))
-      rescue StandardError
-        nil
+        ProductEvent.capture(event, user: current_user, workspace: current_workspace, properties: properties)
       end
     end
   end

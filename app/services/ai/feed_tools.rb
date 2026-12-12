@@ -81,16 +81,18 @@ module Ai
 
     def approve(input)
       act(input, :approve?) do |item|
+        waiting = item.minutes_waiting
         service.approve!(item)
-        capture("feed_item_approved", source_type: item.source_type)
+        capture("feed_item_approved", source_type: item.source_type, minutes_waiting: waiting)
         done(item, "Approved. It is in the Feed now.")
       end
     end
 
     def dismiss(input)
       act(input, :dismiss?) do |item|
+        waiting = item.minutes_waiting
         service.dismiss!(item)
-        capture("feed_item_dismissed", source_type: item.source_type)
+        capture("feed_item_dismissed", source_type: item.source_type, minutes_waiting: waiting)
         done(item, "Dismissed. It can be restored in the app for 30 days.")
       end
     end
@@ -190,9 +192,7 @@ module Ai
     end
 
     def capture(event, **properties)
-      PosthogService.capture(distinct_id: @user.id, event: event, properties: properties.merge(workspace_id: @workspace.id))
-    rescue StandardError
-      nil
+      ProductEvent.capture(event, user: @user, workspace: @workspace, properties: properties)
     end
   end
 end

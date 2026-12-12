@@ -49,6 +49,20 @@ RSpec.describe "Posting windows", type: :request do
       expect(response).to have_http_status(:forbidden)
     end
 
+    it "sends posting_window_saved with the timing mode, network count and team" do
+      allow(PosthogService).to receive(:capture)
+
+      post "#{base}/posting_windows", headers: auth_headers_for(admin), as: :json,
+                                      params: { posting_window: { name: "Lunch", start_minute: 720, end_minute: 780, days: [0, 1],
+                                                                  timing_mode: "fixed_times", fixed_times: [735], platforms: %w[linkedin] } }
+
+      expect(response).to have_http_status(:created), response.body
+      expect(PosthogService).to have_received(:capture).with(
+        hash_including(event: "posting_window_saved",
+                       properties: hash_including(timing_mode: "fixed_times", platforms_count: 1, has_team: false, role: "admin"))
+      )
+    end
+
     it "lets admins add windows, with warnings that do not block saving" do
       post "#{base}/posting_windows", params: { posting_window: window_params }, headers: auth_headers_for(admin), as: :json
       expect(response).to have_http_status(:created)
@@ -182,6 +196,19 @@ RSpec.describe "Posting windows", type: :request do
           end
         end
 
+        it "sends posted_outside_window with the policy and role, and nothing for a time inside" do
+          allow(PosthogService).to receive(:capture)
+
+          schedule(path, member, outside)
+          expect(PosthogService).to have_received(:capture).with(
+            hash_including(event: "posted_outside_window",
+                           properties: hash_including(policy: "warn", role: "member", workspace_id: workspace.id))
+          ).once
+
+          schedule(path, member, inside)
+          expect(PosthogService).to have_received(:capture).with(hash_including(event: "posted_outside_window")).once
+        end
+
         it "refuses members with 403 and warns admins under admins_only" do
           policy!("admins_only")
 
@@ -237,6 +264,22 @@ RSpec.describe "Posting windows", type: :request do
       expect(response).to have_http_status(:created)
       expect(Time.zone.parse(json.dig("data", "scheduled_for")).in_time_zone(tz).strftime("%H:%M")).to be_in(%w[09:30 11:00])
       expect(warnings).to eq([])
+    end
+
+    it "counts a next open slot asked for with an API key as used through MCP" do
+      allow(PosthogService).to receive(:capture)
+      put_on_plan(workspace, "team")
+      account = create(:social_account, workspace: workspace, user: member)
+      draft = create(:draft, workspace: workspace, user: member)
+      token = ApiKey.generate_for(member, name: "MCP")[:token]
+
+      post "#{base}/drafts/#{draft.id}/schedule", params: { social_account_id: account.id, at: "next_open_slot" },
+                                                  headers: { "X-API-Key" => token }
+
+      expect(response).to have_http_status(:created), response.body
+      expect(PosthogService).to have_received(:capture).with(
+        hash_including(event: "next_open_slot_used", properties: hash_including(surface: "mcp", plan: "Team"))
+      )
     end
   end
 end

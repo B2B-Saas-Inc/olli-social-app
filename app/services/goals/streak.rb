@@ -101,9 +101,7 @@ module Goals
     end
 
     def track(event, weeks)
-      PosthogService.capture(distinct_id: @user.id, event: event, properties: { workspace_id: @workspace.id, weeks: weeks })
-    rescue StandardError
-      nil
+      ProductEvent.capture(event, user: @user, workspace: @workspace, properties: { weeks: weeks })
     end
   end
 end

@@ -11,7 +11,7 @@
 class LinkPreview
   include PublicWebFetch
 
-  Result = Struct.new(:url, :canonical_url, :title, :description, :site_name, :image_url, keyword_init: true)
+  Result = Struct.new(:url, :canonical_url, :title, :description, :site_name, :image_url, :image_alt, keyword_init: true)
   Picture = Struct.new(:bytes, :content_type, :width, :height, keyword_init: true)
 
   PAGE_LIMIT = 2.megabytes
@@ -41,7 +41,7 @@ class LinkPreview
     meta = meta.to_h.stringify_keys
     Result.new(url: url, canonical_url: absolute(url, meta["canonical_url"]), title: clean(meta["title"], 300),
                description: clean(meta["description"], 1000), site_name: clean(meta["site_name"], 120),
-               image_url: absolute(url, meta["image_url"]))
+               image_url: absolute(url, meta["image_url"]), image_alt: clean(meta["image_alt"], 300))
   end
 
   # Downloads and re-encodes a picture. Returns [original, card] Pictures, or
@@ -91,7 +91,8 @@ class LinkPreview
       title: clean(meta(doc, "og:title") || meta(doc, "twitter:title") || doc.at_css("title")&.text, 300),
       description: clean(meta(doc, "og:description") || meta(doc, "twitter:description") || meta(doc, "description"), 1000),
       site_name: clean(meta(doc, "og:site_name"), 120) || URI.parse(page_url).host.to_s.delete_prefix("www."),
-      image_url: absolute(page_url, LinkImage::IMAGE_TAGS.lazy.filter_map { |sel, attr| doc.at_css(sel)&.[](attr)&.strip.presence }.first)
+      image_url: absolute(page_url, LinkImage::IMAGE_TAGS.lazy.filter_map { |sel, attr| doc.at_css(sel)&.[](attr)&.strip.presence }.first),
+      image_alt: clean(meta(doc, "og:image:alt") || meta(doc, "twitter:image:alt"), 300)
     )
   end
 
