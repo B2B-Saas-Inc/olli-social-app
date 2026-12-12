@@ -101,9 +101,8 @@ export default function FeedPage() {
   const act = useMutation({
     mutationFn: ({ item, action }: { item: FeedItem; action: 'approve' | 'dismiss' | 'pin' | 'unpin' }) =>
       feedApi.act(workspaceId!, item.id, action),
-    onSuccess: (item, { action }) => {
+    onSuccess: (_item, { action }) => {
       if (action === 'approve' || action === 'dismiss') {
-        track(action === 'approve' ? 'feed_item_approved' : 'feed_item_dismissed', { source_type: item.source_type })
         setAnnouncement(action === 'approve' ? 'Approved. It is in the feed now.' : 'Dismissed.')
       } else {
         setAnnouncement(action === 'pin' ? 'Pinned to the dashboard.' : 'Unpinned.')
@@ -113,14 +112,10 @@ export default function FeedPage() {
     onError: (error) => toast.error(apiErrorMessage(error, 'That did not work. Try again.')),
   })
 
+  // feed_item_clipped, _approved and _dismissed are sent by the API, which sees
+  // every origin (app, extension, MCP, Avatar); sending them here too counted
+  // the app's twice.
   const onClipped = (item: FeedItem) => {
-    track('feed_item_clipped', {
-      origin: 'app',
-      auto_approved: item.status === 'approved',
-      has_quote: !!item.quote,
-      has_note: !!item.note,
-      has_image: !!item.image_path || item.image_pending,
-    })
     setAnnouncement(
       item.status === 'approved'
         ? 'Clipped. It is in Approved to share.'

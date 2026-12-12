@@ -13,6 +13,7 @@ import { AvatarChat } from '@/components/ai/AvatarChat'
 import { ConversationList } from '@/components/ai/ConversationList'
 import { useAvatarChat } from '@/hooks/useAvatarChat'
 import { useActivityFeed } from '@/hooks/useActivityFeed'
+import { useAnalyticsContext } from '@/hooks/useAnalyticsContext'
 import { useRealtimeNotifications } from '@/hooks/useRealtimeNotifications'
 import { useSubscriptionBlock } from '@/hooks/useSubscriptionBlock'
 import { SubscriptionNotice } from '@/components/billing/SubscriptionNotice'
@@ -121,6 +122,7 @@ export function AppLayout() {
   const askOlli = avatarEnabled && !subscription.isBlocked ? () => setIsAvatarOpen(true) : undefined
   useRealtimeNotifications()
   useActivityFeed()
+  useAnalyticsContext()
 
   // Still resolving workspaces — show nothing until we know for sure.
   if (isLoading) {

@@ -9,7 +9,8 @@ module Automations
     SLOT_HORIZON_DAYS = 14
     NO_SLOT = "No open slot in the next 14 days, so the post is waiting in Drafts."
 
-    Result = Struct.new(:at, :now, :reason, keyword_init: true) do
+    # slot: the time is an open posting slot (for next_open_slot_used).
+    Result = Struct.new(:at, :now, :reason, :slot, keyword_init: true) do
       def none? = at.nil? && !now
     end
 
@@ -32,7 +33,7 @@ module Automations
     def next_open_slot
       slot = ::Posting::Slots.new(workspace: @workspace, account_ids: @automation.social_account_ids,
                                   author: @automation.created_by, now: @now).next_slot(horizon_days: SLOT_HORIZON_DAYS)
-      return Result.new(at: slot[:at]) if slot
+      return Result.new(at: slot[:at], slot: true) if slot
       # Without any windows there are no slots; the next weekday morning stands in.
       return Result.new(at: next_weekday_nine) unless @workspace.posting_windows.exists?
 

@@ -13,6 +13,7 @@ import {
 import { feedApi, type FeedItem } from '@/api/feed'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { automationMarkText, pictureAlt } from '@/utils/feedMarks'
 
 const SOURCE_LABEL: Record<FeedItem['source_type'], string> = {
   company_post: 'Company page',
@@ -74,7 +75,7 @@ function FeedPicture({ workspaceId, item }: { workspaceId: string; item: FeedIte
     // Whole and uncropped: the card's full width at the picture's own ratio.
     <img
       src={src}
-      alt=""
+      alt={pictureAlt(item)}
       width={item.image_width ?? undefined}
       height={item.image_height ?? undefined}
       className="block h-auto w-full rounded-md bg-surface-muted"
@@ -166,7 +167,9 @@ export function FeedCard({ workspaceId, item, isAdmin, reviewing, highlighted, b
             <Mark icon={ZapIcon}>{item.amplify_requested_by.display_name} asked the team to amplify this</Mark>
           )}
           {item.automation_scheduled && (
-            <Mark icon={WorkflowIcon}>An automation has already scheduled a post from it</Mark>
+            <Mark icon={WorkflowIcon}>
+              {item.automation_post ? automationMarkText(item.automation_post) : 'An automation has already scheduled a post from it'}
+            </Mark>
           )}
           {reviewing && item.submitted_by && (
             <Mark icon={SquarePenIcon}>Clipped by {item.submitted_by.display_name}</Mark>

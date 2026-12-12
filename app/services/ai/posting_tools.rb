@@ -105,6 +105,8 @@ module Ai
     def save(window, done)
       return failure(window.errors.full_messages.first, errors: window.errors.full_messages) unless window.save
 
+      ::Posting::Telemetry.window_saved(window, user: @user)
+
       warnings = window.warnings.pluck(:message)
       { success: true, message: [done, *warnings].join(". ").sub(/\.?\z/, "."), posting_window: summary(window.reload) }
     end

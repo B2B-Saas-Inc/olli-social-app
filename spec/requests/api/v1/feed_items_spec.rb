@@ -28,6 +28,36 @@ RSpec.describe "Feed items", type: :request do
   def data = response.parsed_body["data"]
   def attributes = data["attributes"]
 
+  describe "telemetry" do
+    it "sends how long an item waited when it is approved or dismissed, once, from the API" do
+      allow(PosthogService).to receive(:capture)
+      clip(member)
+      id = data["id"]
+      FeedItem.find(id).update_columns(created_at: 95.minutes.ago)
+
+      post "#{base}/feed_items/#{id}/approve", headers: auth_headers_for(admin), as: :json
+
+      expect(PosthogService).to have_received(:capture).with(
+        hash_including(event: "feed_item_approved",
+                       properties: hash_including(source_type: "clip", minutes_waiting: 95, role: "admin", plan: "free"))
+      ).once
+    end
+  end
+
+  describe "picture alt text" do
+    it "keeps the page's own description of its picture" do
+      allow_any_instance_of(LinkPreview).to receive(:read) do |_preview, url| # rubocop:disable RSpec/AnyInstance
+        LinkPreview::Result.new(url: url, canonical_url: url, title: "The story", site_name: "News Example",
+                                image_url: "https://news.example/cover.png", image_alt: "A chart of weekly reach")
+      end
+      allow(Feed::ImageJob).to receive(:perform_later)
+
+      clip(admin)
+
+      expect(attributes["image_alt"]).to eq("A chart of weekly reach")
+    end
+  end
+
   describe "clipping" do
     it "keeps a member's clip waiting and approves an admin's at once" do
       clip(member, quote: "A line worth quoting", note: "For the sales team")

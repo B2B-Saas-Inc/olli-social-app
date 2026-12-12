@@ -4,12 +4,15 @@ import { postingWindowsApi, type PostingSlot } from '@/api/postingWindows'
 import { Button } from '@/components/ui/button'
 import { usePostingWindows } from '@/hooks/usePostingWindows'
 import { apiErrorMessage } from '@/utils/apiError'
+import { trackEvent } from '@/lib/posthog'
 
 interface Props {
   workspaceId: string
   accountIds: string[]
   /** Called with the slot's time, for the time picker. */
   onPick: (at: Date) => void
+  /** Where it is used, for the next_open_slot_used event (spec 17). */
+  surface?: 'compose' | 'drafts'
 }
 
 function describe(slot: PostingSlot, timeZone: string): string {
@@ -23,11 +26,15 @@ function describe(slot: PostingSlot, timeZone: string): string {
  * Next open slot (spec 5.3, 8.6), offered before the time picker. Shows nothing
  * while the posting_windows module is off or no windows are set.
  */
-export function NextSlotField({ workspaceId, accountIds, onPick }: Props) {
+export function NextSlotField({ workspaceId, accountIds, onPick, surface = 'compose' }: Props) {
   const { enabled, data } = usePostingWindows(workspaceId)
   const next = useMutation({
     mutationFn: () => postingWindowsApi.next(workspaceId, accountIds),
-    onSuccess: (slot) => { if (slot) onPick(new Date(slot.at)) },
+    onSuccess: (slot) => {
+      if (!slot) return
+      onPick(new Date(slot.at))
+      trackEvent('next_open_slot_used', { surface })
+    },
   })
   if (!enabled || !data || data.windows.length === 0) return null
 

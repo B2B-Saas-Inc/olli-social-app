@@ -86,7 +86,8 @@ export function StreakStrip({ streak, labels = true }: { streak: Streak; labels?
 
 /** Counts the click, then follows the action's link (spec 12.5). */
 function track(action: NextAction, position: number, surface: 'goals' | 'dashboard') {
-  trackEvent('next_action_clicked', { action_id: action.id, position, surface, target_page: action.target.page })
+  // rank is spec 17's name; position stays for insights already built on it.
+  trackEvent('next_action_clicked', { action_id: action.id, rank: position, position, surface, target_page: action.target.page })
 }
 
 /** One action in "Next for you": title, reason, one button and any points. */

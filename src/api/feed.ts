@@ -1,3 +1,4 @@
+import type { AutomationPost } from '@/utils/feedMarks'
 import { apiClient, unwrapResources } from './client'
 
 export type FeedSourceType = 'company_post' | 'member_post' | 'rss_item' | 'clip'
@@ -38,6 +39,10 @@ export interface FeedItem {
   amplify_requested_by?: FeedPerson | null
   /** An automation has already scheduled a post from this item (spec 7.2). */
   automation_scheduled?: boolean
+  /** What an automation did with it, and when (spec 6.3). */
+  automation_post?: AutomationPost | null
+  /** The page's own description of its picture (og:image:alt). */
+  image_alt?: string | null
   created_at: string
 }
 

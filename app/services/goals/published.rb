@@ -17,15 +17,13 @@ module Goals
       Rails.logger.warn("[Goals::Published] CalendarEvent #{event.id}: #{e.class}")
     end
 
-    # A publish goal is met by the post that reaches its target exactly.
+    # A publish goal can be met by this post; record it now rather than at the
+    # next read.
     def track_goals_met(event)
       period = Period.new(event.workspace)
       activity = Activity.new(event.workspace, event.user)
       Goal.for_person(event.workspace, event.user).active.where(kind: "publish_posts").find_each do |goal|
-        next unless Progress.new(goal, period: period, activity: activity).progress == goal.target
-
-        PosthogService.capture(distinct_id: event.user.id, event: "goal_met",
-                               properties: { workspace_id: event.workspace_id, kind: goal.kind, period: goal.period })
+        Progress.new(goal, period: period, activity: activity).record_met
       end
     end
   end

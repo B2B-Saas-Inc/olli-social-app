@@ -47,7 +47,8 @@ module Ai
       return [nil, problem] if problem
 
       warning = ::Posting::WindowCheck.new(workspace: @workspace, user: @user).call(times: [at], account_ids: [account.id])
-      [{ "scheduled_for" => at.iso8601, "window_warning" => warning&.dig(:message) }.compact, nil]
+      [{ "scheduled_for" => at.iso8601, "window_warning" => warning&.dig(:message),
+         "next_open_slot" => (true if requested == NEXT_OPEN_SLOT) }.compact, nil]
     rescue ::Posting::WindowCheck::Refused => e
       [nil, failure(e.message, code: e.code)]
     end
@@ -66,6 +67,7 @@ module Ai
       event = sender.call(account_ids: [account.id], content: post["content"], media_items: items, scheduled_for: post["scheduled_for"],
                           campaign: post["campaign_id"] && @workspace.campaigns.find_by(id: post["campaign_id"]),
                           versions: thread_version(account, post["replies"])).first
+      ::Posting::Telemetry.next_slot_used("avatar", workspace: @workspace, user: @user) if post["next_open_slot"]
       post["scheduled_for"] ? scheduled_success(event, account, sender.warnings) : success(event, account)
     rescue ::Posting::WindowCheck::Refused => e
       failure(e.message, code: e.code)

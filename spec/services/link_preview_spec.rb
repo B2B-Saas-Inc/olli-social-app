@@ -13,6 +13,7 @@ RSpec.describe LinkPreview do
         <meta property="og:description" content="What happened.">
         <meta property="og:site_name" content="News Example">
         <meta property="og:image" content="/pictures/cover.png">
+        <meta property="og:image:alt" content="A chart of weekly reach">
         <link rel="canonical" href="https://news.example/story">
       </head><body></body></html>
     HTML
@@ -34,7 +35,7 @@ RSpec.describe LinkPreview do
 
     expect(result.to_h).to include(title: "The story", description: "What happened.", site_name: "News Example",
                                    canonical_url: "https://news.example/story",
-                                   image_url: "https://news.example/pictures/cover.png")
+                                   image_url: "https://news.example/pictures/cover.png", image_alt: "A chart of weekly reach")
   end
 
   it "falls back to the page title and the host" do

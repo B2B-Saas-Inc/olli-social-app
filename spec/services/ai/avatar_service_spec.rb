@@ -29,6 +29,8 @@ RSpec.describe Ai::AvatarService do
     allow(PosthogPromptsService).to receive(:resolve).and_return("You are Olli.")
     allow(Ai::AvatarToolRegistry).to receive(:registry_for).and_return(RubyPi::Tools::Registry.new)
     allow(Ai::BaseService).to receive(:new).and_return(instance_double(Ai::BaseService, log_usage: true))
+    # The context reads module flags (the Goals line); every module off here.
+    allow(FeatureFlagService).to receive(:evaluate).and_return({})
   end
 
   describe "ruby-pi v0.1.5 agent construction" do

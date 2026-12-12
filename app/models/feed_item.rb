@@ -45,6 +45,12 @@ class FeedItem < ApplicationRecord
   def post? = %w[company_post member_post].include?(source_type)
   def clip? = source_type == "clip"
 
+  # Minutes a pending item has waited for an admin (spec 17); nil once it has
+  # left the queue.
+  def minutes_waiting
+    ((Time.current - created_at) / 60).floor if pending?
+  end
+
   # The calendar event a synced post came from.
   def calendar_event
     CalendarEvent.find_by(id: source_id) if post? && source_id

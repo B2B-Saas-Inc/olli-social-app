@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_110000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -684,6 +684,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_110000) do
     t.datetime "dismissed_at"
     t.uuid "pinned_by_id"
     t.datetime "pinned_at"
+    t.string "image_alt"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["source_type", "source_id"], name: "index_feed_items_on_source_type_and_source_id"

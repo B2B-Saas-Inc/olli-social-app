@@ -54,6 +54,7 @@ module Social
         end
       end
       events.each { |event| Dispatcher.publish_now(event) } unless scheduled_for
+      Posting::Telemetry.scheduled_outside(@warnings, workspace: @workspace, user: @user)
       events.each(&:reload)
     end
 

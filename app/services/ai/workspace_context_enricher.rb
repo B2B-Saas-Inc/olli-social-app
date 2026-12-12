@@ -40,7 +40,8 @@ module Ai
         active_campaigns_section,
         icp_section,
         recent_activity_section,
-        feed_section
+        feed_section,
+        next_action_section
       ].compact
 
       sections.join("\n\n")
@@ -82,6 +83,23 @@ module Ai
       "## Feed\nOpen approvals: #{count} #{count == 1 ? "item" : "items"} #{whose} (get_feed_approvals lists them)."
     rescue StandardError => e
       Rails.logger.warn("[WorkspaceContextEnricher] feed_section failed: #{e.message}")
+      nil
+    end
+
+    # The person's top next action (spec 9.3, 13.2), so the avatar can suggest
+    # it without a tool call. Nothing when the Goals module is off or there is
+    # nothing to do.
+    #
+    # @return [String, nil]
+    def next_action_section
+      return if FeatureFlagService.flags_for(workspace: @workspace, user: @user)["goals"] != true
+
+      action = ::Goals::NextActions.new(@workspace, @user).call(limit: 1).first
+      return unless action
+
+      "## Next for you\nTop next action: #{action[:title]}. #{action[:reason]} (get_my_next_actions lists more)."
+    rescue StandardError => e
+      Rails.logger.warn("[WorkspaceContextEnricher] next_action_section failed: #{e.message}")
       nil
     end
 

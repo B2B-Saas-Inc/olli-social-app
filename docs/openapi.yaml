@@ -646,6 +646,7 @@ components:
             image_pending: { type: boolean, description: The picture is still being copied }
             image_width: { type: integer, nullable: true }
             image_height: { type: integer, nullable: true }
+            image_alt: { type: string, nullable: true, description: "The page's own description of its picture (og:image:alt)" }
             pinned: { type: boolean }
             pinned_at: { type: string, format: date-time, nullable: true }
             approved_at: { type: string, format: date-time, nullable: true }
@@ -663,6 +664,14 @@ components:
                   at: { type: string, format: date-time }
                   submitted_by: { $ref: "#/components/schemas/FeedPerson" }
             calendar_event_id: { type: string, format: uuid, nullable: true, description: The post a synced item came from }
+            automation_scheduled: { type: boolean, description: An automation has scheduled or written a post from this item }
+            automation_post:
+              type: object
+              nullable: true
+              description: What an automation did with this item, for the card's mark
+              properties:
+                state: { type: string, enum: [scheduled, posted, held] }
+                at: { type: string, format: date-time, nullable: true, description: "When it posted, or is scheduled to" }
             impressions: { type: integer, nullable: true, description: "A post's impressions or views, as last read" }
             amplify_requested_by: { $ref: "#/components/schemas/FeedPerson" }
             created_at: { type: string, format: date-time }

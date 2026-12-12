@@ -47,7 +47,8 @@ module Feed
       item = @workspace.feed_items.create!(
         source_type: "clip", url: preview&.url || url, canonical_url: canonical,
         title: preview&.title, site_name: preview&.site_name || host(url), description: preview&.description,
-        image_source_url: chosen_image || preview&.image_url, quote: quote, note: note, clip_origin: origin,
+        image_source_url: chosen_image || preview&.image_url, image_alt: (preview&.image_alt unless chosen_image),
+        quote: quote, note: note, clip_origin: origin,
         status: admin ? "approved" : "pending", submitted_by: @user,
         approved_by: (@user if admin), approved_at: (Time.current if admin)
       )

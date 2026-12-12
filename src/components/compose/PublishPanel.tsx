@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { CalendarClockIcon, SendIcon } from '@olli-social/icons/react'
 import toast from 'react-hot-toast'
@@ -49,6 +49,8 @@ function shape(state: ComposerState, account: SocialAccount): string {
 
 export function PublishPanel({ workspaceId, state, accountsQuery: query, campaignId, xLocked = false, signoff = false, onPublished, onLinksChange, slot = null, preselect = null }: Props) {
   const queryClient = useQueryClient()
+  // Drafts are scheduled here, opened with ?draft= (spec 5.4).
+  const fromDraft = useSearchParams()[0].has('draft')
   const [selected, setSelected] = useState<string[]>([])
   const [mode, setMode] = useState<'now' | 'later' | null>(null)
   const [scheduledAt, setScheduledAt] = useState(slot ? toLocalInput(slot.at) : '')
@@ -342,6 +344,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
                 workspaceId={workspaceId}
                 accountIds={chosen.map((a) => a.id)}
                 onPick={(at) => setScheduledAt(toLocalInput(at))}
+                surface={fromDraft ? 'drafts' : 'compose'}
               />
               <Label htmlFor="publish-at">Date and time</Label>
               <Input
