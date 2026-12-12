@@ -498,15 +498,16 @@ function PromptCard({
       onClick={onClick}
     >
       <CardHeader className="pb-2">
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-sm line-clamp-1">{prompt.title}</CardTitle>
+        {/* Badge above the title so a long category never squeezes the title away. */}
+        <div className="flex flex-col items-start gap-2">
           <Badge
             variant="secondary"
-            className={`text-xs flex-shrink-0 ${CATEGORY_COLORS[prompt.category]}`}
+            className={`text-xs ${CATEGORY_COLORS[prompt.category]}`}
           >
             {CATEGORIES.find((c) => c.value === prompt.category)?.label ??
               prompt.category}
           </Badge>
+          <CardTitle className="text-sm line-clamp-2">{prompt.title}</CardTitle>
         </div>
       </CardHeader>
       <CardContent>
@@ -567,7 +568,7 @@ export function PromptsPanel({ platform, onInsert }: PromptsPanelProps) {
           onValueChange={setCategoryFilter}
           className="w-full"
         >
-          <TabsList className="h-auto flex-wrap">
+          <TabsList className="h-auto flex-wrap justify-start">
             <TabsTrigger value="all" className="text-xs">
               All
             </TabsTrigger>
@@ -602,7 +603,7 @@ export function PromptsPanel({ platform, onInsert }: PromptsPanelProps) {
           </p>
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {filtered.map((prompt) => (
             <PromptCard
               key={prompt.id}
