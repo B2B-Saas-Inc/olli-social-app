@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 # Reads post numbers for one workspace from the networks named (see
-# PostMetrics::Sync). LinkedIn has LinkedinSyncJob.
+# PostMetrics::Sync). A scheduled run first imports the posts made outside Olli
+# on the workspace's accounts (PostImports::Run), so they are read in the same
+# run. LinkedIn has LinkedinSyncJob.
 class PostMetricsSyncJob < ApplicationJob
   queue_as :analytics
 
@@ -10,10 +12,23 @@ class PostMetricsSyncJob < ApplicationJob
     return unless workspace
 
     # A manual X sync was asked for these connections; one that is not a day old is read anyway.
-    fresh_for = platforms == ["twitter"] ? 0.seconds : PostMetrics::Sync::FRESH_FOR
+    manual_x = platforms == ["twitter"]
+    fresh_for = manual_x ? 0.seconds : PostMetrics::Sync::FRESH_FOR
+    import(workspace, platforms) unless manual_x
     result = PostMetrics::Sync.new(workspace, platforms: platforms, integration_ids: integration_ids, fresh_for: fresh_for).call
     Rails.logger.info("[PostMetricsSyncJob] workspace #{workspace_id}: #{result.synced} synced, " \
                       "#{result.skipped} skipped, #{result.failed} failed")
     Amplification::Metrics.new(workspace).call
+  end
+
+  private
+
+  # A failed import leaves the numbers of the posts already known to be read.
+  def import(workspace, platforms)
+    result = PostImports::Run.new(workspace, platforms: platforms).call
+    Rails.logger.info("[PostMetricsSyncJob] workspace #{workspace.id}: #{result.imported} posts imported, " \
+                      "#{result.updated} updated, #{result.failed} accounts failed")
+  rescue StandardError => e
+    Rails.error.report(e, handled: true, context: { feature: "post_import", workspace_id: workspace.id })
   end
 end

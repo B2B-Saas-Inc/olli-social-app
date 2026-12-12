@@ -218,8 +218,9 @@ module Api
       end
 
       # Content creation metrics for the period.
+      # What members did in Olli: posts imported from a network are left out.
       def content_stats(start_date, end_date)
-        events = current_workspace.calendar_events.where(created_at: start_date..end_date)
+        events = current_workspace.calendar_events.made_in_olli.where(created_at: start_date..end_date)
         {
           drafts_created: current_workspace.drafts.where(created_at: start_date..end_date).count,
           events_scheduled: events.count,
@@ -404,6 +405,7 @@ module Api
           clicks: clicks,
           views: metrics["views"]&.to_i,
           url: post.external_post_url,
+          imported: post.imported?,
           synced_at: metrics["synced_at"],
           engagement_rate: if impressions > 0
                              ((likes + comments + shares).to_f / impressions * 100).round(2)

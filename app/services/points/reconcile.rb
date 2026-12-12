@@ -50,8 +50,9 @@ module Points
       uncredited(scope, "draft:")
     end
 
+    # Posts imported from a network were not made in Olli, so they earn nothing.
     def published
-      scope = @workspace.calendar_events.status_published.where.not(user_id: nil).includes(:workspace, :user)
+      scope = @workspace.calendar_events.status_published.made_in_olli.where.not(user_id: nil).includes(:workspace, :user)
       scope = scope.where("COALESCE(calendar_events.published_at, calendar_events.updated_at) >= ?", since) if since
       uncredited(scope, "published:")
     end

@@ -29,6 +29,8 @@ class CalendarEventSerializer
   end
 
   attribute :auto_publish, &:auto_publish?
+  # Made on the network, outside Olli, and imported for its numbers.
+  attribute :imported, &:imported?
 
   attribute :social_account do |event|
     account = event.social_account

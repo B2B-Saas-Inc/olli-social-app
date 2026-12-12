@@ -63,7 +63,7 @@ module Points
 
     def post_published(event)
       at = event.published_at || event.updated_at
-      return unless event.status_published? && event.user && started?(event.workspace, at)
+      return unless event.status_published? && event.user && !event.imported? && started?(event.workspace, at)
 
       credit(workspace: event.workspace, user: event.user, kind: "post_published", points: PUBLISHED,
              key: "published:#{event.id}", source: event, occurred_at: at)
