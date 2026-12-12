@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -384,6 +384,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100000) do
     t.text "publishing_alt_text"
     t.jsonb "youtube_options", default: {}, null: false
     t.jsonb "media_items", default: [], null: false
+    t.datetime "imported_at"
     t.index ["assigned_to_id"], name: "index_calendar_events_on_assigned_to_id"
     t.index ["campaign_id"], name: "index_calendar_events_on_campaign_id"
     t.index ["integration_id"], name: "index_calendar_events_on_integration_id"
@@ -395,6 +396,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100000) do
     t.index ["social_account_id"], name: "index_calendar_events_on_social_account_id"
     t.index ["status", "scheduled_for"], name: "index_calendar_events_due_for_publishing", where: "(social_account_id IS NOT NULL)"
     t.index ["user_id"], name: "index_calendar_events_on_user_id"
+    t.index ["workspace_id", "platform", "external_post_id"], name: "index_calendar_events_on_imported_post", unique: true, where: "(imported_at IS NOT NULL)"
     t.index ["workspace_id", "scheduled_for"], name: "index_calendar_events_on_workspace_id_and_scheduled_for"
     t.index ["workspace_id", "status"], name: "index_calendar_events_on_workspace_id_and_status"
     t.index ["workspace_id"], name: "index_calendar_events_on_workspace_id"

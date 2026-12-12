@@ -49,11 +49,13 @@ class CalendarEvent < ApplicationRecord
   before_validation :keep_media_in_step
   before_validation { self.link_settings = ShortLinks::Plan.normalize(link_settings) }
   validate { ShortLinks::Utm.errors(link_settings.to_h.fetch("utm", {})).each { |problem| errors.add(:link_settings, problem) } }
-  validate :youtube_fields, if: -> { social_account && (platform == "youtube" || youtube_options.present?) }
+  validate :youtube_fields, if: -> { !imported? && social_account && (platform == "youtube" || youtube_options.present?) }
   validate :threads_container_content_is_kept
   validate :thread_replies_are_text, if: :thread_replies_changed?
   validate :posted_part_of_thread_is_kept, if: :partly_posted_thread?
-  validate :social_post_is_valid, if: :social_post_changed?
+  # A post imported from its network is already live there: Olli's rules for
+  # what it may send do not apply to it.
+  validate :social_post_is_valid, if: -> { !imported? && social_post_changed? }
   validate :x_post_is_not_repeated, if: :x_post_queued_or_changed?
   validate :x_is_in_plan, if: :x_post_planned?
   # Checked only while the assignee is being set, so that an event whose
@@ -67,6 +69,14 @@ class CalendarEvent < ApplicationRecord
   scope :by_status, ->(status) { where(status: status) }
   scope :in_range, ->(start_date, end_date) { where(scheduled_for: start_date..end_date) }
   scope :by_user, ->(user_id) { where(user_id: user_id) }
+  # Posts made in Olli, as against those imported from a connected account.
+  scope :made_in_olli, -> { where(imported_at: nil) }
+
+  # Made on the network, outside Olli, and imported so its numbers can be read
+  # (PostImports::Run). Olli never publishes it or runs publish follow-ups for it.
+  def imported?
+    imported_at.present?
+  end
 
   def auto_publish?
     social_account_id.present?
