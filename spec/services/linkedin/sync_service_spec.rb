@@ -118,4 +118,121 @@ RSpec.describe Linkedin::SyncService do
       expect(integration.workspace.calendar_events.count).to eq(7)
     end
   end
+
+  describe "company page posts" do
+    let(:workspace) { integration.workspace }
+    let(:settings) { { "selected_organization_id" => "200" } }
+    let(:post_service) { instance_double(Linkedin::PostService, fetch_user_posts: []) }
+    let!(:chosen) { page_account("200") }
+    let!(:old_page) { page_account("100") }
+
+    def page_account(external_id)
+      create(:social_account, workspace: workspace, user: integration.user, integration: integration,
+                              account_type: "organization", external_id: external_id)
+    end
+
+    def page_post(id, text: "Post #{id}", posted_at: 2.days.ago)
+      { id: "urn:li:share:#{id}", text: text, created_at: posted_at, lifecycle_state: "PUBLISHED" }
+    end
+
+    include ActiveSupport::Testing::TimeHelpers
+
+    # posted_at: when it went out on LinkedIn; the row is saved at the current time.
+    def linkedin_event(id, posted_at: 3.days.ago, **attributes)
+      create(:calendar_event, workspace: workspace, user: integration.user, integration: integration,
+                              platform: "linkedin", status: :published, author_type: "organization",
+                              content: "Post #{id}", linkedin_post_id: "urn:li:share:#{id}",
+                              scheduled_for: posted_at, **attributes)
+    end
+
+    def page_posts(*posts)
+      allow(post_service).to receive(:fetch_organization_posts).and_return(posts)
+    end
+
+    before do
+      allow(Linkedin::PostService).to receive(:new).with(integration).and_return(post_service)
+      page_posts(page_post(1))
+    end
+
+    it "records the chosen page on each imported post and shows mentions as names" do
+      page_posts(page_post(1, text: "@[Haus](urn:li:organization:87085940) hired a CRO"))
+
+      described_class.new(integration).sync!
+
+      event = workspace.calendar_events.find_by!(linkedin_post_id: "urn:li:share:1")
+      expect(event).to have_attributes(social_account: chosen, content: "Haus hired a CRO", title: "Haus hired a CRO")
+      expect(event).to be_imported
+    end
+
+    it "removes posts imported from a page the workspace no longer uses" do
+      old = linkedin_event(9, social_account: old_page, imported_at: 1.day.ago)
+
+      described_class.new(integration).sync!
+
+      expect(CalendarEvent.exists?(old.id)).to be(false)
+      expect(workspace.calendar_events.where(social_account: chosen).count).to eq(1)
+    end
+
+    it "keeps posts published through Olli, whichever page they went to" do
+      published = linkedin_event(9, social_account: old_page, external_post_id: "urn:li:share:9")
+
+      described_class.new(integration).sync!
+
+      expect(CalendarEvent.exists?(published.id)).to be(true)
+    end
+
+    it "does not overwrite a post published through Olli when LinkedIn returns it" do
+      published = linkedin_event(1, social_account: chosen, external_post_id: "urn:li:share:1", content: "As written")
+
+      described_class.new(integration).sync!
+
+      expect(published.reload).to have_attributes(content: "As written", imported_at: nil)
+    end
+
+    context "with posts imported before imports were marked" do
+      it "claims those in the chosen page's history and removes the rest" do
+        page_posts(page_post(1), page_post(2))
+        posted_at = 3.days.ago
+        own = travel_to(1.day.ago) { linkedin_event(2, posted_at:) }
+        other = travel_to(1.day.ago) { linkedin_event(7, posted_at:) }
+
+        described_class.new(integration).sync!
+
+        expect(own.reload).to have_attributes(social_account_id: chosen.id)
+        expect(own).to be_imported
+        expect(CalendarEvent.exists?(other.id)).to be(false)
+      end
+
+      it "leaves a post written in Olli before it went out" do
+        posted_at = 3.days.ago
+        written = travel_to(5.days.ago) { linkedin_event(7, posted_at:) }
+
+        described_class.new(integration).sync!
+
+        expect(CalendarEvent.exists?(written.id)).to be(true)
+      end
+
+      it "removes nothing unmarked when the page's history cannot be read" do
+        allow(post_service).to receive(:fetch_organization_posts).and_raise(Faraday::ServerError, "down")
+        posted_at = 3.days.ago
+        other = travel_to(1.day.ago) { linkedin_event(7, posted_at:) }
+
+        described_class.new(integration).sync!
+
+        expect(CalendarEvent.exists?(other.id)).to be(true)
+      end
+    end
+
+    context "when the workspace has no company page" do
+      let(:settings) { {} }
+
+      it "removes every imported company page post" do
+        old = linkedin_event(9, social_account: old_page, imported_at: 1.day.ago)
+
+        described_class.new(integration).sync!
+
+        expect(CalendarEvent.exists?(old.id)).to be(false)
+      end
+    end
+  end
 end

@@ -43,6 +43,8 @@ module Social
         follow_in_analytics(account) if platform == "linkedin"
       end
       @chosen = nil
+      # The sync imports the new page's posts and removes the old page's.
+      LinkedinSyncJob.perform_later(@workspace.id) if platform == "linkedin"
     end
 
     private

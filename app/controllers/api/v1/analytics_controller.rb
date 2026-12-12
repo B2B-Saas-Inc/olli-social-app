@@ -395,7 +395,7 @@ module Api
 
         {
           id: post.id,
-          content_preview: post.content&.truncate(120),
+          content_preview: Mentions::Renderer.display(post.content).truncate(120),
           platform: post.platform,
           published_at: post.scheduled_for&.iso8601,
           impressions: impressions,
@@ -434,7 +434,7 @@ module Api
         {
           id: post.id,
           title: post.title,
-          content_preview: post.content&.truncate(120),
+          content_preview: Mentions::Renderer.display(post.content).truncate(120),
           platform: post.platform,
           scheduled_for: post.scheduled_for,
           published_by: {
