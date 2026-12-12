@@ -2,7 +2,18 @@ default: &default
   dispatchers:
     - polling_interval: 1
       batch_size: 500
+  # The scheduler (dispatch) and sends (publishing) have workers of their
+  # own, so a burst of slow sends cannot hold up the scheduler, and other
+  # jobs cannot hold up sends. The last worker takes every queue.
   workers:
+    - queues: [ dispatch ]
+      threads: 1
+      processes: 1
+      polling_interval: 0.1
+    - queues: [ publishing ]
+      threads: 3
+      processes: 1
+      polling_interval: 0.1
     - queues: "*"
       threads: 3
       processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>

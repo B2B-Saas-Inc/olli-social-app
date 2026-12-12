@@ -8,7 +8,8 @@ module Social
     # image, then a CAROUSEL container that lists them and carries the caption.
     # Instagram crops every image to the first one's shape.
     class Instagram < Base
-      POLL_SECONDS = 3
+      # Between readiness checks the job is rescheduled, not asleep (NotReady).
+      POLL_SECONDS = 5.seconds
       POLL_ATTEMPTS = 20
       VIDEO_POLL = 10.seconds
 
@@ -19,8 +20,10 @@ module Social
 
       private
 
+      # Each container made is recorded (checkpoint!), so a run that comes back
+      # after NotReady picks up the same containers instead of making more.
       def publish_with(token)
-        container_id = several? ? carousel_container(token) : single_container(token)
+        container_id = state["container_id"] || recorded("container_id", several? ? carousel_container(token) : single_container(token))
         wait_until_ready(container_id, token)
 
         published = Social::Http.post(endpoint("#{@account.external_id}/media_publish"),
@@ -37,10 +40,18 @@ module Social
 
       # Each image must be ready before the carousel that lists it is made.
       def carousel_container(token)
-        children = attachments.map do |item|
-          create_container(image_source(item).merge(is_carousel_item: true), token).tap { |id| wait_until_ready(id, token) }
+        children = Array(state["children"]).dup
+        attachments.drop(children.size).each do |item|
+          children << create_container(image_source(item).merge(is_carousel_item: true), token)
+          checkpoint!("children" => children.dup)
         end
+        children.each { |id| wait_until_ready(id, token) }
         create_container({ media_type: "CAROUSEL", children: children.join(","), caption: text }, token)
+      end
+
+      def recorded(key, value)
+        checkpoint!(key => value)
+        value
       end
 
       def image_source(item)
@@ -54,15 +65,18 @@ module Social
         required(container["id"], "media id")
       end
 
+      # One status check per run for a container not yet known to be ready.
       def wait_until_ready(container_id, token)
-        return wait_for_video("Instagram", every: VIDEO_POLL) { ready?(container_id, token) } if video?
+        return if Array(state["ready"]).include?(container_id)
+        return checkpoint!("ready" => Array(state["ready"]) + [container_id]) if ready?(container_id, token)
 
-        POLL_ATTEMPTS.times do
-          return if ready?(container_id, token)
-
-          sleep(POLL_SECONDS)
+        if video?
+          check_again_later!(limit: (VIDEO_WAIT / VIDEO_POLL).to_i, wait: VIDEO_POLL,
+                             message: "Instagram was still processing the video. Retry in a few minutes.")
+        else
+          check_again_later!(limit: POLL_ATTEMPTS * [attachments.size, 1].max, wait: POLL_SECONDS,
+                             message: "Instagram was still processing the image. Retry in a few minutes.")
         end
-        raise PublishError, "Instagram was still processing the image. Retry in a few minutes."
       end
 
       def ready?(container_id, token)

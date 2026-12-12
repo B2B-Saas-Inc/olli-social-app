@@ -16,7 +16,7 @@ social_publishing: &social_publishing
     schedule: every 5 minutes
   publish_due_social_posts:
     class: Recurring::PublishDueSocialPostsJob
-    queue: integrations
+    queue: dispatch
     schedule: every minute
     description: "Send posts that have reached their scheduled time"
   expire_instagram_connections:

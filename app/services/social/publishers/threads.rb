@@ -3,6 +3,8 @@
 module Social
   module Publishers
     class Threads < Base
+      READY_CHECKS = 5
+      READY_WAIT = 1.minute
       UNCERTAIN = "Threads may have published this post. Check the account; Olli will not send another copy."
 
       def publish
@@ -67,19 +69,19 @@ module Social
         payload
       end
 
+      # One status check per run. While Threads is still preparing the
+      # container, the job runs again a minute later instead of sleeping in a
+      # worker; after READY_CHECKS checks the send fails.
       def await_ready(id)
-        5.times do |attempt|
-          status = get(id, fields: "status")["status"]
-          return true if status == "FINISHED"
+        status = get(id, fields: "status")["status"]
+        return true if status == "FINISHED"
 
-          unless status == "IN_PROGRESS"
-            reason = %w[EXPIRED ERROR].include?(status) ? status : "check account"
-            raise PublishError, "Threads container cannot be published (#{reason})."
-          end
-
-          sleep(60) if attempt < 4
+        unless status == "IN_PROGRESS"
+          reason = %w[EXPIRED ERROR].include?(status) ? status : "check account"
+          raise PublishError, "Threads container cannot be published (#{reason})."
         end
-        raise PublishError, "Threads is still preparing this container. Retry later."
+
+        check_again_later!(limit: READY_CHECKS, wait: READY_WAIT, message: "Threads is still preparing this container. Retry later.")
       end
 
       def published_result

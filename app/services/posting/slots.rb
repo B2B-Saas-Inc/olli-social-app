@@ -33,6 +33,18 @@ module Posting
       (from..to.to_date).flat_map { |day| slots_on(day, posts) }.sort_by { |slot| slot[:at] }
     end
 
+    # Runs the block in a transaction that holds this workspace's slot lock, so
+    # requests that take the next open slot go one at a time: each finds the
+    # slot and saves its posts before the next looks. Find the slot inside the
+    # block. Posts given an explicit time do not take the lock.
+    def self.booking(workspace, &)
+      ActiveRecord::Base.transaction do
+        key = Zlib.crc32("posting_slots:#{workspace.id}")
+        ActiveRecord::Base.connection.execute(ActiveRecord::Base.sanitize_sql_array(["SELECT pg_advisory_xact_lock(?)", key]))
+        yield
+      end
+    end
+
     # The earliest open slot from now, or nil.
     def next_slot(horizon_days: NEXT_HORIZON_DAYS)
       call(from: @now.to_date, to: @now.to_date + horizon_days).first

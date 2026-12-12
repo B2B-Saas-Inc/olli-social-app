@@ -15,6 +15,16 @@ module Social
       "instagram" => "Social::Publishers::Instagram"
     }.freeze
 
+    # Run after a post goes live, each on its own. Nothing here may turn a
+    # published post into a failed one.
+    FOLLOW_UPS = {
+      analytics: ->(event) { PosthogService.track_post_published(user: event.user, workspace: event.workspace, platform: event.platform) },
+      points: ->(event) { Points::Ledger.new.post_published(event) },
+      goals: ->(event) { Goals::PublishedJob.perform_later(event.id) },
+      feed: ->(event) { Feed::SyncPostJob.perform_later(event.id) },
+      linkedin_sync: ->(event) { LinkedinSyncJob.set(wait: 5.minutes).perform_later(event.workspace_id) if event.platform == "linkedin" }
+    }.freeze
+
     def initialize(event)
       @event = event
     end
@@ -28,6 +38,9 @@ module Social
       return true if @event.status_processing?
 
       record_success(result)
+    rescue Publishers::NotReady
+      # The network is still preparing the post; the job checks again later.
+      raise
     rescue StandardError => e
       message = ErrorMessage.from(e)
       message += " Check the account before retrying, the post may already be live." if e.is_a?(Faraday::TimeoutError)
@@ -36,15 +49,33 @@ module Social
       fail!(message, from: :publishing)
     end
 
-    def fail!(message, from:)
-      changed = CalendarEvent.where(id: @event.id, status: from)
-                             .update_all(status: CalendarEvent.statuses[:failed], publish_error: message,
-                                         updated_at: Time.current)
+    # scheduled_for: fail the post only if it still has this time, so one
+    # rescheduled after it was read as missed keeps its new time.
+    def fail!(message, from:, scheduled_for: nil)
+      scope = CalendarEvent.where(id: @event.id, status: from)
+      scope = scope.where(scheduled_for: scheduled_for) if scheduled_for
+      changed = scope.update_all(status: CalendarEvent.statuses[:failed], publish_error: message, updated_at: Time.current)
       if changed == 1
         announce
         notify_failure(message)
       end
       false
+    end
+
+    # Everything that follows a post going live, for every network: the
+    # synchronous publishers above and YouTube once processing finishes. Call
+    # it only from the update that moved the post to published, so it runs
+    # once per post. Each follow-up is separate: one that fails is reported
+    # and the others still run.
+    def published!
+      announce
+      event = @event.reload
+      FOLLOW_UPS.each do |name, follow_up|
+        follow_up.call(event)
+      rescue StandardError => e
+        Rails.logger.warn("[Social::Publisher] Follow-up #{name} failed for CalendarEvent #{event.id}: #{e.class}")
+        Rails.error.report(e, handled: true, context: { calendar_event_id: event.id, follow_up: name, feature: "social_publish" })
+      end
     end
 
     private
@@ -69,26 +100,16 @@ module Social
                      updated_at: Time.current }
       attributes[:linkedin_post_id] = result[:id] if @event.platform == "linkedin"
       # update_all: the post is live, so no validation may undo recording it.
-      CalendarEvent.where(id: @event.id).update_all(attributes)
-      announce
-      after_success
+      # Only the change to published runs the follow-ups, so they run once; a
+      # post already recorded as published is left as it is.
+      first = CalendarEvent.where(id: @event.id).where.not(status: :published).update_all(attributes) == 1
+      published! if first
       true
     end
 
     def announce
       BroadcastService.announce_activity(workspace_id: @event.workspace_id, event_type: "calendar_event_updated",
                                          id: @event.id)
-    end
-
-    # Nothing here may turn a published post into a failed one.
-    def after_success
-      PosthogService.track_post_published(user: @event.user, workspace: @event.workspace, platform: @event.platform)
-      Points::Ledger.new.post_published(@event.reload)
-      Goals::PublishedJob.perform_later(@event.id)
-      Feed::SyncPostJob.perform_later(@event.id)
-      LinkedinSyncJob.set(wait: 5.minutes).perform_later(@event.workspace_id) if @event.platform == "linkedin"
-    rescue StandardError => e
-      Rails.logger.warn("[Social::Publisher] Follow-up failed for CalendarEvent #{@event.id}: #{e.class}")
     end
 
     def notify_failure(message)

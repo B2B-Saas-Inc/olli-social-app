@@ -225,6 +225,44 @@ RSpec.describe "Api::V1::CalendarEvents", type: :request do
       expect(response.parsed_body.dig("error", "code")).to eq("missing_recurrence_scope")
     end
 
+    it "returns 422 for a recurrence_scope it does not know, and deletes nothing" do
+      expect { delete_event(target.id, scope: "everything") }.not_to change(CalendarEvent, :count)
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body.dig("error", "code")).to eq("invalid_recurrence_scope")
+      expect(RecurrenceSeries.exists?(series.id)).to be true
+    end
+
+    it "returns 422 for an unknown recurrence_scope on an update, and changes nothing" do
+      update_event(target.id, { title: "Changed" }, scope: "everything")
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body.dig("error", "code")).to eq("invalid_recurrence_scope")
+      expect(target.reload.title).not_to eq("Changed")
+    end
+
+    it "refuses to delete a series while one of its posts is being published, and deletes nothing" do
+      events[3].update_columns(status: CalendarEvent.statuses[:publishing])
+
+      expect { delete_event(target.id, scope: "all") }.not_to change(CalendarEvent, :count)
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body.dig("error", "code")).to eq("POST_LOCKED")
+      expect(RecurrenceSeries.exists?(series.id)).to be true
+    end
+
+    it "refuses this and future occurrences while one of them is processing, keeping the past ones in the series" do
+      events[3].update_columns(status: CalendarEvent.statuses[:processing])
+
+      expect { delete_event(target.id, scope: "this_and_future") }.not_to change(CalendarEvent, :count)
+      expect(response.parsed_body.dig("error", "code")).to eq("POST_LOCKED")
+      expect(events[0].reload.recurrence_series_id).to eq(series.id)
+    end
+
+    it "deletes one occurrence while another in the series is being published" do
+      events[3].update_columns(status: CalendarEvent.statuses[:publishing])
+
+      expect { delete_event(target.id, scope: "this") }.to change(CalendarEvent, :count).by(-1)
+      expect(response).to have_http_status(:ok)
+    end
+
     context "scope: this" do
       it "destroys only the targeted event" do
         expect { delete_event(target.id, scope: "this") }

@@ -23,7 +23,7 @@ module PostPreviews
         scheduled_for: @event.scheduled_for&.iso8601,
         published_at: @event.published_at&.iso8601,
         content: text(@event.content),
-        thread_replies: Array(@event.thread_replies).map { |reply| text(reply) },
+        thread_replies: Array(@event.thread_replies).map { |reply| reply_text(reply) },
         external_post_url: (@event.external_post_url if @event.status_published?),
         account: account,
         media: media,
@@ -39,9 +39,16 @@ module PostPreviews
     end
 
     # The post's words as the network will show them: each tag as the name it
-    # shows, and on the Free plan the line that says it was sent with Olli.
+    # shows, and on the Free plan the line that says it was sent with Olli,
+    # as Social::Publishers::Base#text adds it.
     def text(content)
       Social::Signoff.apply(Mentions::Renderer.display(content), @event.workspace)
+    end
+
+    # A thread reply as it goes out: the publishers add the Olli line to the
+    # post only, never to its replies (Social::Publishers::Twitter#replies).
+    def reply_text(reply)
+      Mentions::Renderer.display(reply)
     end
 
     def account
@@ -71,7 +78,8 @@ module PostPreviews
     def youtube
       return unless @event.platform == "youtube"
 
-      { title: @event.title, description: @event.content.to_s }
+      # The description is the post's text, rendered as the YouTube publisher sends it.
+      { title: @event.title, description: text(@event.content) }
     end
 
     # The first link's card, from what the workspace already holds, else from

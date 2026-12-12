@@ -430,7 +430,7 @@ export default function CampaignDetailPage() {
 
   const eventsQuery = useQuery({
     queryKey: ['calendar_events', workspaceId, { campaign_id: campaignId }],
-    queryFn: () => calendarApi.list(workspaceId, { campaign_id: campaignId }),
+    queryFn: () => calendarApi.listAll(workspaceId, { campaign_id: campaignId }),
     enabled: !!workspaceId && !!campaignId,
   })
 

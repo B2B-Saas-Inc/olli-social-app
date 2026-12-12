@@ -24,7 +24,7 @@ module Api
         requested = params[:at].presence || params[:scheduled_for].presence
         return render_error("scheduled_for is required") if requested.blank?
 
-        event = compose(scheduled_for: scheduled_time(requested, [@social_account_id]))
+        event = slot_booking(requested) { compose(scheduled_for: scheduled_time(requested, [@social_account_id])) }
         return unless event
 
         render json: { data: { calendar_event_id: event.id, scheduled_for: event.scheduled_for },
