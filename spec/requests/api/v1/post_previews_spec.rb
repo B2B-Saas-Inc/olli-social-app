@@ -163,6 +163,15 @@ RSpec.describe "Post previews and preview links", type: :request do
       expect(response.parsed_body.dig("data", "content")).to eq("Hello world\n\nPosted via Olli Social")
     end
 
+    it "shows a YouTube description as it is uploaded, with the Olli line on a plan that carries it" do
+      allow(Social::Signoff).to receive(:required?).and_return(true)
+      event.update_columns(platform: "youtube", content: "Describe it", title: "My video", thread_replies: %w[Ignored])
+
+      get "#{base}/preview", headers: headers
+
+      expect(response.parsed_body.dig("data", "youtube", "description")).to eq("Describe it\n\nPosted via Olli Social")
+    end
+
     it "writes a mention as the name it shows" do
       profile = workspace.mention_profiles.create!(created_by: owner, source_key: "linkedin:urn:li:person:x", name: "Grace")
       event.update!(content: "Thanks #{Mentions::Renderer.token(profile)}!")

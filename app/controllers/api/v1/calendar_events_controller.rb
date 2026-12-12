@@ -3,6 +3,12 @@
 module Api
   module V1
     class CalendarEventsController < BaseController
+      RECURRENCE_SCOPES = %w[this this_and_future all].freeze
+      SERIES_BEING_PUBLISHED = "A post in this series is being published. Wait until it finishes, then delete."
+
+      # Raised inside the delete transaction when a post it would remove is going out.
+      class PostLocked < StandardError; end
+
       before_action :set_calendar_event, only: %i[show update destroy retry retry_thumbnail]
 
       # Skip policy_scope — events are scoped by workspace, not policy_scope
@@ -23,7 +29,8 @@ module Api
 
         events = events.in_range(params[:start_date], params[:end_date]) if params[:start_date].present? && params[:end_date].present?
 
-        events = events.order(scheduled_for: :asc)
+        # id breaks ties, so posts at the same time keep their place across pages.
+        events = events.order(scheduled_for: :asc, id: :asc)
 
         render_paginated(events, CalendarEventSerializer)
       end
@@ -52,12 +59,7 @@ module Api
       def update
         authorize @calendar_event
 
-        if @calendar_event.recurrence_series_id.present? && recurrence_scope.blank?
-          return render json: {
-            error: { code: "missing_recurrence_scope",
-                     message: "recurrence_scope is required for recurring events" }
-          }, status: :unprocessable_content
-        end
+        return if @calendar_event.recurrence_series_id.present? && !valid_recurrence_scope?
 
         if @calendar_event.status_publishing? || @calendar_event.status_processing?
           return render_error(::Social::EventEdit::BEING_PUBLISHED,
@@ -123,25 +125,22 @@ module Api
       def destroy
         authorize @calendar_event
 
-        if @calendar_event.status_publishing? || @calendar_event.status_processing?
-          return render_error(::Social::EventEdit::BEING_PUBLISHED,
-                              code: "post_locked")
-        end
+        recurring = @calendar_event.recurrence_series_id.present?
+        return if recurring && !valid_recurrence_scope?
 
-        if @calendar_event.recurrence_series_id.present?
-          if recurrence_scope.blank?
-            return render json: {
-              error: { code: "missing_recurrence_scope",
-                       message: "recurrence_scope is required for recurring events" }
-            }, status: :unprocessable_content
-          end
+        # Every post the delete removes is locked and checked, so none that is
+        # going out (or starts to while this runs) loses its record.
+        ActiveRecord::Base.transaction do
+          affected = recurring ? bulk_scope_relation(@calendar_event) : current_workspace.calendar_events.where(id: @calendar_event.id)
+          locked = affected.lock.pluck(:status).intersect?(%w[publishing processing])
+          raise PostLocked, (recurring ? SERIES_BEING_PUBLISHED : ::Social::EventEdit::BEING_PUBLISHED) if locked
 
-          destroy_recurring(@calendar_event)
-        else
-          @calendar_event.destroy!
+          recurring ? destroy_recurring(@calendar_event) : @calendar_event.destroy!
         end
 
         render json: { message: "Calendar event deleted successfully." }, status: :ok
+      rescue PostLocked => e
+        render_error(e.message, code: "post_locked")
       end
 
       private
@@ -379,6 +378,21 @@ module Api
 
       def recurrence_scope
         params[:recurrence_scope]
+      end
+
+      # Renders the error and returns false unless recurrence_scope is one of RECURRENCE_SCOPES.
+      def valid_recurrence_scope?
+        if recurrence_scope.blank?
+          render json: { error: { code: "missing_recurrence_scope", message: "recurrence_scope is required for recurring events" } },
+                 status: :unprocessable_content
+          return false
+        end
+        return true if RECURRENCE_SCOPES.include?(recurrence_scope)
+
+        render json: { error: { code: "invalid_recurrence_scope",
+                                message: "recurrence_scope must be one of: #{RECURRENCE_SCOPES.join(", ")}." } },
+               status: :unprocessable_content
+        false
       end
 
       def bulk_scope_relation(event)

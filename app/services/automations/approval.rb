@@ -20,6 +20,16 @@ module Automations
       raise Refused, "This draft is not waiting for approval." unless @draft.approval_state == "waiting"
       raise Refused, "The automation that wrote this draft was deleted. Schedule it from Drafts instead." unless @run&.automation
 
+      # A next-open-slot post finds and takes its slot under the workspace's
+      # slot lock; a post sent now is never claimed inside an open transaction.
+      return schedule_approved unless automation.schedule_mode == "next_open_slot"
+
+      ::Posting::Slots.booking(@draft.workspace) { schedule_approved }
+    end
+
+    private
+
+    def schedule_approved
       at = planned_time
       events = compose(at)
       ActiveRecord::Base.transaction do
@@ -28,8 +38,6 @@ module Automations
       end
       events
     end
-
-    private
 
     def automation = @run.automation
 

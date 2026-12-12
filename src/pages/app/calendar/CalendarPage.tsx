@@ -153,10 +153,10 @@ export default function CalendarPage() {
 
   const query = useQuery({
     queryKey: ['calendar_events', workspaceId, format(monthStart, 'yyyy-MM-dd'), format(monthEnd, 'yyyy-MM-dd')],
-    queryFn: () => calendarApi.list(workspaceId, {
+    // Every page: a busy month can hold more than one page of posts.
+    queryFn: () => calendarApi.listAll(workspaceId, {
       start_date: monthStart.toISOString(),
       end_date: monthEnd.toISOString(),
-      per_page: 100,
     }),
     enabled: !!workspaceId,
     // Follow a post that is on its way out until it lands.

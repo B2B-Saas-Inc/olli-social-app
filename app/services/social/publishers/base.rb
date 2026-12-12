@@ -98,6 +98,17 @@ module Social
         media.service.download_chunk(media.key, first..last)
       end
 
+      # The network is still preparing the post: count the check and have the
+      # job run again after `wait` (NotReady), so no worker sleeps on it. After
+      # `limit` checks the send fails with `message`.
+      def check_again_later!(limit:, wait:, message:)
+        checks = state["ready_checks"].to_i + 1
+        raise PublishError, message if checks >= limit
+
+        checkpoint!("ready_checks" => checks)
+        raise NotReady, wait
+      end
+
       # Asks until the block answers true, or gives up after VIDEO_WAIT.
       def wait_for_video(network, every:)
         (VIDEO_WAIT / every).to_i.times do

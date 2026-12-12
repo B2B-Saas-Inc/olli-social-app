@@ -11,15 +11,18 @@ module Api
         media_asset = params[:media_asset_id].presence && current_workspace.assets.find(params[:media_asset_id])
         media_items = media_items_param(params[:media_items])
         composer = ::Social::Composer.new(workspace: current_workspace, user: current_user)
-        events = composer.call(
-          account_ids: params[:social_account_ids],
-          content: params[:content],
-          scheduled_for: scheduled_time(params[:scheduled_for].presence, params[:social_account_ids]),
-          media_asset: media_asset, media_items: media_items,
-          campaign: params[:campaign_id].presence && current_workspace.campaigns.find(params[:campaign_id]),
-          versions: fitted(versions, media_asset, media_items), engagements: engagement_params, slack_amplification: slack_params,
-          link_settings: link_settings_param
-        )
+        requested = params[:scheduled_for].presence
+        events = slot_booking(requested) do
+          composer.call(
+            account_ids: params[:social_account_ids],
+            content: params[:content],
+            scheduled_for: scheduled_time(requested, params[:social_account_ids]),
+            media_asset: media_asset, media_items: media_items,
+            campaign: params[:campaign_id].presence && current_workspace.campaigns.find(params[:campaign_id]),
+            versions: fitted(versions, media_asset, media_items), engagements: engagement_params, slack_amplification: slack_params,
+            link_settings: link_settings_param
+          )
+        end
         track(events)
 
         render json: { data: CalendarEventSerializer.new(events).serializable_hash[:data], meta: { warnings: composer.warnings } },

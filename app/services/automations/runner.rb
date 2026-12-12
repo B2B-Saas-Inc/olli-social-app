@@ -83,6 +83,15 @@ module Automations
       return save_draft(content, media, status: "drafted") if @run.test
       return hold(content, media) if @automation.hold_for_approval
 
+      # A next-open-slot post finds and takes its slot under the workspace's
+      # slot lock. Other modes publish now or at a fixed time, outside it, so
+      # a post sent now is never claimed inside an open transaction.
+      return finish_on_time(content, media) unless @automation.schedule_mode == "next_open_slot"
+
+      ::Posting::Slots.booking(@workspace) { finish_on_time(content, media) }
+    end
+
+    def finish_on_time(content, media)
       timing = Timing.new(@automation).call
       return save_draft(content, media, status: "drafted", reason: timing.reason) if timing.none?
 

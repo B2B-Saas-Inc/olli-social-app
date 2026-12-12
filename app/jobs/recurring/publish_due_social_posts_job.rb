@@ -2,7 +2,8 @@
 
 module Recurring
   class PublishDueSocialPostsJob < ApplicationJob
-    queue_as :integrations
+    # Its own queue and worker (config/queue.yml), so slow sends never delay it.
+    queue_as :dispatch
 
     def perform
       Social::Dispatcher.dispatch_due

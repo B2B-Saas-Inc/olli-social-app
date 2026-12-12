@@ -56,6 +56,15 @@ module Api
       # A requested post time: an ISO 8601 string passes through; "next_open_slot"
       # becomes the first open posting slot for these accounts and this person.
       # Raises Social::Composer::Invalid when there is none.
+      # Runs the block under the workspace's slot lock when the post takes the
+      # next open slot (Posting::Slots.booking), so two requests cannot take
+      # the same one; otherwise just runs it.
+      def slot_booking(requested, &)
+        return yield unless requested.to_s == "next_open_slot"
+
+        ::Posting::Slots.booking(current_workspace, &)
+      end
+
       def scheduled_time(requested, account_ids)
         return requested unless requested.to_s == "next_open_slot"
 

@@ -145,7 +145,7 @@ RSpec.describe "Goals", :aggregate_failures, type: :request do
   describe "points" do
     it "is recorded after the post is live, in a job, so publishing never waits on it" do
       event = published(me, 1.minute.ago)
-      expect { Social::Publisher.new(event).send(:after_success) }.to have_enqueued_job(Goals::PublishedJob).with(event.id)
+      expect { Social::Publisher.new(event).published! }.to have_enqueued_job(Goals::PublishedJob).with(event.id)
     end
 
     it "writes no point entries when a goal is met" do

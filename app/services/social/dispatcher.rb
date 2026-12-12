@@ -16,8 +16,11 @@ module Social
     MISSED_MESSAGE = "This post was not sent at its scheduled time. Reschedule it or retry to send it now."
     STUCK_MESSAGE = "Publishing was interrupted. Check the account before retrying, the post may already be live."
 
-    def self.publish_now(event)
-      return false unless claim(event.id)
+    # due_at: the scheduled time the caller saw. The claim then holds only
+    # while the post still has that time and it has come, so a post moved
+    # after it was read as due is not sent early.
+    def self.publish_now(event, due_at: nil)
+      return false unless claim(event.id, due_at: due_at)
 
       announce(event)
       PublishSocialPostJob.perform_later(event.id)
@@ -30,6 +33,15 @@ module Social
                    .update_all(publish_started_at: Time.current, updated_at: Time.current) == 1
     end
 
+    # The network is still preparing the post: release the claim's start and
+    # run the job again later, so the next run can start it. The post stays
+    # publishing, and recover requeues it if that job is lost.
+    def self.check_again(event_id, wait:)
+      released = CalendarEvent.where(id: event_id, status: :publishing).where.not(publish_started_at: nil)
+                              .update_all(publish_started_at: nil, updated_at: Time.current)
+      PublishSocialPostJob.set(wait: wait).perform_later(event_id) if released == 1
+    end
+
     def self.dispatch_due(now: Time.current)
       recover(now)
       CalendarEvent.where(platform: "youtube", status: :processing, updated_at: ..(now - 2.minutes)).find_each do |event|
@@ -40,18 +52,18 @@ module Social
       due = CalendarEvent.status_scheduled.where.not(social_account_id: nil).where(scheduled_for: ..now)
       due.find_each do |event|
         if event.scheduled_for < now - MISSED_AFTER
-          Publisher.new(event).fail!(MISSED_MESSAGE, from: :scheduled)
+          Publisher.new(event).fail!(MISSED_MESSAGE, from: :scheduled, scheduled_for: event.scheduled_for)
         else
-          publish_now(event)
+          publish_now(event, due_at: event.scheduled_for)
         end
       end
     end
 
-    def self.claim(event_id)
-      CalendarEvent.where(id: event_id, status: :scheduled)
-                   .where.not(social_account_id: nil)
-                   .update_all(status: CalendarEvent.statuses[:publishing], publish_started_at: nil,
-                               publish_error: nil, updated_at: Time.current) == 1
+    def self.claim(event_id, due_at: nil)
+      scope = CalendarEvent.where(id: event_id, status: :scheduled).where.not(social_account_id: nil)
+      scope = scope.where(scheduled_for: due_at).where(scheduled_for: ..Time.current) if due_at
+      scope.update_all(status: CalendarEvent.statuses[:publishing], publish_started_at: nil,
+                       publish_error: nil, updated_at: Time.current) == 1
     end
 
     def self.recover(now)

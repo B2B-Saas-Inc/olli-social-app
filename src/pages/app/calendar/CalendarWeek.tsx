@@ -56,10 +56,10 @@ export function CalendarWeek({ header, viewSwitch, onOpenEvent }: Props) {
   // A day either side, so posts near midnight in the workspace's zone are fetched.
   const eventsQuery = useQuery({
     queryKey: ['calendar_events', workspaceId, 'week', week],
-    queryFn: () => calendarApi.list(workspaceId, {
+    // Every page: the API caps a page at 100 posts.
+    queryFn: () => calendarApi.listAll(workspaceId, {
       start_date: `${addDays(week, -1)}T00:00:00Z`,
       end_date: `${addDays(week, 8)}T00:00:00Z`,
-      per_page: 200,
     }),
     enabled: !!workspaceId && !!windowsQuery.data,
   })
