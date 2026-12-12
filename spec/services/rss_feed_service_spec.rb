@@ -30,4 +30,35 @@ RSpec.describe RssFeedService do
     expect(entries(rss).first[:og_image_url]).to eq("https://cdn.example/1.jpg")
     expect(entries(atom).pluck(:author)).to eq(["Dee Rao"])
   end
+
+  describe "fetching a feed that moved" do
+    let(:xml) { "<rss version=\"2.0\"><channel><title>Blog</title><item><title>One</title><link>https://blog.example/1</link></item></channel></rss>" }
+
+    before { allow(IPSocket).to receive(:getaddress).and_return("93.184.216.34") }
+
+    it "follows a permanent or temporary redirect to the new address" do
+      stub_request(:get, "https://blog.example/feed").to_return(status: 308, headers: { "Location" => "/rss.xml" })
+      stub_request(:get, "https://blog.example/rss.xml").to_return(status: 307, headers: { "Location" => "https://www.blog.example/rss.xml" })
+      stub_request(:get, "https://www.blog.example/rss.xml").to_return(status: 200, body: xml)
+      stub_request(:get, "https://blog.example/1").to_return(status: 200, body: "<html></html>")
+
+      result = service.fetch
+
+      expect(result[:title]).to eq("Blog")
+      expect(result[:items].pluck(:url)).to eq(["https://blog.example/1"])
+    end
+
+    it "refuses a redirect to a private address" do
+      allow(IPSocket).to receive(:getaddress).with("internal.example").and_return("10.0.0.5")
+      stub_request(:get, "https://blog.example/feed").to_return(status: 301, headers: { "Location" => "https://internal.example/feed" })
+
+      expect { service.fetch }.to raise_error(SsrfGuard::UnsafeUrlError)
+    end
+
+    it "stops after three redirects" do
+      stub_request(:get, %r{https://blog\.example/.*}).to_return(status: 302, headers: { "Location" => "/again" })
+
+      expect { service.fetch }.to raise_error(RssFeedService::ParseError, /too many times/)
+    end
+  end
 end

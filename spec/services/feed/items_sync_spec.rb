@@ -70,6 +70,22 @@ RSpec.describe Feed::Items do
 
       expect(workspace.feed_items.sole).to have_attributes(source_type: "rss_item", url: "https://blog.example/new")
     end
+
+    # Items stored before the Feed shipped never reached it (only new items
+    # were added); the next sync adds this week's, never a dismissed one.
+    it "adds a recent item stored before the Feed, but not an old or dismissed one" do
+      recent = rss_item("https://blog.example/recent").tap { |item| item.update!(published_at: 2.days.ago) }
+      old = rss_item("https://blog.example/old").tap { |item| item.update!(published_at: 3.weeks.ago) }
+      dismissed = rss_item("https://blog.example/dismissed").tap { |item| item.update!(published_at: 1.day.ago) }
+      service.sync_rss!(dismissed).update!(status: "dismissed", dismissed_at: Time.current)
+      fetched = { title: "Blog", items: [recent, old, dismissed].map { |item| { guid: item.guid, url: item.url, title: "Post" } } }
+      allow_any_instance_of(RssFeedService).to receive(:fetch).and_return(fetched) # rubocop:disable RSpec/AnyInstance
+
+      2.times { RssFeedSyncService.new(feed).call }
+
+      expect(workspace.feed_items.where(source_type: "rss_item").pluck(:url, :status))
+        .to contain_exactly(["https://blog.example/recent", "pending"], ["https://blog.example/dismissed", "dismissed"])
+    end
   end
 
   it "adds a post to the feed once the publisher records it as live" do
