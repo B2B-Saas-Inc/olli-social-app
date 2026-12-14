@@ -1,35 +1,30 @@
 import { apiClient } from './client'
+import {
+  parsePreferencesResponse,
+  type NotificationPreferences,
+  type NotificationPreferencesState,
+} from '@/lib/notificationPreferences'
 
-export interface NotificationChannelPrefs {
-  in_app: boolean
-  slack: boolean
-  email: boolean
-}
-
-export interface NotificationPreferences {
-  amplification: NotificationChannelPrefs
-  campaign: NotificationChannelPrefs
-  support: NotificationChannelPrefs
-  calendar: NotificationChannelPrefs
-  system: NotificationChannelPrefs
-}
+export type {
+  NotificationChannelPrefs,
+  NotificationPreferences,
+  NotificationPreferencesState,
+} from '@/lib/notificationPreferences'
 
 export const notificationPreferencesApi = {
-  async get(workspaceId: string): Promise<NotificationPreferences> {
-    const response = await apiClient.get(
-      `/workspaces/${workspaceId}/notification_preferences`
-    )
-    return response.data.data || response.data
+  async get(workspaceId: string): Promise<NotificationPreferencesState> {
+    const response = await apiClient.get(`/workspaces/${workspaceId}/notification_preferences`)
+    return parsePreferencesResponse(response.data)
   },
 
   async update(
     workspaceId: string,
     preferences: NotificationPreferences
   ): Promise<NotificationPreferences> {
-    const response = await apiClient.put(
+    const response = await apiClient.patch(
       `/workspaces/${workspaceId}/notification_preferences`,
-      { notification_preferences: preferences }
+      { preferences }
     )
-    return response.data.data || response.data
+    return parsePreferencesResponse(response.data).preferences
   },
 }

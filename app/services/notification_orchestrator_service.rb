@@ -5,15 +5,23 @@ class NotificationOrchestratorService
     amplification_request amplification_completed
     campaign_assigned campaign_completed
     support_ticket_reply
-    content_published
+    calendar_reminder content_published
   ].freeze
 
+  # Types that can send an email, each under its category's Email switch in
+  # Settings > Notifications. billing_alert and system_announcement are left
+  # out: BillingMailer and ConnectionMailer already email those events.
   EMAIL_NOTIFICATION_TYPES = %w[
     amplification_request
     campaign_assigned
     support_ticket_reply
-    content_published
+    calendar_reminder content_published content_failed
+    automation_failed automation_disabled bio_link_disabled
   ].freeze
+
+  def self.email_type?(notification_type)
+    EMAIL_NOTIFICATION_TYPES.include?(notification_type.to_s)
+  end
 
   def initialize(workspace:, user:, notification:)
     @workspace = workspace
@@ -54,18 +62,9 @@ class NotificationOrchestratorService
     Rails.logger.error("[NotificationOrchestrator] Slack notification scheduling failed: #{e.message}")
   end
 
+  # NotificationEmailJob reads the preference again when it sends.
   def send_email_notification
-    case @notification.notification_type
-    when "amplification_request"
-      post = AmplificationPost.find_by(id: @notification.data&.dig("amplification_post_id"))
-      if post
-        AmplificationMailer.amplification_request(@user, post, @workspace).deliver_later
-      else
-        Rails.logger.warn("[NotificationOrchestrator] AmplificationPost not found for notification #{@notification.id}")
-      end
-    else
-      NotificationMailer.general_notification(@user, @notification).deliver_later
-    end
+    NotificationEmailJob.perform_later(@notification.id)
   rescue StandardError => e
     Rails.logger.error("[NotificationOrchestrator] Email notification scheduling failed: #{e.message}")
   end
@@ -76,7 +75,7 @@ class NotificationOrchestratorService
   end
 
   def should_send_email?
-    EMAIL_NOTIFICATION_TYPES.include?(@notification.notification_type)
+    self.class.email_type?(@notification.notification_type)
   end
 
   def slack_integration_active?

@@ -1,11 +1,15 @@
 # frozen_string_literal: true
 
+# Reminds the person who scheduled a post about an hour before it goes out.
+# Runs every 5 minutes (config/recurring.yml). The 10-minute window means each
+# post is seen on two runs; a reminder already sent for the same time is not
+# sent again, and a post moved to a new time is reminded again.
 class CalendarReminderJob < ApplicationJob
   queue_as :default
 
+  NOTIFICATION_TYPE = "calendar_reminder"
+
   def perform
-    # Find all calendar events scheduled to start in 55-65 minutes (1-hour reminder window)
-    # This window allows the job to run every 5 minutes without missing events
     window_start = 55.minutes.from_now
     window_end = 65.minutes.from_now
 
@@ -14,24 +18,28 @@ class CalendarReminderJob < ApplicationJob
                       .where(scheduled_for: window_start..window_end)
                       .includes(:user, :workspace)
 
-    Rails.logger.info("[CalendarReminderJob] Found #{upcoming_events.count} upcoming events to remind")
-
     upcoming_events.find_each do |event|
-      send_reminder(event)
+      send_reminder(event) unless reminded?(event)
     end
   end
 
   private
 
-  def send_reminder(event)
-    notification_service = NotificationService.new(workspace: event.workspace)
+  def reminded?(event)
+    event.workspace.notifications
+         .where(user_id: event.user_id, notification_type: NOTIFICATION_TYPE)
+         .exists?(["data @> ?", { calendar_event_id: event.id, scheduled_for: event.scheduled_for.iso8601 }.to_json])
+  end
 
-    notification_service.notify(
+  def send_reminder(event)
+    platform = Social::PostRules::NAMES.fetch(event.platform, event.platform.to_s.capitalize.presence || "your network")
+
+    NotificationService.new(workspace: event.workspace).notify(
       user: event.user,
-      title: "Upcoming Post Reminder",
-      notification_type: "content_published",
-      body: "Your post '#{event.title}' on #{event.platform&.capitalize || "unknown platform"} is scheduled in about 1 hour.",
-      link: "/calendar",
+      title: "Your post goes out in about an hour",
+      notification_type: NOTIFICATION_TYPE,
+      body: "'#{event.title}' is scheduled for #{platform} in about an hour.",
+      link: "/calendar/#{event.id}",
       metadata: {
         calendar_event_id: event.id,
         platform: event.platform,
@@ -39,8 +47,6 @@ class CalendarReminderJob < ApplicationJob
       }
     )
   rescue StandardError => e
-    Rails.logger.error(
-      "[CalendarReminderJob] Failed to send reminder for event #{event.id}: #{e.message}"
-    )
+    Rails.logger.error("[CalendarReminderJob] Failed to send reminder for event #{event.id}: #{e.message}")
   end
 end

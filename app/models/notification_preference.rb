@@ -25,41 +25,47 @@ class NotificationPreference < ApplicationRecord
     end
   end
 
-  # Check if a specific channel is enabled for a notification type
-  # Maps notification_type strings (e.g. "amplification_request") to preference categories
+  # Whether this user wants this notification type by this channel, read at
+  # send time. Does not create a row: a user with none gets the defaults.
+  def self.channel_enabled_for?(user, workspace, notification_type, channel)
+    pref = find_by(user: user, workspace: workspace) || new(preferences: DEFAULT_PREFERENCES)
+    pref.channel_enabled?(notification_type, channel)
+  end
+
+  # Maps a notification type (e.g. "amplification_request") to its preference
+  # category.
+  def self.category_for(notification_type)
+    case notification_type.to_s
+    when /\Aamplification/ then "amplification"
+    when /\Acampaign/ then "campaign"
+    when /\Asupport/, /\Aticket/ then "support"
+    when /\Acalendar/, /\Acontent/ then "calendar"
+    else "system"
+    end
+  end
+
+  # Check if a specific channel is enabled for a notification type. A channel
+  # the user never set follows the category's default.
   def channel_enabled?(notification_type, channel)
-    category = resolve_category(notification_type.to_s)
+    category = self.class.category_for(notification_type)
     value = preferences&.dig(category, channel.to_s)
-    # Default to true if preference not explicitly set
+    value = DEFAULT_PREFERENCES.dig(category, channel.to_s) if value.nil?
     value.nil? || value
   end
 
-  # Bulk update preferences from a hash
+  # Merges a partial or full update over the stored settings. Unknown
+  # categories and channels, stored or sent, are dropped so they cannot block
+  # a save; values are cast to booleans.
   def update_preferences(new_prefs)
-    merged = (preferences || DEFAULT_PREFERENCES.deep_dup).deep_merge(sanitize_preferences(new_prefs))
+    merged = DEFAULT_PREFERENCES.deep_merge(sanitize_preferences(preferences))
+                                .deep_merge(sanitize_preferences(new_prefs))
     update(preferences: merged)
   end
 
   private
 
-  def resolve_category(notification_type)
-    case notification_type
-    when /\Aamplification/
-      "amplification"
-    when /\Acampaign/
-      "campaign"
-    when /\Asupport/, /\Aticket/
-      "support"
-    when /\Acalendar/, /\Acontent/
-      "calendar"
-    when /\Ainvitation/, /\Asystem/, /\Abilling/, /\Amention/
-      "system"
-    else
-      "system"
-    end
-  end
-
   def sanitize_preferences(prefs)
+    prefs = prefs.to_unsafe_h if prefs.respond_to?(:to_unsafe_h)
     return {} unless prefs.is_a?(Hash)
 
     sanitized = {}
