@@ -30,12 +30,14 @@ module Api
         }
       end
 
-      # PATCH /api/v1/workspaces/:workspace_id/notification_preferences
-      # Updates the current user's notification preferences.
+      # PATCH/PUT /api/v1/workspaces/:workspace_id/notification_preferences
+      # Body: { preferences: { <category>: { <channel>: true|false } } }.
+      # A partial body changes only what it names.
       def update
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         pref = NotificationPreference.for(current_user, current_workspace)
-        pref.update!(preferences: params.require(:preferences).to_unsafe_h)
+
+        return render_error(pref.errors.full_messages.to_sentence, status: :unprocessable_entity) unless pref.update_preferences(preferences_param)
 
         render json: {
           data: {
@@ -47,6 +49,15 @@ module Api
             }
           }
         }
+      end
+
+      private
+
+      # Web builds before this fix sent the map under notification_preferences;
+      # accept it until every open tab has reloaded.
+      def preferences_param
+        key = params.key?(:preferences) ? :preferences : :notification_preferences
+        params.require(key)
       end
     end
   end
