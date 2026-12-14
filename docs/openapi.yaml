@@ -3253,9 +3253,8 @@ paths:
               properties:
                 draft:
                   type: object
+                  description: A field not listed here is refused with a 422 that names it.
                   properties:
-                    title:
-                      type: string
                     content:
                       type: string
                     platform:
@@ -3264,12 +3263,22 @@ paths:
                     campaign_id:
                       type: string
                       format: uuid
-                    status:
+                    media_asset_id:
                       type: string
-                    notes:
-                      type: string
-                    media_url:
-                      type: string
+                      format: uuid
+                      nullable: true
+                    media_items:
+                      type: array
+                      items:
+                        type: object
+                    fit_media_sizes:
+                      type: boolean
+                    link_settings:
+                      type: object
+                    variants:
+                      type: object
+                      description: Per-network versions, keyed by platform.
+                  additionalProperties: false
                   required: [content]
               required: [draft]
       responses:
@@ -3339,9 +3348,8 @@ paths:
               properties:
                 draft:
                   type: object
+                  description: A field not listed here is refused with a 422 that names it.
                   properties:
-                    title:
-                      type: string
                     content:
                       type: string
                     platform:
@@ -3349,12 +3357,22 @@ paths:
                     campaign_id:
                       type: string
                       format: uuid
-                    status:
+                    media_asset_id:
                       type: string
-                    notes:
-                      type: string
-                    media_url:
-                      type: string
+                      format: uuid
+                      nullable: true
+                    media_items:
+                      type: array
+                      items:
+                        type: object
+                    fit_media_sizes:
+                      type: boolean
+                    link_settings:
+                      type: object
+                    variants:
+                      type: object
+                      description: Per-network versions, keyed by platform.
+                  additionalProperties: false
               required: [draft]
       responses:
         "200":

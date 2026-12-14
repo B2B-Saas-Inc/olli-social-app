@@ -3,7 +3,14 @@
 module Api
   module V1
     class DraftsController < BaseController
+      class UnknownFields < StandardError; end
+
       before_action :set_draft, only: %i[show update destroy]
+
+      # Say which fields were not understood, rather than dropping them unsaid.
+      rescue_from UnknownFields do |error|
+        render_error(error.message, status: :unprocessable_content, code: "unknown_fields")
+      end
 
       # Skip policy_scope — drafts are scoped by workspace, not policy_scope
       skip_after_action :verify_policy_scoped, only: :index
@@ -91,14 +98,20 @@ module Api
       end
 
       def draft_params
-        params.require(:draft).permit(
-          :title, :content, :platform, :campaign_id, :status, :notes, :media_url, :media_asset_id, :fit_media_sizes,
+        draft = params.require(:draft)
+        fields = %i[content platform campaign_id media_asset_id fit_media_sizes]
+        nested = {
           link_settings: ::ShortLinks::Plan::PERMITTED, media_items: %i[asset_id alt_text],
           variants: SocialAccount::PLATFORMS.index_with do
             [:content, :alt_text, :media_asset_id, :size_asset_id, :title, :visibility, :made_for_kids, :thumbnail_asset_id,
              { replies: [], media_items: %i[asset_id alt_text] }]
           end
-        )
+        }
+
+        unknown = draft.keys - [*fields, *nested.keys].map(&:to_s)
+        raise UnknownFields, "Unknown draft fields: #{unknown.sort.join(", ")}." if unknown.any?
+
+        draft.permit(*fields, nested)
       end
     end
   end
