@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { workspacesApi } from '@/api/workspaces'
 import { setWorkspaceGroup } from '@/lib/posthog'
+import { freshCurrentWorkspace } from '@/lib/freshWorkspace'
 
 export function useWorkspace() {
   const { currentWorkspace, workspaces, setCurrentWorkspace, setWorkspaces } = useWorkspaceStore()
@@ -13,12 +14,15 @@ export function useWorkspace() {
     staleTime: 1000 * 60 * 5,
   })
 
-  // Sync workspace list to store
+  // Sync workspace list to store, and the current workspace with its fresh
+  // copy: the saved one can carry a logo link that no longer loads.
   useEffect(() => {
-    if (workspacesQuery.data?.workspaces) {
-      setWorkspaces(workspacesQuery.data.workspaces)
-    }
-  }, [workspacesQuery.data, setWorkspaces])
+    const fetched = workspacesQuery.data?.workspaces
+    if (!fetched) return
+    setWorkspaces(fetched)
+    const fresh = freshCurrentWorkspace(useWorkspaceStore.getState().currentWorkspace, fetched)
+    if (fresh) setCurrentWorkspace(fresh)
+  }, [workspacesQuery.data, setWorkspaces, setCurrentWorkspace])
 
   // Auto-select first workspace when none is set
   useEffect(() => {
