@@ -78,6 +78,18 @@ class Campaign < ApplicationRecord
   def workspace_icps = in_own_workspace(icps)
   def workspace_industries = in_own_workspace(industries)
 
+  # The active workspace members on this campaign: the members of its teams and
+  # anyone assigned directly through the API, each counted once.
+  def member_ids
+    own_team_ids = Team.where(workspace_id: workspace_id, id: campaign_teams.select(:team_id)).select(:id)
+    team_member_ids = TeamMembership.where(team_id: own_team_ids).select(:user_id)
+    active = WorkspaceMembership.active_members.where(workspace_id: workspace_id)
+    active.where(user_id: campaign_assignments.select(:user_id))
+          .or(active.where(user_id: team_member_ids))
+          .distinct
+          .pluck(:user_id)
+  end
+
   # Saves a new campaign together with its team, if one is named, or neither.
   def save_with_team(team_id)
     self.class.transaction do

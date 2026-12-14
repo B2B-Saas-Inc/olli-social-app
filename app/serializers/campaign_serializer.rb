@@ -15,8 +15,9 @@ class CampaignSerializer
     end
   end
 
+  # People on the campaign through its teams or a direct assignment.
   attribute :assigned_user_count do |campaign|
-    campaign.campaign_assignments.count
+    campaign.member_ids.size
   end
 
   belongs_to :creator, serializer: UserSerializer, record_type: :user, id_method_name: :created_by_id
