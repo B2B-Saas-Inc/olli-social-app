@@ -27,16 +27,7 @@ class CampaignService
       return { success: false, error: "Campaign creation failed.", details: campaign.errors.full_messages } unless campaign.save
 
       sync_associations(campaign, assigned_user_ids, team_ids, product_ids, icp_ids, industry_ids)
-
-      # Notify assigned users
-      begin
-        notification_svc = NotificationService.new(workspace: workspace)
-        User.where(id: assigned_user_ids).where.not(id: user.id).find_each do |assigned_user|
-          notification_svc.campaign_assigned(campaign: campaign, user: assigned_user, assigned_by: user)
-        end
-      rescue StandardError => e
-        Rails.logger.error("[CampaignService] Failed to send assignment notifications: #{e.message}")
-      end
+      notify_new_members(campaign, already_told: [])
 
       # Track onboarding
       onboarding = OnboardingState.find_by(user: user, workspace: workspace)
@@ -61,10 +52,13 @@ class CampaignService
       end
     end
 
+    already_told = live_member_ids(campaign)
+
     ActiveRecord::Base.transaction do
       return { success: false, error: "Campaign update failed.", details: campaign.errors.full_messages } unless campaign.update(params)
 
       sync_associations(campaign, assigned_user_ids, team_ids, product_ids, icp_ids, industry_ids)
+      notify_new_members(campaign, already_told: already_told)
       # An edit of only these lists changes no column of the campaign itself.
       BroadcastService.announce_activity(workspace_id: campaign.workspace_id, event_type: "campaign_updated",
                                          id: campaign.id)
@@ -76,6 +70,27 @@ class CampaignService
   end
 
   private
+
+  # The people told about the campaign so far: its members while it is active.
+  # Nobody hears about a draft until it goes live.
+  def live_member_ids(campaign)
+    campaign.status_active? ? campaign.member_ids : []
+  end
+
+  # Tells each person newly on a live campaign, through one of its teams or a
+  # direct assignment, that they are on it. The person making the change is
+  # not told.
+  def notify_new_members(campaign, already_told:)
+    new_ids = live_member_ids(campaign) - already_told - [user.id]
+    return if new_ids.empty?
+
+    notifications = NotificationService.new(workspace: workspace)
+    User.where(id: new_ids).find_each do |member|
+      notifications.campaign_assigned(campaign: campaign, user: member, assigned_by: user)
+    end
+  rescue StandardError => e
+    Rails.logger.error("[CampaignService] Failed to send assignment notifications: #{e.message}")
+  end
 
   def sync_associations(campaign, assigned_user_ids, team_ids, product_ids, icp_ids, industry_ids)
     replace_links(campaign.campaign_assignments, :user_id, assigned_user_ids)

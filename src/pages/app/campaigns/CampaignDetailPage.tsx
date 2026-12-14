@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { ArrowLeft, UserPlus, Trash2, Pencil, BarChart3, Eye, Heart, DollarSign, Users, Plus, FileText } from 'lucide-react'
+import { ArrowLeft, Trash2, Pencil, BarChart3, Eye, Heart, DollarSign, Users, Plus, FileText } from 'lucide-react'
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
   ResponsiveContainer,
@@ -434,15 +434,6 @@ export default function CampaignDetailPage() {
     enabled: !!workspaceId && !!campaignId,
   })
 
-  const removeAssignmentMutation = useMutation({
-    mutationFn: (assignmentId: string) =>
-      campaignsApi.deleteAssignment(workspaceId, campaignId!, assignmentId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['campaign', workspaceId, campaignId] })
-      toast.success('User removed from campaign')
-    },
-  })
-
   const updateMutation = useMutation({
     mutationFn: (data: UpdateCampaignInput) =>
       campaignsApi.update(workspaceId, campaignId!, data),
@@ -668,18 +659,40 @@ export default function CampaignDetailPage() {
             {/* Sidebar */}
             <div className="space-y-6">
 
-              {/* Teams */}
+              {/* Teams: the people on a campaign are the members of its teams. */}
               <Card>
-                <CardHeader><CardTitle className="text-lg">Teams</CardTitle></CardHeader>
-                <CardContent>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                  <CardTitle className="text-lg">Teams</CardTitle>
+                  <RequireAdmin>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      aria-label="Change teams"
+                      onClick={() => setEditOpen(true)}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                  </RequireAdmin>
+                </CardHeader>
+                <CardContent className="space-y-3">
                   {(campaign.teams?.length ?? 0) === 0 ? (
-                    <p className="text-sm text-muted-foreground">No teams</p>
+                    <p className="text-sm text-muted-foreground">
+                      No teams yet. Add a team to put its members on this campaign.
+                    </p>
                   ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {campaign.teams!.map((team) => (
-                        <Badge key={team.id} variant="outline">{team.name}</Badge>
-                      ))}
-                    </div>
+                    <>
+                      <div className="flex flex-wrap gap-2">
+                        {campaign.teams!.map((team) => (
+                          <Badge key={team.id} variant="outline">{team.name}</Badge>
+                        ))}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {campaign.assigned_user_count === 1
+                          ? '1 member on this campaign'
+                          : `${formatNumber(campaign.assigned_user_count ?? 0)} members on this campaign`}
+                      </p>
+                    </>
                   )}
                 </CardContent>
               </Card>
@@ -698,48 +711,6 @@ export default function CampaignDetailPage() {
                           {product.description && (
                             <p className="text-xs text-muted-foreground">{product.description}</p>
                           )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              {/* Assigned Users */}
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between">
-                  <CardTitle className="text-lg">Assigned Users</CardTitle>
-                  <Button variant="ghost" size="icon">
-                    <UserPlus className="h-4 w-4" />
-                  </Button>
-                </CardHeader>
-                <CardContent>
-                  {(campaign.assigned_users?.length ?? 0) === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-4">No users assigned</p>
-                  ) : (
-                    <div className="space-y-3">
-                      {campaign.assigned_users!.map((user) => (
-                        <div key={user.id} className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <Avatar className="h-8 w-8">
-                              <AvatarImage src={user.photo_url || undefined} />
-                              <AvatarFallback className="text-xs">
-                                {getInitials(user.display_name || user.email)}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div>
-                              <p className="text-sm font-medium">{user.display_name || user.email}</p>
-                              <p className="text-xs text-muted-foreground">{user.email}</p>
-                            </div>
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                            onClick={() => removeAssignmentMutation.mutate(user.id)}
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
                         </div>
                       ))}
                     </div>
