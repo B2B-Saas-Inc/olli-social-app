@@ -5,7 +5,7 @@ import { layoutText, wrap } from './textLayout.ts'
 import { applyTransform, cleanPalette, cssFont, fontsUsed, resolveColor, resolveFont, themeFor } from './style.ts'
 import { captionFor, imageFor, imagesNeeded, initialValues, normalizeValues, overLimit, textFor } from './fill.ts'
 import { drawTemplate, fitImage, gradientLine } from './draw.ts'
-import { fontStylesheetUrl } from './fonts.ts'
+import { fontPlan, fontStylesheetUrl } from './fonts.ts'
 
 // Every character is 10px wide at size 10, scaling with the size.
 const mono = (text, size) => Array.from(text).length * size
@@ -236,4 +236,22 @@ test('the source crop turns the creative box into image pixels', async () => {
   const { sourceCrop } = await import('./edit.ts')
   assert.deepEqual(sourceCrop([0.1, 0.2, 0.9, 0.7], 1000, 2000).map(Math.round), [100, 400, 800, 1000])
   assert.deepEqual(sourceCrop(null, 10, 20), [0, 0, 10, 20])
+})
+
+test('a brand kit font loads from its upload or its Google stylesheet', () => {
+  const upload = { id: 'f1', family: 'Acme Display', weight: 700, style: 'normal', category: 'display', format: 'woff2' }
+  const brand = {
+    sources: [
+      { family: 'Acme Display', source: 'upload', category: 'display' },
+      { family: 'Lora', source: 'google', category: 'serif', weights: [400, 700], italic: true },
+    ],
+    uploads: [upload, { ...upload, id: 'f2', family: 'Other' }],
+  }
+  assert.deepEqual(fontPlan('acme display', brand), { kind: 'upload', files: [upload] })
+  assert.deepEqual(fontPlan('Lora', brand), {
+    kind: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,700;1,400;1,700&display=swap',
+  })
+  assert.equal(fontPlan('Bebas Neue', brand).href, fontStylesheetUrl('Bebas Neue'))
+  assert.equal(fontPlan('Papyrus', brand), null)
+  assert.equal(fontPlan('Lora'), null)
 })

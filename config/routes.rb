@@ -10,6 +10,7 @@ Rails.application.routes.draw do
   constraints(BioPages::DomainConstraint) do
     get "/", to: "public_bio_pages#home", format: false, as: :bio_pages_home
     get "/robots.txt", to: "public_bio_pages#robots", format: false, as: :bio_pages_robots
+    get "/_fonts/:id", to: "public_fonts#show", format: false, as: :bio_font
     get ":handle/report", to: "public_bio_pages#report_form", format: false, as: :bio_page_report_form
     post ":handle/report", to: "public_bio_pages#report", format: false, as: :bio_page_report
     post ":handle/subscribe", to: "public_bio_pages#subscribe", format: false, as: :bio_page_subscribe
@@ -19,6 +20,7 @@ Rails.application.routes.draw do
   end
   constraints(BioPages::RootConstraint) do
     get "/", to: "public_bio_pages#root", format: false, as: :bio_page_root
+    get "/_fonts/:id", to: "public_fonts#show", format: false, as: :bio_page_root_font
     get "/report", to: "public_bio_pages#report_form", format: false, as: :bio_page_root_report_form
     post "/report", to: "public_bio_pages#report", format: false, as: :bio_page_root_report
     post "/subscribe", to: "public_bio_pages#subscribe", format: false, as: :bio_page_root_subscribe
@@ -239,7 +241,12 @@ Rails.application.routes.draw do
         end
         resources :renders, controller: "studio_renders", only: %i[index create]
       end
-      resource :brand_kit, only: %i[show update]
+      resource :brand_kit, only: %i[show update] do
+        resources :fonts, controller: "brand_fonts", only: %i[index create destroy] do
+          get :file, on: :member
+        end
+        get :google_fonts, to: "brand_fonts#google"
+      end
       # The kit's old address, while open browser tabs still use it.
       resource :studio_brand_kit, path: "studio/brand_kit", controller: "brand_kits", only: %i[show update]
       resources :studio_images, path: "studio/images", only: :show

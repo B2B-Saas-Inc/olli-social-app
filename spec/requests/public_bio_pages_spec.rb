@@ -302,6 +302,49 @@ RSpec.describe "Link in bio pages", :bio_pages, :short_links do
       expect(response.body).to include('--body:"Lato",system-ui')
     end
 
+    it "serves an uploaded brand font from the page's own domain", :aggregate_failures do
+      font = create(:brand_font, workspace: workspace, family: "Acme Sans", category: "serif")
+      use_brand(fonts: { heading: "Acme Sans" })
+      visit "/acme"
+
+      expect(response.body).to include(
+        %(@font-face{font-family:"Acme Sans";src:url(/_fonts/#{font.id}) format("truetype");font-weight:400;font-style:normal;),
+        '--head:"Acme Sans",Georgia'
+      )
+      expect(response.headers["Content-Security-Policy"]).to include("font-src 'self'")
+
+      visit "/_fonts/#{font.id}"
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("font/ttf")
+      expect(response.headers["Cache-Control"]).to include("immutable")
+      expect(response.body.bytesize).to eq(Rails.root.join("spec/fixtures/files/brand_font.ttf").size)
+    end
+
+    it "serves a Google brand font from Olli's own copy, never from Google", :aggregate_failures do
+      copy = GoogleFontFile.new(family: "Lora", weight: 700, style: "italic")
+      copy.file.attach(io: Rails.root.join("spec/fixtures/files/brand_font.ttf").open, filename: "lora.ttf", content_type: "font/ttf")
+      copy.save!
+      use_brand(fonts: { body: "Lora" })
+      visit "/acme"
+
+      expect(response.body).to include(%(src:url(/_fonts/#{copy.id}) format("truetype");font-weight:700;font-style:italic), '--body:"Lora",Georgia')
+      expect(response.body).not_to include("googleapis", "gstatic")
+    end
+
+    it "falls back to a system font, and fetches its copy, while a Google font isn't kept yet", :aggregate_failures do
+      expect { use_brand(fonts: { heading: "Lora" }) }.to have_enqueued_job(BrandFonts::GoogleFilesJob).with("Lora")
+      visit "/acme"
+
+      expect(response.body).not_to include("@font-face")
+      expect(response.body).to include('--head:"Lora",Georgia')
+    end
+
+    it "answers 404 for a font file that doesn't exist" do
+      visit "/_fonts/#{SecureRandom.uuid}"
+
+      expect(response).to have_http_status(:not_found)
+    end
+
     it "follows the kit when the kit changes" do
       use_brand
       visit "/acme"

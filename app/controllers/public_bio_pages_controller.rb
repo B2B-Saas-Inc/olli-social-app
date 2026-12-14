@@ -12,7 +12,7 @@
 class PublicBioPagesController < ActionController::Metal
   CACHE = ActiveSupport::Cache::MemoryStore.new(size: 32.megabytes, expires_in: 60.seconds)
   HANDLE = /\A[a-z0-9][a-z0-9_-]{1,28}[a-z0-9]\z/
-  CSP = "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; base-uri 'none'; " \
+  CSP = "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; font-src 'self'; base-uri 'none'; " \
         "form-action 'self'; frame-ancestors 'none'"
   # What the cache holds for a page: enough to answer and to count, no records.
   Entry = Struct.new(:page_id, :workspace_id, :html, :etag, :noindex, :state, :location, :report_path)

@@ -29,13 +29,15 @@ module BioPages
 
     def render(title, message, extra: "")
       colors = @page.theme_colors
-      body_font = Fonts.stack(@page.theme_fonts&.dig("body"))
-      heading_font = Fonts.stack(@page.theme_fonts&.dig("heading"))
+      fonts = @page.theme_font_sources
+      body_font = Fonts.stack(fonts.dig("body", "family"), fonts.dig("body", "category"))
+      heading_font = Fonts.stack(fonts.dig("heading", "family"), fonts.dig("heading", "category"))
+      faces = Fonts.faces_css(@page.workspace, fonts)
       back = @page.url ? %(<p><a href="#{h(@page.url)}">Back to #{h(name)}</a></p>) : ""
       paragraph = message.present? ? "<p>#{h(message)}</p>" : ""
       <<~HTML
         <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width, initial-scale=1"><title>#{h(title)}</title>
-        <style>body{margin:0;background:#{colors[:bg]};color:#{colors[:text]};font:16px/1.5 #{body_font}}main{max-width:30rem;margin:4rem auto;padding:0 1.25rem;text-align:center}h1{font-size:1.375rem;margin:0 0 .75rem;font-family:#{heading_font}}ul{text-align:left}a{color:#{colors[:text]}}</style></head>
+        <style>#{faces}body{margin:0;background:#{colors[:bg]};color:#{colors[:text]};font:16px/1.5 #{body_font}}main{max-width:30rem;margin:4rem auto;padding:0 1.25rem;text-align:center}h1{font-size:1.375rem;margin:0 0 .75rem;font-family:#{heading_font}}ul{text-align:left}a{color:#{colors[:text]}}</style></head>
         <body><main><h1>#{h(title)}</h1>#{paragraph}#{extra}#{back}</main></body></html>
       HTML
     end

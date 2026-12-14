@@ -46,9 +46,11 @@ export function BioPreview({ page, onSelect }: BioPreviewProps) {
   const radius = radiusFor(theme.shape)
   const button = buttonLook(colors, theme.button_style)
   const stand = highlightLook(colors, theme.button_style)
-  const fonts = theme.preset === 'brand' && page.brand.configured ? page.brand.fonts : undefined
-  const heading = fontStack(fonts?.heading)
-  const body = fontStack(fonts?.body)
+  const branded = theme.preset === 'brand' && page.brand.configured
+  const fonts = branded ? page.brand.fonts : undefined
+  const sources = branded ? page.brand.font_sources : undefined
+  const heading = fontStack(fonts?.heading, sources?.heading.category)
+  const body = fontStack(fonts?.body, sources?.body.category)
   const shown = page.items.filter((item) => item.enabled && scheduleState(item) === 'live')
   const socials = shown.filter((item) => item.kind === 'social')
   const rest = shown.filter((item) => item.kind !== 'social')

@@ -152,6 +152,38 @@ RSpec.describe Studio::ServerRender do
     end
   end
 
+  describe "brand kit fonts" do
+    let(:definition) do
+      { "canvas" => canvas, "layers" => [text_layer("text" => "MM", "style" => { "font" => "heading", "size" => 80 })] }
+    end
+
+    before { template.update!(use_brand_kit: true) }
+
+    def ink_width
+      ink_box(described_class.new(template: template.reload).call.first)[:width]
+    end
+
+    it "draws in a font the workspace uploaded, by the name inside its file", :aggregate_failures do
+      BrandKit.new(workspace).update!(fonts: { heading: "Inter" })
+      inter = ink_width
+
+      create(:brand_font, workspace: workspace, family: "Acme Display")
+      kit = BrandKit.new(workspace).update!(fonts: { heading: "Acme Display" })
+      names = described_class::BrandFontFiles.prepare(workspace, kit["font_sources"])
+
+      expect(names).to eq("Acme Display" => "Bebas Neue")
+      expect(ink_width).to be < inter * 0.75 # Bebas Neue is a condensed face
+    end
+
+    it "draws a Google font it has no copy of yet in Inter, and fetches the copy" do
+      kit = nil
+      expect { kit = BrandKit.new(workspace).update!(fonts: { heading: "Lora" }) }
+        .to have_enqueued_job(BrandFonts::GoogleFilesJob).with("Lora")
+
+      expect(described_class::BrandFontFiles.prepare(workspace, kit["font_sources"])).to eq({})
+    end
+  end
+
   describe "layout" do
     def layout(text, style, width: 100, height: 100)
       described_class::TextLayout.new(text: text, style: style.merge("line_height" => 1, "letter_spacing" => 0), width: width,

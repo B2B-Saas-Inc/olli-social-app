@@ -69,11 +69,12 @@ class BioPage < ApplicationRecord
     BioPages::Themes.colors(theme_preset, palette: palette)
   end
 
-  # The kit's fonts, only when the page is drawn in the brand.
-  def theme_fonts
-    return unless theme_preset == BioPages::Themes::BRAND && brand_kit["configured"]
+  # The kit's fonts and where each comes from, by slot ("heading", "body"),
+  # only when the page is drawn in the brand.
+  def theme_font_sources
+    return {} unless theme_preset == BioPages::Themes::BRAND && brand_kit["configured"]
 
-    brand_kit["fonts"]
+    brand_kit["font_sources"]
   end
 
   # The optional email sign-up form on the page.

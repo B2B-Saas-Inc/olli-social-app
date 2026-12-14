@@ -2,6 +2,8 @@
 // Colours are hex or a palette token such as "palette.primary"; fonts are
 // "heading", "body" or a family name from STUDIO_FONTS.
 
+import type { FontSource, UploadedFont } from '../brandFonts.ts'
+
 export const STUDIO_FONTS = [
   'Inter', 'Poppins', 'Montserrat', 'Playfair Display', 'DM Serif Display', 'Roboto',
   'Lato', 'Oswald', 'Bebas Neue', 'Space Grotesk', 'Merriweather', 'Archivo Black',
@@ -136,7 +138,12 @@ export interface StudioDefinition {
 
 export interface StudioBrandKit {
   palette: Palette
+  /** Family names: any Google Fonts family, or one the workspace uploaded. */
   fonts: StudioFonts
+  /** Where each of the kit's fonts comes from. */
+  font_sources: { heading: FontSource; body: FontSource }
+  /** Every font file the workspace has uploaded. */
+  uploaded_fonts: UploadedFont[]
   logo_asset_id: string | null
   /** The kit's logo, else the company logo from Company settings. */
   logo_url: string | null
