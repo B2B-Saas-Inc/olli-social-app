@@ -146,7 +146,8 @@ export function CampaignForm({ initial, onSubmit, loading, onCancel, workspaceId
   const icpsQuery = useQuery({ queryKey: ['icps', workspaceId], queryFn: () => icpsApi.list(workspaceId), enabled: !!workspaceId })
   const industriesQuery = useQuery({ queryKey: ['industries', workspaceId], queryFn: () => industriesApi.list(workspaceId), enabled: !!workspaceId })
   const teamsQuery = useQuery({ queryKey: ['teams', workspaceId], queryFn: () => teamsApi.list(workspaceId), enabled: !!workspaceId })
-  const productsQuery = useQuery({ queryKey: ['products', workspaceId], queryFn: () => productsApi.list(workspaceId).then((r) => r.products), enabled: !!workspaceId })
+  // Settings > Products caches the whole response under this key, so the list is picked out with select.
+  const productsQuery = useQuery({ queryKey: ['products', workspaceId], queryFn: () => productsApi.list(workspaceId), select: (r) => r.products, enabled: !!workspaceId })
 
   const toggle = (id: string, setter: React.Dispatch<React.SetStateAction<string[]>>) => {
     setter((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])
