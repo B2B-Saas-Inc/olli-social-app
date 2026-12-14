@@ -1,6 +1,8 @@
 // Link in bio: the page's shape as the API sends it, the palettes the server draws
 // it with (kept in step with BioPages::Themes), and small helpers.
 
+import { fallbackStack, familyStack, type FontSource } from './brandFonts.ts'
+
 export type BioKind = 'link' | 'header' | 'social'
 export type BioShape = 'rounded' | 'pill' | 'square'
 export type FixedPreset = 'light' | 'dark' | 'warm' | 'mono' | 'bold'
@@ -72,7 +74,14 @@ export interface BioPage {
   bio: string
   theme: BioTheme
   /** The company's brand as this page would draw it. */
-  brand: { configured: boolean; logo_url: string | null; fonts: { heading: string; body: string }; colors: BioPalette }
+  brand: {
+    configured: boolean
+    logo_url: string | null
+    fonts: { heading: string; body: string }
+    /** Where each font comes from, so the editor can load it. Missing on older responses. */
+    font_sources?: { heading: FontSource; body: FontSource }
+    colors: BioPalette
+  }
   noindex: boolean
   avatar_asset_id: string | null
   avatar_url: string | null
@@ -302,16 +311,20 @@ export function highlightLook(colors: BioPalette, style: BioButtonStyle): Highli
     : { fill, text, edge: fill, shadow: `0 0 0 3px ${colors.bg}, 0 0 0 5px ${fill}` }
 }
 
-/** The system-font stack a page uses for a brand font, the same as BioPages::Fonts. */
-export function fontStack(name: string | undefined): string {
-  const sans = 'system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif'
-  const serif = 'Georgia,"Times New Roman",serif'
-  const family: Record<string, string> = {
-    'Playfair Display': serif, 'DM Serif Display': serif, Merriweather: serif,
+/**
+ * The CSS font stack a page uses for a brand font, the same as BioPages::Fonts:
+ * the font itself, which the page serves from its own address, then system
+ * fonts of the same kind while it loads or if it cannot.
+ */
+export function fontStack(name: string | undefined, category?: string): string {
+  const condensed = 'Impact,"Arial Narrow","Helvetica Neue",Arial,sans-serif'
+  const special: Record<string, string> = {
     'Archivo Black': '"Arial Black","Helvetica Neue",Arial,sans-serif',
-    'Bebas Neue': 'Impact,"Arial Narrow","Helvetica Neue",Arial,sans-serif', Oswald: 'Impact,"Arial Narrow","Helvetica Neue",Arial,sans-serif',
+    'Bebas Neue': condensed, Oswald: condensed,
+    'Playfair Display': fallbackStack('serif'), 'DM Serif Display': fallbackStack('serif'), Merriweather: fallbackStack('serif'),
   }
-  return name && name in family ? `"${name}",${family[name]}` : name ? `"${name}",${sans}` : sans
+  if (name && name in special) return `"${name}",${special[name]}`
+  return familyStack(name, category)
 }
 
 export const BIO_SHAPES: { value: BioShape; label: string; radius: string }[] = [

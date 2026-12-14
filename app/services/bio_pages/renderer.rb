@@ -4,7 +4,7 @@ require "erb"
 
 module BioPages
   # Turns a page into one self-contained HTML document: no scripts, no external
-  # stylesheet, fonts or tracking, so a single request draws it. Every value is
+  # stylesheet or tracking, and fonts only from the page's own domain. Every value is
   # escaped. The links carry %%S%% where the visitor's source goes
   # (?s=instagram), filled in per request so the rendered page can be cached.
   class Renderer
@@ -48,14 +48,20 @@ module BioPages
       page.theme_icon_style
     end
 
-    # A page in the brand uses the kit's fonts, as stacks: a visitor who has
-    # the font sees it, everyone else a close system font.
+    # A page in the brand uses the kit's fonts, served from the page's own
+    # domain, each followed by a close system font (Fonts).
     def heading_font
-      Fonts.stack(page.theme_fonts&.dig("heading"))
+      font = page.theme_font_sources["heading"]
+      Fonts.stack(font&.dig("family"), font&.dig("category"))
     end
 
     def body_font
-      Fonts.stack(page.theme_fonts&.dig("body"))
+      font = page.theme_font_sources["body"]
+      Fonts.stack(font&.dig("family"), font&.dig("category"))
+    end
+
+    def font_faces
+      Fonts.faces_css(@workspace, page.theme_font_sources)
     end
 
     # The hover tint of an outlined button.

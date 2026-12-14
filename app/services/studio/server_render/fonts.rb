@@ -2,9 +2,10 @@
 
 module Studio
   class ServerRender
-    # The twelve Studio families, from vendor/fonts/studio. Pango finds a file
-    # by family name once libvips has been given it, so every file is
-    # registered the first time a font is needed.
+    # The twelve Studio families, from vendor/fonts/studio, and any brand kit
+    # family BrandFontFiles adds. Pango finds a file by the family name inside
+    # it once libvips has been given it, so every vendored file is registered
+    # the first time a font is needed.
     module Fonts
       ROOT = Rails.root.join("vendor/fonts/studio")
       FILES = {
@@ -29,7 +30,22 @@ module Studio
 
       # The family to draw with: the one asked for, else Inter.
       def family(name)
-        FILES.key?(name) ? name : FALLBACK
+        FILES.key?(name) || added.key?(name) ? name : FALLBACK
+      end
+
+      # Gives Pango a font file from outside vendor/fonts/studio, under the
+      # family name stored inside it.
+      def add!(family, path)
+        LOCK.synchronize do
+          next if added[family]&.include?(path)
+
+          Vips::Image.text("a", fontfile: path, dpi: 72)
+          (added[family] ||= []) << path
+        end
+      end
+
+      def added
+        @added ||= {}
       end
 
       def register!
@@ -52,7 +68,11 @@ module Studio
       # centres "middle" text on.
       def metrics(family)
         @metrics ||= {}
-        @metrics[family] ||= read_metrics(ROOT.join(FILES.fetch(family).first))
+        @metrics[family] ||= if FILES.key?(family)
+                               read_metrics(ROOT.join(FILES.fetch(family).first))
+                             else
+                               BrandFonts::Sfnt.metrics(File.binread(added.fetch(family).first)) || [0.97, 0.24]
+                             end
       end
 
       def read_metrics(path)

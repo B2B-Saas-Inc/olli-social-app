@@ -98,8 +98,10 @@ test('the brand palette is used once the kit is set up, and the default look bef
   assert.equal(paletteFor('warm', brand).bg, BIO_PRESETS.warm.bg)
 })
 
-test('fonts become system stacks, never a web font', () => {
+test('a brand font comes first, then system fonts of its kind', () => {
   assert.match(fontStack('Playfair Display'), /^"Playfair Display",Georgia/)
+  assert.match(fontStack('Lora', 'serif'), /^"Lora",Georgia/)
+  assert.match(fontStack('Acme Sans', 'sans-serif'), /^"Acme Sans",system-ui/)
   assert.match(fontStack(undefined), /^system-ui/)
 })
 

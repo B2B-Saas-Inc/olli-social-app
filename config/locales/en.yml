@@ -19,3 +19,12 @@ en:
       email_confirmed: "Email confirmed successfully."
       invitation_sent: "Invitation sent successfully."
       invitation_accepted: "Invitation accepted successfully."
+  activerecord:
+    errors:
+      models:
+        brand_font:
+          attributes:
+            family:
+              invalid: "can use letters, numbers, spaces and - _ . & + only"
+            weight:
+              inclusion: "must be 100, 200 … 900"

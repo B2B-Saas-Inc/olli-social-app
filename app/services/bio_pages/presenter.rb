@@ -33,7 +33,7 @@ module BioPages
     def brand
       kit = @page.brand_kit
       { configured: kit["configured"], logo_url: kit["logo_url"], fonts: kit["fonts"],
-        colors: BioPages::Themes.from_palette(kit["palette"]) }
+        font_sources: kit["font_sources"], colors: BioPages::Themes.from_palette(kit["palette"]) }
     end
 
     def avatar_url

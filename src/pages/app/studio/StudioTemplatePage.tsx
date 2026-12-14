@@ -14,7 +14,7 @@ import { StudioCanvas } from '@/components/studio/StudioCanvas'
 import { FillPanel } from '@/components/studio/FillPanel'
 import type { ExportAction } from '@/components/studio/FillPanel'
 import { DesignPanel } from '@/components/studio/DesignPanel'
-import { useBrandKit } from '@/hooks/useBrandKit'
+import { useBrandFontContext, useBrandKit } from '@/hooks/useBrandKit'
 import { LibraryImagePicker } from '@/components/studio/LibraryImagePicker'
 import { FeedFillSection } from '@/components/studio/FeedFillSection'
 import { Button } from '@/components/ui/button'
@@ -144,15 +144,17 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
     [sourceQuery.data, template.source_box, sourceOpacity],
   )
   const families = useMemo(() => fontsUsed(everyLayer, theme.fonts), [everyLayer, theme.fonts])
+  const brandFonts = useBrandFontContext(kitQuery.data)
   const samples = useMemo(() => initialValues(everyLayer), [everyLayer])
   const hasFeedLayers = everyLayer.layers.some((l) => l.type !== 'shape' && hasTokens(l.bind))
 
   // Text drawn before its font arrives uses a fallback face; draw again once it is here.
   useEffect(() => {
     let current = true
-    ensureFonts(families, [400, 500, 600, 700, 800, 900]).then(() => current && setFontsVersion((v) => v + 1))
+    ensureFonts(families, [400, 500, 600, 700, 800, 900], undefined, brandFonts)
+      .then(() => current && setFontsVersion((v) => v + 1))
     return () => { current = false }
-  }, [families])
+  }, [families, brandFonts])
 
   const onDrawn = useCallback((report: DrawReport) => {
     setCut((previous) => (sameCut(previous, report.truncated) ? previous : report.truncated))
@@ -203,7 +205,7 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
   async function exportImage(action: ExportAction) {
     setExporting(action)
     try {
-      await ensureFonts(families, [400, 500, 600, 700, 800, 900])
+      await ensureFonts(families, [400, 500, 600, 700, 800, 900], undefined, brandFonts)
       if (action === 'download') {
         downloadBlob(await drawSize(active, 'png'), pngName(sizes.length > 1 ? `${template.name} ${active.key}` : template.name))
         return

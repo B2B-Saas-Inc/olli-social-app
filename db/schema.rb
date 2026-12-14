@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -348,6 +348,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_210000) do
     t.index ["bio_page_id", "created_at"], name: "index_bio_signups_on_bio_page_id_and_created_at"
     t.index ["bio_page_id", "email"], name: "index_bio_signups_on_bio_page_id_and_email", unique: true
     t.index ["workspace_id"], name: "index_bio_signups_on_workspace_id"
+  end
+
+  create_table "brand_fonts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "category", default: "sans-serif", null: false
+    t.datetime "created_at", null: false
+    t.string "family", null: false
+    t.string "file_format", null: false
+    t.string "style", default: "normal", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "uploaded_by_id"
+    t.integer "weight", default: 400, null: false
+    t.uuid "workspace_id", null: false
+    t.index ["uploaded_by_id"], name: "index_brand_fonts_on_uploaded_by_id"
+    t.index ["workspace_id", "family"], name: "index_brand_fonts_on_workspace_id_and_family"
   end
 
   create_table "calendar_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -722,6 +736,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_210000) do
     t.datetime "updated_at", null: false
     t.index ["user_id"], name: "index_goals_on_user_id"
     t.index ["workspace_id", "user_id"], name: "index_goals_active_per_person", where: "(archived_at IS NULL)"
+  end
+
+  create_table "google_font_files", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "family", null: false
+    t.string "style", null: false
+    t.datetime "updated_at", null: false
+    t.integer "weight", null: false
+    t.index ["family", "weight", "style"], name: "index_google_font_files_on_family_and_weight_and_style", unique: true
   end
 
   create_table "icps", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1702,6 +1725,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_210000) do
   add_foreign_key "bio_pages", "workspaces"
   add_foreign_key "bio_signups", "bio_pages", on_delete: :cascade
   add_foreign_key "bio_signups", "workspaces"
+  add_foreign_key "brand_fonts", "users", column: "uploaded_by_id"
+  add_foreign_key "brand_fonts", "workspaces"
   add_foreign_key "calendar_events", "assets", column: "media_asset_id", on_delete: :nullify
   add_foreign_key "calendar_events", "campaigns"
   add_foreign_key "calendar_events", "integrations"

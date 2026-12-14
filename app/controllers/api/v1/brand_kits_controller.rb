@@ -2,7 +2,8 @@
 
 module Api
   module V1
-    # The workspace's colours, fonts and logo. Studio templates and Link in bio
+    # The workspace's colours, fonts and logo. A font is any Google Fonts family
+    # or one the workspace uploaded (BrandFontsController). Studio templates and Link in bio
     # pages draw from it, so it belongs to the company and is open to every plan.
     # Members read it; admins change it.
     class BrandKitsController < BaseController
@@ -17,6 +18,8 @@ module Api
         authorize current_workspace, :update?
         kit = ::BrandKit.new(current_workspace).update!(brand_kit_params)
         render json: { data: kit }
+      rescue ::BrandKit::UnknownFont => e
+        render_error(e.message, status: :unprocessable_content, code: "UNKNOWN_FONT")
       end
 
       private

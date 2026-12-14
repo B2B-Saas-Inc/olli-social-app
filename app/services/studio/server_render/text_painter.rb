@@ -15,6 +15,7 @@ module Studio
         @box = box
         @palette = theme[:palette]
         @font_family = font_family(theme[:fonts])
+        @font_family = theme[:font_names].fetch(@font_family, @font_family) if theme[:font_names]
         @text = Fill.apply_transform(Fill.text_for(layer, values), @style["transform"])
       end
 

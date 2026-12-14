@@ -16,6 +16,7 @@ import { BioLinksTab } from '@/components/bio/BioLinksTab'
 import { BioPreview, type BioPreviewTarget } from '@/components/bio/BioPreview'
 import { BioSignupsTab } from '@/components/bio/BioSignupsTab'
 import { useBioPage, useCreateBioPage, useUpdateBioPage } from '@/hooks/useBioPage'
+import { useBrandKit, useLoadBrandFonts } from '@/hooks/useBrandKit'
 import { useRole } from '@/hooks/useRole'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { handleProblem, type BioPage } from '@/lib/bioPages'
@@ -123,6 +124,8 @@ function Editor({ workspaceId, page, domain }: { workspaceId: string; page: BioP
   const canEdit = isAdmin && page.status !== 'disabled'
 
   const preview = useMemo(() => ({ ...page, ...draft }), [page, draft])
+  const kit = useBrandKit(workspaceId, preview.theme.preset === 'brand')
+  useLoadBrandFonts(kit.data)
   const [tab, setTab] = useState('links')
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null)
 

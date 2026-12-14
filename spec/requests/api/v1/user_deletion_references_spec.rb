@@ -61,6 +61,7 @@ module UserReferenceRows
   SHARED = {
     "campaigns.created_by_id" => -> { campaign_by(user) },
     "assets.uploaded_by_id" => -> { workspace.assets.create!(name: "a", asset_type: :link, uploader: user) },
+    "brand_fonts.uploaded_by_id" => -> { create(:brand_font, workspace: workspace, uploader: user) },
     "rss_feeds.creator_id" => -> { workspace.rss_feeds.create!(url: "https://example.com/feed", creator: user) },
     "feed_items.submitted_by_id" => -> { feed_item_by(submitted_by: user) },
     "feed_items.approved_by_id" => -> { feed_item_by(approved_by: user, status: "approved") },

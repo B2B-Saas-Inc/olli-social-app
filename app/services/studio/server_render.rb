@@ -5,7 +5,8 @@ module Studio
   # src/lib/studio/draw.ts draws it in the browser: one JPEG for the main
   # design and one for each other standard post shape, ready for
   # RenderSaver#save!. Text is set with Pango from the fonts in
-  # vendor/fonts/studio; a font the server does not have falls back to Inter.
+  # vendor/fonts/studio and the brand kit's own (BrandFontFiles); a font the
+  # server does not have falls back to Inter.
   #
   #   render = Studio::ServerRender.new(template: template)
   #   values = render.values_for_feed_item(item)
@@ -82,7 +83,8 @@ module Studio
     def theme
       kit = BrandKit.new(@workspace).to_h if @template.use_brand_kit
       if kit && kit["configured"]
-        { palette: kit["palette"], fonts: kit["fonts"], logo_asset_id: kit["logo_asset_id"] }
+        { palette: kit["palette"], fonts: kit["fonts"], logo_asset_id: kit["logo_asset_id"],
+          font_names: BrandFontFiles.prepare(@workspace, kit["font_sources"]) }
       else
         { palette: @definition["palette"], fonts: @definition["fonts"], logo_asset_id: nil }
       end
