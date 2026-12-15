@@ -16,8 +16,8 @@ function extractVariables(text: string): string[] {
   const vars: string[] = []
   let match
   while ((match = VAR_REGEX.exec(text)) !== null) {
-    const name = match[1].trim()
-    if (!vars.includes(name)) vars.push(name)
+    const name = match[1]?.trim()
+    if (name && !vars.includes(name)) vars.push(name)
   }
   VAR_REGEX.lastIndex = 0
   return vars

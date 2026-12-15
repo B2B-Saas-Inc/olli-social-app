@@ -1,5 +1,5 @@
 import { apiClient, unwrapResource, unwrapResources } from './client'
-import type { User, Workspace, SubscriptionPlan, FeatureFlag, PaginationMeta } from '@/types'
+import type { User, Workspace, SubscriptionPlan, PaginationMeta } from '@/types'
 import type {
   WorkspaceDetail, UserDetail, AdminNotification,
   DeliveryStats, AIDashboardData, AIConfig, AITestResult,

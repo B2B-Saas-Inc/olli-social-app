@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { Building2, Users, CreditCard, HelpCircle, Brain, DollarSign } from 'lucide-react'
+import { Building2, Users, CreditCard, Brain, DollarSign } from 'lucide-react'
 import { adminApi } from '@/api/admin'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
@@ -24,11 +24,6 @@ export default function SuperadminDashboard() {
   const plansQ = useQuery({
     queryKey: ['admin', 'subscription_plans'],
     queryFn: () => adminApi.listPlans(),
-  })
-
-  const ticketsQ = useQuery({
-    queryKey: ['admin', 'support_tickets', { status: 'open', per_page: 1 }],
-    queryFn: () => adminApi.listSupportTickets({ status: 'open', per_page: 1 }),
   })
 
   const aiQ = useQuery({
@@ -66,13 +61,6 @@ export default function SuperadminDashboard() {
       value: plansQ.data?.filter((p: any) => p.active).length ?? '--',
       icon: CreditCard,
       color: 'text-status-info-text bg-status-info-subtle',
-    },
-    {
-      label: 'Open Tickets',
-      value: ticketsQ.data?.meta?.total_count ?? '--',
-      icon: HelpCircle,
-      color: 'text-status-warning-text bg-status-warning-subtle',
-      onClick: () => navigate('/superadmin/support'),
     },
     {
       label: 'AI Tokens (Month)',

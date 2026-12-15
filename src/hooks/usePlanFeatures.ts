@@ -73,7 +73,7 @@ export function useFeatureEnabled(workspaceSlug: string, feature: string): boole
 
   // Check from server features if available
   if (features) {
-    const featureValue = (features as Record<string, unknown>)[feature]
+    const featureValue = features[feature as keyof PlanFeatures]
     if (typeof featureValue === 'boolean') return featureValue
     if (typeof featureValue === 'number') return featureValue > 0
     if (featureValue === null) return true // null = unlimited

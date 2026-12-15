@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { HelpCircle, Send, Plus, ArrowLeft, Loader2, MessageSquare, Clock } from 'lucide-react'
+import { Send, Plus, ArrowLeft, Loader2, MessageSquare, Clock } from 'lucide-react'
 import { posthog } from '@/lib/posthog'
 import { supportIdentity } from '@/lib/supportSignIn'
 import {
@@ -192,7 +192,7 @@ export default function SupportPage() {
   if (loading) {
     return (
       <div>
-        <PageHeader title="Support" icon={HelpCircle} />
+        <PageHeader title="Support" />
         <div className="flex items-center justify-center h-40">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
@@ -203,7 +203,7 @@ export default function SupportPage() {
   if (!available) {
     return (
       <div>
-        <PageHeader title="Support" icon={HelpCircle} />
+        <PageHeader title="Support" />
         <Card className="max-w-lg">
           <CardContent className="py-8 text-center">
             <p className="text-muted-foreground">Support is temporarily unavailable. Please email us at <a href="mailto:support@ollisocial.com" className="text-primary hover:underline">support@ollisocial.com</a>.</p>
@@ -217,7 +217,7 @@ export default function SupportPage() {
   if (view === 'new') {
     return (
       <div>
-        <PageHeader title="Support" icon={HelpCircle} />
+        <PageHeader title="Support" />
         <button onClick={() => setView('list')} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4">
           <ArrowLeft className="h-4 w-4" /> Back to Tickets
         </button>
@@ -262,7 +262,7 @@ export default function SupportPage() {
   if (view === 'thread' && activeTicketId) {
     return (
       <div className="flex flex-col h-[calc(100vh-10rem)]">
-        <PageHeader title="Support" icon={HelpCircle} />
+        <PageHeader title="Support" />
         <button onClick={() => { setView('list'); setActiveTicketId(null); loadTickets() }} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4">
           <ArrowLeft className="h-4 w-4" /> Back to Tickets
         </button>
@@ -319,7 +319,7 @@ export default function SupportPage() {
   // ── Ticket List ──
   return (
     <div>
-      <PageHeader title="Support" icon={HelpCircle} />
+      <PageHeader title="Support" />
       <div className="flex items-center justify-between mb-4">
         <p className="text-sm text-muted-foreground">{listFailed ? '' : `${tickets.length} ticket${tickets.length !== 1 ? 's' : ''}`}</p>
         <Button onClick={() => setView('new')} size="sm"><Plus className="h-4 w-4 mr-1" /> New Ticket</Button>

@@ -45,7 +45,6 @@ import {
 import { formatDate, formatNumber, getInitials, platformColor, cn } from '@/lib/utils'
 import { CampaignForm } from './CampaignForm'
 import type { MessagingSnippet, UpdateCampaignInput } from '@/types'
-import type { CampaignMetrics, MemberContribution } from '@/types/analytics'
 import { RequireAdmin } from '@/components/shared/RequireAdmin'
 import { displayText } from '@/lib/mentions'
 

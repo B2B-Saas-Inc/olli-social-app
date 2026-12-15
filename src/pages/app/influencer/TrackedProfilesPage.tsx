@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import {
-  Users, UserPlus, Trash2, Pencil, ExternalLink, Crown, Briefcase,
+  UserPlus, Trash2, ExternalLink, Crown, Briefcase,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { DataTable } from '@/components/shared/DataTable'
-import { StatusBadge } from '@/components/shared/StatusBadge'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -24,7 +23,7 @@ import {
   useCreateTrackedProfile,
   useDeleteTrackedProfile,
 } from '@/hooks/useAnalytics'
-import { formatDate, formatRelative, formatNumber } from '@/lib/utils'
+import { formatRelative, formatNumber } from '@/lib/utils'
 import type { ColumnDef } from '@tanstack/react-table'
 import type { TrackedProfile, CreateTrackedProfileInput } from '@/types/analytics'
 import { RequireAdmin } from '@/components/shared/RequireAdmin'

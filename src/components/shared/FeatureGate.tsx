@@ -4,6 +4,8 @@ import { useWorkspace } from '@/hooks/useWorkspace'
 import { UpgradePrompt } from './UpgradePrompt'
 import { LoadingSpinner } from './LoadingSpinner'
 
+import type { PlanFeatures } from '@/types'
+
 // ── Basic FeatureGate ──
 interface FeatureGateProps {
   feature: string
@@ -147,11 +149,11 @@ export function withFeatureGate<T extends object>(
 function getUsageInfo(
   feature: string,
   usage: { members: number; ai_requests_this_month: number; campaigns: number } | null,
-  features: Record<string, unknown> | null
+  features: PlanFeatures | null
 ): { label: string; used: number; limit: number | null; percentage: number } | null {
   if (!usage || !features) return null
 
-  const featureUsageMap: Record<string, { label: string; usageKey: keyof typeof usage; limitKey: string }> = {
+  const featureUsageMap: Record<string, { label: string; usageKey: keyof typeof usage; limitKey: 'max_members' | 'max_ai_requests_per_month' | 'max_campaigns' }> = {
     max_members: { label: 'Members', usageKey: 'members', limitKey: 'max_members' },
     max_ai_requests_per_month: {
       label: 'AI Requests',
@@ -165,7 +167,7 @@ function getUsageInfo(
   if (!mapping) return null
 
   const used = usage[mapping.usageKey]
-  const limit = (features as Record<string, unknown>)[mapping.limitKey] as number | null
+  const limit = features[mapping.limitKey]
 
   return {
     label: mapping.label,

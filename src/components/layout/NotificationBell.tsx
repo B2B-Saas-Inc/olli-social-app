@@ -18,16 +18,16 @@ import type { Notification } from '@/types'
 
 type NotificationFilter = 'all' | 'campaign' | 'amplification' | 'support' | 'calendar' | 'system'
 
+const SYSTEM_NOTIFICATION = { icon: Settings, color: 'text-text-secondary' }
 const TYPE_CONFIG: Record<string, { icon: React.ElementType; color: string }> = {
   campaign: { icon: Target, color: 'text-status-info-text' },
   amplification: { icon: Zap, color: 'text-status-warning-text' },
   support: { icon: MessageSquare, color: 'text-status-positive-text' },
   calendar: { icon: Calendar, color: 'text-text-link' },
-  system: { icon: Settings, color: 'text-text-secondary' },
 }
 
 function getTypeConfig(type: string) {
-  return TYPE_CONFIG[type] || TYPE_CONFIG.system
+  return TYPE_CONFIG[type] || SYSTEM_NOTIFICATION
 }
 
 function getNotificationLink(notification: Notification): string | null {

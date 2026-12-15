@@ -198,6 +198,7 @@ export interface Asset {
   file_url: string | null
   file_format: string | null
   file_size_bytes: number | null
+  file_size_mb?: number | null
   tags: string[]
   user?: User
   created_at: string
@@ -745,6 +746,8 @@ export interface CreateWorkspaceInput {
 }
 
 export interface WorkspaceSettings {
+  subscription_status?: string | null
+  trial_end_date?: string | null
   ai_instructions?: string
   common_misspellings?: { wrong: string; correct: string }[]
   brand_block_list?: string[]

@@ -1,6 +1,5 @@
 import { BILLING_PATH } from '@/utils/subscription'
 import { useNavigate } from 'react-router-dom'
-import { useWorkspace } from '@/hooks/useWorkspace'
 import { Button } from '@/components/ui/button'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -129,7 +128,7 @@ function InlineUpgradePrompt({
   requiredPlan: string
   message?: string
 }) {
-  const { workspace } = useWorkspace()
+
   const navigate = useNavigate()
 
   return (
@@ -174,7 +173,7 @@ function ModalUpgradePrompt({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const { workspace } = useWorkspace()
+
   const navigate = useNavigate()
 
   const handleUpgrade = () => {

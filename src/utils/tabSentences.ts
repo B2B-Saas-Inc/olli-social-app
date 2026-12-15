@@ -4,7 +4,7 @@
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
 
 export function inWords(n: number): string {
-  return n >= 0 && n <= 12 && Number.isInteger(n) ? WORDS[n] : n.toLocaleString('en-US')
+  return WORDS[n] ?? n.toLocaleString('en-US')
 }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
@@ -83,7 +83,7 @@ export function analyticsSentence(networks: NetworkReading[], total: number): st
   const read = networks.filter((n) => n.impressions != null && n.impressions > 0).sort((a, b) => (b.impressions ?? 0) - (a.impressions ?? 0))
   const unread = networks.filter((n) => n.impressions == null).map((n) => n.name)
   let first: string
-  if (read.length === 0 || total === 0) first = 'No impressions or views in this period yet.'
+  if (!read[0] || total === 0) first = 'No impressions or views in this period yet.'
   else if (read.length === 1) first = `${read[0].name} carried all ${total.toLocaleString('en-US')} impressions and views.`
   else first = `${read[0].name} carried ${(read[0].impressions ?? 0).toLocaleString('en-US')} of ${total.toLocaleString('en-US')} impressions and views.`
   if (unread.length === 0) return first

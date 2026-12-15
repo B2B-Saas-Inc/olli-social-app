@@ -128,7 +128,7 @@ export default function LeaderboardPage() {
         <p className="text-text-tertiary">Loading the leaderboard…</p>
       ) : leaderboardQuery.isError ? (
         <p className="text-text-secondary">The leaderboard could not be loaded. Reload the page to try again.</p>
-      ) : entries.length === 0 ? (
+      ) : !entries[0] ? (
         <p className="text-text-secondary">Nobody is on the leaderboard yet. Drafts, published posts and amplifications all earn points.</p>
       ) : (
         <div className="space-y-8">

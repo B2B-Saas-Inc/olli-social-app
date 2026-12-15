@@ -12,7 +12,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import type { WorkspaceDetail } from '@/types/admin'
 
 function formatCents(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`
@@ -107,12 +106,6 @@ export default function WorkspaceDetailPage() {
   if (isLoading || !ws) {
     return <div className="flex items-center justify-center h-64"><p className="text-muted-foreground">Loading...</p></div>
   }
-
-  // Build a display label for the selected impersonation target
-  const selectedMember = (ws.members || []).find((m) => m.id === impersonateTargetId)
-  const impersonateLabel = selectedMember
-    ? `${selectedMember.display_name || selectedMember.email.split('@')[0]} (${selectedMember.role})`
-    : 'Owner'
 
   return (
     <div>

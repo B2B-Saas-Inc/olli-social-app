@@ -221,9 +221,9 @@ function ChangeLine({ change, riseIsGood }: { change: PeriodChange; riseIsGood: 
   )
 }
 
+const DRAFT_STATUS = { label: 'Draft', dot: 'bg-text-tertiary', text: 'text-text-secondary' }
 const CAMPAIGN_STATUS: Record<string, { label: string; dot: string; text: string }> = {
   active: { label: 'Active', dot: 'bg-status-positive-fill', text: 'text-status-positive-text' },
-  draft: { label: 'Draft', dot: 'bg-text-tertiary', text: 'text-text-secondary' },
   completed: { label: 'Completed', dot: 'bg-text-tertiary', text: 'text-text-secondary' },
   archived: { label: 'Archived', dot: 'bg-border-default', text: 'text-text-tertiary' },
 }
@@ -242,7 +242,7 @@ export function RecentCampaigns({ campaigns, loading }: { campaigns: Campaign[];
       ) : (
         <ul className={rule}>
           {campaigns.map((campaign) => {
-            const status = CAMPAIGN_STATUS[campaign.status] ?? CAMPAIGN_STATUS.draft
+            const status = CAMPAIGN_STATUS[campaign.status] ?? DRAFT_STATUS
             return (
               <li key={campaign.id} className="flex items-start justify-between gap-4 py-3">
                 <div className="min-w-0">
