@@ -33,12 +33,13 @@ module Social
     # workspace default (ShortLinks::Plan).
     # media_asset stays for callers that send one file.
     def call(account_ids:, content:, scheduled_for: nil, media_asset: nil, campaign: nil, versions: {}, engagements: [], slack_amplification: nil, # rubocop:disable Metrics/ParameterLists
-             link_settings: nil, media_items: nil)
+             link_settings: nil, media_items: nil, attributes: {})
       time = scheduled_for ? parse_time(scheduled_for) : Time.current
       events = check(account_ids: account_ids, content: content, time: time, media_items: media_items,
                      media_asset: media_asset, campaign: campaign, versions: versions, link_settings: link_settings)
       # Publishing now sets no time; a scheduled post meets the posting windows.
       @warnings = scheduled_for ? window_warnings(time, account_ids) : []
+      events.each { |event| event.assign_attributes(attributes) }
 
       if engagements.any?
         raise Invalid, ["Engagements require a scheduled post"] unless scheduled_for
@@ -53,7 +54,7 @@ module Social
           event.save!
         end
       end
-      events.each { |event| Dispatcher.publish_now(event) } unless scheduled_for
+      events.each { |event| ActiveRecord.after_all_transactions_commit { Dispatcher.publish_now(event) } } unless scheduled_for
       Posting::Telemetry.scheduled_outside(@warnings, workspace: @workspace, user: @user)
       events.each(&:reload)
     end

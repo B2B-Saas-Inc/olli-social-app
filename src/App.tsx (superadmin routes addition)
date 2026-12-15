@@ -5,7 +5,6 @@ import WorkspacesAdminPage from '@/pages/superadmin/WorkspacesAdminPage'
 import WorkspaceDetailPage from '@/pages/superadmin/WorkspaceDetailPage'
 import UsersAdminPage from '@/pages/superadmin/UsersAdminPage'
 import UserDetailPage from '@/pages/superadmin/UserDetailPage'
-import SupportQueuePage from '@/pages/superadmin/SupportQueuePage'
 import AdminNotificationsPage from '@/pages/superadmin/AdminNotificationsPage'
 import AIDashboardPage from '@/pages/superadmin/AIDashboardPage'
 import AIConfigPage from '@/pages/superadmin/AIConfigPage'
@@ -21,7 +20,6 @@ import FeatureFlagsPage from '@/pages/superadmin/FeatureFlagsPage'
   <Route path="workspaces/:id" element={<WorkspaceDetailPage />} />
   <Route path="users" element={<UsersAdminPage />} />
   <Route path="users/:id" element={<UserDetailPage />} />
-  <Route path="support" element={<SupportQueuePage />} />
   <Route path="notifications" element={<AdminNotificationsPage />} />
   <Route path="ai-dashboard" element={<AIDashboardPage />} />
   <Route path="ai-config" element={<AIConfigPage />} />

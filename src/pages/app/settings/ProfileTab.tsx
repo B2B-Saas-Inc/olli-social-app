@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAuthStore } from '@/stores/authStore'
+import { useWorkspace as useAuthWorkspace } from '@/hooks/useWorkspace'
 import { useAuth } from '@/hooks/useAuth'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -145,6 +146,8 @@ export function ProfileTab() {
 }
 
 function ApiKeysCard() {
+  const workspace = useAuthWorkspace()
+  const [newsletter, setNewsletter] = useState(false)
   const queryClient = useQueryClient()
   const [createOpen, setCreateOpen] = useState(false)
   const [newKeyName, setNewKeyName] = useState('')
@@ -157,7 +160,7 @@ function ApiKeysCard() {
   })
 
   const createMutation = useMutation({
-    mutationFn: (name: string) => apiKeysApi.create(name),
+    mutationFn: (name: string) => apiKeysApi.create(name, newsletter ? workspace.workspaceId : undefined),
     onSuccess: ({ token }) => {
       queryClient.invalidateQueries({ queryKey: ['api_keys'] })
       setRevealedToken(token)
@@ -171,7 +174,7 @@ function ApiKeysCard() {
   })
 
   const handleCreate = () => {
-    if (!newKeyName.trim()) return
+    if (!newKeyName.trim() || (newsletter && !workspace.workspaceId)) return
     createMutation.mutate(newKeyName.trim())
   }
 
@@ -223,7 +226,7 @@ function ApiKeysCard() {
             <TableBody>
               {keys.map((key: ApiKey) => (
                 <TableRow key={key.id}>
-                  <TableCell className="font-medium">{key.name}</TableCell>
+                  <TableCell className="font-medium">{key.name}{key.newsletter_workspace_id && <div className="text-xs text-muted-foreground">Newsletter review only{key.newsletter_workspace_id === workspace.workspaceId ? ' · ' + workspace.workspace?.name : ' · another workspace'}</div>}</TableCell>
                   <TableCell>
                     <code className="text-xs text-muted-foreground">
                       {key.token_prefix}…
@@ -284,6 +287,10 @@ function ApiKeysCard() {
           ) : (
             <div className="space-y-4">
               <div className="space-y-2">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={newsletter} onChange={e => setNewsletter(e.target.checked)} />
+                  Newsletter review only for {workspace.workspace?.name} (no publishing)
+                </label>
                 <Label htmlFor="key-name">Key name</Label>
                 <Input
                   id="key-name"

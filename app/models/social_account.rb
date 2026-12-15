@@ -24,6 +24,7 @@ class SocialAccount < ApplicationRecord
   validates :account_type, presence: true, inclusion: { in: ACCOUNT_TYPES }
   validates :external_id, presence: true, uniqueness: { scope: :integration_id }
   validates :name, presence: true
+  validates :min_gap_minutes, numericality: { only_integer: true, in: 0..1440 }, allow_nil: true
 
   # Accounts a member may see and publish to: their own, plus every company
   # account in the workspace when they administer it.

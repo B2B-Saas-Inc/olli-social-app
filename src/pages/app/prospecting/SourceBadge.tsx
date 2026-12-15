@@ -2,6 +2,11 @@ import { Badge } from '@/components/ui/badge'
 import { Linkedin, Twitter, Facebook, Instagram, Search, Globe, ArrowRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
+const OTHER_SOURCE = {
+  label: 'Other',
+  className: 'bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-150',
+  icon: Globe,
+}
 const SOURCE_CONFIG: Record<string, { label: string; className: string; icon: React.ElementType }> = {
   linkedin: {
     label: 'LinkedIn',
@@ -33,11 +38,6 @@ const SOURCE_CONFIG: Record<string, { label: string; className: string; icon: Re
     className: 'bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-150',
     icon: ArrowRight,
   },
-  other: {
-    label: 'Other',
-    className: 'bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-150',
-    icon: Globe,
-  },
 }
 
 interface SourceBadgeProps {
@@ -46,7 +46,7 @@ interface SourceBadgeProps {
 }
 
 export function SourceBadge({ source, className }: SourceBadgeProps) {
-  const config = SOURCE_CONFIG[source || 'other'] || SOURCE_CONFIG.other
+  const config = SOURCE_CONFIG[source || 'other'] || OTHER_SOURCE
   const Icon = config.icon
 
   return (

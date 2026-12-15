@@ -45,6 +45,7 @@ export default function ComposePage() {
   const [isAIPanelOpen, setIsAIPanelOpen] = useState(false)
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null)
   const [activeCampaignId, setActiveCampaignId] = useState<string | null>(null)
+  const [reviewId, setReviewId] = useState<string | null>(null)
   const [draftStatus, setDraftStatus] = useState<DraftStatus>('unsaved')
 
   const [searchParams] = useSearchParams()
@@ -87,6 +88,7 @@ export default function ComposePage() {
         }
       }))
       if (stale) return
+      setReviewId(draft.newsletter_account_id ? draft.id : null)
       setState(fromDraftFields(draft, new Map(files.filter((file) => file !== null))))
       setTab('original')
       setActiveDraftId(draft.id)
@@ -186,7 +188,7 @@ export default function ComposePage() {
   )
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(currentContent)
+    navigator.clipboard.writeText(displayText(currentContent))
     toast.success('Copied to clipboard')
     track('compose_copied', { platform: textTab, length: currentContent.length })
   }
@@ -259,7 +261,8 @@ export default function ComposePage() {
                 onClear={handleClear}
                 signoff={plan.workspaceData?.features.remove_olli_signoff === false}
               />
-              {publish}
+              {draftParam && activeDraftId !== draftParam ? null : reviewId && reviewId === activeDraftId ?
+                <p role="status">Review only. Publishing and scheduling are disabled for this draft.</p> : publish}
             </div>
           )}
 
@@ -318,7 +321,7 @@ export default function ComposePage() {
         <AIAssistPanel
           isOpen={isAIPanelOpen}
           onClose={() => setIsAIPanelOpen(false)}
-          currentContent={currentContent}
+          currentContent={displayText(currentContent)}
           platform={platform}
           onInsertContent={handleInsertContent}
           onAppendContent={handleAppendContent}

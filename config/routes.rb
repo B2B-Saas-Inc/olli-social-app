@@ -84,6 +84,7 @@ Rails.application.routes.draw do
     # This keeps the JWT out of URLs entirely (HIGH-3 security fix).
     post "auth/exchange", to: "auth/omniauth_callbacks#exchange"
 
+    resource :newsletter_destination, only: :show
     # -- Current User Profile --
     resource :profile, controller: "users", only: %i[show update destroy] do
       resources :api_keys, only: %i[index create destroy]
@@ -272,6 +273,11 @@ Rails.application.routes.draw do
         post :refresh, on: :member
       end
       resources :social_posts, only: [:create]
+      # Outbound calls when a post is published or fails (docs/webhooks.md)
+      resources :webhook_endpoints, only: %i[index show create update destroy] do
+        post :test, on: :member
+      end
+
       resource :short_link_settings, only: %i[show update]
       resources :short_links, only: :index
       resource :bio_page, only: %i[show create update] do

@@ -26,7 +26,7 @@ export function useWorkspace() {
 
   // Auto-select first workspace when none is set
   useEffect(() => {
-    if (!currentWorkspace && workspaces.length > 0) {
+    if (!currentWorkspace && workspaces[0]) {
       const ws = workspaces[0]
       setCurrentWorkspace(ws)
       setWorkspaceGroup(ws.id, ws.name, ws.current_plan_name)

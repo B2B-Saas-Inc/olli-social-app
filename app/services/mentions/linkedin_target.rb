@@ -65,17 +65,25 @@ module Mentions
     end
 
     def person(slug)
-      raise Unresolved, PERSON_HELP if slug.blank?
+      raise Unresolved, PERSON_HELP unless slug.match?(/\A[\p{L}\p{N}_-]{1,150}\z/)
 
       tracked_person(slug) || follower(slug) || raise(Unresolved, PERSON_HELP)
     end
 
     def tracked_person(slug)
-      tracked = @workspace.tracked_profiles.where.not(linkedin_urn: [nil, ""])
-                          .where("lower(linkedin_username) = :slug OR profile_url ILIKE :link",
-                                 slug: slug.downcase, link: "%/in/#{ActiveRecord::Base.sanitize_sql_like(slug)}%")
-                          .first
-      urn = tracked && self.class.person_urn(tracked.linkedin_urn)
+      # Only validated slug characters reach this anchored PostgreSQL pattern.
+      link = "^(https?://)?([a-z]{2,3}\\.)?linkedin\\.com/in/#{slug}/?([?#].*)?$"
+      matches = @workspace.tracked_profiles.active_profiles.where.not(linkedin_urn: [nil, ""])
+                          .where("lower(linkedin_username) = :slug OR profile_url ~* :link",
+                                 slug: slug.downcase, link: link).limit(2).to_a
+      raise Unresolved, PERSON_HELP if matches.size > 1
+
+      tracked = matches.first
+      return unless tracked
+      raise Unresolved, PERSON_HELP if tracked.linkedin_username.present? && !tracked.linkedin_username.casecmp?(slug)
+      raise Unresolved, PERSON_HELP if tracked.profile_url.present? && !Regexp.new(link, Regexp::IGNORECASE).match?(tracked.profile_url)
+
+      urn = self.class.person_urn(tracked.linkedin_urn)
       Result.new(urn, tracked.display_name, "person") if urn
     end
 
@@ -89,7 +97,10 @@ module Mentions
           "/rest/vanityUrl", params: { q: "vanityUrlAsOrganization", vanityUrl: link,
                                        organization: "urn:li:organization:#{page.external_id}" }
         )
-        urn = self.class.person_urn(Array(data["elements"]).first&.dig("member"))
+        elements = Array(data["elements"])
+        next unless elements.one?
+
+        urn = self.class.person_urn(elements.first&.dig("member"))
         return Result.new(urn, nil, "person") if urn
       rescue StandardError => e
         Rails.logger.info("[Mentions::LinkedinTarget] follower lookup failed: #{e.class}")
@@ -101,8 +112,11 @@ module Mentions
       raise Unresolved, "That LinkedIn company link has no page name in it." if slug.blank?
       return Result.new("urn:li:organization:#{slug}", nil, "organization") if slug.match?(/\A\d+\z/)
 
-      page = @workspace.social_accounts.where(platform: "linkedin", account_type: "organization")
-                       .where("lower(handle) = ?", slug.downcase).first
+      pages = @workspace.social_accounts.where(platform: "linkedin", account_type: "organization")
+                        .where("lower(handle) = ?", slug.downcase).limit(2).to_a
+      raise Unresolved, "More than one LinkedIn page matches." if pages.length > 1
+
+      page = pages.first
       return Result.new("urn:li:organization:#{page.external_id}", page.name, "organization") if page
 
       lookup(slug) || raise(Unresolved, "LinkedIn did not find that company page. Paste its URN " \
@@ -115,7 +129,11 @@ module Mentions
                                .order(Arel.sql(ActiveRecord::Base.sanitize_sql_array(["user_id = ? DESC", @user.id])))
       integrations.limit(3).each do |integration|
         data = ::Linkedin::ApiClient.new(integration).get("/rest/organizations", params: { q: "vanityName", vanityName: vanity })
-        found = Array(data["elements"]).first
+        matches = Array(data["elements"])
+        next unless matches.one?
+
+        found = matches.first
+        next if found["vanityName"].present? && !found["vanityName"].casecmp?(vanity)
         return Result.new("urn:li:organization:#{found["id"]}", found["localizedName"], "organization") if found&.dig("id")
       rescue StandardError => e
         Rails.logger.info("[Mentions::LinkedinTarget] vanity lookup failed: #{e.class}")

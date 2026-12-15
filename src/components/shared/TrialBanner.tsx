@@ -32,7 +32,7 @@ export function TrialBanner() {
   const isOnTrial =
     workspace?.settings?.subscription_status === 'trialing' ||
     workspace?.current_plan_name?.toLowerCase().includes('trial')
-  const trialEndDate = workspace?.settings?.trial_end_date as string | null
+  const trialEndDate = workspace?.settings?.trial_end_date ?? null
   const daysRemaining = getDaysRemaining(trialEndDate)
 
   if (!isOnTrial || isDismissed || daysRemaining === null) {

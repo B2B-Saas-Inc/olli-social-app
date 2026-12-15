@@ -53,6 +53,11 @@ module Api
 
       private
 
+      def newsletter_accounts
+        SocialAccount.destinations_for(current_user, current_workspace)
+                     .where(platform: "linkedin", account_type: "organization").select(&:connected?)
+      end
+
       # A requested post time: an ISO 8601 string passes through; "next_open_slot"
       # becomes the first open posting slot for these accounts and this person.
       # Raises Social::Composer::Invalid when there is none.
@@ -87,6 +92,8 @@ module Api
         @current_workspace = current_user.workspaces.find_by(id: workspace_identifier) ||
                              current_user.workspaces.find_by(slug: workspace_identifier)
         raise ActiveRecord::RecordNotFound, "Couldn't find Workspace" unless @current_workspace
+
+        return forbidden if @newsletter_key && @current_workspace.id != @newsletter_key.newsletter_workspace_id
 
         forbidden unless current_user.may_act_in?(@current_workspace)
       end

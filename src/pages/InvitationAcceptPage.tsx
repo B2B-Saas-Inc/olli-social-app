@@ -63,7 +63,6 @@ export default function InvitationAcceptPage() {
   }
 
   if (isError) {
-    const status = (error as any)?.response?.status
     const errorMsg = (error as any)?.response?.data?.error?.message || 'This invitation is no longer valid.'
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">

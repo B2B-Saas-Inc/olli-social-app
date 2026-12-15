@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import {
-  Gift, Trophy, Star, DollarSign, Award, Check, X, Package,
+  Gift, Trophy, Star, Check, X, Package,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -20,8 +19,7 @@ import { Label } from '@/components/ui/label'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useWorkspace } from '@/hooks/useWorkspace'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useRole } from '@/hooks/useRole'
 import {
   useIncentiveRewards,
@@ -31,7 +29,7 @@ import {
   useCreateReward,
   useUpdateRedemption,
 } from '@/hooks/useAnalytics'
-import { formatNumber, formatDate, cn } from '@/lib/utils'
+import { formatNumber, formatDate } from '@/lib/utils'
 import type { ColumnDef } from '@tanstack/react-table'
 import type {
   IncentiveReward,

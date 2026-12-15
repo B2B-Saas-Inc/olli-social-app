@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -163,6 +163,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
     t.string "token_prefix", null: false
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
+    t.uuid "newsletter_workspace_id"
+    t.index ["newsletter_workspace_id"], name: "index_api_keys_on_newsletter_workspace_id"
     t.index ["token_prefix"], name: "index_api_keys_on_token_prefix"
     t.index ["user_id", "token_prefix"], name: "index_api_keys_on_user_id_and_token_prefix"
     t.index ["user_id"], name: "index_api_keys_on_user_id"
@@ -397,10 +399,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
     t.jsonb "publishing_state", default: {}, null: false
     t.text "publishing_alt_text"
     t.jsonb "youtube_options", default: {}, null: false
+    t.uuid "draft_id"
+    t.string "idempotency_key", limit: 255
     t.jsonb "media_items", default: [], null: false
     t.datetime "imported_at"
     t.index ["assigned_to_id"], name: "index_calendar_events_on_assigned_to_id"
     t.index ["campaign_id"], name: "index_calendar_events_on_campaign_id"
+    t.index ["draft_id"], name: "index_calendar_events_on_draft_id"
     t.index ["integration_id"], name: "index_calendar_events_on_integration_id"
     t.index ["linkedin_post_id"], name: "index_calendar_events_on_linkedin_post_id"
     t.index ["media_asset_id"], name: "index_calendar_events_on_media_asset_id"
@@ -410,6 +415,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
     t.index ["social_account_id"], name: "index_calendar_events_on_social_account_id"
     t.index ["status", "scheduled_for"], name: "index_calendar_events_due_for_publishing", where: "(social_account_id IS NOT NULL)"
     t.index ["user_id"], name: "index_calendar_events_on_user_id"
+    t.index ["workspace_id", "idempotency_key"], name: "index_calendar_events_on_workspace_id_and_idempotency_key", unique: true, where: "(idempotency_key IS NOT NULL)"
     t.index ["workspace_id", "platform", "external_post_id"], name: "index_calendar_events_on_imported_post", unique: true, where: "(imported_at IS NOT NULL)"
     t.index ["workspace_id", "scheduled_for"], name: "index_calendar_events_on_workspace_id_and_scheduled_for"
     t.index ["workspace_id", "status"], name: "index_calendar_events_on_workspace_id_and_status"
@@ -600,6 +606,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
     t.index ["campaign_id"], name: "index_drafts_on_campaign_id"
     t.index ["media_asset_id"], name: "index_drafts_on_media_asset_id"
     t.index ["scheduled_for"], name: "index_drafts_on_scheduled_for", where: "(scheduled_for IS NOT NULL)"
+    t.uuid "newsletter_key_id"
+    t.uuid "newsletter_account_id"
     t.index ["user_id"], name: "index_drafts_on_user_id"
     t.index ["workspace_id", "user_id"], name: "index_drafts_on_workspace_id_and_user_id"
     t.index ["workspace_id"], name: "index_drafts_on_workspace_id"
@@ -1202,6 +1210,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
     t.integer "status", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "min_gap_minutes"
     t.index ["integration_id", "external_id"], name: "index_social_accounts_on_integration_id_and_external_id", unique: true
     t.index ["user_id"], name: "index_social_accounts_on_user_id"
     t.index ["workspace_id", "platform"], name: "index_social_accounts_on_workspace_id_and_platform"
@@ -1585,6 +1594,35 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
     t.index ["workspace_id"], name: "index_visitor_sessions_on_workspace_id"
   end
 
+  create_table "webhook_deliveries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "webhook_endpoint_id", null: false
+    t.string "event", null: false
+    t.jsonb "payload", default: {}, null: false
+    t.uuid "request_id", null: false
+    t.integer "attempts", default: 0, null: false
+    t.integer "last_status_code"
+    t.datetime "delivered_at"
+    t.datetime "next_attempt_at"
+    t.string "error_class"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["request_id"], name: "index_webhook_deliveries_on_request_id", unique: true
+    t.index ["webhook_endpoint_id", "created_at"], name: "index_webhook_deliveries_on_webhook_endpoint_id_and_created_at"
+    t.index ["webhook_endpoint_id"], name: "index_webhook_deliveries_on_webhook_endpoint_id"
+  end
+
+  create_table "webhook_endpoints", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.string "url", null: false
+    t.text "encrypted_secret"
+    t.string "encrypted_secret_iv"
+    t.string "events", default: [], null: false, array: true
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workspace_id"], name: "index_webhook_endpoints_on_workspace_id"
+  end
+
   create_table "workspace_invitations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "accepted_at"
     t.datetime "created_at", null: false
@@ -1681,6 +1719,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
     t.index ["user_id", "workspace_id"], name: "index_writing_samples_on_user_id_and_workspace_id"
   end
 
+  add_foreign_key "calendar_events", "drafts", on_delete: :nullify
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "admin_audit_logs", "users", column: "admin_id"
@@ -1697,6 +1736,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
   add_foreign_key "amplification_participants", "users"
   add_foreign_key "amplification_posts", "users", column: "submitted_by_id"
   add_foreign_key "amplification_posts", "workspaces"
+  add_foreign_key "api_keys", "workspaces", column: "newsletter_workspace_id", on_delete: :cascade
   add_foreign_key "api_keys", "users"
   add_foreign_key "assets", "assets", column: "rendition_of_id", on_delete: :nullify
   add_foreign_key "assets", "users", column: "uploaded_by_id"
@@ -1868,6 +1908,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
   add_foreign_key "user_streaks", "workspaces"
   add_foreign_key "users", "users", column: "referred_by_id", on_delete: :nullify
   add_foreign_key "visitor_sessions", "workspaces"
+  add_foreign_key "webhook_deliveries", "webhook_endpoints", on_delete: :cascade
+  add_foreign_key "webhook_endpoints", "workspaces", on_delete: :cascade
   add_foreign_key "workspace_invitations", "users", column: "invited_by_id"
   add_foreign_key "workspace_invitations", "workspaces"
   add_foreign_key "workspace_memberships", "users"

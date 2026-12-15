@@ -11,10 +11,10 @@ class ApiKey < ApplicationRecord
   validates :token_digest, presence: true
   validate :user_key_limit, on: :create
 
-  def self.generate_for(user, name:)
+  def self.generate_for(user, name:, newsletter_workspace_id: nil)
     raw_token = "#{TOKEN_PREFIX}#{SecureRandom.hex(32)}"
     api_key = user.api_keys.create!(
-      name: name,
+      name: name, newsletter_workspace_id: newsletter_workspace_id,
       token_prefix: raw_token[0, 16],
       token_digest: BCrypt::Password.create(raw_token)
     )

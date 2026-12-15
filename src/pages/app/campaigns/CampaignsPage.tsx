@@ -44,7 +44,6 @@ const STATUS: Record<Campaign['status'], { label: string; dot: string; text: str
 export default function CampaignsPage() {
   const { workspaceId } = useWorkspace()
   const { track } = usePostHog()
-  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 300)

@@ -20,6 +20,8 @@ class CalendarEvent < ApplicationRecord
   # their image descriptions; media_asset_id always names the first, so that a
   # video, a single image and older clients work as before.
   belongs_to :media_asset, class_name: "Asset", optional: true
+  # The draft this post was made from, when it was published through the API.
+  belongs_to :draft, optional: true
   # The database clears calendar_event_id when an event goes; its links keep working.
   has_many :short_links, dependent: nil
   has_many :post_preview_links, dependent: :delete_all

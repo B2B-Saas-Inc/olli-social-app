@@ -35,6 +35,7 @@ class Workspace < ApplicationRecord
   has_many :short_links, dependent: :delete_all
   has_many :short_link_domains, dependent: :destroy
   has_many :social_accounts, dependent: :destroy
+  has_many :webhook_endpoints, dependent: :destroy
   has_many :integrations, dependent: :destroy
   has_many :slack_channel_links, dependent: :delete_all
   has_many :notifications, dependent: :destroy
