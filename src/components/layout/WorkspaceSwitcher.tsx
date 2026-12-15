@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronsUpDown, Plus } from 'lucide-react'
+import { ChevronsUpDownIcon, PlusIcon } from '@olli-social/icons/react'
+import { cn } from '@/lib/utils'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -24,7 +25,7 @@ const schema = z.object({
 })
 type FormData = z.infer<typeof schema>
 
-export function WorkspaceSwitcher() {
+export function WorkspaceSwitcher({ compact = false }: { compact?: boolean }) {
   const { currentWorkspace, workspaces, setCurrentWorkspace, setWorkspaces } = useWorkspaceStore()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -59,17 +60,27 @@ export function WorkspaceSwitcher() {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button className="flex w-full items-center justify-between rounded-lg bg-white/10 px-3 py-2 text-sm text-white hover:bg-white/20 transition-colors">
-            {currentWorkspace?.logo_url && (
-              <img src={currentWorkspace.logo_url} alt={currentWorkspace.name} className="mr-2 h-5 w-5 shrink-0 rounded object-cover" />
+          <button
+            type="button"
+            aria-label={compact ? `Workspace: ${currentWorkspace?.name ?? 'none selected'}. Switch workspace` : undefined}
+            title={compact ? currentWorkspace?.name : undefined}
+            className={cn(
+              'flex w-full items-center gap-2.5 rounded-lg border border-border-default bg-surface-raised p-2 text-start text-sm text-text-primary hover:bg-fill-ghost-neutral-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring',
+              compact && 'justify-center border-transparent p-[7px]',
             )}
-            <span className="truncate font-medium">
+          >
+            <span className="grid h-6 w-6 shrink-0 place-items-center overflow-hidden rounded-md bg-fill-strong text-xs font-semibold text-text-on-brand">
+              {currentWorkspace?.logo_url
+                ? <img src={currentWorkspace.logo_url} alt="" className="h-full w-full object-cover" />
+                : (currentWorkspace?.name ?? '?').charAt(0).toUpperCase()}
+            </span>
+            <span className={cn('olli-nav-label min-w-0 flex-1 truncate font-medium', compact && 'sr-only')}>
               {currentWorkspace?.name || 'Select workspace'}
             </span>
-            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+            {!compact && <ChevronsUpDownIcon className="olli-nav-label shrink-0 text-icon-secondary" aria-hidden />}
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-56" align="start">
+        <DropdownMenuContent className="w-56" align="start" side="bottom">
           <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {workspaces.map((ws) => (
@@ -79,7 +90,7 @@ export function WorkspaceSwitcher() {
               className={ws.id === currentWorkspace?.id ? 'bg-accent' : ''}
             >
               <div className="flex items-center gap-2">
-                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded overflow-hidden bg-primary text-xs font-bold text-white">
+                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded overflow-hidden bg-primary text-xs font-bold text-text-on-brand">
                   {ws.logo_url
                     ? <img src={ws.logo_url} alt={ws.name} className="h-full w-full object-cover" />
                     : ws.name.charAt(0).toUpperCase()
@@ -91,7 +102,7 @@ export function WorkspaceSwitcher() {
           ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setOpen(true) }}>
-            <Plus className="mr-2 h-4 w-4" />
+            <PlusIcon className="mr-2" aria-hidden />
             New Workspace
           </DropdownMenuItem>
         </DropdownMenuContent>

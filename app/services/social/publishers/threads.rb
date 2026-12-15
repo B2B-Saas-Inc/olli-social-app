@@ -3,6 +3,8 @@
 module Social
   module Publishers
     class Threads < Base
+      READY_CHECKS = 5
+      READY_WAIT = 1.minute
       UNCERTAIN = "Threads may have published this post. Check the account; Olli will not send another copy."
 
       def publish
@@ -37,36 +39,49 @@ module Social
         @integration.reload
         ok = !@event.workspace.suspended? && @account.connected? && @account.usable_by?(@event.user) &&
              @account.external_id == @integration.platform_settings["user_id"] &&
-             CompanyPages.new(@event.workspace).destination?(@account) &&
-             ::Threads::OAuthService.approved?(@event.workspace_id, @account.external_id)
+             CompanyPages.new(@event.workspace).destination?(@account)
         raise PublishError, "The Threads profile is no longer available for this post." unless ok
         raise PublishError, "Reconnect this Threads profile before publishing." if @integration.token_expires_at.to_i <= Time.current.to_i
       end
 
+      # Several images become a carousel: a container for each, then a CAROUSEL
+      # container that lists them and carries the text.
       def create_container
-        payload = { media_type: media ? "IMAGE" : "TEXT", text: text }
-        if media
-          payload[:image_url] = media_url
-          payload[:alt_text] = @event.publishing_alt_text if @event.publishing_alt_text.present?
-        end
+        payload = if several?
+                    { media_type: "CAROUSEL", children: attachments.map { |item| carousel_item(item) }.join(","), text: text }
+                  elsif media
+                    image(attachments.first).merge(text: text)
+                  else
+                    { media_type: "TEXT", text: text }
+                  end
         id = required(post("#{@account.external_id}/threads", payload)["id"], "container ID")
         checkpoint!("container_id" => id)
         id
       end
 
+      def carousel_item(item)
+        required(post("#{@account.external_id}/threads", image(item).merge(is_carousel_item: true))["id"], "container ID")
+      end
+
+      def image(item)
+        payload = { media_type: "IMAGE", image_url: media_url(item[:blob]) }
+        payload[:alt_text] = item[:alt] if item[:alt].present?
+        payload
+      end
+
+      # One status check per run. While Threads is still preparing the
+      # container, the job runs again a minute later instead of sleeping in a
+      # worker; after READY_CHECKS checks the send fails.
       def await_ready(id)
-        5.times do |attempt|
-          status = get(id, fields: "status")["status"]
-          return true if status == "FINISHED"
+        status = get(id, fields: "status")["status"]
+        return true if status == "FINISHED"
 
-          unless status == "IN_PROGRESS"
-            reason = %w[EXPIRED ERROR].include?(status) ? status : "check account"
-            raise PublishError, "Threads container cannot be published (#{reason})."
-          end
-
-          sleep(60) if attempt < 4
+        unless status == "IN_PROGRESS"
+          reason = %w[EXPIRED ERROR].include?(status) ? status : "check account"
+          raise PublishError, "Threads container cannot be published (#{reason})."
         end
-        raise PublishError, "Threads is still preparing this container. Retry later."
+
+        check_again_later!(limit: READY_CHECKS, wait: READY_WAIT, message: "Threads is still preparing this container. Retry later.")
       end
 
       def published_result

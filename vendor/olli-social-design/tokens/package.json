@@ -1,0 +1,18 @@
+{
+  "name": "@olli-social/tokens",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Olli Social design tokens: CSS custom properties, a JSON catalogue and a design-tool export, generated from one source.",
+  "license": "UNLICENSED",
+  "exports": {
+    ".": "./dist/tokens.json",
+    "./tokens.css": "./dist/tokens.css",
+    "./tokens.json": "./dist/tokens.json",
+    "./tokens.dtcg.json": "./dist/tokens.dtcg.json",
+    "./contrast.json": "./dist/contrast.json",
+    "./tailwind-preset": "./dist/tailwind-preset.cjs"
+  },
+  "files": [
+    "dist"
+  ]
+}

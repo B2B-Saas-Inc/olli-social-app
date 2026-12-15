@@ -32,7 +32,7 @@ RSpec.describe StripeIntegration::WebhookService do
 
       expect(deliveries.map(&:to)).to eq([[workspace.owner.email]])
       mail = deliveries.last
-      expect(mail.subject).to eq("Your olli subscription has been canceled")
+      expect(mail.subject).to eq("Your Olli Social subscription was canceled")
       [mail.html_part, mail.text_part].each do |part|
         expect(part.decoded).to include("Acme", "https://app.ollisocial.com/billing")
       end

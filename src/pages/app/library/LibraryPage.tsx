@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { FolderOpen, Plus, Upload, Image, Video, Link as LinkIcon, Quote, FileText, Trash2 } from 'lucide-react'
+import { FolderOpen, Upload, Link as LinkIcon, Trash2, Layers, X } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { usePagination } from '@/hooks/usePagination'
 import { assetsApi } from '@/api/assets'
@@ -14,6 +14,9 @@ import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Pagination } from '@/components/shared/Pagination'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { AssetThumb } from '@/components/library/AssetThumb'
+import { AssetDetailsDialog } from '@/components/library/AssetDetailsDialog'
+import { MergeSizesDialog } from '@/components/library/MergeSizesDialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -23,7 +26,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatDate } from '@/lib/utils'
-import type { AssetFilters, CreateAssetInput } from '@/types'
+import type { Asset, AssetFilters, CreateAssetInput } from '@/types'
 
 const assetSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -32,14 +35,6 @@ const assetSchema = z.object({
 })
 
 type AssetForm = z.infer<typeof assetSchema>
-
-const assetTypeIcons: Record<string, React.ElementType> = {
-  image: Image,
-  video: Video,
-  link: LinkIcon,
-  quote: Quote,
-  document: FileText,
-}
 
 const typeFilters = ['all', 'image', 'video', 'link', 'quote', 'document']
 
@@ -60,6 +55,17 @@ export default function LibraryPage() {
   const [uploadMode, setUploadMode] = useState<'file' | 'url'>('file')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [detailsAsset, setDetailsAsset] = useState<Asset | null>(null)
+  // Videos picked to merge into one asset with several sizes.
+  const [selecting, setSelecting] = useState(false)
+  const [picked, setPicked] = useState<Asset[]>([])
+  const [mergeOpen, setMergeOpen] = useState(false)
+  const stopSelecting = () => {
+    setSelecting(false)
+    setPicked([])
+  }
+  const togglePicked = (asset: Asset) =>
+    setPicked((current) => current.some((item) => item.id === asset.id) ? current.filter((item) => item.id !== asset.id) : [...current, asset])
 
   const filters: AssetFilters = {
     ...paginationParams,
@@ -151,11 +157,35 @@ export default function LibraryPage() {
         title="Asset Library"
         description="Manage your media assets, links, and content"
         action={
-          <Button onClick={() => setUploadOpen(true)}>
-            <Upload className="mr-2 h-4 w-4" /> Upload Asset
-          </Button>
+          <div className="flex gap-2">
+            {selecting ? (
+              <Button variant="outline" onClick={stopSelecting}>
+                <X className="mr-2 h-4 w-4" /> Cancel
+              </Button>
+            ) : (
+              <Button variant="outline" onClick={() => { setSelecting(true); changeType('video') }}>
+                <Layers className="mr-2 h-4 w-4" /> Merge video sizes
+              </Button>
+            )}
+            <Button onClick={() => setUploadOpen(true)}>
+              <Upload className="mr-2 h-4 w-4" /> Upload Asset
+            </Button>
+          </div>
         }
       />
+
+      {selecting && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/40 px-4 py-3" role="status">
+          <p className="text-sm">
+            {picked.length === 0
+              ? 'Pick the videos that are the same content in different shapes, such as 16:9, 1:1 and 9:16.'
+              : `${picked.length} video${picked.length === 1 ? '' : 's'} picked.`}
+          </p>
+          <Button size="sm" disabled={picked.length < 2} onClick={() => setMergeOpen(true)}>
+            Merge {picked.length >= 2 ? picked.length : ''} videos
+          </Button>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-4 mb-6">
         <SearchInput onSearch={changeSearch} placeholder="Search assets..." className="w-64" />
@@ -182,19 +212,25 @@ export default function LibraryPage() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {assets.map((asset) => {
-              const Icon = assetTypeIcons[asset.asset_type] || FileText
+              const pickable = selecting && asset.asset_type === 'video' && !!asset.file_url
+              const isPicked = picked.some((item) => item.id === asset.id)
+              const open = () => (selecting ? pickable && togglePicked(asset) : setDetailsAsset(asset))
               return (
-                <Card key={asset.id} className="group relative overflow-hidden">
+                <Card
+                  key={asset.id}
+                  className={`group relative overflow-hidden ${isPicked ? 'ring-2 ring-primary' : ''} ${selecting && !pickable ? 'opacity-50' : 'cursor-pointer'}`}
+                >
                   <CardContent className="p-4">
-                    <div className="flex h-32 items-center justify-center rounded-lg bg-muted mb-3">
-                      {asset.thumbnail_url ? (
-                        <img src={asset.thumbnail_url} alt={asset.name} className="h-full w-full object-cover rounded-lg" />
-                      ) : asset.file_url && asset.asset_type === 'image' ? (
-                        <img src={asset.file_url} alt={asset.name} className="h-full w-full object-cover rounded-lg" />
-                      ) : (
-                        <Icon className="h-12 w-12 text-muted-foreground" />
-                      )}
-                    </div>
+                    <button
+                      type="button"
+                      className="mb-3 block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={open}
+                      disabled={selecting && !pickable}
+                      aria-pressed={selecting ? isPicked : undefined}
+                      aria-label={selecting ? `Pick ${asset.name}` : `Open ${asset.name}`}
+                    >
+                      <AssetThumb asset={asset} className="h-32 w-full" />
+                    </button>
                     <h3 className="text-sm font-medium truncate">{asset.name}</h3>
                     <div className="flex items-center justify-between mt-2">
                       <Badge variant="secondary" className="text-xs capitalize">{asset.asset_type}</Badge>
@@ -203,14 +239,17 @@ export default function LibraryPage() {
                     {asset.file_size_mb && (
                       <p className="text-xs text-muted-foreground mt-1">{asset.file_size_mb.toFixed(1)} MB</p>
                     )}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="absolute top-2 right-2 h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity hover:text-destructive"
-                      onClick={(e) => { e.stopPropagation(); setDeleteId(asset.id) }}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    {!selecting && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Delete ${asset.name}`}
+                        className="absolute top-2 left-2 h-8 w-8 bg-background/80 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:text-destructive"
+                        onClick={(e) => { e.stopPropagation(); setDeleteId(asset.id) }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
                   </CardContent>
                 </Card>
               )
@@ -324,6 +363,19 @@ export default function LibraryPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <AssetDetailsDialog workspaceId={workspaceId} asset={detailsAsset} onOpenChange={(open) => !open && setDetailsAsset(null)} />
+
+      <MergeSizesDialog
+        workspaceId={workspaceId}
+        videos={picked}
+        open={mergeOpen}
+        onOpenChange={setMergeOpen}
+        onMerged={() => {
+          setMergeOpen(false)
+          stopSelecting()
+        }}
+      />
 
       <ConfirmDialog
         open={!!deleteId}

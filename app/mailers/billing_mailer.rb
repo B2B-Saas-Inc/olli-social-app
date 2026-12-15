@@ -20,7 +20,7 @@ class BillingMailer < ApplicationMailer
 
     mail(
       to: @owner.email,
-      subject: "Your olli trial ends soon"
+      subject: "Your Olli Social trial ends soon"
     )
   end
 
@@ -31,7 +31,7 @@ class BillingMailer < ApplicationMailer
 
     mail(
       to: @owner.email,
-      subject: "Your olli subscription has been canceled"
+      subject: "Your Olli Social subscription was canceled"
     )
   end
 end

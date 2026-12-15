@@ -34,3 +34,16 @@ module PlanHelpers
 end
 
 RSpec.configure { |config| config.include PlanHelpers }
+
+# For specs about X itself rather than the plan that includes it: X needs the
+# Team plan, and most test workspaces have none.
+RSpec.configure do |config|
+  config.before(:each, :x_on_plan) do
+    allow(Social::XAccess).to receive(:allowed?).and_return(true)
+  end
+
+  # For specs about the exact text a network receives, not the Free plan line.
+  config.before(:each, :without_signoff) do
+    allow(Social::Signoff).to receive(:required?).and_return(false)
+  end
+end

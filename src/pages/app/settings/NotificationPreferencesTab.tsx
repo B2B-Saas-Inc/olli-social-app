@@ -5,10 +5,14 @@ import {
   useNotificationPreferences,
   useUpdateNotificationPreferences,
 } from '@/hooks/useNotificationPreferences'
-import type {
-  NotificationPreferences,
-  NotificationChannelPrefs,
-} from '@/api/notificationPreferences'
+import {
+  FALLBACK_DEFAULTS,
+  samePreferences,
+  setChannel,
+  type NotificationCategory,
+  type NotificationChannel,
+  type NotificationPreferences,
+} from '@/lib/notificationPreferences'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -20,8 +24,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 
-type NotificationType = keyof NotificationPreferences
-type Channel = keyof NotificationChannelPrefs
+type NotificationType = NotificationCategory
+type Channel = NotificationChannel
 
 interface RowConfig {
   key: NotificationType
@@ -43,45 +47,25 @@ const CHANNELS: { key: Channel; label: string }[] = [
   { key: 'email', label: 'Email' },
 ]
 
-const DEFAULT_PREFS: NotificationPreferences = {
-  amplification: { in_app: true, slack: false, email: true },
-  campaign: { in_app: true, slack: false, email: true },
-  support: { in_app: true, slack: false, email: true },
-  calendar: { in_app: true, slack: false, email: false },
-  system: { in_app: true, slack: false, email: true },
-}
-
 export function NotificationPreferencesTab({ slackConnected = false }: { slackConnected?: boolean }) {
   const { workspaceId } = useWorkspace()
   const prefsQuery = useNotificationPreferences(workspaceId)
   const updateMutation = useUpdateNotificationPreferences(workspaceId)
 
-  const serverPrefs = prefsQuery.data
-  const [localPrefs, setLocalPrefs] = useState<NotificationPreferences>(DEFAULT_PREFS)
+  const serverPrefs = prefsQuery.data?.preferences
+  const [localPrefs, setLocalPrefs] = useState<NotificationPreferences>(FALLBACK_DEFAULTS)
 
   useEffect(() => {
-    if (serverPrefs) {
-      const merged = {} as NotificationPreferences
-      for (const key of Object.keys(DEFAULT_PREFS) as NotificationType[]) {
-        merged[key] = { ...DEFAULT_PREFS[key], ...(serverPrefs[key] ?? {}) }
-      }
-      setLocalPrefs(merged)
-    }
+    if (serverPrefs) setLocalPrefs(serverPrefs)
   }, [serverPrefs])
 
-  const hasChanges = useMemo(() => {
-    if (!serverPrefs) return false
-    return JSON.stringify(localPrefs) !== JSON.stringify(serverPrefs)
-  }, [localPrefs, serverPrefs])
+  const hasChanges = useMemo(
+    () => !!serverPrefs && !samePreferences(localPrefs, serverPrefs),
+    [localPrefs, serverPrefs]
+  )
 
   const handleToggle = (type: NotificationType, channel: Channel, checked: boolean) => {
-    setLocalPrefs((prev) => ({
-      ...prev,
-      [type]: {
-        ...prev[type],
-        [channel]: checked,
-      },
-    }))
+    setLocalPrefs((prev) => setChannel(prev, type, channel, checked))
   }
 
   const handleSave = () => {

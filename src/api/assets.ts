@@ -39,6 +39,32 @@ const response = await apiClient.put(`/workspaces/${workspaceId}/assets/${assetI
 return unwrapResource(response.data.data)
 },
 
+// Merges the other videos, and any sizes they hold, into this one.
+async mergeSizes(workspaceId: string, mainId: string, otherIds: string[]): Promise<Asset> {
+const response = await apiClient.post(`/workspaces/${workspaceId}/assets/${mainId}/renditions`, { asset_ids: otherIds })
+return unwrapResource(response.data.data)
+},
+
+async splitSize(workspaceId: string, mainId: string, sizeId: string): Promise<Asset> {
+const response = await apiClient.delete(`/workspaces/${workspaceId}/assets/${mainId}/renditions/${sizeId}`)
+return unwrapResource(response.data.data)
+},
+
+async makeMainSize(workspaceId: string, mainId: string, sizeId: string): Promise<Asset> {
+const response = await apiClient.patch(`/workspaces/${workspaceId}/assets/${mainId}/renditions/${sizeId}`)
+return unwrapResource(response.data.data)
+},
+
+// A blank cover removes it, bringing back the first frame or the page's image.
+async setCover(workspaceId: string, assetId: string, cover: File | null): Promise<Asset> {
+const form = new FormData()
+form.append('asset[cover]', cover ?? '')
+const response = await apiClient.patch(`/workspaces/${workspaceId}/assets/${assetId}`, form, {
+headers: { 'Content-Type': 'multipart/form-data' },
+})
+return unwrapResource(response.data.data)
+},
+
 async destroy(workspaceId: string, assetId: string): Promise<void> {
 await apiClient.delete(`/workspaces/${workspaceId}/assets/${assetId}`)
 },

@@ -32,6 +32,22 @@ const PARSERS: Array<{
     extract: (m) => m[1] ?? null,
   },
   {
+    platform: 'threads',
+    patterns: [
+      /threads\.(?:net|com)\/@[^/]+\/post\/([A-Za-z0-9_-]+)/,
+    ],
+    extract: (m) => m[1] ?? null,
+  },
+  {
+    // The full link is kept as the id: Olli resolves the handle to an
+    // at:// address when someone acts on it.
+    platform: 'bluesky',
+    patterns: [
+      /^https:\/\/bsky\.app\/profile\/[^/]+\/post\/[a-z0-9]+/,
+    ],
+    extract: (m) => m[0] ?? null,
+  },
+  {
     platform: 'instagram',
     patterns: [
       /instagram\.com\/(?:p|reel)\/([A-Za-z0-9_-]+)/,

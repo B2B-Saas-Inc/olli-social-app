@@ -52,12 +52,12 @@ const CATEGORIES: { value: ComposePromptCategory; label: string }[] = [
 ]
 
 const CATEGORY_COLORS: Record<ComposePromptCategory, string> = {
-  thought_leadership: 'bg-blue-100 text-blue-800',
-  storytelling: 'bg-purple-100 text-purple-800',
-  engagement: 'bg-green-100 text-green-800',
-  educational: 'bg-amber-100 text-amber-800',
-  product: 'bg-rose-100 text-rose-800',
-  custom: 'bg-gray-100 text-gray-800',
+  thought_leadership: 'bg-status-info-subtle text-status-info-text',
+  storytelling: 'bg-fill-selected text-text-primary',
+  engagement: 'bg-status-positive-subtle text-status-positive-text',
+  educational: 'bg-status-warning-subtle text-status-warning-text',
+  product: 'bg-status-negative-subtle text-status-negative-text',
+  custom: 'bg-surface-muted text-text-primary',
 }
 
 const VAR_REGEX = /\{\{\s*([^}]+?)\s*\}\}/g
@@ -184,8 +184,8 @@ function PromptFillDialog({
 
           {/* Error */}
           {generateMutation.error && (
-            <div className="rounded-md bg-red-50 p-3">
-              <p className="text-sm text-red-700">
+            <div className="rounded-md bg-status-negative-subtle p-3">
+              <p className="text-sm text-status-negative-text">
                 {apiErrorMessage(generateMutation.error, 'Failed to generate. Please try again.')}
               </p>
             </div>
@@ -494,22 +494,13 @@ function PromptCard({
 }) {
   return (
     <Card
-      className="cursor-pointer transition-all hover:shadow-md hover:border-primary/40"
+      className="flex cursor-pointer flex-col transition-all hover:shadow-md hover:border-primary/40"
       onClick={onClick}
     >
       <CardHeader className="pb-2">
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-sm line-clamp-1">{prompt.title}</CardTitle>
-          <Badge
-            variant="secondary"
-            className={`text-xs flex-shrink-0 ${CATEGORY_COLORS[prompt.category]}`}
-          >
-            {CATEGORIES.find((c) => c.value === prompt.category)?.label ??
-              prompt.category}
-          </Badge>
-        </div>
+        <CardTitle className="text-sm line-clamp-2">{prompt.title}</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-1 flex-col">
         <p className="text-xs text-muted-foreground line-clamp-3">
           {prompt.body}
         </p>
@@ -525,11 +516,22 @@ function PromptCard({
             ))}
           </div>
         )}
-        {prompt.is_system && (
-          <Badge variant="outline" className="text-[10px] mt-2">
-            System
+        {/* Pills sit at the foot of the card, level across a row, so they never
+            compete with the title (owner feedback, 2026-12-12). */}
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+          <Badge
+            variant="secondary"
+            className={`text-xs ${CATEGORY_COLORS[prompt.category]}`}
+          >
+            {CATEGORIES.find((c) => c.value === prompt.category)?.label ??
+              prompt.category}
           </Badge>
-        )}
+          {prompt.is_system && (
+            <Badge variant="outline" className="text-[10px]">
+              System
+            </Badge>
+          )}
+        </div>
       </CardContent>
     </Card>
   )
@@ -567,7 +569,7 @@ export function PromptsPanel({ platform, onInsert }: PromptsPanelProps) {
           onValueChange={setCategoryFilter}
           className="w-full"
         >
-          <TabsList className="h-auto flex-wrap">
+          <TabsList className="h-auto flex-wrap justify-start">
             <TabsTrigger value="all" className="text-xs">
               All
             </TabsTrigger>
@@ -602,7 +604,7 @@ export function PromptsPanel({ platform, onInsert }: PromptsPanelProps) {
           </p>
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {filtered.map((prompt) => (
             <PromptCard
               key={prompt.id}

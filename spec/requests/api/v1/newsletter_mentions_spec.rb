@@ -16,7 +16,8 @@ RSpec.describe "Newsletter LinkedIn drafts", type: :request do
     WorkspaceSubscription.create!(workspace: workspace, subscription_plan: plan, status: :active,
                                   user_count: 1, price_per_user_cents: 2900)
   end
-  let(:base) { "/v1/workspaces/#{workspace.slug}" }
+  let(:base) { "/v1/workspaces/#{workspace.id}" }
+  let(:review_headers) { { "Authorization" => "Bearer #{review_key(workspace)}" } }
   let(:params) { { key: "linkedin", profile: "https://www.linkedin.com/in/jo-lee", name: "Jo Lee" } }
 
   def track(space)
@@ -130,13 +131,13 @@ RSpec.describe "Newsletter LinkedIn drafts", type: :request do
 
   it "reuses the workspace mention and saves its token in a LinkedIn draft" do
     track(workspace)
-    post "#{base}/mentions", params: params, headers: headers, as: :json
+    post "#{base}/mentions", params: params, headers: review_headers, as: :json
     expect(response).to have_http_status(:created)
     person = response.parsed_body.fetch("data")
     expect(person).to include("name" => "Jo Lee", "kind" => "person")
     expect(person.dig("identities", "linkedin_urn")).to eq("urn:li:person:jo123")
 
-    post "#{base}/mentions", params: params, headers: headers, as: :json
+    post "#{base}/mentions", params: params, headers: review_headers, as: :json
     expect(response.parsed_body.dig("data", "id")).to eq(person.fetch("id"))
     content = "In the story: @[Jo Lee](mention:#{person.fetch('id')})."
     post "#{base}/drafts", params: { draft: { platform: "linkedin", content: content } }, headers: headers, as: :json
@@ -155,7 +156,7 @@ RSpec.describe "Newsletter LinkedIn drafts", type: :request do
   it "never resolves through another workspace or lets an outsider create a mention" do
     other = create(:workspace)
     track(other)
-    post "#{base}/mentions", params: params, headers: headers, as: :json
+    post "#{base}/mentions", params: params, headers: review_headers, as: :json
     expect(response).to have_http_status(:unprocessable_entity)
     expect(response.parsed_body.dig("error", "code")).to eq("UNPROCESSABLE_ENTITY")
 
@@ -167,7 +168,7 @@ RSpec.describe "Newsletter LinkedIn drafts", type: :request do
   it "reuses an organization and renders its native LinkedIn tag" do
     company = { key: "linkedin", name: "Example", profile: "https://www.linkedin.com/company/123" }
     2.times do
-      post "#{base}/mentions", params: company, headers: headers, as: :json
+      post "#{base}/mentions", params: company, headers: review_headers, as: :json
       expect(response).to have_http_status(:created)
     end
     profile = workspace.mention_profiles.sole
@@ -178,7 +179,7 @@ RSpec.describe "Newsletter LinkedIn drafts", type: :request do
 
   it "refuses direct URNs and non-profile paths even for an authorized key" do
     ["urn:li:person:jo123", "#{params[:profile]}/details", "https://www.linkedin.com/company/example/posts"].each do |profile|
-      post "#{base}/mentions", params: params.merge(profile: profile), headers: headers, as: :json
+      post "#{base}/mentions", params: params.merge(profile: profile), headers: review_headers, as: :json
       expect(response).to have_http_status(:unprocessable_entity)
     end
     expect(workspace.mention_profiles).to be_empty
@@ -186,7 +187,7 @@ RSpec.describe "Newsletter LinkedIn drafts", type: :request do
 
   it "does not rename a tracked person on conflicting evidence" do
     track(workspace)
-    post "#{base}/mentions", params: params.merge(name: "Someone Else"), headers: headers, as: :json
+    post "#{base}/mentions", params: params.merge(name: "Someone Else"), headers: review_headers, as: :json
     expect(response).to have_http_status(:unprocessable_entity)
     expect(workspace.mention_profiles).to be_empty
   end

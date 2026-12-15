@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { ArrowLeft, UserPlus, Trash2, Pencil, BarChart3, Eye, Heart, DollarSign, Users, Plus, FileText } from 'lucide-react'
+import { ArrowLeft, Trash2, Pencil, BarChart3, Eye, Heart, DollarSign, Users, Plus, FileText } from 'lucide-react'
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
   ResponsiveContainer,
@@ -47,6 +47,7 @@ import { CampaignForm } from './CampaignForm'
 import type { MessagingSnippet, UpdateCampaignInput } from '@/types'
 import type { CampaignMetrics, MemberContribution } from '@/types/analytics'
 import { RequireAdmin } from '@/components/shared/RequireAdmin'
+import { displayText } from '@/lib/mentions'
 
 // -- Helpers (shared with CampaignForm) --
 
@@ -68,10 +69,10 @@ const PURPOSE_LABELS: Record<string, string> = {
 }
 
 const PURPOSE_COLORS: Record<string, string> = {
-  awareness: 'bg-blue-100 text-blue-800',
-  engagement: 'bg-green-100 text-green-800',
-  conversion: 'bg-orange-100 text-orange-800',
-  nurture: 'bg-purple-100 text-purple-800',
+  awareness: 'bg-status-info-subtle text-status-info-text',
+  engagement: 'bg-status-positive-subtle text-status-positive-text',
+  conversion: 'bg-status-warning-subtle text-status-warning-text',
+  nurture: 'bg-fill-selected text-text-primary',
 }
 
 const LENGTH_LABELS: Record<string, string> = {
@@ -94,12 +95,12 @@ const COMPOSE_CATEGORIES: { value: ComposePromptCategory; label: string }[] = [
 ]
 
 const COMPOSE_CATEGORY_COLORS: Record<string, string> = {
-  thought_leadership: 'bg-blue-100 text-blue-800',
-  storytelling: 'bg-purple-100 text-purple-800',
-  engagement: 'bg-green-100 text-green-800',
-  educational: 'bg-amber-100 text-amber-800',
-  product: 'bg-rose-100 text-rose-800',
-  custom: 'bg-gray-100 text-gray-800',
+  thought_leadership: 'bg-status-info-subtle text-status-info-text',
+  storytelling: 'bg-fill-selected text-text-primary',
+  engagement: 'bg-status-positive-subtle text-status-positive-text',
+  educational: 'bg-status-warning-subtle text-status-warning-text',
+  product: 'bg-status-negative-subtle text-status-negative-text',
+  custom: 'bg-surface-muted text-text-primary',
 }
 
 // -- Snippet Card --
@@ -165,11 +166,11 @@ function PerformanceTab({ campaignId }: { campaignId: string }) {
     <div className="space-y-6">
       {/* Summary bar */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <PerformanceMetricCard title="Total Posts" value={metrics.total_posts} icon={BarChart3} color="bg-blue-100 text-blue-600" />
-        <PerformanceMetricCard title="Total Impressions" value={metrics.total_impressions} icon={Eye} color="bg-indigo-100 text-indigo-600" />
-        <PerformanceMetricCard title="EMV" value={`$${formatNumber(Math.round(metrics.emv_usd))}`} icon={DollarSign} color="bg-emerald-100 text-emerald-600" />
-        <PerformanceMetricCard title="Engagement Rate" value={`${metrics.engagement_rate.toFixed(2)}%`} icon={Heart} color="bg-pink-100 text-pink-600" />
-        <PerformanceMetricCard title="Participants" value={metrics.participating_members} icon={Users} color="bg-purple-100 text-purple-600" />
+        <PerformanceMetricCard title="Total Posts" value={metrics.total_posts} icon={BarChart3} color="bg-status-info-subtle text-status-info-text" />
+        <PerformanceMetricCard title="Total Impressions" value={metrics.total_impressions} icon={Eye} color="bg-fill-selected text-text-link" />
+        <PerformanceMetricCard title="EMV" value={`$${formatNumber(Math.round(metrics.emv_usd))}`} icon={DollarSign} color="bg-status-positive-subtle text-status-positive-text" />
+        <PerformanceMetricCard title="Engagement Rate" value={`${metrics.engagement_rate.toFixed(2)}%`} icon={Heart} color="bg-fill-selected text-text-link" />
+        <PerformanceMetricCard title="Participants" value={metrics.participating_members} icon={Users} color="bg-fill-selected text-text-link" />
       </div>
 
       {/* Daily impressions chart */}
@@ -183,7 +184,7 @@ function PerformanceTab({ campaignId }: { campaignId: string }) {
                 <XAxis dataKey="date" tickFormatter={(v) => { const d = new Date(v); return `${d.getMonth() + 1}/${d.getDate()}` }} fontSize={12} />
                 <YAxis allowDecimals={false} fontSize={12} />
                 <RechartsTooltip labelFormatter={(v) => formatDate(v as string)} formatter={(value: number) => [formatNumber(value), 'Impressions']} />
-                <Area type="monotone" dataKey="impressions" stroke="#6366f1" fill="#6366f180" />
+                <Area type="monotone" dataKey="impressions" stroke="var(--olli-color-chart-1)" fill="var(--olli-color-chart-2)" />
               </AreaChart>
             </ResponsiveContainer>
           </CardContent>
@@ -224,7 +225,7 @@ function PerformanceTab({ campaignId }: { campaignId: string }) {
                         <td className="py-3 text-right">{member.posts_count}</td>
                         <td className="py-3 text-right">{formatNumber(member.impressions)}</td>
                         <td className="py-3 text-right">{formatNumber(member.engagement)}</td>
-                        <td className="py-3 text-right text-emerald-600">${formatNumber(Math.round(member.emv_usd))}</td>
+                        <td className="py-3 text-right text-status-positive-text">${formatNumber(Math.round(member.emv_usd))}</td>
                         <td className="py-3 text-right text-muted-foreground">{member.pct_of_total.toFixed(1)}%</td>
                       </tr>
                     ))}
@@ -429,17 +430,8 @@ export default function CampaignDetailPage() {
 
   const eventsQuery = useQuery({
     queryKey: ['calendar_events', workspaceId, { campaign_id: campaignId }],
-    queryFn: () => calendarApi.list(workspaceId, { campaign_id: campaignId }),
+    queryFn: () => calendarApi.listAll(workspaceId, { campaign_id: campaignId }),
     enabled: !!workspaceId && !!campaignId,
-  })
-
-  const removeAssignmentMutation = useMutation({
-    mutationFn: (assignmentId: string) =>
-      campaignsApi.deleteAssignment(workspaceId, campaignId!, assignmentId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['campaign', workspaceId, campaignId] })
-      toast.success('User removed from campaign')
-    },
   })
 
   const updateMutation = useMutation({
@@ -626,7 +618,7 @@ export default function CampaignDetailPage() {
                       {drafts.slice(0, 10).map((draft) => (
                         <div key={draft.id} className="flex items-center justify-between rounded border p-3">
                           <div className="min-w-0">
-                            <p className="text-sm line-clamp-1">{draft.content}</p>
+                            <p className="text-sm line-clamp-1">{displayText(draft.content ?? '')}</p>
                             <p className="text-xs text-muted-foreground">{formatDate(draft.scheduled_for)}</p>
                           </div>
                           <Badge variant="secondary" className={platformColor(draft.platform ?? '')}>
@@ -667,18 +659,40 @@ export default function CampaignDetailPage() {
             {/* Sidebar */}
             <div className="space-y-6">
 
-              {/* Teams */}
+              {/* Teams: the people on a campaign are the members of its teams. */}
               <Card>
-                <CardHeader><CardTitle className="text-lg">Teams</CardTitle></CardHeader>
-                <CardContent>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                  <CardTitle className="text-lg">Teams</CardTitle>
+                  <RequireAdmin>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      aria-label="Change teams"
+                      onClick={() => setEditOpen(true)}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                  </RequireAdmin>
+                </CardHeader>
+                <CardContent className="space-y-3">
                   {(campaign.teams?.length ?? 0) === 0 ? (
-                    <p className="text-sm text-muted-foreground">No teams</p>
+                    <p className="text-sm text-muted-foreground">
+                      No teams yet. Add a team to put its members on this campaign.
+                    </p>
                   ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {campaign.teams!.map((team) => (
-                        <Badge key={team.id} variant="outline">{team.name}</Badge>
-                      ))}
-                    </div>
+                    <>
+                      <div className="flex flex-wrap gap-2">
+                        {campaign.teams!.map((team) => (
+                          <Badge key={team.id} variant="outline">{team.name}</Badge>
+                        ))}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {campaign.assigned_user_count === 1
+                          ? '1 member on this campaign'
+                          : `${formatNumber(campaign.assigned_user_count ?? 0)} members on this campaign`}
+                      </p>
+                    </>
                   )}
                 </CardContent>
               </Card>
@@ -697,48 +711,6 @@ export default function CampaignDetailPage() {
                           {product.description && (
                             <p className="text-xs text-muted-foreground">{product.description}</p>
                           )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              {/* Assigned Users */}
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between">
-                  <CardTitle className="text-lg">Assigned Users</CardTitle>
-                  <Button variant="ghost" size="icon">
-                    <UserPlus className="h-4 w-4" />
-                  </Button>
-                </CardHeader>
-                <CardContent>
-                  {(campaign.assigned_users?.length ?? 0) === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-4">No users assigned</p>
-                  ) : (
-                    <div className="space-y-3">
-                      {campaign.assigned_users!.map((user) => (
-                        <div key={user.id} className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <Avatar className="h-8 w-8">
-                              <AvatarImage src={user.photo_url || undefined} />
-                              <AvatarFallback className="text-xs">
-                                {getInitials(user.display_name || user.email)}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div>
-                              <p className="text-sm font-medium">{user.display_name || user.email}</p>
-                              <p className="text-xs text-muted-foreground">{user.email}</p>
-                            </div>
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                            onClick={() => removeAssignmentMutation.mutate(user.id)}
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
                         </div>
                       ))}
                     </div>

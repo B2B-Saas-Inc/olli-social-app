@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# AvatarSchemasController — Exposes avatar tool schemas as JSON for consumption
-# by olli-social-mcp. Provides a single source of truth for all avatar tool definitions.
-# The MCP server imports these schemas at startup instead of maintaining its own copies.
+# AvatarSchemasController: serves the avatar's tool schemas as JSON, for a
+# client holding the shared MCP secret. olli-social-mcp does not read it today:
+# it keeps its own tool definitions, and parity is kept by hand (spec 13.2).
 #
 # Authentication: Skips standard Devise user authentication and instead validates
 # a shared secret passed via the X-MCP-Secret header. This allows the MCP server
@@ -19,10 +19,8 @@ class Api::V1::Ai::AvatarSchemasController < ApplicationController
 
   # GET /api/v1/ai/avatar_schemas
   #
-  # Returns all 35 avatar tool schemas in OpenAI function-calling format,
+  # Returns every avatar tool schema in OpenAI function-calling format,
   # along with the current schema version and generation timestamp.
-  # The MCP server uses this to dynamically register avatar tools
-  # without maintaining duplicate schema definitions.
   #
   # Response format:
   #   {

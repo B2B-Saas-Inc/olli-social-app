@@ -43,13 +43,44 @@ module Social
         @event.publishing_state = next_state
       end
 
+      # The post's text as this network takes it, with each tag in its format,
+      # and on the Free plan Signoff::TEXT at the end.
       def text
-        @event.content.to_s
+        @text ||= Signoff.apply(mentions.text(@account.platform), @event.workspace)
       end
 
-      # The attached image or video, if any.
+      def mentions
+        @mentions ||= ::Mentions::Renderer.new(@event.workspace, outgoing.content)
+      end
+
+      # The post's text and replies with its links shortened (ShortLinks::Rewriter).
+      def outgoing
+        @outgoing ||= ::ShortLinks::Rewriter.new(@event).call
+      end
+
+      # The post's files in order, each { blob:, alt: }. Several are always images.
+      def attachments
+        @attachments ||= @event.media_assets.each_with_index.filter_map do |asset, index|
+          next unless asset.file.attached?
+
+          alt = @event.alt_text_for(asset.id) || (@event.publishing_alt_text if index.zero?)
+          { blob: asset.file.blob, alt: alt.to_s }
+        end
+      end
+
+      # The first attached image or video, if any.
       def media
-        @event.media_asset&.file&.blob
+        attachments.first&.dig(:blob)
+      end
+
+      # The first file's image description, or nil.
+      def alt_text
+        attachments.first&.dig(:alt).presence
+      end
+
+      # More than one image: a carousel, or the network's multi-image post.
+      def several?
+        attachments.size > 1
       end
 
       def video?
@@ -57,14 +88,25 @@ module Social
       end
 
       # A short-lived link the network can fetch the file from.
-      def media_url
+      def media_url(blob = media)
         ActiveStorage::Current.url_options ||= Rails.application.config.action_mailer.default_url_options
-        media.url(expires_in: MEDIA_URL_LIFETIME)
+        blob.url(expires_in: MEDIA_URL_LIFETIME)
       end
 
       # One slice of the file, so that a large video is never held whole.
       def media_chunk(first, last)
         media.service.download_chunk(media.key, first..last)
+      end
+
+      # The network is still preparing the post: count the check and have the
+      # job run again after `wait` (NotReady), so no worker sleeps on it. After
+      # `limit` checks the send fails with `message`.
+      def check_again_later!(limit:, wait:, message:)
+        checks = state["ready_checks"].to_i + 1
+        raise PublishError, message if checks >= limit
+
+        checkpoint!("ready_checks" => checks)
+        raise NotReady, wait
       end
 
       # Asks until the block answers true, or gives up after VIDEO_WAIT.

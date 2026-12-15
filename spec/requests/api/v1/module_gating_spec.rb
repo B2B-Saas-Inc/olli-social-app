@@ -24,7 +24,7 @@ RSpec.describe "Module feature flags", type: :request do
   id = "00000000-0000-0000-0000-000000000000"
 
   {
-    "analytics" => [[:get, "analytics/posts"], [:get, "extension_snapshots"]],
+    "analytics" => [[:get, "analytics/posts"], [:get, "analytics/employees"], [:get, "extension_snapshots"]],
     "leaderboard" => [[:get, "leaderboard"]],
     "amplify" => [
       [:get, "amplification_posts"], [:get, "amplification_posts/preview"], [:get, "amplification_posts/#{id}"],

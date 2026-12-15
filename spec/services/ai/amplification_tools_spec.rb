@@ -192,11 +192,17 @@ RSpec.shared_examples "the avatar amplification tools" do
       event = published_event(user)
 
       expect { create_from(event) }
-        .to have_enqueued_mail(AmplificationMailer, :amplification_request).twice
+        .to have_enqueued_job(NotificationEmailJob).twice
         .and have_enqueued_mail(AmplificationMailer, :submission_confirmation).once
 
-      expect(workspace.notifications.where(notification_type: "amplification_request").map(&:user))
-        .to contain_exactly(workspace.owner, colleague)
+      requests = workspace.notifications.where(notification_type: "amplification_request")
+      expect(requests.map(&:user)).to contain_exactly(workspace.owner, colleague)
+
+      # The queued job checks the email preference (on by default) and sends the request.
+      expect { requests.each { |notification| NotificationEmailJob.perform_now(notification.id) } }
+        .to change(ActionMailer::Base.deliveries, :count).by(2)
+      expect(ActionMailer::Base.deliveries.last(2)).to all(have_attributes(subject: start_with("Your team needs your help amplifying")))
+      expect(ActionMailer::Base.deliveries.last(2).flat_map(&:to)).to contain_exactly(workspace.owner.email, colleague.email)
     end
 
     it "has the model confirm with the user before it notifies the workspace" do

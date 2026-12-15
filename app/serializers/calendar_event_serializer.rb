@@ -8,11 +8,16 @@ class CalendarEventSerializer
 
   attributes :social_account_id, :media_asset_id, :external_post_url, :publish_error, :published_at
 
+  # The post's files in order: [{ asset_id:, alt_text: }]. media_asset_id is the first.
+  attribute :media_items do |event|
+    event.media_items.presence || (event.media_asset_id ? [{ "asset_id" => event.media_asset_id }] : [])
+  end
+
   attribute :engagements do |event|
     event.scheduled_engagements.map { |a| a.slice(:id, :actor_name, :kind, :delay_minutes, :status) }
   end
 
-  attributes :thread_replies, :publishing_alt_text, :youtube_options
+  attributes :thread_replies, :publishing_alt_text, :youtube_options, :link_settings
 
   attribute :youtube_delivery do |event|
     event.publishing_state.slice("actual_visibility", "thumbnail", "processing") if event.platform == "youtube"
@@ -24,13 +29,15 @@ class CalendarEventSerializer
   end
 
   attribute :auto_publish, &:auto_publish?
+  # Made on the network, outside Olli, and imported for its numbers.
+  attribute :imported, &:imported?
 
   attribute :social_account do |event|
     account = event.social_account
     next unless account
 
     { id: account.id, platform: account.platform, account_type: account.account_type,
-      name: account.name, handle: account.handle, owner_id: account.user_id }
+      name: account.name, handle: account.handle, avatar_url: account.avatar_url, owner_id: account.user_id }
   end
 
   attribute :recurrence do |event|

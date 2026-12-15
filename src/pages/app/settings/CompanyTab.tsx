@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { TimeZoneSelect } from '@/components/settings/TimeZoneSelect'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -52,6 +53,7 @@ export function CompanyTab() {
   const [domain, setDomain] = useState(workspace?.domain || '')
   const [industry, setIndustry] = useState(workspace?.industry || '')
   const [companySize, setCompanySize] = useState(workspace?.company_size || '')
+  const [timeZone, setTimeZone] = useState(workspace?.time_zone || 'UTC')
 
   // Settings state
   const [aiInstructions, setAiInstructions] = useState(workspace?.settings?.ai_instructions || '')
@@ -107,6 +109,7 @@ export function CompanyTab() {
         domain,
         industry: industry || undefined,
         company_size: companySize || undefined,
+        time_zone: timeZone,
         settings: {
           ai_instructions: aiInstructions,
           common_misspellings: misspellings.filter((m) => m.wrong.trim()),
@@ -130,6 +133,7 @@ export function CompanyTab() {
       setDomain(updated.domain || '')
       setIndustry(updated.industry || '')
       setCompanySize(updated.company_size || '')
+      setTimeZone(updated.time_zone || 'UTC')
       setAiInstructions(updated.settings?.ai_instructions || '')
       setMisspellings(updated.settings?.common_misspellings || [])
       setBlockList(updated.settings?.brand_block_list || [])
@@ -191,7 +195,7 @@ export function CompanyTab() {
             <div className="flex items-center gap-2">
               <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="company.com" />
               {workspace?.domain_verified ? (
-                <Badge variant="secondary" className="bg-green-100 text-green-700 shrink-0 gap-1">
+                <Badge variant="secondary" className="bg-status-positive-subtle text-status-positive-text shrink-0 gap-1">
                   <CheckCircle2 className="h-3 w-3" /> Verified
                 </Badge>
               ) : workspace?.domain ? (
@@ -229,6 +233,13 @@ export function CompanyTab() {
             </Select>
           </div>
           <div className="space-y-2">
+            <Label htmlFor="workspace-time-zone">Time zone</Label>
+            <TimeZoneSelect id="workspace-time-zone" value={timeZone} onChange={setTimeZone} />
+            <p className="text-xs text-muted-foreground">
+              Posting windows, goal weeks and streaks follow this time zone.
+            </p>
+          </div>
+          <div className="space-y-2">
             <Label>Slug</Label>
             <Input value={workspace?.slug || ''} disabled />
             <p className="text-xs text-muted-foreground">
@@ -248,7 +259,7 @@ export function CompanyTab() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <AlertCircle className="h-5 w-5 text-amber-500" />
+              <AlertCircle className="h-5 w-5 text-status-warning-text" />
               Verify Domain Ownership
             </CardTitle>
           </CardHeader>
@@ -302,12 +313,12 @@ export function CompanyTab() {
       )}
 
       {workspace?.domain && workspace?.domain_verified && (
-        <Card className="border-green-200 bg-green-50/30">
+        <Card className="border-status-positive-border bg-status-positive-subtle/30">
           <CardContent className="p-4 flex items-center gap-3">
-            <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />
+            <CheckCircle2 className="h-5 w-5 text-status-positive-text shrink-0" />
             <div>
-              <p className="text-sm font-medium text-green-800">Domain verified</p>
-              <p className="text-xs text-green-700">
+              <p className="text-sm font-medium text-status-positive-text">Domain verified</p>
+              <p className="text-xs text-status-positive-text">
                 Anyone with a <strong>@{workspace.domain}</strong> email can request to join this workspace.
               </p>
             </div>

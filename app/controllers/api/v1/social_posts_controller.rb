@@ -8,22 +8,78 @@ module Api
       def create
         authorize CalendarEvent.new(workspace: current_workspace), :create?, policy_class: CalendarEventPolicy
 
-        events = ::Social::Composer.new(workspace: current_workspace, user: current_user).call(
-          account_ids: params[:social_account_ids],
-          content: params[:content],
-          scheduled_for: params[:scheduled_for].presence,
-          media_asset: params[:media_asset_id].presence && current_workspace.assets.find(params[:media_asset_id]),
-          campaign: params[:campaign_id].presence && current_workspace.campaigns.find(params[:campaign_id]),
-          versions: versions, engagements: engagement_params, slack_amplification: slack_params
-        )
+        media_asset = params[:media_asset_id].presence && current_workspace.assets.find(params[:media_asset_id])
+        media_items = media_items_param(params[:media_items])
+        composer = ::Social::Composer.new(workspace: current_workspace, user: current_user)
+        requested = params[:scheduled_for].presence
+        events = slot_booking(requested) do
+          composer.call(
+            account_ids: params[:social_account_ids],
+            content: params[:content],
+            scheduled_for: scheduled_time(requested, params[:social_account_ids]),
+            media_asset: media_asset, media_items: media_items,
+            campaign: params[:campaign_id].presence && current_workspace.campaigns.find(params[:campaign_id]),
+            versions: fitted(versions, media_asset, media_items), engagements: engagement_params, slack_amplification: slack_params,
+            link_settings: link_settings_param
+          )
+        end
         track(events)
 
-        render json: { data: CalendarEventSerializer.new(events).serializable_hash[:data] }, status: :created
+        render json: { data: CalendarEventSerializer.new(events).serializable_hash[:data], meta: { warnings: composer.warnings } },
+               status: :created
       rescue ::Social::Composer::Invalid => e
         render_error(e.message, code: "invalid_post", details: e.details)
       end
 
       private
+
+      # fit_media_sizes: true sends each network the size of the video that fits
+      # it best, as Compose does in the browser. A network whose version names
+      # its own file keeps it. Off by default: Compose sends the exact sizes.
+      # Several files are fitted one by one.
+      def fitted(versions, media_asset, media_items = nil)
+        return versions unless (media_asset || media_items.present?) && fit_sizes?
+
+        platforms = current_workspace.social_accounts.where(id: Array(params[:social_account_ids])).distinct.pluck(:platform)
+        platforms.each_with_object(versions.dup) do |platform, all|
+          next if all[platform]&.key?(:media_asset) || all[platform]&.key?(:media_items)
+
+          fitted = if media_items.present?
+                     { media_items: fitted_items(media_items, platform) }
+                   else
+                     { media_asset: ::Assets::SizeChoice.pick(platform, media_asset) }
+                   end
+          all[platform] = (all[platform] || {}).merge(fitted)
+        end
+      end
+
+      def fit_sizes?
+        ActiveModel::Type::Boolean.new.cast(params[:fit_media_sizes])
+      end
+
+      # The items with each file swapped for its best size for this network. With
+      # no network, or fitting off, they are as sent.
+      def fitted_items(items, platform)
+        return items unless platform && fit_sizes?
+
+        assets = current_workspace.assets.where(id: ::Social::MediaList.asset_ids(items)).index_by(&:id)
+        items.map do |item|
+          asset = assets[item["asset_id"]]
+          asset ? item.merge("asset_id" => ::Assets::SizeChoice.pick(platform, asset).id) : item
+        end
+      end
+
+      # media_items: [{ asset_id:, alt_text: }], in order. nil when not sent.
+      def media_items_param(given)
+        ::Social::MediaList.normalize(::Social::MediaList.from_params(given))
+      rescue ArgumentError => e
+        raise ::Social::Composer::Invalid, [e.message]
+      end
+
+      def link_settings_param
+        given = params[:link_settings]
+        given.permit(*::ShortLinks::Plan::PERMITTED).to_h if given.is_a?(ActionController::Parameters)
+      end
 
       def slack_params
         options = params[:slack_amplification]
@@ -52,14 +108,15 @@ module Api
           next unless given[platform].is_a?(ActionController::Parameters)
 
           fields = %i[content media_asset_id]
-          fields << :alt_text if %w[threads bluesky].include?(platform)
+          fields << :alt_text if ::Social::MediaRules::ALT_TEXT_PLATFORMS.include?(platform)
           fields += %i[title visibility made_for_kids thumbnail_asset_id] if platform == "youtube"
-          if (given[platform].keys - fields.map(&:to_s) - ["replies"]).any?
+          if (given[platform].keys - fields.map(&:to_s) - %w[replies media_items]).any?
             raise ::Social::Composer::Invalid,
                   ["Unsupported #{platform} version field"]
           end
 
           all[platform] = version(given[platform].permit(*fields, replies: []))
+          all[platform][:media_items] = media_items_param(given[platform][:media_items]) if given[platform].key?(:media_items)
         end
       end
 

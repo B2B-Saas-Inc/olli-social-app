@@ -17,6 +17,7 @@ require "ruby_pi"
 #   :icps       — manage Ideal Customer Profiles
 #   :linkedin   — LinkedIn-specific actions (direct post, reply, amplification)
 #   :workspace  — industries, products, team members, assets, notifications, integrations, onboarding
+#   :mentions, :links, :studio — see AvatarFeatureTools (post numbers are under :analytics)
 #
 # Usage:
 #   registry = AvatarToolRegistry.registry_for(user: user, workspace: workspace)
@@ -30,14 +31,17 @@ require "ruby_pi"
 
 module Ai
   class AvatarToolRegistry
-    # Schema version — bump when tool definitions change.
-    # The MCP server uses this to detect schema staleness.
-    SCHEMA_VERSION = "3.3.0"
+    include AvatarFeatureTools
 
-    # Returns tool schemas in OpenAI function format for MCP consumption.
-    # Does not require user/workspace context — schema only, no implementations.
-    # The MCP server calls this via the /api/v1/ai/avatar_schemas endpoint
-    # at startup to sync its tool definitions with the Rails source of truth.
+    # Schema version: bump when tool definitions change. Served with the schemas
+    # by GET /v1/ai/avatar_schemas.
+    SCHEMA_VERSION = "3.10.0"
+
+    # Returns tool schemas in OpenAI function format, served by
+    # GET /v1/ai/avatar_schemas. Does not require user/workspace context:
+    # schema only, no implementations. The MCP server keeps its own tool
+    # definitions and does not read this endpoint; parity between the two is
+    # kept by hand (spec 13.2), not synced at startup.
     #
     # @return [Array<Hash>] Tool schemas in OpenAI function-calling format.
     def self.schema_definitions
@@ -81,7 +85,8 @@ module Ai
         content_tools +
         icp_tools +
         linkedin_tools +
-        workspace_tools
+        workspace_tools +
+        feature_tools
     end
 
     private
@@ -312,7 +317,7 @@ module Ai
         # Creates a new content draft with content (required) and optional metadata.
         ::RubyPi::Tool.define(
           name: "create_draft",
-          description: "Create a new content draft.",
+          description: "Create a new content draft. #{MentionTools::TAG_RULE}",
           category: :drafts,
           parameters: ::RubyPi::Schema.object(
             content: ::RubyPi::Schema.string("Draft body content", required: true),
@@ -411,10 +416,28 @@ module Ai
           parameters: ::RubyPi::Schema.object(
             draft_id: ::RubyPi::Schema.string("The UUID of the draft to publish", required: true),
             social_account_id: ::RubyPi::Schema.string(SocialPublishing::ACCOUNT_PARAMETER),
-            media_asset_id: ::RubyPi::Schema.string(SocialPublishing::MEDIA_PARAMETER)
+            media_asset_id: ::RubyPi::Schema.string(SocialPublishing::MEDIA_PARAMETER),
+            media_asset_ids: ::RubyPi::Schema.array(description: SocialPublishing::MEDIA_LIST_PARAMETER, items: ::RubyPi::Schema.string,
+                                                    max_items: ::Social::MediaRules::MAX_ITEMS)
           )
         ) do |args|
           social_publishing.publish_draft(args)
+        end,
+
+        # ── schedule_draft ──
+        # Prepares a saved draft to go out at a time or the next open slot. See ScheduledPublishing.
+        ::RubyPi::Tool.define(
+          name: "schedule_draft",
+          description: ScheduledPublishing::SCHEDULE_DRAFT_DESCRIPTION,
+          category: :drafts,
+          parameters: ::RubyPi::Schema.object(
+            draft_id: ::RubyPi::Schema.string("The UUID of the draft to schedule", required: true),
+            scheduled_for: ::RubyPi::Schema.string("When to publish (ISO 8601)", format: "date-time"),
+            at: ::RubyPi::Schema.string("next_open_slot for the first open posting slot", enum: [ScheduledPublishing::NEXT_OPEN_SLOT]),
+            social_account_id: ::RubyPi::Schema.string(SocialPublishing::ACCOUNT_PARAMETER)
+          )
+        ) do |args|
+          social_publishing.schedule_draft(args)
         end,
 
         # ── confirm_publish ──
@@ -611,7 +634,8 @@ module Ai
         # Returns workspace analytics summary including post performance and engagement metrics.
         ::RubyPi::Tool.define(
           name: "get_analytics",
-          description: "Get workspace analytics summary including post performance, engagement metrics, and activity counts.",
+          description: "Get workspace analytics summary including post performance on every network, engagement " \
+                       "metrics, and activity counts. For per-network and per-post numbers, use get_post_metrics.",
           category: :analytics,
           parameters: ::RubyPi::Schema.object(
             start_date: ::RubyPi::Schema.string("Start of analytics period (default: 30 days ago)", format: "date"),
@@ -625,17 +649,17 @@ module Ai
                             .where(status: :published)
                             .where(scheduled_for: period_start..period_end)
 
-          total_likes = posts.sum("COALESCE((linkedin_metrics->>'likes')::int, 0)")
-          total_comments = posts.sum("COALESCE((linkedin_metrics->>'comments')::int, 0)")
-          total_shares = posts.sum("COALESCE((linkedin_metrics->>'shares')::int, 0)")
+          # Every network's numbers: LinkedIn keeps its own column (CalendarEvent::METRICS_SQL).
+          totals = PostMetricsTools.totals(posts)
 
           {
             period: { start: period_start.iso8601, end: period_end.iso8601 },
-            total_posts: posts.count,
-            total_likes: total_likes,
-            total_comments: total_comments,
-            total_shares: total_shares,
-            total_engagement: total_likes + total_comments + total_shares,
+            total_posts: totals[:posts],
+            total_impressions_or_views: totals[:impressions],
+            total_likes: totals[:likes],
+            total_comments: totals[:comments],
+            total_shares: totals[:shares],
+            total_engagement: totals[:likes] + totals[:comments] + totals[:shares],
             active_campaigns: @workspace.campaigns.where(status: :active).count,
             team_members: @workspace.workspace_memberships.where(status: :active).count,
             drafts_count: @workspace.drafts.count,
@@ -647,13 +671,20 @@ module Ai
         # Returns recent website visitor sessions from the pixel tracking system (prospecting data).
         ::RubyPi::Tool.define(
           name: "get_visitor_sessions",
-          description: "Get recent website visitor sessions from the pixel tracking system (prospecting data).",
+          description: "Get recent website visitor sessions from the pixel tracking system (prospecting data). " \
+                       "Needs the Team plan. Company enrichment is not connected: a visitor shows company data " \
+                       "only if the pixel or a provider supplied it, so never say a visitor was enriched.",
           category: :analytics,
           parameters: ::RubyPi::Schema.object(
             since: ::RubyPi::Schema.string("Show sessions since this date (default: 7 days ago)", format: "date"),
             limit: ::RubyPi::Schema.integer("Max results (default: 20)")
           )
         ) do |args|
+          # As VisitorSessionsController: the prospecting module and the pixel_tracking plan feature.
+          refusal = FeatureGate.new(workspace: @workspace, user: @user)
+                               .refusal(module_flag: :prospecting, plan_feature: :pixel_tracking)
+          next refusal if refusal
+
           since = args[:since].blank? ? 7.days.ago : VisitorSession.parse_since(args[:since])
           # ruby-pi reports a raise to the model as a failed tool result.
           raise ArgumentError, VisitorSession::UNREADABLE_SINCE unless since
@@ -861,6 +892,8 @@ module Ai
             platform: ::RubyPi::Schema.string(SocialPublishing::PLATFORM_PARAMETER, enum: SocialPublishing::PLATFORMS),
             social_account_id: ::RubyPi::Schema.string(SocialPublishing::ACCOUNT_PARAMETER),
             media_asset_id: ::RubyPi::Schema.string(SocialPublishing::MEDIA_PARAMETER),
+            media_asset_ids: ::RubyPi::Schema.array(description: SocialPublishing::MEDIA_LIST_PARAMETER, items: ::RubyPi::Schema.string,
+                                                    max_items: ::Social::MediaRules::MAX_ITEMS),
             campaign_id: ::RubyPi::Schema.string("Associate with a campaign UUID")
           )
         ) do |args|
@@ -941,6 +974,26 @@ module Ai
 
     def workspace_tools
       [
+        # ── get_workspace ──
+        # The workspace's settings that shape answers: plan and time zone.
+        ::RubyPi::Tool.define(
+          name: "get_workspace",
+          description: "Get the current workspace: name, plan and time zone. Posting windows, goal weeks and streaks follow the time zone.",
+          category: :workspace,
+          parameters: ::RubyPi::Schema.object
+        ) do |_args|
+          {
+            id: @workspace.id,
+            name: @workspace.name,
+            slug: @workspace.slug,
+            industry: @workspace.industry,
+            company_size: @workspace.company_size,
+            plan: @workspace.current_plan&.name,
+            time_zone: @workspace.tz.tzinfo.name,
+            local_time: Time.current.in_time_zone(@workspace.tz).iso8601
+          }
+        end,
+
         # ── get_industries ──
         # Lists industries configured for the workspace with optional name search.
         ::RubyPi::Tool.define(

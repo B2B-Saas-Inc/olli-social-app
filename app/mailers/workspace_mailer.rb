@@ -9,7 +9,7 @@ class WorkspaceMailer < ApplicationMailer
 
     mail(
       to: @invitation.email,
-      subject: "You've been invited to join #{@workspace.name} on olli"
+      subject: "You're invited to join #{@workspace.name} on Olli Social"
     )
   end
 end

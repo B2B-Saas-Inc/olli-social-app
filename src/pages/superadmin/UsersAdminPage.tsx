@@ -57,7 +57,7 @@ cell: ({ row }) => (
 accessorKey: 'confirmed',
 header: 'Confirmed',
 cell: ({ row }) => row.original.confirmed
-? <Badge variant="secondary" className="bg-green-100 text-green-700">Yes</Badge>
+? <Badge variant="secondary" className="bg-status-positive-subtle text-status-positive-text">Yes</Badge>
 : <Badge variant="secondary">No</Badge>,
 },
 {

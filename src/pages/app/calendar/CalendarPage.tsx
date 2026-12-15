@@ -9,15 +9,21 @@ import {
   format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth,
   isSameDay, addMonths, subMonths, isToday, parseISO,
 } from 'date-fns'
-import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, RefreshCw, ExternalLink } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, RefreshCw, ExternalLink, Images } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { calendarApi } from '@/api/calendar'
 import { workspacesApi } from '@/api/workspaces'
 import { socialAccountsApi } from '@/api/socialAccounts'
-import { MediaAttachment } from '@/components/compose/MediaAttachment'
+import { MediaList } from '@/components/compose/MediaList'
+import { assetsApi } from '@/api/assets'
+import { assetMedia } from '@/lib/mediaInfo'
 import { ThreadEditor } from '@/components/compose/ThreadEditor'
-import type { ComposerMedia } from '@/lib/composer'
-import { accountLabel, fromLocalInput, toLocalInput } from '@/lib/social'
+import { MentionTextarea } from '@/components/compose/MentionTextarea'
+import { useMentionDirectory } from '@/hooks/useMentionDirectory'
+import { toMediaItems, type ComposerMedia } from '@/lib/composer'
+import { accountLabel, fromLocalInput, networkName, toLocalInput } from '@/lib/social'
+import { AccountBadge, NetworkLogo } from '@/components/social/NetworkLogo'
+import { EventPreviewPane, ShareLinkControl } from './EventPreview'
 import { apiErrorMessage } from '@/utils/apiError'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
@@ -39,7 +45,9 @@ import { RecurrenceScopeDialog } from '@/components/shared/RecurrenceScopeDialog
 import { cn, platformColor, formatDate, getInitials } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import type { CalendarEvent, UpdateCalendarEventInput } from '@/types'
-import type { RecurrenceRule } from '@/types'
+import type { RecurrenceRule, SocialPlatform } from '@/types'
+import { useModuleFlag } from '@/hooks/usePlanFeatures'
+import { CalendarWeek } from './CalendarWeek'
 
 const eventSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -52,6 +60,12 @@ const eventSchema = z.object({
 })
 
 type EventForm = z.infer<typeof eventSchema>
+
+/** A post's files, in order; an older post names one. */
+function eventItems(event: CalendarEvent): { asset_id: string; alt_text?: string }[] {
+  if (event.media_items?.length) return event.media_items
+  return event.media_asset_id ? [{ asset_id: event.media_asset_id }] : []
+}
 
 function estimateOccurrences(
   endType: 'after_occurrences' | 'by_date' | 'never',
@@ -75,11 +89,18 @@ export default function CalendarPage() {
   const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
   const [currentMonth, setCurrentMonth] = useState(new Date())
+  // Spec 8.2: Week is the default while posting windows are on; Month keeps today's layout.
+  const windowsOn = useModuleFlag('posting_windows')
+  const [view, setView] = useState<'week' | 'month'>('week')
+  const showWeek = windowsOn && view === 'week'
   const [createOpen, setCreateOpen] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
+  // Which post is open, for answers that arrive after another was opened.
+  const selectedRef = useRef<string | null>(null)
+  useEffect(() => { selectedRef.current = selectedEvent?.id ?? null }, [selectedEvent])
   const [editMode, setEditMode] = useState(false)
-  const [createImage, setCreateImage] = useState<ComposerMedia | null>(null)
-  const [editImage, setEditImage] = useState<ComposerMedia | null>(null)
+  const [createFiles, setCreateFiles] = useState<ComposerMedia[]>([])
+  const [editFiles, setEditFiles] = useState<ComposerMedia[]>([])
   const [youtube, setYoutube] = useState<Version>({})
   const [editReplies, setEditReplies] = useState<string[]>([])
   const [deleteId, setDeleteId] = useState<string | null>(null)
@@ -132,10 +153,10 @@ export default function CalendarPage() {
 
   const query = useQuery({
     queryKey: ['calendar_events', workspaceId, format(monthStart, 'yyyy-MM-dd'), format(monthEnd, 'yyyy-MM-dd')],
-    queryFn: () => calendarApi.list(workspaceId, {
+    // Every page: a busy month can hold more than one page of posts.
+    queryFn: () => calendarApi.listAll(workspaceId, {
       start_date: monthStart.toISOString(),
       end_date: monthEnd.toISOString(),
-      per_page: 100,
     }),
     enabled: !!workspaceId,
     // Follow a post that is on its way out until it lands.
@@ -161,6 +182,7 @@ export default function CalendarPage() {
 
   const createForm = useForm<EventForm>({ resolver: zodResolver(eventSchema), defaultValues: { status: 'scheduled' } })
   const editForm = useForm<EventForm>({ resolver: zodResolver(eventSchema) })
+  useMentionDirectory(workspaceId, [selectedEvent?.content ?? '', ...(selectedEvent?.thread_replies ?? [])])
 
   const createMutation = useMutation({
     mutationFn: (data: EventForm) => {
@@ -184,7 +206,8 @@ export default function CalendarPage() {
         ...data,
         platform: data.social_account_id ? undefined : data.platform,
         social_account_id: data.social_account_id || undefined,
-        media_asset_id: createImage?.id,
+        media_asset_id: createFiles[0]?.id,
+        media_items: toMediaItems(createFiles),
         scheduled_for: fromLocalInput(data.scheduled_for),
         recurrence,
       })
@@ -193,7 +216,7 @@ export default function CalendarPage() {
       queryClient.invalidateQueries({ queryKey: ['calendar_events', workspaceId] })
       toast.success('Event created!')
       setCreateOpen(false)
-      setCreateImage(null)
+      setCreateFiles([])
       createForm.reset()
       setRepeatEnabled(false)
       setRecurrenceInterval(1)
@@ -313,7 +336,15 @@ export default function CalendarPage() {
     const options = selectedEvent.youtube_options
     setYoutube({ visibility: (options?.visibility ?? 'private') as Version['visibility'], made_for_kids: options?.made_for_kids, thumbnail: options?.thumbnail_asset_id ? { id: options.thumbnail_asset_id, name: 'Attached thumbnail' } : null })
     setEditReplies(selectedEvent.thread_replies ?? [])
-    setEditImage(selectedEvent.media_asset_id ? { id: selectedEvent.media_asset_id, name: 'Attached file' } : null)
+    const items = eventItems(selectedEvent)
+    const attached = items.map((item, index): ComposerMedia => ({
+      id: item.asset_id, name: items.length > 1 ? `Attached file ${index + 1}` : 'Attached file', ...(item.alt_text && { alt: item.alt_text }),
+    }))
+    setEditFiles(attached)
+    // Names and pictures follow from the Library; a file it cannot read keeps its place.
+    const eventId = selectedEvent.id
+    Promise.all(attached.map((file) => assetsApi.get(workspaceId, file.id).then((asset) => ({ ...assetMedia(asset), ...(file.alt && { alt: file.alt }) }), () => file)))
+      .then((files) => setEditFiles((current) => (selectedRef.current === eventId && current.every((file, at) => file.id === files[at]?.id) ? files : current)))
     setEditMode(true)
   }
 
@@ -326,24 +357,43 @@ export default function CalendarPage() {
     }
   }
 
+  const header = (description: string) => (
+    <PageHeader
+      title="Content Calendar"
+      description={description}
+      className="items-start [&_p]:max-w-2xl"
+      action={
+        <Button onClick={() => setCreateOpen(true)}>
+          <Plus className="mr-2 h-4 w-4" /> New Event
+        </Button>
+      }
+    />
+  )
+
+  const viewSwitch = (
+    <div role="group" aria-label="Calendar view" className="inline-flex rounded-md border border-border-subtle bg-surface-muted p-0.5">
+      {(['week', 'month'] as const).map((v) => (
+        <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
+          className={cn('rounded px-3 py-1 text-sm capitalize', view === v ? 'bg-surface-raised font-semibold shadow-sm' : 'text-text-secondary')}>
+          {v}
+        </button>
+      ))}
+    </div>
+  )
+
   return (
     <div>
-      <PageHeader
-        title="Content Calendar"
-        description="Plan and schedule your content"
-        action={
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" /> New Event
-          </Button>
-        }
-      />
+      {!showWeek && header('Plan and schedule your content')}
 
-      {query.isLoading ? (
+      {showWeek ? (
+        <CalendarWeek header={header} viewSwitch={viewSwitch} onOpenEvent={openDetail} />
+      ) : query.isLoading ? (
         <LoadingSpinner />
       ) : (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <div className="flex items-center gap-4">
+              {windowsOn && viewSwitch}
               <Button variant="outline" size="icon" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
@@ -388,16 +438,28 @@ export default function CalendarPage() {
                         <button
                           key={event.id}
                           onClick={() => openDetail(event)}
+                          aria-label={`${event.social_account ? `${event.social_account.name} on ${networkName(event.social_account.platform)}` : event.platform ? networkName(event.platform) : 'Planning entry'}: ${event.title}`}
                           className={cn(
                             'w-full text-left rounded px-1 py-0.5 text-[11px] truncate',
                             event.platform ? platformColor(event.platform) : 'bg-primary/10 text-primary'
                           )}
                         >
-                          <span className="flex items-center gap-0.5 truncate">
+                          <span className="flex items-center gap-1 truncate">
+                            <AccountBadge
+                              platform={event.social_account?.platform ?? event.platform}
+                              name={event.social_account?.name ?? event.creator?.display_name}
+                              avatarUrl={event.social_account?.avatar_url ?? (event.social_account ? null : event.creator?.photo_url)}
+                              size="xs"
+                            />
                             {event.recurrence_series_id && (
                               <RefreshCw className="h-2.5 w-2.5 shrink-0 opacity-70" />
                             )}
-                            {event.title}
+                            <span className="truncate">{event.title}</span>
+                            {eventItems(event).length > 1 && (
+                              <span className="ml-auto flex shrink-0 items-center gap-0.5 opacity-70" aria-label={`${eventItems(event).length} images`}>
+                                <Images className="h-2.5 w-2.5" aria-hidden="true" />{eventItems(event).length}
+                              </span>
+                            )}
                           </span>
                         </button>
                       ))}
@@ -444,7 +506,8 @@ export default function CalendarPage() {
               {createForm.watch('social_account_id') && (
                 <>
                   <p className="text-xs text-muted-foreground">The content below is posted at the time you choose.</p>
-                  <MediaAttachment workspaceId={workspaceId} value={createImage} onChange={setCreateImage} />
+                  <MediaList workspaceId={workspaceId} files={createFiles} onChange={setCreateFiles}
+                    platforms={[accountPlatform(createForm.watch('social_account_id'))].filter((p): p is SocialPlatform => !!p)} />
                 </>
               )}
             </div>
@@ -581,7 +644,7 @@ export default function CalendarPage() {
                     recurrenceEndsOn, recurrenceFrequency, recurrenceInterval
                   )
                   return est > 365 ? (
-                    <p className="text-xs text-amber-600">
+                    <p className="text-xs text-status-warning-text">
                       This series will be capped at 365 occurrences.
                     </p>
                   ) : null
@@ -615,7 +678,7 @@ export default function CalendarPage() {
 
       {/* Event Detail / Edit Dialog */}
       <Dialog open={!!selectedEvent} onOpenChange={closeDetail}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent className={cn('max-h-[90vh] overflow-y-auto', !editMode && 'sm:max-w-5xl')}>
           {selectedEvent && !editMode && (
             <>
               <DialogHeader>
@@ -644,21 +707,37 @@ export default function CalendarPage() {
                   </div>
                 </div>
               </DialogHeader>
-              <div className="space-y-3">
+              <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
+              <EventPreviewPane workspaceId={workspaceId} event={selectedEvent} />
+              <div className="space-y-4 md:border-l md:border-border-subtle md:pl-6">
                 <div className="flex items-center gap-2">
                   {(selectedEvent.auto_publish || selectedEvent.status !== 'scheduled') && (
                     <StatusBadge status={selectedEvent.status} />
                   )}
                   {selectedEvent.platform && (
-                    <Badge variant="secondary" className={platformColor(selectedEvent.platform)}>
-                      {selectedEvent.platform}
+                    <Badge variant="secondary" className="gap-1">
+                      <NetworkLogo platform={selectedEvent.platform} className="h-3 w-3" />
+                      {networkName(selectedEvent.platform)}
                     </Badge>
                   )}
                 </div>
+                {selectedEvent.external_post_url && (
+                  <Button asChild size="sm" className="w-full">
+                    <a href={selectedEvent.external_post_url} target="_blank" rel="noreferrer noopener">
+                      View live post <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                    </a>
+                  </Button>
+                )}
+                {selectedEvent.social_account ? (
+                  <div className="flex items-center gap-2 text-sm">
+                    <AccountBadge platform={selectedEvent.social_account.platform} name={selectedEvent.social_account.name} avatarUrl={selectedEvent.social_account.avatar_url} size="sm" />
+                    <span>{selectedEvent.status === 'published' ? 'Posted to' : 'Publishes to'} <span className="font-medium">{selectedEvent.social_account.name}</span>{/[.!?]$/.test(selectedEvent.social_account.name) ? '' : '.'}</span>
+                  </div>
+                ) : (
+                  <p className="text-sm">Planning entry. Nothing is posted automatically.</p>
+                )}
                 <p className="text-sm">
-                  {selectedEvent.social_account
-                    ? `Publishes to ${selectedEvent.social_account.name}.`
-                    : 'Planning entry. Nothing is posted automatically.'}
+                  {eventItems(selectedEvent).length > 1 && ` ${eventItems(selectedEvent).length} images, posted in order.`}
                 </p>
                 {selectedEvent.platform === 'youtube' && <section aria-label="YouTube delivery" className="space-y-1 text-sm">
                   <p>{selectedEvent.youtube_delivery?.processing ?? 'Upload not confirmed'}</p>
@@ -687,11 +766,6 @@ export default function CalendarPage() {
                     </ul>
                   </section>
                 )}
-                {selectedEvent.external_post_url && (
-                  <a href={selectedEvent.external_post_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary underline">
-                    View post <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
                 <div>
                   <p className="text-sm text-muted-foreground">Scheduled for</p>
                   <p className="text-sm font-medium">{formatDate(selectedEvent.scheduled_for, 'MMM d, yyyy h:mm a')}</p>
@@ -712,22 +786,8 @@ export default function CalendarPage() {
                     </div>
                   </div>
                 )}
-                {selectedEvent.content && (
-                  <div>
-                    <p className="text-sm text-muted-foreground">Content</p>
-                    <p className="text-sm whitespace-pre-wrap">{selectedEvent.content}</p>
-                  </div>
-                )}
-                {!!selectedEvent.thread_replies?.length && (
-                  <div>
-                    <p className="text-sm text-muted-foreground">Replies in the thread</p>
-                    <ol className="mt-1 space-y-2">
-                      {selectedEvent.thread_replies.map((reply, index) => (
-                        <li key={index} className="whitespace-pre-wrap border-l-2 pl-3 text-sm">{reply}</li>
-                      ))}
-                    </ol>
-                  </div>
-                )}
+                <ShareLinkControl workspaceId={workspaceId} event={selectedEvent} />
+              </div>
               </div>
             </>
           )}
@@ -751,7 +811,8 @@ export default function CalendarPage() {
                         scheduled_for: fromLocalInput(d.scheduled_for),
                         status: publishes ? undefined : d.status,
                         social_account_id: d.social_account_id ?? '',
-                        media_asset_id: editImage?.id ?? '',
+                        media_asset_id: editFiles[0]?.id ?? '',
+                        media_items: toMediaItems(editFiles),
                         // Only a post going to X can carry a thread.
                         thread_replies: accountPlatform(d.social_account_id) === 'twitter' ? editReplies : [],
                         assigned_to_id: d.assigned_to_id || undefined,
@@ -779,7 +840,12 @@ export default function CalendarPage() {
                   <>
                     <div className="space-y-2">
                       <Label>Content</Label>
-                      <Textarea {...editForm.register('content')} readOnly={(selectedEvent.thread_posted_count ?? 0) > 0} />
+                      <MentionTextarea
+                        aria-label="Content"
+                        value={editForm.watch('content') ?? ''}
+                        onChange={(content) => editForm.setValue('content', content, { shouldDirty: true })}
+                        readOnly={(selectedEvent.thread_posted_count ?? 0) > 0}
+                      />
                     </div>
                     {accountPlatform(editForm.watch('social_account_id')) === 'youtube' && <YoutubeOptions workspaceId={workspaceId} value={youtube} change={patch => setYoutube(current => ({ ...current, ...patch }))}
                       visibilities={accounts.find(a => a.id === editForm.watch('social_account_id'))?.youtube_visibilities ?? ['private']} />}
@@ -810,7 +876,8 @@ export default function CalendarPage() {
                         </SelectContent>
                       </Select>
                       {editForm.watch('social_account_id') && (
-                        <MediaAttachment workspaceId={workspaceId} value={editImage} onChange={setEditImage} />
+                        <MediaList workspaceId={workspaceId} files={editFiles} onChange={setEditFiles}
+                          platforms={[accountPlatform(editForm.watch('social_account_id'))].filter((p): p is SocialPlatform => !!p)} />
                       )}
                     </div>
                     {!editForm.watch('social_account_id') && (

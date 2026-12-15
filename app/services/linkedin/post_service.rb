@@ -26,10 +26,15 @@ module Linkedin
     end
 
     # Create a post on behalf of user or organization
-    def create_post(text:, author_urn:, visibility: "PUBLIC", media_ids: [], image_urn: nil, video_urn: nil, video_title: nil)
+    # commentary: text already in LinkedIn's format, such as one with tags in it
+    # (Mentions::Renderer#linkedin_commentary). Otherwise text is escaped.
+    # media_ids: two to twenty image URNs for a MultiImage post, each a string or
+    # { id:, alt_text: }. image_alt: the description of image_urn.
+    def create_post(text:, author_urn:, commentary: nil, visibility: "PUBLIC", media_ids: [], image_urn: nil, video_urn: nil,
+                    video_title: nil, image_alt: nil)
       body = {
         author: author_urn,
-        commentary: self.class.escape_commentary(text),
+        commentary: commentary || self.class.escape_commentary(text),
         visibility: visibility,
         distribution: {
           feedDistribution: "MAIN_FEED",
@@ -42,11 +47,11 @@ module Linkedin
       if video_urn
         body[:content] = { media: { id: video_urn, title: video_title.to_s } }
       elsif image_urn
-        body[:content] = { media: { id: image_urn } }
+        body[:content] = { media: { id: image_urn, altText: image_alt.presence }.compact }
       elsif media_ids.any?
         body[:content] = {
           multiImage: {
-            images: media_ids.map { |id| { id: id } }
+            images: media_ids.map { |image| image.is_a?(Hash) ? { id: image[:id], altText: image[:alt_text].presence }.compact : { id: image } }
           }
         }
       end
@@ -133,56 +138,29 @@ module Linkedin
       }
     end
 
-    # Fetch metrics for a single post by its URN/ID.
+    # Likes, comments and reposts of a post, from socialActions, which any
+    # connection that can see the post may read.
     #
-    # author_type: "organization" or "personal" — determines which LinkedIn API
-    # to use for impression/click data.  The previous implementation tried to
-    # infer this from the URN string (post_urn.include?("organization")), but
-    # LinkedIn post URNs are always "urn:li:share:..." or "urn:li:ugcPost:..."
-    # regardless of whether the author is a person or an organization, so the
-    # check never matched and organization posts always fell through to the
-    # personal branch, returning 0 impressions.
+    # Impressions and clicks are not read here. A personal post's analytics are
+    # given to its author only, so Linkedin::MemberAnalyticsSync reads them
+    # through the author's own connection. Company page posts get theirs from
+    # #fetch_org_post_statistics.
     #
-    # For organization posts: per-share filtering on
-    # organizationalEntityShareStatistics returns 400 in the current REST API
-    # version, so per-post org impressions are not available. The sync job uses
-    # aggregate org stats instead and distributes them proportionally.
-    #
-    # Failures are handed back rather than reported here, so the caller can
-    # report each cause once per run: :exception when the whole fetch failed,
-    # :impressions_error when only the impression and click counts did.
-    def fetch_post_metrics(post_urn, author_type: nil)
+    # A failure is handed back as :exception rather than reported here, so the
+    # caller can report each cause once per run.
+    def fetch_post_metrics(post_urn)
       encoded_urn = ERB::Util.url_encode(post_urn)
 
       data = @client.get("#{SOCIAL_ACTIONS_ENDPOINT}/#{encoded_urn}")
 
-      likes = data.dig("likesSummary", "totalLikes").to_i
-      comments = data.dig("commentsSummary", "totalFirstLevelComments").to_i
-      shares = data.dig("sharesSummary", "totalShares").to_i
-
-      impressions = 0
-      clicks = 0
-      impressions_error = nil
-
-      if author_type == "organization"
-        # Organization posts: per-share statistics are not available in the
-        # current LinkedIn REST API (returns 400). Impressions and clicks for
-        # org posts are populated separately by the sync job using aggregate
-        # organization statistics. Return 0 here — the sync job will overwrite
-        # with the distributed aggregate values.
-        Rails.logger.debug { "[Linkedin::PostService] Skipping per-post org impressions for #{post_urn} (handled by aggregate sync)" }
-      else
-        # Personal posts: use memberCreatorPostAnalytics via MemberAnalyticsService
-        member_service = MemberAnalyticsService.new(@integration)
-        member_stats = member_service.fetch_post_impressions([post_urn]) { |error| impressions_error = error }
-        if member_stats[post_urn]
-          impressions = member_stats[post_urn][:impressions]
-          clicks = member_stats[post_urn][:clicks]
-        end
-      end
-
-      data = { impressions: impressions, likes: likes, comments: comments, shares: shares, clicks: clicks }
-      { success: true, data: data, impressions_error: impressions_error }
+      {
+        success: true,
+        data: {
+          likes: data.dig("likesSummary", "totalLikes").to_i,
+          comments: data.dig("commentsSummary", "totalFirstLevelComments").to_i,
+          shares: data.dig("sharesSummary", "totalShares").to_i
+        }
+      }
     rescue Faraday::ResourceNotFound
       { success: false, error: "Post not found" }
     rescue Faraday::TooManyRequestsError
@@ -192,24 +170,38 @@ module Linkedin
       { success: false, error: e.message, exception: e }
     end
 
-    # Fetch share statistics for a single post within an organization
-    def fetch_single_post_statistics(share_urn, organization_id)
-      data = @client.get(SHARE_STATISTICS_ENDPOINT, params: {
-                           q: "organizationalEntity",
-                           organizationalEntity: "urn:li:organization:#{organization_id}",
-                           shares: "List(#{share_urn})"
-                         })
+    # Most URNs sent in one statistics request. LinkedIn states no limit; this
+    # keeps the URL well under the usual 8 KB.
+    POST_STATISTICS_BATCH = 20
 
-      element = (data["elements"] || []).first
-      stats = element&.dig("totalShareStatistics") || {}
+    # Lifetime impressions and clicks of a page's own posts, keyed by post URN.
+    #
+    # LinkedIn answers with one element per post that has any impressions or
+    # actions; a post it leaves out has counts of 0. It covers posts from the
+    # past 12 months only. Share URNs and UGC post URNs go in separate lists.
+    def fetch_org_post_statistics(organization_id, post_urns)
+      urns = post_urns.compact_blank.uniq
+      stats = urns.index_with { { impressions: 0, clicks: 0 } }
 
-      {
-        impressions: stats["impressionCount"].to_i,
-        clicks: stats["clickCount"].to_i
-      }
-    rescue StandardError => e
-      Rails.logger.warn("[Linkedin::PostService] Could not fetch share statistics: #{e.message}")
-      { impressions: 0, clicks: 0 }
+      urns.group_by { |urn| urn.start_with?("urn:li:ugcPost:") ? "ugcPosts" : "shares" }.each do |param, group|
+        group.each_slice(POST_STATISTICS_BATCH) do |batch|
+          data = @client.get(SHARE_STATISTICS_ENDPOINT, restli: true, params: {
+                               q: "organizationalEntity",
+                               organizationalEntity: ERB::Util.url_encode("urn:li:organization:#{organization_id}"),
+                               param => "List(#{batch.map { |urn| ERB::Util.url_encode(urn) }.join(",")})"
+                             })
+
+          (data["elements"] || []).each do |element|
+            urn = element["share"] || element["ugcPost"]
+            next unless stats.key?(urn)
+
+            totals = element["totalShareStatistics"] || {}
+            stats[urn] = { impressions: totals["impressionCount"].to_i, clicks: totals["clickCount"].to_i }
+          end
+        end
+      end
+
+      stats
     end
 
     private

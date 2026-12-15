@@ -3,6 +3,9 @@
 class LinkedinSyncJob < ApplicationJob
   queue_as :default
 
+  # How far back LinkedIn keeps share statistics.
+  STATISTICS_WINDOW = 12.months
+
   # Import LinkedIn posts (including natively posted ones) and sync their metrics
   def perform(workspace_id)
     workspace = Workspace.find_by(id: workspace_id)
@@ -11,12 +14,18 @@ class LinkedinSyncJob < ApplicationJob
     integration = workspace.integrations.primary_linkedin
     return unless integration
 
+    # Each employee's personal post analytics, read through their own
+    # connection. Queued once, not again on a retry of this job.
+    LinkedinMemberAnalyticsJob.perform_later(workspace.id) if executions <= 1
+
     # Step 1: Import posts from LinkedIn (includes natively posted content)
     Linkedin::SyncService.new(integration).sync!
     # LinkedIn turned the connection away: nothing below can succeed.
     return if integration.status_error?
 
-    # Step 2: Fetch per-post social metrics (likes/comments/shares)
+    # Step 2: Fetch per-post social metrics (likes/comments/shares). Personal
+    # post impressions come from LinkedinMemberAnalyticsJob: LinkedIn gives them
+    # to the post's author only, not to this connection.
     post_service = Linkedin::PostService.new(integration)
 
     posts_to_sync = workspace.calendar_events
@@ -54,15 +63,9 @@ class LinkedinSyncJob < ApplicationJob
     Rails.logger.info("[LinkedinSyncJob] Per-post sync completed: #{synced} synced, #{failed} failed")
     report_post_failures(integration, failures)
 
-    # Step 3: For organization posts, fetch aggregate impressions from
-    # organizationalEntityShareStatistics and distribute proportionally.
-    #
-    # LinkedIn's REST API does not support per-share impression filtering
-    # (returns 400), so we fetch the aggregate org impression count and
-    # distribute it across posts proportionally based on engagement
-    # (likes + comments + shares). This gives a reasonable per-post estimate
-    # while ensuring the dashboard totals are accurate.
-    distribute_org_impressions(workspace, integration, post_service)
+    # Step 3: Impressions and clicks of the page's own posts.
+    sync_org_post_statistics(workspace, integration, post_service)
+    Amplification::Metrics.new(workspace).call
 
     integration.update(last_sync_at: Time.current)
   rescue StandardError => e
@@ -76,11 +79,7 @@ class LinkedinSyncJob < ApplicationJob
 
   # Adds [sync_stage, post URN, error] to failures for anything that went wrong.
   def sync_post_metrics(event, post_service, failures)
-    # Pass the event's author_type so PostService uses the correct LinkedIn API
-    response = post_service.fetch_post_metrics(
-      event.linkedin_post_id,
-      author_type: event.author_type
-    )
+    response = post_service.fetch_post_metrics(event.linkedin_post_id)
 
     unless response[:success]
       # A post that is gone from LinkedIn comes back without an exception.
@@ -88,33 +87,22 @@ class LinkedinSyncJob < ApplicationJob
       return false
     end
 
-    impressions_error = response[:impressions_error]
-    failures << ["post_impressions", event.linkedin_post_id, impressions_error] if impressions_error
-
     metrics_data = response[:data]
-    existing = event.linkedin_metrics || {}
+    # Read just before writing: LinkedinMemberAnalyticsJob writes impressions
+    # to the same column, and they must not be lost.
+    existing = event.reload.linkedin_metrics || {}
 
-    # For org posts, preserve existing impressions/clicks if already distributed —
-    # they will be overwritten by distribute_org_impressions later.
+    # Impressions and clicks are left as they are: the member analytics sync
+    # (personal posts) or distribute_org_impressions (company page posts) owns them.
     event.update!(
       linkedin_metrics: existing.merge(
         "likes" => metrics_data[:likes].to_i,
         "comments" => metrics_data[:comments].to_i,
         "shares" => metrics_data[:shares].to_i,
         "synced_at" => Time.current.iso8601
-      ).merge(
-        # Only overwrite impressions/clicks from per-post fetch if they are non-zero
-        # (personal posts) — org posts will get their values from aggregate distribution.
-        if metrics_data[:impressions].to_i > 0 || event.author_type != "organization"
-          {
-            "impressions" => metrics_data[:impressions].to_i,
-            "clicks" => metrics_data[:clicks].to_i
-          }
-        else
-          {}
-        end
       )
     )
+    Points::Ledger.new.linkedin_engagement(event)
     true
   rescue StandardError => e
     Rails.logger.error("[LinkedinSyncJob] Failed to sync metrics for event #{event.id}: #{e.message}")
@@ -138,83 +126,65 @@ class LinkedinSyncJob < ApplicationJob
     end
   end
 
-  # Fetch aggregate organization stats and distribute impressions/clicks
-  # across org posts proportionally based on engagement.
-  def distribute_org_impressions(workspace, integration, post_service)
+  # Writes each company page post's own lifetime impressions and clicks, and
+  # keeps the page's aggregate on the integration for the analytics totals.
+  #
+  # LinkedIn keeps share statistics for 12 months. Older posts keep what they
+  # had, except figures from the old even split, which were never measured.
+  def sync_org_post_statistics(workspace, integration, post_service)
     org_id = integration.platform_settings&.dig("selected_organization_id")
     unless org_id
-      Rails.logger.warn("[LinkedinSyncJob] No selected_organization_id for integration #{integration.id}, skipping org impression distribution")
+      Rails.logger.warn("[LinkedinSyncJob] No selected_organization_id for integration #{integration.id}, skipping page post statistics")
       return
     end
 
-    # Fetch aggregate stats from LinkedIn
-    aggregate = post_service.fetch_analytics(organization_id: org_id)
-    if aggregate.empty?
-      Rails.logger.warn("[LinkedinSyncJob] Empty aggregate stats for org #{org_id}")
-      return
-    end
-
-    total_org_impressions = aggregate[:total_impressions].to_i
-    total_org_clicks = aggregate[:total_clicks].to_i
-
-    Rails.logger.info("[LinkedinSyncJob] Org #{org_id} aggregate: impressions=#{total_org_impressions} clicks=#{total_org_clicks}")
-    return if total_org_impressions == 0
-
-    # Get all org posts for this workspace
     org_posts = workspace.calendar_events
                          .where(platform: "linkedin", status: :published, author_type: "organization")
                          .where.not(linkedin_post_id: [nil, ""])
+    recent = org_posts.where(scheduled_for: STATISTICS_WINDOW.ago..)
 
-    return if org_posts.empty?
+    stats = post_service.fetch_org_post_statistics(org_id, recent.pluck(:linkedin_post_id))
+    recent.find_each do |post|
+      measured = stats[post.linkedin_post_id] or next
 
-    # Calculate engagement weight for each post
-    # (likes + comments + shares) as a share of total engagement
-    post_weights = {}
-    total_engagement = 0
-
-    org_posts.each do |post|
-      metrics = post.linkedin_metrics || {}
-      engagement = metrics["likes"].to_i + metrics["comments"].to_i + metrics["shares"].to_i
-      post_weights[post.id] = engagement
-      total_engagement += engagement
+      post.update!(linkedin_metrics: (post.linkedin_metrics || {}).merge(
+        "impressions" => measured[:impressions],
+        "clicks" => measured[:clicks],
+        "impressions_source" => "post_statistics",
+        "synced_at" => Time.current.iso8601
+      ))
     end
 
-    # Distribute impressions proportionally.
-    # If no post has any engagement, distribute evenly.
-    org_posts.each do |post|
-      weight = if total_engagement > 0
-                 post_weights[post.id].to_f / total_engagement
-               else
-                 1.0 / org_posts.count
-               end
-
-      estimated_impressions = (total_org_impressions * weight).round
-      estimated_clicks = (total_org_clicks * weight).round
-
-      existing = post.linkedin_metrics || {}
-      post.update!(
-        linkedin_metrics: existing.merge(
-          "impressions" => estimated_impressions,
-          "clicks" => estimated_clicks,
-          "impressions_source" => "aggregate_distribution",
-          "synced_at" => Time.current.iso8601
-        )
-      )
+    org_posts.where.not(id: recent.select(:id))
+             .where("linkedin_metrics->>'impressions_source' = 'aggregate_distribution'")
+             .find_each do |post|
+      post.update!(linkedin_metrics: post.linkedin_metrics.except("impressions", "clicks", "impressions_source"))
     end
 
-    # Also store the raw aggregate on the integration for the analytics controller
+    store_org_aggregate(integration, post_service, org_id)
+  rescue StandardError => e
+    Rails.logger.error("[LinkedinSyncJob] Failed to sync page post statistics: #{e.message}")
+    Rails.error.report(e, handled: true, context: {
+                         user_id: integration.user_id,
+                         feature: "linkedin_sync",
+                         workspace_id: integration.workspace_id,
+                         integration_id: integration.id,
+                         sync_stage: "org_post_statistics"
+                       })
+  end
+
+  # The page's lifetime totals, which the analytics totals fall back on.
+  def store_org_aggregate(integration, post_service, org_id)
+    aggregate = post_service.fetch_analytics(organization_id: org_id)
+    return if aggregate.empty?
+
     integration.update(
       platform_settings: integration.platform_settings.merge(
-        "org_aggregate_impressions" => total_org_impressions,
-        "org_aggregate_clicks" => total_org_clicks,
+        "org_aggregate_impressions" => aggregate[:total_impressions].to_i,
+        "org_aggregate_clicks" => aggregate[:total_clicks].to_i,
         "org_aggregate_synced_at" => Time.current.iso8601
       )
     )
-
-    Rails.logger.info("[LinkedinSyncJob] Distributed #{total_org_impressions} impressions across #{org_posts.count} org posts")
-  rescue StandardError => e
-    Rails.logger.error("[LinkedinSyncJob] Failed to distribute org impressions: #{e.message}")
-    Rails.error.report(e, handled: true)
   end
 
   def retries_remaining?

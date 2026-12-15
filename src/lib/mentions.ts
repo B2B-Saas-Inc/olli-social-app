@@ -1,10 +1,34 @@
-// Compose stores workspace UUIDs; the editable text shows names only.
+// People and companies tagged in a post. The text keeps each one as a token,
+// "@[Name](mention:<id>)", naming a profile in the workspace's mention
+// directory. The editor shows the name; each network gets its own tag when the
+// post is published (app/services/mentions/renderer.rb does the same there).
+import type { SocialPlatform } from '@/types'
+
+export interface MentionIdentities {
+  linkedin_urn?: string
+  linkedin_name?: string
+  twitter_handle?: string
+  bluesky_handle?: string
+  bluesky_did?: string
+  threads_username?: string
+  instagram_username?: string
+}
+
 export interface MentionProfile {
   id: string
+  key: string
   name: string
   kind: 'person' | 'organization'
-  identities: { linkedin_urn?: string }
+  avatar_url: string | null
+  identities: MentionIdentities
 }
+
+export interface MentionSuggestion extends Omit<MentionProfile, 'id'> {
+  id?: string | null
+  source: 'mention' | 'user' | 'company' | 'tracked_profile' | 'bluesky' | 'linkedin'
+}
+
+export type MentionLookup = (id: string) => MentionProfile | undefined
 
 const TOKEN_SOURCE = String.raw`@\[((?:\\.|[^\\\]\n])*)\]\(mention:([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\)`
 const tokens = () => new RegExp(TOKEN_SOURCE, 'g')
@@ -34,9 +58,59 @@ export function mentionIds(...texts: string[]): string[] {
   return [...new Set(texts.flatMap((text) => parseMentions(text).map((m) => m.id)))]
 }
 
+// ── What the app knows about each profile ──
+// Filled as profiles load or are picked (useMentionDirectory), so that the
+// length checks in composer.ts can count each network's text.
+
+const known = new Map<string, MentionProfile>()
+
+export function rememberMentions(profiles: MentionProfile[]): void {
+  for (const profile of profiles) known.set(profile.id.toLowerCase(), profile)
+}
+
+export const knownMention: MentionLookup = (id) => known.get(id.toLowerCase())
+
+const HANDLES: Partial<Record<SocialPlatform, keyof MentionIdentities>> = {
+  twitter: 'twitter_handle', threads: 'threads_username', instagram: 'instagram_username',
+}
+
+export function identityOn(profile: MentionProfile | undefined, platform: SocialPlatform): boolean {
+  const ids = profile?.identities
+  if (!ids) return false
+  if (platform === 'linkedin') return !!ids.linkedin_urn
+  if (platform === 'bluesky') return !!(ids.bluesky_did && ids.bluesky_handle)
+  const field = HANDLES[platform]
+  return !!field && !!ids[field]
+}
+
+function written(platform: SocialPlatform, span: MentionSpan, lookup: MentionLookup): string {
+  const profile = lookup(span.id)
+  const name = profile?.name || span.name
+  if (!profile || !identityOn(profile, platform)) return name
+  if (platform === 'linkedin') return profile.identities.linkedin_name || name
+  if (platform === 'bluesky') return `@${profile.identities.bluesky_handle}`
+  return `@${profile.identities[HANDLES[platform] as keyof MentionIdentities]}`
+}
+
+/** The text as the network shows it: a handle where it has one, the name otherwise. */
+export function renderMentions(platform: SocialPlatform, text: string, lookup: MentionLookup = knownMention): string {
+  return text.replace(tokens(), (...m) => written(platform, { start: 0, end: 0, id: String(m[2]).toLowerCase(), name: unescape(String(m[1])) }, lookup))
+}
+
+/** Each token as the name it shows: for previews, copying and the editor. */
 export function displayText(text: string): string {
   return text.replace(tokens(), (_, name: string) => unescape(name))
 }
+
+/** Names the network will show as plain text, because it has no identity for them. */
+export function untaggedMentions(platform: SocialPlatform, text: string, lookup: MentionLookup = knownMention): string[] {
+  return [...new Set(parseMentions(text).filter((m) => !identityOn(lookup(m.id), platform)).map((m) => lookup(m.id)?.name || m.name))]
+}
+
+// ── Editing ──
+// The textarea holds the display text, where each token is its name. Edits are
+// carried back to the stored text; a tag that an edit cuts into is untagged,
+// and one that a deletion cuts into is removed whole.
 
 export interface DisplayMention { start: number; end: number; id: string; name: string }
 export interface DisplayModel { text: string; mentions: DisplayMention[] }
@@ -101,9 +175,24 @@ export function applyDisplayEdit(markup: string, nextDisplay: string, caret?: nu
   return markupBetween(markup, model, 0, from) + inserted + markupBetween(markup, model, to, before.length)
 }
 
-export function tagSelection(markup: string, from: number, to: number, profile: MentionProfile) {
+/** Replaces display text [from, to), the typed "@query", with a tag and a space. */
+export function insertMention(markup: string, from: number, to: number, profile: Pick<MentionProfile, 'id' | 'name'>): { markup: string; caret: number } {
   const model = toDisplay(markup)
-  if (model.text.slice(from, to) !== profile.name || model.mentions.some(m => m.start < to && m.end > from))
-    throw new Error('Select an untagged name')
-  return markupBetween(markup, model, 0, from) + mentionToken(profile) + markupBetween(markup, model, to, model.text.length)
+  const after = markupBetween(markup, model, to, model.text.length)
+  const space = after.startsWith(' ') || after.startsWith('\n') ? '' : ' '
+  return {
+    markup: markupBetween(markup, model, 0, from) + mentionToken(profile) + space + after,
+    caret: from + profile.name.length + 1,
+  }
+}
+
+/** The "@query" being typed just before the caret, if any. */
+export function mentionQuery(display: DisplayModel, caret: number): { from: number; query: string } | null {
+  const before = display.text.slice(0, caret)
+  const match = before.match(/(?:^|[\s([{"'“‘])@((?:[\p{L}\p{N}_.'-]+ ?){0,3})$/u)
+  if (!match) return null
+  const query = match[1] ?? ''
+  const from = caret - query.length - 1
+  if (display.mentions.some((m) => from >= m.start && from < m.end)) return null
+  return { from, query }
 }

@@ -1,126 +1,144 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  BarChart3, TrendingUp, Heart, Share2, Eye, Target,
-  FileText, Image, Cpu, DollarSign, Zap, Link2,
-  Users, Chrome, ArrowUpRight, ArrowDownRight,
-} from 'lucide-react'
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
-  ResponsiveContainer, PieChart, Pie, Cell, Legend,
-  AreaChart, Area,
+  XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, AreaChart, Area,
 } from 'recharts'
 import { useWorkspace } from '@/hooks/useWorkspace'
-import { analyticsApi, type AnalyticsData } from '@/api/analytics'
-import { usePostAnalytics, useExtensionSnapshots, useExtensionToken } from '@/hooks/useAnalytics'
+import { analyticsApi } from '@/api/analytics'
+import { usePostAnalytics, useEmployeeReach, useExtensionSnapshots, useExtensionToken } from '@/hooks/useAnalytics'
+import type { PostAnalyticsEntry, PostAnalyticsSummary } from '@/types/analytics'
+import { NetworkBreakdown, networkName, networkRows, reachReadings } from './NetworkBreakdown'
+import { EmployeeReach } from './EmployeeReach'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { SideColumnLayout, SideColumnToggle } from '@/components/layout/SideColumn'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { cn, formatNumber, formatCurrency, formatDate } from '@/lib/utils'
+import { formatNumber, formatCurrency, formatDate } from '@/lib/utils'
+import { analyticsSentence, assetPhrase, groupPosts, periodPhrase } from '@/utils/tabSentences'
 
 const PERIOD_OPTIONS = [
-  { value: 'last_7_days', label: 'Last 7 Days' },
-  { value: 'last_30_days', label: 'Last 30 Days' },
-  { value: 'current_month', label: 'This Month' },
-  { value: 'last_month', label: 'Last Month' },
-  { value: 'last_90_days', label: 'Last 90 Days' },
+  { value: 'last_7_days', label: 'Last 7 days' },
+  { value: 'last_30_days', label: 'Last 30 days' },
+  { value: 'current_month', label: 'This month' },
+  { value: 'last_month', label: 'Last month' },
+  { value: 'last_90_days', label: 'Last 90 days' },
 ]
 
-const PIE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16']
+const NO_READING = <span className="text-text-secondary">No reading</span>
 
-function OverviewCard({ title, value, icon: Icon, color, delta, deltaLabel }: {
-  title: string
-  value: string | number
-  icon: React.ElementType
-  color: string
-  delta?: number | null
-  deltaLabel?: string
-}) {
+/** A labelled figure; "No reading" when nothing has been read (spec 4.4). */
+function Figure({ label, value, suffix = '' }: { label: string; value: string | number | null | undefined; suffix?: string }) {
   return (
-    <Card>
-      <CardContent className="p-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm text-muted-foreground">{title}</p>
-            <p className="text-2xl font-bold mt-1">{typeof value === 'number' ? formatNumber(value) : value}</p>
-            {delta != null && (
-              <div className={cn('flex items-center gap-1 mt-1 text-xs', delta >= 0 ? 'text-green-600' : 'text-red-600')}>
-                {delta >= 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
-                <span>{delta >= 0 ? '+' : ''}{formatNumber(delta)} {deltaLabel}</span>
-              </div>
-            )}
-          </div>
-          <div className={cn('flex h-10 w-10 items-center justify-center rounded-lg', color)}>
-            <Icon className="h-5 w-5" />
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+    <div>
+      <dt className="text-sm text-text-secondary">{label}</dt>
+      <dd className="text-2xl font-semibold tabular-nums text-text-primary">
+        {value == null ? <span className="text-base font-normal text-text-secondary">No reading</span> : `${typeof value === 'number' ? formatNumber(value) : value}${suffix}`}
+      </dd>
+    </div>
   )
 }
 
-function PostPerformanceTable({ posts }: {
-  posts: Array<{
-    id: string
-    content_preview: string
-    platform: string
-    published_at: string | null
-    impressions: number
-    likes: number
-    comments: number
-    shares: number
-    clicks: number
-    engagement_rate: number
-  }>
-}) {
-  if (!posts || posts.length === 0) return null
+/** One leading figure, then each other metric once (spec 5.5). */
+function KeyFigures({ totals, period }: { totals: PostAnalyticsSummary; period: string }) {
+  const delta = totals.follower_delta
+  return (
+    <div className="flex flex-wrap items-end gap-x-14 gap-y-6 border-b border-border-default pb-8">
+      <p className="flex items-center gap-4">
+        <span className="text-7xl font-bold leading-none tracking-tight tabular-nums text-text-primary">{formatNumber(totals.total_impressions)}</span>
+        <span className="max-w-[220px] text-lg text-text-secondary">impressions and views {periodPhrase(period)}</span>
+      </p>
+      <dl className="flex flex-wrap gap-x-10 gap-y-4">
+        <Figure label="Total engagement" value={totals.total_engagement} />
+        <Figure label="Engagement rate" value={`${totals.engagement_rate.toFixed(2)}%`} />
+        <Figure label="Shares" value={totals.total_shares} />
+        <div>
+          <dt className="text-sm text-text-secondary">Followers</dt>
+          <dd className="text-2xl font-semibold tabular-nums text-text-primary">
+            {totals.follower_count == null ? <span className="text-base font-normal text-text-secondary">No reading</span> : formatNumber(totals.follower_count)}
+            {delta != null && delta !== 0 && (
+              <span className="ml-2 text-sm font-normal text-text-secondary">{delta > 0 ? 'up' : 'down'} {formatNumber(Math.abs(delta))} on 30 days ago</span>
+            )}
+          </dd>
+        </div>
+        <Figure label="Earned media value" value={`$${formatNumber(Math.round(totals.emv_usd ?? 0))}`} />
+      </dl>
+    </div>
+  )
+}
 
-  const sorted = [...posts].sort((a, b) => b.impressions - a.impressions)
+/** Posts grouped, with a line per network under each (spec 5.5). */
+function ByPost({ posts, unavailable }: { posts: PostAnalyticsEntry[]; unavailable: Map<string, Set<string>> }) {
+  const isRead = (post: PostAnalyticsEntry) => post.platform === 'linkedin' || !!post.synced_at
+  const groups = groupPosts(posts, isRead)
+  const cell = (post: PostAnalyticsEntry, metric: 'impressions' | 'likes' | 'comments' | 'shares') => {
+    const missing = unavailable.get(post.platform) ?? new Set<string>()
+    const notReported = metric === 'impressions' ? missing.has('impressions') && missing.has('views') : missing.has(metric)
+    return notReported ? NO_READING : formatNumber(post[metric])
+  }
+  const NUM = 'py-1.5 pl-4 text-right tabular-nums'
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Post Performance</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left">
-                <th className="pb-2 font-medium text-muted-foreground">Post</th>
-                <th className="pb-2 font-medium text-muted-foreground">Published</th>
-                <th className="pb-2 font-medium text-muted-foreground text-right">Impressions</th>
-                <th className="pb-2 font-medium text-muted-foreground text-right">Likes</th>
-                <th className="pb-2 font-medium text-muted-foreground text-right">Comments</th>
-                <th className="pb-2 font-medium text-muted-foreground text-right">Shares</th>
-                <th className="pb-2 font-medium text-muted-foreground text-right">Eng. Rate</th>
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[600px] text-sm">
+        <caption className="sr-only">Readings by post, with a line for each network</caption>
+        <thead>
+          <tr className="border-b border-border-default text-left text-text-secondary">
+            <th scope="col" className="py-2 pr-4 font-medium">Post and network</th>
+            <th scope="col" className="py-2 pl-4 text-right font-medium">Impressions and views</th>
+            <th scope="col" className="py-2 pl-4 text-right font-medium">Likes</th>
+            <th scope="col" className="py-2 pl-4 text-right font-medium">Comments</th>
+            <th scope="col" className="py-2 pl-4 text-right font-medium">Shares</th>
+            <th scope="col" className="py-2 pl-4 text-right font-medium">Engagement rate</th>
+          </tr>
+        </thead>
+        {groups.map((group) => (
+          <tbody key={group.key} className="border-b border-border-subtle">
+            <tr>
+              <th scope="rowgroup" className="pb-2 pr-4 pt-4 text-left font-normal">
+                <span className="line-clamp-2 max-w-[560px] text-base text-text-primary">{group.text || 'A post with no text'}</span>
+                {group.published_at && <span className="block text-text-secondary">{formatDate(group.published_at)}</span>}
+              </th>
+              {group.totals ? (
+                <>
+                  <td className="pt-4 pl-4 text-right align-top font-semibold tabular-nums">{formatNumber(group.totals.impressions)}</td>
+                  <td className="pt-4 pl-4 text-right align-top font-semibold tabular-nums">{formatNumber(group.totals.likes)}</td>
+                  <td className="pt-4 pl-4 text-right align-top font-semibold tabular-nums">{formatNumber(group.totals.comments)}</td>
+                  <td className="pt-4 pl-4 text-right align-top font-semibold tabular-nums">{formatNumber(group.totals.shares)}</td>
+                  <td className="pt-4 pl-4 text-right align-top font-semibold tabular-nums">{group.totals.rate.toFixed(2)}%</td>
+                </>
+              ) : (
+                <td colSpan={5} className="pt-4 pl-4 text-right align-top text-text-secondary">No reading yet</td>
+              )}
+            </tr>
+            {group.posts.map((post) => (
+              <tr key={post.id}>
+                <th scope="row" className="py-1.5 pl-4 pr-4 text-left font-normal text-text-primary">
+                  {post.url ? (
+                    <a href={post.url} target="_blank" rel="noreferrer" className="hover:underline">
+                      {networkName(post.platform)}<span className="sr-only"> (opens the post in a new tab)</span>
+                    </a>
+                  ) : networkName(post.platform)}
+                </th>
+                {isRead(post) ? (
+                  <>
+                    <td className={NUM}>{cell(post, 'impressions')}</td>
+                    <td className={NUM}>{cell(post, 'likes')}</td>
+                    <td className={NUM}>{cell(post, 'comments')}</td>
+                    <td className={NUM}>{cell(post, 'shares')}</td>
+                    <td className={NUM}>{post.impressions > 0 ? `${post.engagement_rate.toFixed(2)}%` : NO_READING}</td>
+                  </>
+                ) : (
+                  <td colSpan={5} className="py-1.5 pl-4 text-right text-text-secondary">No reading yet</td>
+                )}
               </tr>
-            </thead>
-            <tbody>
-              {sorted.map((post) => (
-                <tr key={post.id} className="border-b last:border-0 hover:bg-muted/50 cursor-pointer">
-                  <td className="py-3 max-w-[250px] truncate">{post.content_preview}</td>
-                  <td className="py-3 text-muted-foreground whitespace-nowrap">
-                    {formatDate(post.published_at)}
-                  </td>
-                  <td className="py-3 text-right font-medium">{formatNumber(post.impressions)}</td>
-                  <td className="py-3 text-right">{formatNumber(post.likes)}</td>
-                  <td className="py-3 text-right">{formatNumber(post.comments)}</td>
-                  <td className="py-3 text-right">{formatNumber(post.shares)}</td>
-                  <td className="py-3 text-right">{post.engagement_rate.toFixed(2)}%</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </CardContent>
-    </Card>
+            ))}
+            <tr aria-hidden><td colSpan={6} className="h-3" /></tr>
+          </tbody>
+        ))}
+      </table>
+    </div>
   )
 }
 
@@ -131,133 +149,46 @@ function ExtensionMetricsSection() {
   const { data: ssiSnapshots } = useExtensionSnapshots('ssi_score')
 
   const hasReadings = !!(profileViews?.length || searchAppearances?.length || ssiSnapshots?.length)
-  if (!token && !hasReadings) {
-    return (
-      <Card>
-        <CardContent className="p-8 text-center">
-          <Chrome className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
-          <h3 className="font-semibold mb-1">Connect Chrome Extension</h3>
-          <p className="text-sm text-muted-foreground mb-4">
-            Install the Olli Chrome extension to track profile views, search appearances, and your SSI score.
-          </p>
-          <Button variant="outline" asChild>
-            <a href="/settings?tab=integrations">Set Up Extension</a>
-          </Button>
-        </CardContent>
-      </Card>
-    )
-  }
-
   const latestProfileViews = profileViews?.[0]?.data?.count as number | undefined
   const latestSearchAppearances = searchAppearances?.[0]?.data?.count as number | undefined
   const latestSSI = ssiSnapshots?.[0]?.data?.score as number | undefined
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <h3 className="font-semibold text-lg">Extension Insights</h3>
-        <Badge variant="secondary" className="bg-green-100 text-green-700 text-xs">
-          Via Chrome Extension
-        </Badge>
-      </div>
-      <p className="text-sm text-muted-foreground">Your personal readings appear across workspaces. Open your LinkedIn analytics and SSI pages with the extension connected. A dash means no reading yet, not zero.</p>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <OverviewCard
-          title="Profile Views (90d)"
-          value={latestProfileViews ?? '--'}
-          icon={Users}
-          color="bg-indigo-100 text-indigo-600"
-        />
-        <OverviewCard
-          title="Search Appearances (7d)"
-          value={latestSearchAppearances ?? '--'}
-          icon={Eye}
-          color="bg-teal-100 text-teal-600"
-        />
-        <OverviewCard
-          title="SSI Score"
-          value={latestSSI != null ? `${latestSSI}/100` : '--'}
-          icon={Target}
-          color="bg-orange-100 text-orange-600"
-        />
-      </div>
-    </div>
-  )
-}
-
-function SocialPerformanceSection({ linkedin }: { linkedin: AnalyticsData['linkedin'] }) {
-  if (!linkedin) {
-    return (
-      <Card>
-        <CardContent className="p-8 text-center">
-          <Link2 className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
-          <h3 className="font-semibold mb-1">Connect LinkedIn to see social analytics</h3>
-          <p className="text-sm text-muted-foreground mb-4">
-            Link your LinkedIn account to track impressions, engagement, and more.
+    <section aria-labelledby="your-profile" className="space-y-3">
+      <h2 id="your-profile" className="text-xl font-semibold text-text-primary">Your LinkedIn profile</h2>
+      {!token && !hasReadings ? (
+        <p className="max-w-[640px] text-text-secondary">
+          The Olli Chrome extension reads your profile views, search appearances and Social Selling Index.{' '}
+          <Link to="/settings?tab=integrations" className="text-text-link underline">Set up the extension</Link>
+        </p>
+      ) : (
+        <>
+          <p className="max-w-[640px] text-text-secondary">
+            Read by the Chrome extension, so they follow you across workspaces. Open your LinkedIn analytics and SSI pages with the extension connected to update them.
           </p>
-          <Button variant="outline" asChild>
-            <a href="/settings?tab=integrations">Connect LinkedIn</a>
-          </Button>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <OverviewCard
-        title="Total Impressions"
-        value={linkedin.total_impressions}
-        icon={Eye}
-        color="bg-blue-100 text-blue-600"
-      />
-      <OverviewCard
-        title="Total Engagement"
-        value={linkedin.total_likes + linkedin.total_comments + linkedin.total_shares}
-        icon={Heart}
-        color="bg-pink-100 text-pink-600"
-      />
-      <OverviewCard
-        title="Engagement Rate"
-        value={`${linkedin.engagement_rate.toFixed(2)}%`}
-        icon={BarChart3}
-        color="bg-green-100 text-green-600"
-      />
-      <OverviewCard
-        title="Total Shares"
-        value={linkedin.total_shares}
-        icon={Share2}
-        color="bg-purple-100 text-purple-600"
-      />
-    </div>
+          <dl className="flex flex-wrap gap-x-10 gap-y-4">
+            <Figure label="Profile views, 90 days" value={latestProfileViews} />
+            <Figure label="Search appearances, 7 days" value={latestSearchAppearances} />
+            <Figure label="Social Selling Index" value={latestSSI} suffix=" of 100" />
+          </dl>
+        </>
+      )}
+    </section>
   )
 }
 
 function ContentActivityChart({ data }: { data: Array<{ date: string; count: number }> }) {
   if (!data || data.length === 0) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Content Activity</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground text-center py-8">
-            No content activity data for this period.
-          </p>
-        </CardContent>
-      </Card>
-    )
+    return null
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Content Activity</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ResponsiveContainer width="100%" height={300}>
+    <section aria-labelledby="by-day" className="space-y-3">
+      <h2 id="by-day" className="text-xl font-semibold text-text-primary">Posts by day</h2>
+      <div role="img" aria-label={`Posts published each day. ${data.reduce((n, d) => n + d.count, 0)} in all.`}>
+        <ResponsiveContainer width="100%" height={220}>
           <AreaChart data={data}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+            <CartesianGrid stroke="var(--olli-color-border-subtle)" vertical={false} />
             <XAxis
               dataKey="date"
               tickFormatter={(v) => {
@@ -271,142 +202,38 @@ function ContentActivityChart({ data }: { data: Array<{ date: string; count: num
               labelFormatter={(v) => formatDate(v as string)}
               formatter={(value: number) => [value, 'Posts']}
             />
-            <Area type="monotone" dataKey="count" stroke="#3b82f6" fill="#3b82f680" />
+            <Area type="monotone" dataKey="count" stroke="var(--olli-color-chart-1)" fill="var(--olli-color-chart-2)" />
           </AreaChart>
         </ResponsiveContainer>
-      </CardContent>
-    </Card>
-  )
-}
-
-function TopPostsTable({ posts }: { posts: AnalyticsData['top_posts'] }) {
-  if (!posts || posts.length === 0) return null
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Top Performing Posts</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left">
-                <th className="pb-2 font-medium text-muted-foreground">Post Title</th>
-                <th className="pb-2 font-medium text-muted-foreground">Platform</th>
-                <th className="pb-2 font-medium text-muted-foreground text-right">Impressions</th>
-                <th className="pb-2 font-medium text-muted-foreground text-right">Engagement</th>
-                <th className="pb-2 font-medium text-muted-foreground text-right">Date</th>
-              </tr>
-            </thead>
-            <tbody>
-              {posts.map((post) => (
-                <tr key={post.id} className="border-b last:border-0">
-                  <td className="py-3 max-w-[200px] truncate">{post.title}</td>
-                  <td className="py-3">
-                    <Badge variant="secondary" className="text-xs capitalize">
-                      {post.platform}
-                    </Badge>
-                  </td>
-                  <td className="py-3 text-right">{formatNumber(post.impressions)}</td>
-                  <td className="py-3 text-right">{post.engagement_rate.toFixed(2)}%</td>
-                  <td className="py-3 text-right text-muted-foreground">
-                    {formatDate(post.scheduled_for)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
-
-function AIUsageSection({ tokensUsed, costCents, usageByFeature }: {
-  tokensUsed: number
-  costCents: number
-  usageByFeature: Record<string, number>
-}) {
-  const chartData = Object.entries(usageByFeature || {}).map(([feature, count]) => ({
-    feature: feature.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
-    count,
-  }))
-
-  return (
-    <div className="space-y-4">
-      <h3 className="font-semibold text-lg">AI Usage</h3>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <OverviewCard
-          title="Total Tokens Used"
-          value={tokensUsed}
-          icon={Cpu}
-          color="bg-indigo-100 text-indigo-600"
-        />
-        <OverviewCard
-          title="Total Cost"
-          value={formatCurrency(costCents)}
-          icon={DollarSign}
-          color="bg-amber-100 text-amber-600"
-        />
       </div>
-      {chartData.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">AI Usage by Feature</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={chartData} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                <XAxis type="number" allowDecimals={false} fontSize={12} />
-                <YAxis type="category" dataKey="feature" width={120} fontSize={12} />
-                <RechartsTooltip formatter={(value: number) => [formatNumber(value), 'Requests']} />
-                <Bar dataKey="count" fill="#6366f1" radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      )}
-    </div>
+    </section>
   )
 }
 
-function AssetBreakdownSection({ assetsByType }: { assetsByType: Record<string, number> }) {
-  const chartData = Object.entries(assetsByType || {}).map(([type, count]) => ({
-    name: type.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
-    value: count,
-  }))
-
-  if (chartData.length === 0) return null
-
+function WorkspaceActivity({ data }: { data: NonNullable<Awaited<ReturnType<typeof analyticsApi.get>>> }) {
+  const rows = [
+    { label: 'Active campaigns', value: formatNumber(data.campaigns.active) },
+    { label: 'Posts published', value: formatNumber(data.content.events_published) },
+    { label: 'Assets', value: `${formatNumber(data.assets.total)}`, detail: data.assets.total > 0 ? assetPhrase(data.assets.by_type) : undefined },
+    { label: 'AI requests', value: formatNumber(data.ai_usage.total_requests) },
+    { label: 'AI tokens', value: formatNumber(data.ai_usage.total_tokens) },
+    { label: 'AI cost', value: formatCurrency(data.ai_usage.total_cost_cents) },
+  ]
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Asset Breakdown</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ResponsiveContainer width="100%" height={300}>
-          <PieChart>
-            <Pie
-              data={chartData}
-              cx="50%"
-              cy="50%"
-              labelLine={false}
-              label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-              outerRadius={100}
-              dataKey="value"
-            >
-              {chartData.map((_, index) => (
-                <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-              ))}
-            </Pie>
-            <RechartsTooltip formatter={(value: number) => [formatNumber(value), 'Assets']} />
-            <Legend />
-          </PieChart>
-        </ResponsiveContainer>
-      </CardContent>
-    </Card>
+    <section aria-labelledby="workspace-activity" className="space-y-3">
+      <h2 id="workspace-activity" className="text-lg font-semibold text-text-primary">Workspace activity</h2>
+      <dl className="divide-y divide-border-subtle border-y border-border-subtle text-sm">
+        {rows.map((row) => (
+          <div key={row.label} className="flex items-baseline justify-between gap-4 py-2.5">
+            <dt className="text-text-secondary">{row.label}</dt>
+            <dd className="text-right">
+              <span className="font-semibold tabular-nums text-text-primary">{row.value}</span>
+              {row.detail && <span className="block text-text-secondary">{row.detail}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   )
 }
 
@@ -421,130 +248,71 @@ export default function AnalyticsPage() {
   })
 
   const postAnalytics = usePostAnalytics(period)
+  const employeeReach = useEmployeeReach(period)
 
   const data = query.data
   const postData = postAnalytics.data
+  const rows = postData ? networkRows(postData.networks ?? [], postData.coverage ?? []) : []
+  const sentence = postData
+    ? analyticsSentence(reachReadings(rows), postData.total_impressions)
+    : 'How your posts are doing on each network.'
 
   return (
     <div className="space-y-8">
       <PageHeader
         title="Analytics"
-        description="Track your workspace performance and engagement"
+        description={sentence}
+        className="mb-0"
         action={
-          <Select value={period} onValueChange={setPeriod}>
-            <SelectTrigger className="w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PERIOD_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <>
+            <SideColumnToggle page="analytics" />
+            <Select value={period} onValueChange={setPeriod}>
+              <SelectTrigger className="w-44" aria-label="Period">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PERIOD_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
         }
       />
 
-      {query.isLoading ? (
-        <LoadingSpinner />
+      {query.isLoading || postAnalytics.isLoading ? (
+        <p className="text-text-tertiary">Loading analytics…</p>
       ) : !data ? (
-        <Card>
-          <CardContent className="p-8 text-center text-muted-foreground">
-            No analytics data available for this period.
-          </CardContent>
-        </Card>
+        <p className="text-text-secondary">No analytics for this period yet.</p>
       ) : (
-        <>
-          {/* Section 1: Key Metrics (enhanced with EMV + follower delta) */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <OverviewCard
-              title="Total Impressions"
-              value={postData?.total_impressions ?? data.linkedin?.total_impressions ?? 0}
-              icon={Eye}
-              color="bg-blue-100 text-blue-600"
-            />
-            <OverviewCard
-              title="Earned Media Value"
-              value={postData?.emv_usd != null
-                ? `$${formatNumber(Math.round(postData.emv_usd))}`
-                : '$0'
-              }
-              icon={DollarSign}
-              color="bg-emerald-100 text-emerald-600"
-            />
-            <OverviewCard
-              title="Followers"
-              value={postData?.follower_count ?? '—'}
-              icon={Users}
-              color="bg-indigo-100 text-indigo-600"
-              delta={postData?.follower_delta}
-              deltaLabel="vs 30d ago"
-            />
-            <OverviewCard
-              title="Engagement Rate"
-              value={`${(postData?.engagement_rate ?? data.linkedin?.engagement_rate ?? 0).toFixed(2)}%`}
-              icon={TrendingUp}
-              color="bg-green-100 text-green-600"
-            />
+        <SideColumnLayout page="analytics" sideLabel="Workspace activity" side={<WorkspaceActivity data={data} />}>
+          <div className="space-y-12">
+            {postData && <KeyFigures totals={postData} period={period} />}
+
+            {postData && (
+              <section aria-labelledby="by-network" className="space-y-3">
+                <h2 id="by-network" className="text-xl font-semibold text-text-primary">By network</h2>
+                <NetworkBreakdown networks={postData.networks ?? []} coverage={postData.coverage ?? []} />
+              </section>
+            )}
+
+            {postData?.posts && postData.posts.length > 0 && (
+              <section aria-labelledby="by-post" className="space-y-3">
+                <h2 id="by-post" className="text-xl font-semibold text-text-primary">By post</h2>
+                <ByPost
+                  posts={postData.posts}
+                  unavailable={new Map((postData.coverage ?? []).map((c) => [c.platform, new Set(c.unavailable)]))}
+                />
+              </section>
+            )}
+
+            {employeeReach.data && <EmployeeReach entries={employeeReach.data} />}
+
+            <ContentActivityChart data={data.content_by_day} />
+
+            <ExtensionMetricsSection />
           </div>
-
-          {/* Section 2: Social Performance */}
-          <div className="space-y-4">
-            <h3 className="font-semibold text-lg">Social Performance</h3>
-            <SocialPerformanceSection linkedin={data.linkedin} />
-          </div>
-
-          {/* Section 3: Post Performance Table */}
-          {postData?.posts && postData.posts.length > 0 && (
-            <PostPerformanceTable posts={postData.posts} />
-          )}
-
-          {/* Section 4: Content Activity */}
-          <ContentActivityChart data={data.content_by_day} />
-
-          {/* Section 5: Extension-sourced Metrics */}
-          <ExtensionMetricsSection />
-
-          {/* Section 6: Top Posts (legacy) */}
-          <TopPostsTable posts={data.top_posts} />
-
-          {/* Section 7: Overview cards */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <OverviewCard
-              title="Active Campaigns"
-              value={data.campaigns.active}
-              icon={Target}
-              color="bg-blue-100 text-blue-600"
-            />
-            <OverviewCard
-              title="Content Published"
-              value={data.content.events_published}
-              icon={FileText}
-              color="bg-green-100 text-green-600"
-            />
-            <OverviewCard
-              title="Assets"
-              value={data.assets.total}
-              icon={Image}
-              color="bg-amber-100 text-amber-600"
-            />
-            <OverviewCard
-              title="AI Requests"
-              value={data.ai_usage.total_requests}
-              icon={Zap}
-              color="bg-purple-100 text-purple-600"
-            />
-          </div>
-
-          {/* Section 8: AI Usage */}
-          <AIUsageSection
-            tokensUsed={data.ai_usage.total_tokens}
-            costCents={data.ai_usage.total_cost_cents}
-            usageByFeature={{}}
-          />
-
-          {/* Section 9: Asset Breakdown */}
-          <AssetBreakdownSection assetsByType={data.assets.by_type} />
-        </>
+        </SideColumnLayout>
       )}
     </div>
   )

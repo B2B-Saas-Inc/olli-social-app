@@ -1,14 +1,10 @@
-Your trial ends soon
-Hi <%= @owner.display_name || @owner.email %>,
+<%= @trial_end_date ? "Your trial ends on #{mail_date(@trial_end_date)}" : "Your trial ends soon" %>
 
-Your free trial for <%= @workspace.name %> ends on <%= @trial_end_date&.strftime("%B %d, %Y") %>.
+Hi <%= mail_name(@owner) %>,
 
-To continue using all of olli's features, add a payment method before your trial expires. Your data and settings will be preserved.
+The free trial for <%= @workspace.name %> is almost over. Add a payment method before it ends to keep using Olli Social. Your data and settings are kept either way.
 
 Add a payment method:
 <%= @billing_url %>
 
-Questions? Contact us at support@ollisocial.com.
-
---
-olli - Social Media Management for Teams
+Questions? Write to support@ollisocial.com.

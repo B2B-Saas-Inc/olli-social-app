@@ -175,6 +175,32 @@ RSpec.describe "Rate limiting", type: :request do
     it_behaves_like "a per-visitor limit", limit: 5, period: 1.hour
   end
 
+  describe "Feed link previews by person" do
+    include_context "with every module on"
+
+    let(:workspace) { create(:workspace) }
+    let(:member) { member_of(workspace) }
+
+    before do
+      allow_any_instance_of(LinkPreview).to receive(:read).and_raise(PublicWebFetch::Unavailable) # rubocop:disable RSpec/AnyInstance
+    end
+
+    def preview(number, user: member)
+      post "/v1/workspaces/#{workspace.slug}/feed_items/preview", params: { url: "https://news.example/#{number}" },
+                                                                  headers: auth_headers_for(user).merge(another_visitor(number)), as: :json
+      response.status
+    end
+
+    it "allows 30 a minute per person, then stops them, from any address and any session" do
+      expect(Array.new(30) { |n| preview(n) }).to all(eq(422))
+      expect(preview(30)).to eq(429)
+      expect(preview(31, user: member_of(workspace))).to eq(422)
+
+      travel 61.seconds
+      expect(preview(32)).to eq(422)
+    end
+  end
+
   describe "account deletion attempts by session token" do
     let!(:user) { create(:user) }
     let(:headers) { auth_headers_for(user) }
@@ -383,6 +409,29 @@ RSpec.describe "Rate limiting", type: :request do
                                headers: { "Content-Type" => "application/json" }
 
       expect(response).to have_http_status(:bad_request)
+    end
+  end
+
+  describe "Link in bio sign-ups by address" do
+    def subscribe(headers)
+      host! BioPages::Config.domain
+      post "/nobody/subscribe", params: { name: "Sam", email: "sam@example.com" }, headers: headers
+      response.status
+    end
+
+    it "allows 20 an hour from one visitor, not from everyone together" do
+      statuses = Array.new(20) { subscribe(visitor("203.0.113.7")) }
+      expect(statuses).not_to include(429)
+
+      expect(subscribe(visitor("203.0.113.8"))).not_to eq(429)
+      expect(subscribe(visitor("203.0.113.7"))).to eq(429)
+    end
+
+    it "allows the visitor again after an hour" do
+      21.times { subscribe(visitor("203.0.113.7")) }
+
+      travel 61.minutes
+      expect(subscribe(visitor("203.0.113.7"))).not_to eq(429)
     end
   end
 

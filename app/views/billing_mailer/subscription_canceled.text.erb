@@ -1,12 +1,8 @@
-Your subscription has been canceled
-Hi <%= @owner.display_name || @owner.email %>,
+Your subscription was canceled
 
-The olli subscription for <%= @workspace.name %> has been canceled.
+Hi <%= mail_name(@owner) %>,
 
-You can review plans or subscribe again from your billing page:
+The Olli Social subscription for <%= @workspace.name %> has been canceled. You can look at plans or subscribe again from the billing page:
 <%= @billing_url %>
 
-If you didn't expect this, contact us at support@ollisocial.com.
-
---
-olli - Social Media Management for Teams
+If you didn't expect this, write to support@ollisocial.com.

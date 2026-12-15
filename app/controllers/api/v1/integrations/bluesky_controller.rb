@@ -17,8 +17,9 @@ module Api
           oauth = OAuth.new
           verifier = SecureRandom.urlsafe_base64(48)
           pending = OAuth.encryptor.encrypt_and_sign([oauth.private_pem, verifier], expires_in: 10.minutes)
-          state = encode_oauth_state(user_id: current_user.id, workspace_id: current_workspace.id, pending: pending)
-          render json: { data: { authorize_url: oauth.authorize(state, verifier) } }
+          access = mailbox_access(current_workspace, current_user, params[:mailbox_account_id])
+          state = encode_oauth_state(user_id: current_user.id, workspace_id: current_workspace.id, **access, pending: pending)
+          render json: { data: { authorize_url: oauth.authorize(state, verifier, extra: access.fetch(:mailbox_scopes, [])) } }
         rescue KeyError, Faraday::Error, JSON::ParserError, ::Social::PublishError
           render_error(OAuth::ERROR)
         end
@@ -31,15 +32,14 @@ module Api
             tokens = OAuth.new(pem).tokens(grant_type: "authorization_code", code: params.require(:code), code_verifier: verifier,
                                            redirect_uri: ENV.fetch("BLUESKY_REDIRECT_URI"))
             did = tokens.fetch("sub")
-            raise ::Social::PublishError, "This Bluesky account is not approved here." unless OAuth.approved?(workspace.id, did)
-
             pds, handle = OAuth.discover(did)
+            verify_mailbox!(state, workspace, user, did)
             workspace.with_lock do
               connections = workspace.integrations.where(platform: "bluesky", user: user)
               connection = connections.find_by("platform_settings->>'did' = ?", did) || connections.build
               connection.update!(access_token: tokens.fetch("access_token"), refresh_token: [pem, tokens.fetch("refresh_token")].to_json,
                                  token_expires_at: Integer(tokens.fetch("expires_in")).seconds.from_now, status: :active, connected_at: Time.current,
-                                 platform_settings: { did: did, pds: pds })
+                                 platform_settings: { did: did, pds: pds }, scopes: tokens.fetch("scope", "").split)
               ::Social::AccountSync.new(connection).upsert([{ external_id: did, account_type: "personal", name: handle, handle: handle }])
             end
           end

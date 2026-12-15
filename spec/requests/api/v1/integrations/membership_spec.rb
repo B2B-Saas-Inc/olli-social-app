@@ -39,7 +39,7 @@ end
 
 # Integration controllers skip Pundit, so each action has to require an active
 # membership itself.
-RSpec.describe "Integration membership checks", type: :request do
+RSpec.describe "Integration membership checks", :x_on_plan, type: :request do
   include_context "with every module on"
 
   let(:workspace) { create(:workspace) }

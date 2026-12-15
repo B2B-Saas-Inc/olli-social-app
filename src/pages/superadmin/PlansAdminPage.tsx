@@ -23,6 +23,7 @@ const KNOWN_FEATURES = [
   'prospecting_basic', 'prospecting_advanced', 'custom_domain',
   'priority_support', 'api_access', 'sso', 'advanced_ai',
   'white_label', 'compose', 'social_inbox', 'incentives', 'influencers',
+  'x_publishing', 'branded_short_links', 'remove_olli_signoff', 'bio_scheduling',
 ]
 
 const FEATURE_LABELS: Record<string, string> = {
@@ -46,6 +47,10 @@ const FEATURE_LABELS: Record<string, string> = {
   advanced_ai: 'Advanced AI',
   white_label: 'White Label',
   compose: 'Compose',
+  x_publishing: 'Posting to X',
+  branded_short_links: 'Own short-link domain',
+  remove_olli_signoff: 'No “Posted via Olli Social” line',
+  bio_scheduling: 'Scheduled Link in bio links',
   social_inbox: 'Social Inbox',
   incentives: 'Incentives',
   influencers: 'Influencers',
@@ -225,7 +230,7 @@ export default function PlansAdminPage() {
                         type="checkbox"
                         checked={form.features.includes(feature)}
                         onChange={() => toggleFeature(feature)}
-                        className="rounded border-gray-300"
+                        className="rounded border-border-default"
                       />
                       {FEATURE_LABELS[feature] || feature}
                     </label>
@@ -244,7 +249,7 @@ export default function PlansAdminPage() {
                   rows={6}
                   className="font-mono text-sm"
                 />
-                {limitsError && <p className="text-sm text-red-500 mt-1">{limitsError}</p>}
+                {limitsError && <p className="text-sm text-status-negative-text mt-1">{limitsError}</p>}
               </div>
             </div>
             <DialogFooter>

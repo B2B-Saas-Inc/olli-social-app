@@ -1,14 +1,16 @@
 import { apiClient } from './client'
 import type { AvatarChatResponse, AvatarConversation, AvatarMessage } from '@/types'
+import { readConversationList, readTranscript, recordingFilename, recordingType } from '@/utils/avatarResponses'
 
 export const avatarApi = {
   async chat(
     workspaceId: string,
-    data: { message: string; conversation_id?: string }
-  ): Promise<AvatarChatResponse> {
+    data: { message: string; conversation_id?: string; client_turn_id?: string }
+  ): Promise<AvatarChatResponse & { message_id: string }> {
     const response = await apiClient.post(`/workspaces/${workspaceId}/ai/avatar/chat`, data)
     const { message, conversation } = response.data.data
     return {
+      message_id: message.id,
       content: message.content,
       conversation_id: conversation.id,
       metadata: {
@@ -24,11 +26,8 @@ export const avatarApi = {
     workspaceId: string
   ): Promise<{ conversations: AvatarConversation[] }> {
     const response = await apiClient.get(`/workspaces/${workspaceId}/ai/avatar/conversations`)
-    // Backend returns { data: { conversations: [...] } }
-    const payload = response.data.data || response.data
-    return {
-      conversations: payload.conversations || [],
-    }
+    // Backend returns { data: [{ id, title, updated_at }] }
+    return { conversations: readConversationList(response.data) }
   },
 
   async getConversation(
@@ -63,14 +62,17 @@ export const avatarApi = {
 
   async transcribeVoice(workspaceId: string, audioBlob: Blob): Promise<{ text: string }> {
     const formData = new FormData()
-    formData.append('audio', audioBlob, 'recording.webm')
-    const response = await apiClient.post(
-      `/workspaces/${workspaceId}/ai/voice/transcribe`,
-      formData,
-      {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      }
-    )
-    return response.data
+    // Send the recorder's real format; Safari records MP4, not WebM.
+    const file = new File([audioBlob], recordingFilename(audioBlob.type), {
+      type: recordingType(audioBlob.type),
+    })
+    formData.append('audio', file)
+    // The client defaults to JSON, which would make axios serialize the form;
+    // multipart lets the browser set the boundary.
+    const response = await apiClient.post(`/workspaces/${workspaceId}/ai/voice/transcribe`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    // Backend returns { data: { text, language } }
+    return { text: readTranscript(response.data) }
   },
 }

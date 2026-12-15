@@ -26,6 +26,30 @@ module Api
 
         private
 
+        # Only an owning admin can request extra permissions, for this exact company identity.
+        def mailbox_access(workspace, user, account_id, identity = nil)
+          return {} unless account_id
+
+          account = workspace.social_accounts.find(account_id)
+          flags = FeatureFlagService.flags_for(workspace: workspace, user: user)
+          unless workspace.workspace_memberships.active_members.find_by(user: user)&.role_admin? &&
+                 flags["social_inbox"] == true && flags["company_social_inbox"] == true &&
+                 account.platform == controller_platform && account.user_id == user.id && account.account_type == "organization" &&
+                 CompanyMailbox.approved?(account, "read") && (!identity || account.external_id == identity) &&
+                 ::Social::CompanyPages.new(workspace).chosen[controller_platform] == account.external_id
+            raise ::Social::PublishError, "Reconnect the approved company account."
+          end
+
+          { mailbox_account_id: account.id, mailbox_scopes: CompanyMailbox.requested(account) }
+        end
+
+        def verify_mailbox!(state, workspace, user, identity)
+          return unless state[:mailbox_account_id]
+
+          access = mailbox_access(workspace, user, state[:mailbox_account_id], identity)
+          raise ::Social::PublishError, "Mailbox access changed." unless access[:mailbox_scopes] == state[:mailbox_scopes]
+        end
+
         # The signed-in member's own connection for this platform, falling back
         # to a workspace-wide one where #shared_integration_allowed? permits it.
         def current_integration

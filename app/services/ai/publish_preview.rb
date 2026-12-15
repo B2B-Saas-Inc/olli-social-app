@@ -14,17 +14,28 @@ module Ai
       ["---", heading, *posts.map { |post| preview_block(post) }, "#{ask}, or tell me what to change."].join("\n\n")
     end
 
+    # A prepared post's files. Posts prepared before lists were kept name one file.
+    def self.media_items(post)
+      post["media_items"] || (post["media_asset_id"] ? [{ "asset_id" => post["media_asset_id"] }] : [])
+    end
+
     private
 
     def preview_wording(posts)
       them = posts.many? ? "them all" : "it"
       case posts.pluck("kind").uniq
       when [nil]
-        ["**Not published yet.** This is exactly what will be posted:", "Reply **publish** to send #{them}"]
+        if posts.all? { |post| post["scheduled_for"] }
+          ["**Not scheduled yet.** This is exactly what will be posted:", "Reply **confirm** to schedule #{them}"]
+        else
+          ["**Not published yet.** This is exactly what will be posted:", "Reply **publish** to send #{them}"]
+        end
       when ["rewrite"]
         ["**Not saved yet.** This is exactly what will be posted:", "Reply **confirm** to save #{them}"]
       when [LinkedinReplies::KIND]
         ["**Not sent yet.** This is exactly what will be sent:", "Reply **confirm** to send #{them}"]
+      when [AutomationTools::KIND]
+        ["**Not turned on yet.** This is what it will do:", "Reply **confirm** to turn #{them} on"]
       else
         mixed_wording(posts)
       end
@@ -38,10 +49,11 @@ module Ai
 
     def preview_block(post)
       return reply_preview(post) if post["kind"] == LinkedinReplies::KIND
+      return AutomationTools.preview(@workspace, post) if post["kind"] == AutomationTools::KIND
 
       account = SocialAccount.find_by(id: post["account_id"], workspace_id: @workspace.id)
       name = account ? describe(account) : "Unknown account"
-      post["kind"] == "rewrite" ? rewrite_preview(post, name) : post_preview(post, name)
+      post["kind"] == "rewrite" ? rewrite_preview(post, name) : post_preview(post, name, account&.platform)
     end
 
     def reply_preview(post)
@@ -49,11 +61,29 @@ module Ai
        literal(post["content"])].join("\n\n")
     end
 
-    def post_preview(post, name)
-      image = post["media_asset_id"] && @workspace.assets.find_by(id: post["media_asset_id"])
-      label = Social::MediaRules.video?(image&.file&.blob) ? "Video" : "Image"
-      replies = Array(post["replies"]).map.with_index(1) { |reply, number| "Reply #{number}:\n\n#{literal(reply)}" }
-      ["**#{name}**", literal(post["content"]), *replies, ("#{label}: #{image.name}" if image)].compact.join("\n\n")
+    # Tags are shown as the network will show them, not as the stored tokens.
+    def post_preview(post, name, platform)
+      files = Social::MediaList.assets(@workspace.id, PublishPreview.media_items(post))
+      replies = Array(post["replies"]).map.with_index(1) do |reply, number|
+        "Reply #{number}:\n\n#{literal(as_sent(reply, platform))}"
+      end
+      heading = "**#{name}**"
+      heading += ", scheduled for #{local_time(post["scheduled_for"])}" if post["scheduled_for"]
+      warning = "**Outside your posting windows.** #{post["window_warning"]}" if post["window_warning"]
+      [heading, warning, literal(as_sent(post["content"], platform)), *replies, files_line(files)].compact.join("\n\n")
+    end
+
+    def files_line(files)
+      return if files.empty?
+      return "#{Social::MediaRules.video?(files.first.file.blob) ? "Video" : "Image"}: #{files.first.name}" if files.one?
+
+      "#{files.size} images, in this order: #{files.map(&:name).join(", ")}"
+    end
+
+    def as_sent(text, platform)
+      return text if platform.blank? || Mentions::Renderer.ids(text).empty?
+
+      Mentions::Renderer.text(@workspace, text, platform)
     end
 
     def rewrite_preview(post, name)

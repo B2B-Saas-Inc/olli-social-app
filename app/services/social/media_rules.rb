@@ -32,6 +32,29 @@ module Social
     # LinkedIn refuses smaller videos.
     MIN_VIDEO_BYTES = { "linkedin" => 75.kilobytes }.freeze
 
+    # How many images one post can carry, from each network's API docs (checked
+    # 2026-12-10). Several images go out as a carousel on Instagram and Threads,
+    # a multi-image post on LinkedIn, a multi-photo post on Facebook, and an image
+    # set on X and Bluesky. A video always goes alone.
+    # - Instagram: carousel children "up to 20"; images are cropped to the first one's shape.
+    # - Threads: carousels of 2 to 20 items.
+    # - LinkedIn: MultiImage "minimum of 2 images and maximum of 20 images".
+    # - X: "up to 20 photos, 1 animated GIF, or 1 video".
+    # - Bluesky: app.bsky.embed.images holds at most 4.
+    # - Facebook: Meta documents no limit for attached_media; 10 is Olli's own cap.
+    MAX_IMAGES = {
+      "linkedin" => 20, "twitter" => 20, "facebook" => 10, "instagram" => 20, "threads" => 20, "bluesky" => 4, "youtube" => 0
+    }.freeze
+
+    # The most images Olli keeps on one post, whatever the network.
+    MAX_ITEMS = MAX_IMAGES.values.max
+
+    # The longest image description each network takes. YouTube takes none.
+    # Instagram, Threads and X: 1,000 characters. LinkedIn: 4,086. Bluesky sets
+    # no limit, nor does Facebook's alt_text_custom; Olli keeps them to 1,000.
+    MAX_ALT_TEXT = 1000
+    ALT_TEXT_PLATFORMS = %w[linkedin twitter facebook instagram threads bluesky].freeze
+
     def self.video?(blob)
       blob&.content_type.to_s.start_with?("video/")
     end
@@ -41,6 +64,25 @@ module Social
 
       blob = asset.file.blob
       video?(blob) ? video_errors(platform, blob) : image_errors(platform, blob)
+    end
+
+    # The problems with one post's files, in order, for one network.
+    def self.list_errors(platform, assets)
+      assets = Array(assets).compact
+      return [] if assets.empty?
+      return errors(platform, assets.first) if assets.one?
+
+      name = PostRules::NAMES.fetch(platform)
+      problems = []
+      return ["YouTube takes one video, not several files."] if platform == "youtube"
+
+      problems << "A video goes alone. Post several images, or one video." if assets.any? { |asset| asset.file.attached? && video?(asset.file.blob) }
+      limit = MAX_IMAGES.fetch(platform)
+      problems << "#{name} takes up to #{limit} images in one post; this post has #{assets.size}." if assets.size > limit
+      assets.each.with_index(1) do |asset, number|
+        errors(platform, asset).each { |problem| problems << "Image #{number}: #{problem}" }
+      end
+      problems.uniq
     end
 
     def self.image_errors(platform, blob)
@@ -57,7 +99,7 @@ module Social
     def self.video_errors(platform, blob)
       name = PostRules::NAMES.fetch(platform)
       problems = []
-      return ["#{name} supports a single image, not a video."] if %w[threads bluesky].include?(platform)
+      return ["#{name} takes images only from Olli, not a video."] if %w[threads bluesky].include?(platform)
 
       allowed = VIDEO_TYPES.fetch(platform)
       problems << "#{name} accepts #{formats(allowed)} videos only." unless allowed.include?(blob.content_type)

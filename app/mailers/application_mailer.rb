@@ -10,7 +10,8 @@ class ApplicationMailer < ActionMailer::Base
   end
 
   default from: -> { ApplicationMailer.sender_address }
-  layout false
+  layout "mailer"
+  helper MailerHelper
 
   after_action :label_for_posthog
 
@@ -22,7 +23,7 @@ class ApplicationMailer < ActionMailer::Base
     delivery = message.delivery_method
     return unless delivery.is_a?(PosthogEmailDelivery)
 
-    delivery.template_key = "#{mailer_name.delete_suffix("_mailer")}-#{action_name}"
+    delivery.template_key = @posthog_template_key || "#{mailer_name.delete_suffix("_mailer")}-#{action_name}"
     recipient = @user || @owner || User.find_by(email: message.to&.first)
     delivery.distinct_id = recipient&.id&.to_s
   end

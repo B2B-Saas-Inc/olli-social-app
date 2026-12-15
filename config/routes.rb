@@ -4,6 +4,36 @@
 # New routes are marked with comments.
 
 Rails.application.routes.draw do
+  # Link in bio pages: on BIO_PAGE_DOMAIN (/:handle), and at the root of a
+  # workspace's own domain that has a page. Before the short-link routes, which
+  # share those domains' roots.
+  constraints(BioPages::DomainConstraint) do
+    get "/", to: "public_bio_pages#home", format: false, as: :bio_pages_home
+    get "/robots.txt", to: "public_bio_pages#robots", format: false, as: :bio_pages_robots
+    get "/_fonts/:id", to: "public_fonts#show", format: false, as: :bio_font
+    get ":handle/report", to: "public_bio_pages#report_form", format: false, as: :bio_page_report_form
+    post ":handle/report", to: "public_bio_pages#report", format: false, as: :bio_page_report
+    post ":handle/subscribe", to: "public_bio_pages#subscribe", format: false, as: :bio_page_subscribe
+    get ":handle", to: "public_bio_pages#show", format: false, as: :bio_page
+    get ":handle/:code", to: "short_link_redirects#show", format: false, as: :bio_link_redirect
+    match "*path", to: "public_bio_pages#missing", via: :all, format: false
+  end
+  constraints(BioPages::RootConstraint) do
+    get "/", to: "public_bio_pages#root", format: false, as: :bio_page_root
+    get "/_fonts/:id", to: "public_fonts#show", format: false, as: :bio_page_root_font
+    get "/report", to: "public_bio_pages#report_form", format: false, as: :bio_page_root_report_form
+    post "/report", to: "public_bio_pages#report", format: false, as: :bio_page_root_report
+    post "/subscribe", to: "public_bio_pages#subscribe", format: false, as: :bio_page_root_subscribe
+  end
+
+  # Short links, on Olli's short domain and workspaces' own domains only. First,
+  # so that nothing else in the app answers on those hosts.
+  constraints(ShortLinks::Hosts) do
+    get ":code", to: "short_link_redirects#show", format: false, as: :short_link_redirect
+    get "/", to: "short_link_redirects#missing", as: :short_link_home
+    match "*path", to: "short_link_redirects#missing", via: :all, format: false
+  end
+
   # Health check -- Rails built-in (minimal, for container probes)
   get "up" => "rails/health#show", as: :rails_health_check
 
@@ -65,6 +95,10 @@ Rails.application.routes.draw do
     get  "invitations/:token",        to: "invitation_acceptances#show"
     post "invitations/:token/accept", to: "invitation_acceptances#accept"
 
+    # -- Post previews: a shared link anyone can open, and its resolution for people who are signed in --
+    get "public/post_previews/:token", to: "public_post_previews#show", format: false
+    get "post_previews/:token/resolve", to: "post_preview_resolutions#show", format: false
+
     # -- Contact Sales (no workspace needed) --
     post "contact_sales", to: "contact_sales#create"
 
@@ -89,6 +123,20 @@ Rails.application.routes.draw do
       # Memberships
       resources :memberships, controller: "workspace_memberships", only: %i[index show update destroy]
 
+      # The caller's own interface preferences in this workspace
+      get "me/preferences", to: "preferences#show", as: :my_preferences
+      patch "me/preferences", to: "preferences#update"
+      get "me/nav_counts", to: "nav_counts#show", as: :my_nav_counts
+
+      # The caller's goals, streak, next actions and dashboard blocks (spec 9, 10, 12.4)
+      get "me/goals", to: "me/goals#index", as: :my_goals
+      post "me/goals", to: "me/goals#create"
+      match "me/goals/:id", to: "me/goals#update", via: %i[patch put], as: :my_goal
+      delete "me/goals/:id", to: "me/goals#destroy"
+      get "me/streak", to: "me/streaks#show", as: :my_streak
+      get "me/next_actions", to: "me/next_actions#index", as: :my_next_actions
+      get "me/dashboard", to: "me/dashboards#show", as: :my_dashboard
+
       # Invitations
       resources :invitations, controller: "workspace_invitations", only: %i[index create destroy] do
         post :resend, on: :member
@@ -110,6 +158,35 @@ Rails.application.routes.draw do
         member { post :sync }
       end
       resources :rss_feed_items, only: %i[index show]
+
+      # Feed (redesign phase 1)
+      resources :feed_items, only: %i[index show create] do
+        collection { post :preview }
+        member do
+          post :approve
+          post :dismiss
+          post :restore
+          post :pin
+          delete :pin, action: :unpin
+          get :image
+        end
+      end
+      resource :feed_settings, only: %i[show update]
+      resources :posting_windows, only: %i[index show create update destroy]
+      resource :posting_settings, only: %i[show update]
+      get "posting_slots", to: "posting_slots#index"
+      get "posting_slots/next", to: "posting_slots#next"
+
+      # Automations (redesign phase 3)
+      resources :automations, only: %i[index show create update destroy] do
+        member do
+          post :enable
+          post :disable
+          post :test
+          post :rotate_secret
+        end
+        resources :runs, only: :index, controller: "automation_runs"
+      end
 
       # -- Phase 5: ICPs, Industries, Products --
       resources :icps do
@@ -143,19 +220,49 @@ Rails.application.routes.draw do
       end
 
       # Content
-      resources :mentions, only: %i[index create]
       resources :drafts, only: %i[index show create update destroy] do
         member do
           post :publish_now, controller: "draft_publishing"
           post :schedule,    controller: "draft_publishing"
+          post :approve,     controller: "draft_approvals"
         end
       end
       resources :assets, only: %i[index show create update destroy] do
         post :link_image, on: :collection
+        resources :renditions, only: %i[create update destroy], controller: "asset_renditions"
+      end
+
+      # Studio: post screenshots read into templates, filled in and exported
+      resources :studio_templates, path: "studio/templates", only: %i[index show create update destroy] do
+        member do
+          post :duplicate
+          post :retry
+          get :source
+          post :suggest_copy
+        end
+        resources :renders, controller: "studio_renders", only: %i[index create]
+      end
+      resource :brand_kit, only: %i[show update] do
+        resources :fonts, controller: "brand_fonts", only: %i[index create destroy] do
+          get :file, on: :member
+        end
+        get :google_fonts, to: "brand_fonts#google"
+      end
+      # The kit's old address, while open browser tabs still use it.
+      resource :studio_brand_kit, path: "studio/brand_kit", controller: "brand_kits", only: %i[show update]
+      resources :studio_images, path: "studio/images", only: :show
+      resources :studio_feed_items, path: "studio/feed_items", only: :index do
+        get :image, on: :member
       end
       resources :calendar_events, only: %i[index show create update destroy] do
         post :retry, on: :member
         post :retry_thumbnail, on: :member
+        member do
+          get :preview, to: "post_previews#show"
+          get :preview_link, to: "post_preview_links#show"
+          post :preview_link, to: "post_preview_links#create"
+          delete :preview_link, to: "post_preview_links#destroy"
+        end
       end
 
       # Personal profiles and company pages, and publishing to them
@@ -169,6 +276,33 @@ Rails.application.routes.draw do
       # Outbound calls when a post is published or fails (docs/webhooks.md)
       resources :webhook_endpoints, only: %i[index show create update destroy] do
         post :test, on: :member
+      end
+
+      resource :short_link_settings, only: %i[show update]
+      resources :short_links, only: :index
+      resource :bio_page, only: %i[show create update] do
+        get :handle_check
+        get :analytics
+        get :profiles
+        resources :signups, only: %i[index destroy], controller: "bio_signups" do
+          collection do
+            get :export
+            post :test_webhook
+          end
+          post :resend, on: :member
+        end
+        resources :items, only: %i[create update destroy], controller: "bio_items" do
+          post :reorder, on: :collection
+        end
+      end
+      resources :short_link_domains, only: %i[index create destroy] do
+        post :check, on: :member
+      end
+      resources :mentions, only: %i[index create] do
+        collection do
+          get :suggestions
+          get :bluesky
+        end
       end
       resource  :plan_features, only: [:show], controller: "plan_features"
 
@@ -197,6 +331,8 @@ Rails.application.routes.draw do
       # Analytics & Leaderboard
       get :analytics, to: "analytics#index"
       get "analytics/posts", to: "analytics#posts"
+      get "analytics/employees", to: "analytics#employees"
+      post "analytics/sync_x", to: "analytics#sync_x"
       get :leaderboard, to: "leaderboard#index"
 
       # Tracked Profiles (VIP + Influencer)
@@ -232,6 +368,12 @@ Rails.application.routes.draw do
       resources :amplification_posts, only: %i[index show create destroy] do
         get :preview, on: :collection
         resources :participants, controller: "amplification_participants", only: %i[create destroy]
+        resources :actions, controller: "amplification_actions", only: :create do
+          collection do
+            post :self_report
+            post :suggest_comment
+          end
+        end
       end
 
       # Billing
@@ -305,6 +447,7 @@ Rails.application.routes.draw do
     scope path: "extension", controller: "extension" do
       post :analytics
       get  :status
+      post :clips
     end
 
     # -- Integration Webhooks (no auth, top-level) --
@@ -331,6 +474,9 @@ Rails.application.routes.draw do
       post :enrichment, to: "enrichment#receive"
     end
 
+    # Automation webhooks (redesign phase 3): signed per automation (spec 7.3).
+    post "hooks/in/:token", to: "webhooks/automation_hooks#receive", as: :automation_hook
+
     # Public pixel tracking (no auth)
     scope path: "pixel/:pixel_id" do
       get  "track.gif", to: "pixel#track", as: :pixel_track
@@ -346,6 +492,17 @@ Rails.application.routes.draw do
 
     # -- Admin --
     namespace :admin do
+      resources :short_links, only: [] do
+        post :disable, on: :collection
+      end
+      resources :bio_pages, only: [] do
+        get :reports, on: :collection
+        member do
+          post :disable
+          post :enable
+          patch :handle
+        end
+      end
       resources :workspaces, only: %i[index show update destroy] do
         member do
           post  :suspend

@@ -325,7 +325,8 @@ RSpec.describe "Assignees and campaign links stay inside their workspace", type:
     let(:refusal) { "User is not an active member of this workspace" }
 
     it "accepts active members and notifies them once" do
-      create_campaign(assigned_user_ids: [colleague.id, colleague.id])
+      # A draft notifies nobody, so the campaign is created live.
+      create_campaign(status: "active", assigned_user_ids: [colleague.id, colleague.id])
 
       expect(response).to have_http_status(:created)
       expect(related_ids("assigned_users")).to eq([colleague.id])

@@ -79,7 +79,7 @@ export default function FeatureFlagsPage() {
 
   const getStatusBadge = (flag: any) => {
     if (!flag.enabled) return <Badge variant="destructive">Disabled</Badge>
-    if (flag.percentage && flag.percentage < 100) return <Badge className="bg-blue-100 text-blue-700">Partial ({flag.percentage}%)</Badge>
+    if (flag.percentage && flag.percentage < 100) return <Badge className="bg-status-info-subtle text-status-info-text">Partial ({flag.percentage}%)</Badge>
     return <Badge variant="default">Enabled</Badge>
   }
 

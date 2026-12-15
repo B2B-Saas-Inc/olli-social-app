@@ -108,7 +108,7 @@ return (
 <div className="mb-8 flex items-center justify-center gap-2">
 {steps.map((s, i) => (
 <div key={s.title} className="flex items-center gap-2">
-<div className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${ i <= step ? 'bg-primary text-white' : 'bg-muted text-muted-foreground' }`}>
+<div className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${ i <= step ? 'bg-primary text-text-on-brand' : 'bg-muted text-muted-foreground' }`}>
 {i < step ? <CheckCircle className="h-4 w-4" /> : i + 1}
 </div>
 {i < steps.length - 1 && (
@@ -206,7 +206,7 @@ return (
     {step === 3 && (  
       <Card>  
         <CardHeader className="text-center">  
-          <CheckCircle className="mx-auto h-16 w-16 text-green-500 mb-2" />  
+          <CheckCircle className="mx-auto h-16 w-16 text-status-positive-text mb-2" />  
           <CardTitle>You are all set!</CardTitle>  
           <CardDescription>Your workspace is ready. Start creating campaigns and content.</CardDescription>  
         </CardHeader>  

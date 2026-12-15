@@ -16,13 +16,28 @@ social_publishing: &social_publishing
     schedule: every 5 minutes
   publish_due_social_posts:
     class: Recurring::PublishDueSocialPostsJob
-    queue: integrations
+    queue: dispatch
     schedule: every minute
     description: "Send posts that have reached their scheduled time"
   expire_instagram_connections:
     class: Recurring::ExpireInstagramConnectionsJob
     queue: default
     schedule: at 5am every day
+  check_short_link_domains:
+    class: Recurring::CheckShortLinkDomainsJob
+    queue: integrations
+    schedule: every 10 minutes
+    description: "Check DNS and certificates for workspaces' short-link domains"
+  prune_click_and_view_rows:
+    class: Recurring::AnalyticsPruneJob
+    queue: low_priority
+    schedule: at 3:30am every day
+    description: "Delete short-link clicks and Link in bio views older than 180 days"
+  recheck_bio_link_safety:
+    class: BioPages::SafetyRecheckJob
+    queue: integrations
+    schedule: at 4:30am every day
+    description: "Ask Web Risk again about every enabled Link in bio destination"
 
 development:
   <<: *social_publishing
@@ -32,10 +47,25 @@ production:
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12
+  calendar_reminders:
+    class: CalendarReminderJob
+    queue: default
+    schedule: every 5 minutes
+    description: "Remind people about posts scheduled to go out in about an hour"
   rss_feed_sync_all:
     class: RssFeedSyncAllJob
     queue: integrations
     schedule: every hour at minute 30
+  goals_weekly_streaks:
+    class: Goals::WeeklyStreakJob
+    queue: low_priority
+    schedule: every hour at minute 15
+    description: "End weekly streaks after a week with no post, at the start of Monday in each workspace's time zone"
+  feed_purge_dismissed:
+    class: Feed::PurgeDismissedJob
+    queue: low_priority
+    schedule: at 3:20am every day
+    description: "Delete Feed items dismissed more than 30 days ago"
   follower_snapshot:
     class: FollowerSnapshotJob
     queue: default
@@ -46,6 +76,21 @@ production:
     queue: default
     schedule: every 3 hours
     description: "Enqueue LinkedIn metric sync for all connected workspaces"
+  post_metrics_sync_all:
+    class: Recurring::PostMetricsSyncAllJob
+    queue: default
+    schedule: every 3 hours
+    description: "Read post numbers from Bluesky, YouTube, Facebook, Instagram and Threads (X is synced by hand)"
+  points_reconcile_all:
+    class: Recurring::PointsReconcileAllJob
+    queue: low_priority
+    schedule: every hour at minute 40
+    description: "Credit points the live hooks missed (posts published outside the publisher, engagement gains)"
+  expire_ai_conversations:
+    class: Recurring::ExpireAiConversationsJob
+    queue: low_priority
+    schedule: at 4am every day
+    description: "Mark avatar conversations past their plan's retention window as deleted"
   cleanup_expired_tokens:
     class: Recurring::CleanupExpiredTokensJob
     queue: default

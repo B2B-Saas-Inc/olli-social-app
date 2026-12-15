@@ -17,10 +17,10 @@ export function ImpersonationBanner() {
 
   return (
     <div
-      className={`flex items-center justify-between px-4 py-2 text-sm font-medium text-white z-50 ${
+      className={`flex items-center justify-between px-4 py-2 text-sm font-medium text-text-on-brand z-50 ${
         isUrgent
-          ? 'bg-red-600'
-          : 'bg-amber-500'
+          ? 'bg-status-negative-fill'
+          : 'bg-status-warning-icon'
       }`}
     >
       <div className="flex items-center gap-2">
@@ -32,14 +32,14 @@ export function ImpersonationBanner() {
           )}
         </span>
         {timeRemaining > 0 && (
-          <span className="ml-2 rounded bg-white/20 px-2 py-0.5 text-xs font-mono tabular-nums">
+          <span className="ml-2 rounded bg-surface-raised/20 px-2 py-0.5 text-xs font-mono tabular-nums">
             {formattedTime} remaining
           </span>
         )}
       </div>
       <button
         onClick={stopImpersonating}
-        className="flex items-center gap-1 rounded bg-white/20 px-3 py-1 text-sm font-medium text-white hover:bg-white/30 transition-colors"
+        className="flex items-center gap-1 rounded bg-surface-raised/20 px-3 py-1 text-sm font-medium text-text-on-brand hover:bg-surface-raised/30 transition-colors"
       >
         <X className="h-3.5 w-3.5" />
         Stop Impersonating

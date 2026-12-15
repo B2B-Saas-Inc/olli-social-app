@@ -99,6 +99,10 @@ RSpec.describe "Workspace deletion order", type: :request do
     post = AmplificationPost.create!(workspace: workspace, submitted_by: owner,
                                      platform: "linkedin", original_post_id: "post-1")
     AmplificationParticipant.create!(amplification_post: post, user: owner)
+    account = create(:social_account, workspace: workspace, user: owner)
+    action = post.amplification_actions.create!(workspace: workspace, user: owner, social_account: account, platform: "linkedin",
+                                                kind: "repost", status: "verified", verified_at: Time.current)
+    Points::Ledger.new.amplification(action)
     ticket = SupportTicket.create!(workspace: workspace, user: owner, subject: "Help")
     SupportTicketMessage.create!(support_ticket: ticket, user: owner, body: "Please help")
   end

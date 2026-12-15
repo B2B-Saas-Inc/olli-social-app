@@ -236,7 +236,7 @@ function PersonalInbox() {
     <div className="flex flex-col h-[calc(100vh-8rem)]">
       <PageHeader title="Inbox" description="Manage your LinkedIn messages" />
 
-      <div className="flex flex-1 rounded-lg border bg-white overflow-hidden">
+      <div className="flex flex-1 rounded-lg border bg-surface-raised overflow-hidden">
         {/* Conversation List - Left Panel */}
         <div className="w-80 border-r flex flex-col">
           <div className="p-3 border-b">

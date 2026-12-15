@@ -8,6 +8,7 @@ module UserReferenceRows
   # Rows that are only about the user.
   PERSONAL = {
     "user_streaks.user_id" => -> { UserStreak.create!(user: user, workspace: workspace) },
+    "goals.user_id" => -> { Goal.create!(user: user, workspace: workspace, kind: "publish_posts", target: 1, period: "week") },
     "user_point_balances.user_id" => -> { UserPointBalance.create!(user: user, workspace: workspace) },
     "user_achievements.user_id" => lambda {
       UserAchievement.create!(user: user, workspace: workspace,
@@ -44,6 +45,13 @@ module UserReferenceRows
     },
     "support_tickets.user_id" => -> { ticket_by(user) },
     "amplification_participants.user_id" => -> { amplification_post_by(owner).amplification_participants.create!(user: user) },
+    "amplification_actions.user_id" => lambda {
+      amplification_post_by(owner).amplification_actions.create!(workspace: workspace, user: user, platform: "facebook",
+                                                                 kind: "share", status: "self_reported")
+    },
+    "point_entries.user_id" => lambda {
+      PointEntry.create!(workspace: workspace, user: user, kind: "draft_created", points: 1, key: "draft:x", occurred_at: Time.current)
+    },
     "referrals.referrer_id" => -> { Referral.create!(referrer: user, referred_user: owner) },
     "referrals.referred_user_id" => -> { Referral.create!(referrer: owner, referred_user: user) }
   }.freeze
@@ -53,13 +61,25 @@ module UserReferenceRows
   SHARED = {
     "campaigns.created_by_id" => -> { campaign_by(user) },
     "assets.uploaded_by_id" => -> { workspace.assets.create!(name: "a", asset_type: :link, uploader: user) },
+    "brand_fonts.uploaded_by_id" => -> { create(:brand_font, workspace: workspace, uploader: user) },
     "rss_feeds.creator_id" => -> { workspace.rss_feeds.create!(url: "https://example.com/feed", creator: user) },
+    "feed_items.submitted_by_id" => -> { feed_item_by(submitted_by: user) },
+    "feed_items.approved_by_id" => -> { feed_item_by(approved_by: user, status: "approved") },
+    "feed_items.dismissed_by_id" => -> { feed_item_by(dismissed_by: user, status: "dismissed", dismissed_at: Time.current) },
+    "feed_items.pinned_by_id" => -> { feed_item_by(pinned_by: user, status: "approved", pinned_at: Time.current) },
+    "post_preview_links.created_by_id" => lambda {
+      event = create(:calendar_event, user: owner, workspace: workspace)
+      PostPreviewLink.create!(calendar_event: event, workspace: workspace, created_by: user)
+    },
     "teams.created_by_id" => -> { workspace.teams.create!(name: "T", creator: user) },
     "products.created_by_id" => -> { workspace.products.create!(name: "P", creator: user) },
     "icps.created_by_id" => -> { workspace.icps.create!(name: "I", creator: user) },
     "industries.created_by_id" => -> { workspace.industries.create!(name: "I", creator: user) },
     "compose_prompts.created_by_id" => lambda {
       ComposePrompt.create!(workspace: workspace, created_by: user, title: "t", body: "b")
+    },
+    "mention_profiles.created_by_id" => lambda {
+      workspace.mention_profiles.create!(created_by: user, source_key: "linkedin:urn:li:person:x", name: "X")
     },
     "tracked_profiles.added_by_id" => lambda {
       workspace.tracked_profiles.create!(added_by: user, profile_type: "vip", display_name: "V")
@@ -77,7 +97,14 @@ module UserReferenceRows
     "point_redemptions.user_id" => -> { redemption_by(user, status: :fulfilled) },
     "point_redemptions.approved_by_id" => -> { redemption_by(owner, status: :approved, approved_by: user) },
     "feature_usages.user_id" => -> { FeatureUsage.increment_usage!(workspace_id: workspace.id, feature: "drafts", user_id: user.id) },
-    "users.referred_by_id" => -> { owner.tap { |o| o.update_column(:referred_by_id, user.id) } }
+    "users.referred_by_id" => -> { owner.tap { |o| o.update_column(:referred_by_id, user.id) } },
+    "studio_templates.created_by_id" => -> { studio_template_by(user) },
+    "automations.created_by_id" => -> { workspace.automations.create!(name: "A", trigger_type: "webhook", created_by: user) },
+    "studio_renders.created_by_id" => lambda {
+      studio_template_by(owner).studio_renders.create!(
+        created_by: user, asset: workspace.assets.create!(name: "r", asset_type: :image, uploader: owner)
+      )
+    }
   }.freeze
 
   # Refuses the deletion, see below.
@@ -107,6 +134,11 @@ RSpec.describe "Deleting a user with rows in other tables", type: :request do
     create(:campaign, workspace: workspace, creator: author)
   end
 
+  def feed_item_by(**attributes)
+    url = "https://example.com/#{SecureRandom.hex(4)}"
+    workspace.feed_items.create!(source_type: "clip", url: url, canonical_url: url, **attributes)
+  end
+
   def amplification_post_by(author)
     workspace.amplification_posts.create!(submitted_by: author, platform: "linkedin", original_post_id: "urn:li:1")
   end
@@ -121,6 +153,10 @@ RSpec.describe "Deleting a user with rows in other tables", type: :request do
 
   def redemption_by(redeemer, **attributes)
     workspace.point_redemptions.create!(user: redeemer, incentive_reward: reward, points_spent: 10, **attributes)
+  end
+
+  def studio_template_by(author)
+    workspace.studio_templates.create!(created_by: author, name: "T", status: "failed")
   end
 
   def extension_snapshot_by(author)

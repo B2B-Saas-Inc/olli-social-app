@@ -894,7 +894,8 @@ module Ai
           properties: {
             draft_id: { type: "string", description: "The UUID of the draft to publish" },
             social_account_id: { type: "string", description: SocialPublishing::ACCOUNT_PARAMETER },
-            media_asset_id: { type: "string", description: SocialPublishing::MEDIA_PARAMETER }
+            media_asset_id: { type: "string", description: SocialPublishing::MEDIA_PARAMETER },
+            media_asset_ids: { type: "array", items: { type: "string" }, description: SocialPublishing::MEDIA_LIST_PARAMETER }
           },
           required: ["draft_id"]
         }
@@ -1124,6 +1125,7 @@ module Ai
             platform: { type: "string", enum: SocialPublishing::PLATFORMS, description: SocialPublishing::PLATFORM_PARAMETER },
             social_account_id: { type: "string", description: SocialPublishing::ACCOUNT_PARAMETER },
             media_asset_id: { type: "string", description: SocialPublishing::MEDIA_PARAMETER },
+            media_asset_ids: { type: "array", items: { type: "string" }, description: SocialPublishing::MEDIA_LIST_PARAMETER },
             campaign_id: { type: "string", description: "Associate with a campaign UUID" }
           },
           required: ["content"]

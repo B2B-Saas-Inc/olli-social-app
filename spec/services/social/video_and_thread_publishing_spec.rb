@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Social::Publisher do # rubocop:disable RSpec/SpecFilePathFormat
+RSpec.describe Social::Publisher, :without_signoff, :x_on_plan do # rubocop:disable RSpec/SpecFilePathFormat
   let(:workspace) { create(:workspace) }
   let(:user) { member_of(workspace) }
   let(:publisher_sleeps) { [] }
@@ -40,6 +40,19 @@ RSpec.describe Social::Publisher do # rubocop:disable RSpec/SpecFilePathFormat
       expect(posts).to all(have_been_requested.once)
       expect(event).to have_attributes(status: "published", external_post_id: "1", thread_post_ids: %w[1 2 3],
                                        external_post_url: "https://x.com/olli/status/1")
+    end
+
+    it "shows the Free plan's Olli line in its preview exactly where it is sent: on the first post only" do
+      allow(Social::Signoff).to receive(:required?).and_return(true)
+      first = "First\n\nPosted via Olli Social"
+      posts = [tweet_stub(first, "1"), tweet_stub("Second", "2", reply_to: "1")]
+      event = claimed_event(account, thread_replies: %w[Second])
+      preview = PostPreviews::Presenter.new(event).as_json
+
+      publish(event)
+
+      expect(posts).to all(have_been_requested.once)
+      expect(preview.values_at(:content, :thread_replies)).to eq([first, ["Second"]])
     end
 
     it "keeps what X accepted when a reply fails, and a retry sends only the rest" do
@@ -136,10 +149,9 @@ RSpec.describe Social::Publisher do # rubocop:disable RSpec/SpecFilePathFormat
     expect(event).to have_attributes(status: "published", external_post_url: "https://www.facebook.com/42/videos/77")
   end
 
-  it "publishes a video to Instagram as a reel once it is processed" do
+  it "publishes a video to Instagram as a reel once it is processed, checking again later instead of sleeping" do
     account = account_for("instagram", external_id: "17")
     allow(Instagram::ConnectionToken).to receive(:call).and_return("token")
-    allow_any_instance_of(Social::Publishers::Instagram).to receive(:sleep) # rubocop:disable RSpec/AnyInstance
     graph = Instagram::OAuthService.graph_url
     container = stub_request(:post, "#{graph}/17/media")
                 .with { |sent| Rack::Utils.parse_query(sent.body).values_at("media_type", "caption") == %w[REELS First] }
@@ -151,10 +163,15 @@ RSpec.describe Social::Publisher do # rubocop:disable RSpec/SpecFilePathFormat
     stub_request(:get, "#{graph}/p1").with(query: hash_including("fields" => "permalink"))
                                      .to_return(body: { permalink: "https://www.instagram.com/reel/x/" }.to_json)
 
-    event = publish(claimed_event(account, media_asset: video_asset(workspace, user)))
+    event = claimed_event(account, media_asset: video_asset(workspace, user))
 
-    expect(container).to have_been_requested
-    expect(event.status).to eq("published")
+    expect { PublishSocialPostJob.perform_now(event.id) }
+      .to have_enqueued_job(PublishSocialPostJob).with(event.id).on_queue("publishing")
+    expect(event.reload).to have_attributes(status: "publishing", publish_started_at: nil)
+    PublishSocialPostJob.perform_now(event.id)
+
+    expect(container).to have_been_requested.once
+    expect(event.reload.status).to eq("published")
   end
 
   describe "rules" do

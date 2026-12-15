@@ -1,0 +1,129 @@
+# First path segments a Link in bio handle may never take. Support can add to
+# this list without touching code. Handles are compared in lowercase.
+#
+# `words` match the whole handle. `prefixes` match how a handle starts.
+
+# Paths Olli serves or may serve on the page domain.
+paths:
+  - api
+  - v1
+  - up
+  - health
+  - ingest
+  - admin
+  - app
+  - login
+  - signin
+  - signup
+  - register
+  - logout
+  - settings
+  - billing
+  - help
+  - support
+  - about
+  - privacy
+  - terms
+  - legal
+  - pricing
+  - blog
+  - docs
+  - static
+  - assets
+  - robots
+  - sitemap
+  - favicon
+  - well-known
+  - report
+  - preview
+  - og
+  - embed
+  - new
+  - edit
+  - null
+  - undefined
+  - www
+  - mail
+  - email
+  - r
+  - go
+  - l
+  - s
+  - u
+  - p
+
+# Olli and its people.
+brand:
+  - team
+  - staff
+  - employee
+  - employees
+  - official
+  - verified
+  - verify
+  - security
+  - account
+  - accounts
+  - admin
+  - administrator
+  - moderator
+  - abuse
+  - postmaster
+  - hostmaster
+  - webmaster
+  - root
+  - system
+
+# Networks and well-known names that invite impersonation.
+networks:
+  - instagram
+  - tiktok
+  - linkedin
+  - twitter
+  - facebook
+  - threads
+  - bluesky
+  - youtube
+  - snapchat
+  - pinterest
+  - whatsapp
+  - telegram
+  - google
+  - apple
+  - microsoft
+  - amazon
+  - meta
+  - paypal
+  - stripe
+  - venmo
+  - cashapp
+  - coinbase
+  - binance
+  - bank
+  - wallet
+  - netflix
+  - openai
+  - anthropic
+  - claude
+
+# Anything that starts with these is out too.
+prefixes:
+  - olli
+  - ollisocial
+  - official-
+  - support-
+  - security-
+  - verify-
+  - login-
+
+# Words that do not belong in a public name.
+blocked:
+  - fuck
+  - shit
+  - cunt
+  - nigger
+  - nigga
+  - faggot
+  - rape
+  - porn
+  - xxx

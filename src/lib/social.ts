@@ -10,6 +10,12 @@ export const PLATFORM_NAMES: Record<SocialPlatform, string> = {
   youtube: 'YouTube',
 }
 
+/** A network's name as people know it; "All networks" when there is none. */
+export function networkName(platform: string | null | undefined): string {
+  if (!platform) return 'All networks'
+  return PLATFORM_NAMES[platform as SocialPlatform] ?? platform.charAt(0).toUpperCase() + platform.slice(1)
+}
+
 export const PLATFORM_TEXT_LIMITS: Record<SocialPlatform, number> = {
   linkedin: 3000,
   twitter: 280,

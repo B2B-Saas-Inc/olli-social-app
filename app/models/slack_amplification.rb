@@ -18,6 +18,16 @@ class SlackAmplification < ApplicationRecord
       FeatureFlagService.flags_for(workspace: workspace, user: user)["amplify"] == true
   end
 
+  # Whether a member may act on an amplification from Slack or a queued job:
+  # the same checks as the Amplification page (Billable's subscription gate, an
+  # active member, the module on).
+  def self.amplify_allowed?(workspace, user)
+    subscription = workspace.workspace_subscription
+    !workspace.suspended? && !user.disabled_at? && (subscription.nil? || subscription.permits_use?) &&
+      AmplificationPostPolicy.new(user, AmplificationPost.new(workspace: workspace)).show? &&
+      FeatureFlagService.flags_for(workspace: workspace, user: user)["amplify"] == true
+  end
+
   # Resolve again at delivery: never follow a reconnect to a different team or a
   # shared channel's reassignment to another olli workspace.
   def channel_service
@@ -37,6 +47,21 @@ class SlackAmplification < ApplicationRecord
     service
   rescue Slack::ApiClient::SlackApiError, Faraday::Error, JSON::ParserError
     raise Social::Composer::Invalid, ["Could not verify this Slack channel. Check the connection and try again."]
+  end
+
+  # The message as Slack blocks, with buttons that open the one-click actions
+  # (Slack::AmplifyForm) for whoever clicks, and a link to the post in Olli.
+  def blocks(text, post)
+    [
+      { type: "section", text: { type: "mrkdwn", text: text } },
+      { type: "actions", block_id: "amplify_#{post.id}", elements: [
+        { type: "button", action_id: Slack::InteractiveService::AMPLIFY_OPEN, style: "primary", value: post.id,
+          text: { type: "plain_text", text: "Amplify from Slack" } },
+        { type: "button", action_id: Slack::InteractiveService::AMPLIFY_LINK,
+          url: Slack::WebAppLink.to("/amplification/#{post.id}", workspace_id: workspace_id),
+          text: { type: "plain_text", text: "Open in Olli" } }
+      ] }
+    ]
   end
 
   def rendered_message(links)

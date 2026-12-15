@@ -8,11 +8,14 @@ class Notification < ApplicationRecord
     campaign_assigned campaign_completed
     invitation_received invitation_accepted
     amplification_request amplification_completed
-    content_published content_failed
+    calendar_reminder content_published content_failed
     mention_detected
     billing_alert
+    bio_link_disabled
     system_announcement
     support_ticket_reply
+    feed_item_pending feed_item_approved feed_item_dismissed
+    automation_failed automation_disabled automation_draft_waiting
   ].freeze
 
   # Validations

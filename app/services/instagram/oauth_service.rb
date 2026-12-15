@@ -9,6 +9,9 @@ module Instagram
     # What the login configuration must request. Meta takes them from the saved
     # configuration, so they are not sent with the sign-in.
     SCOPES = %w[instagram_basic instagram_content_publish instagram_manage_comments].freeze
+    # Optional: post views and shares. Add it to the login configuration once
+    # Meta approves it; connections made before then read likes and comments only.
+    INSIGHTS_SCOPE = "instagram_manage_insights"
     MAX_ACCOUNT_REQUESTS = 10
 
     def self.graph_url

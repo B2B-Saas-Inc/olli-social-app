@@ -9,24 +9,36 @@ module Ai
       @user = user
     end
 
+    # The user's own conversations in this workspace that have not been deleted
+    # and are still inside the plan's retention window. Listing, opening,
+    # deleting and continuing a conversation all go through this one scope, so a
+    # thread that is hidden from History cannot be reached some other way.
+    def visible_conversations
+      scope = @workspace.ai_conversations.where(user: @user).active
+      cutoff = retention_cutoff
+      cutoff ? scope.where(ai_conversations: { updated_at: cutoff.. }) : scope
+    end
+
+    # The oldest last-activity time a conversation may have and still be shown,
+    # or nil when the plan keeps conversations indefinitely.
+    def retention_cutoff
+      days = plan_retention_days
+      days&.days&.ago
+    end
+
     # List conversations for the current user in the workspace
     def list_conversations(page: 1, per_page: DEFAULT_PER_PAGE)
-      conversations = @workspace.ai_conversations
-                                .where(user: @user)
-                                .active
-                                .recent
-                                .limit(per_page)
-                                .offset((page - 1) * per_page)
+      conversations = visible_conversations
+                      .recent
+                      .limit(per_page)
+                      .offset((page - 1) * per_page)
 
       conversations.map { |c| conversation_summary(c) }
     end
 
     # Get a single conversation with all messages
     def get_conversation(id:)
-      conversation = @workspace.ai_conversations
-                               .where(user: @user)
-                               .active
-                               .find(id)
+      conversation = visible_conversations.find(id)
 
       {
         id: conversation.id,
@@ -53,20 +65,19 @@ module Ai
 
     # Soft delete a conversation
     def delete_conversation(id:)
-      conversation = @workspace.ai_conversations
-                               .where(user: @user)
-                               .find(id)
+      conversation = visible_conversations.find(id)
 
       conversation.soft_delete!
       true
     end
 
-    # Cleanup old conversations based on workspace plan retention policy
+    # Marks conversations past the plan's retention window as deleted. Reads
+    # already hide them through visible_conversations; this keeps the status in
+    # step for anything that reads the table directly.
     def cleanup_old_conversations
-      retention_days = plan_retention_days
-      return if retention_days.nil? # nil means indefinite retention
+      cutoff_date = retention_cutoff
+      return if cutoff_date.nil? # nil means indefinite retention
 
-      cutoff_date = retention_days.days.ago
       old_conversations = @workspace.ai_conversations
                                     .where("updated_at < ?", cutoff_date)
                                     .where.not(status: "deleted")
@@ -101,9 +112,7 @@ module Ai
     end
 
     def plan_retention_days
-      @workspace.workspace_subscription&.subscription_plan&.slug || "free"
-      service = PlanFeatureService.new(@workspace)
-      service.features[:conversation_retention_days]
+      PlanFeatureService.new(@workspace).features[:conversation_retention_days]
     end
   end
 end

@@ -52,6 +52,14 @@ servers:
         description: API hostname
 
 tags:
+  - name: Feed
+    description: What the team is cleared to share, items waiting for approval, and clipping (module feed)
+  - name: Automations
+    description: Turn an RSS item or a signed webhook into an image, a post and a scheduled draft (module automations)
+  - name: Extension
+    description: The Olli browser extension. Signed in with an extension token, not a session or API key
+  - name: Goals
+    description: Personal goals, the weekly streak and next actions. Personal to each person, and meeting a goal earns no points (module goals)
   - name: Health
     description: System health checks
   - name: Auth
@@ -85,6 +93,11 @@ components:
       in: header
       name: X-API-Key
       description: Workspace API key (olli_sk_ prefix, Team plan required)
+    extensionToken:
+      type: apiKey
+      in: header
+      name: X-Olli-Extension-Token
+      description: A person's extension token, made in Settings → Integrations. Bound to one workspace; expires after 90 days
 
   schemas:
     # --- Reusable Error ---
@@ -223,6 +236,12 @@ components:
         current_plan_name:
           type: string
           nullable: true
+        time_zone:
+          type: string
+          description: >-
+            IANA time zone name, such as Europe/London. Posting windows, goal
+            weeks and streaks follow it. Starts as UTC.
+          example: UTC
         created_at:
           type: string
           format: date-time
@@ -577,11 +596,641 @@ components:
       required: [content, tokens_used]
 
     # --- Message Response ---
+    UiPreferences:
+      type: object
+      description: The caller's interface preferences in one workspace.
+      properties:
+        sidebar_collapsed:
+          type: boolean
+        side_column_hidden:
+          type: object
+          description: Pages whose side column the caller has hidden.
+          properties:
+            dashboard: { type: boolean }
+            compose: { type: boolean }
+            analytics: { type: boolean }
+            feed: { type: boolean }
+            automations: { type: boolean }
+            goals: { type: boolean }
+            calendar: { type: boolean }
+    UiPreferencesResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            type: { type: string, enum: [ui_preferences] }
+            attributes:
+              $ref: "#/components/schemas/UiPreferences"
+    FeedItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [feed_item] }
+        attributes:
+          type: object
+          properties:
+            source_type: { type: string, enum: [company_post, member_post, rss_item, clip] }
+            status: { type: string, enum: [pending, approved, dismissed] }
+            url: { type: string }
+            canonical_url: { type: string }
+            title: { type: string, nullable: true }
+            body_text: { type: string, nullable: true, description: The post text, for company and member posts }
+            site_name: { type: string, nullable: true }
+            description: { type: string, nullable: true }
+            quote: { type: string, nullable: true, maxLength: 500 }
+            note: { type: string, nullable: true, maxLength: 140 }
+            clip_origin: { type: string, nullable: true, enum: [app, extension] }
+            image_path: { type: string, nullable: true, description: "API path of the stored picture; null while there is none" }
+            image_pending: { type: boolean, description: The picture is still being copied }
+            image_width: { type: integer, nullable: true }
+            image_height: { type: integer, nullable: true }
+            image_alt: { type: string, nullable: true, description: "The page's own description of its picture (og:image:alt)" }
+            pinned: { type: boolean }
+            pinned_at: { type: string, format: date-time, nullable: true }
+            approved_at: { type: string, format: date-time, nullable: true }
+            dismissed_at: { type: string, format: date-time, nullable: true }
+            submitted_by: { $ref: "#/components/schemas/FeedPerson" }
+            approved_by: { $ref: "#/components/schemas/FeedPerson" }
+            additional_clips:
+              type: array
+              description: Further clips of the same waiting link
+              items:
+                type: object
+                properties:
+                  quote: { type: string, nullable: true }
+                  note: { type: string, nullable: true }
+                  at: { type: string, format: date-time }
+                  submitted_by: { $ref: "#/components/schemas/FeedPerson" }
+            calendar_event_id: { type: string, format: uuid, nullable: true, description: The post a synced item came from }
+            automation_scheduled: { type: boolean, description: An automation has scheduled or written a post from this item }
+            automation_post:
+              type: object
+              nullable: true
+              description: What an automation did with this item, for the card's mark
+              properties:
+                state: { type: string, enum: [scheduled, posted, held] }
+                at: { type: string, format: date-time, nullable: true, description: "When it posted, or is scheduled to" }
+            impressions: { type: integer, nullable: true, description: "A post's impressions or views, as last read" }
+            amplify_requested_by: { $ref: "#/components/schemas/FeedPerson" }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    FeedPerson:
+      type: object
+      nullable: true
+      properties:
+        id: { type: string, format: uuid }
+        display_name: { type: string }
+        photo_url: { type: string, nullable: true }
+    FeedItemResponse:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/FeedItem" }
+    FeedItemListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/FeedItem" }
+        meta:
+          allOf:
+            - $ref: "#/components/schemas/PaginationMeta"
+            - type: object
+              properties:
+                counts:
+                  type: object
+                  properties:
+                    approved: { type: integer }
+                    pending: { type: integer, description: "Every waiting item for admins; one's own clips for others" }
+                    by_source:
+                      type: object
+                      properties:
+                        team: { type: integer }
+                        rss: { type: integer }
+                        clip: { type: integer }
+                    by_source_type:
+                      type: object
+                      description: Approved and waiting items per source type (waiting as the caller may see them)
+                      additionalProperties:
+                        type: object
+                        properties:
+                          approved: { type: integer }
+                          pending: { type: integer }
+                    clipped_this_week: { type: integer }
+    LinkPreviewResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            type: { type: string, enum: [link_preview] }
+            attributes:
+              type: object
+              properties:
+                url: { type: string }
+                canonical_url: { type: string, nullable: true }
+                title: { type: string, nullable: true }
+                site_name: { type: string, nullable: true }
+                description: { type: string, nullable: true }
+                image_url: { type: string, nullable: true }
+                existing_item_id: { type: string, format: uuid, nullable: true }
+                existing_status: { type: string, nullable: true, enum: [pending, approved] }
+    FeedSettings:
+      type: object
+      properties:
+        approve_company_posts: { type: boolean, description: Company page posts join the Feed at once }
+        hold_member_posts: { type: boolean, description: "Members' own posts wait for an admin" }
+        hold_rss_items: { type: boolean, description: RSS items wait for an admin }
+    FeedSettingsResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            type: { type: string, enum: [feed_settings] }
+            attributes: { $ref: "#/components/schemas/FeedSettings" }
+    PostingWindow:
+      type: object
+      properties:
+        name: { type: string }
+        start_minute: { type: integer, minimum: 0, maximum: 1439, description: Minutes after midnight, workspace time zone }
+        end_minute: { type: integer, minimum: 0, maximum: 1439, description: After start_minute; windows do not cross midnight }
+        days: { type: array, items: { type: integer, minimum: 0, maximum: 6 }, description: 0 is Monday, 6 is Sunday }
+        timing_mode: { type: string, enum: [fixed_times, spread] }
+        fixed_times: { type: array, items: { type: integer }, description: "For fixed_times: minutes after midnight" }
+        max_posts: { type: integer, minimum: 1, maximum: 20, nullable: true, description: "For spread" }
+        min_gap_minutes: { type: integer, nullable: true, description: "For spread: minutes between posts in the window" }
+        platforms: { type: array, items: { type: string, enum: [linkedin, twitter, facebook, instagram, threads, bluesky, youtube] } }
+        team_id: { type: string, format: uuid, nullable: true, description: Null means everyone }
+        position: { type: integer, description: Breaks a tie between overlapping windows that start together }
+    PostingWindowResource:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [posting_window] }
+        attributes:
+          allOf:
+            - $ref: "#/components/schemas/PostingWindow"
+            - type: object
+              properties:
+                team_name: { type: string, nullable: true }
+                sentence: { type: string, description: "For example: 9 AM to 12 PM, Mon to Fri. Posts go out at 9:30 AM on LinkedIn, from anyone." }
+    PostingWindowWarning:
+      type: object
+      properties:
+        code: { type: string, enum: [overlap, time_outside_hours, no_platforms, no_days] }
+        message: { type: string }
+        window_id: { type: string, format: uuid }
+    PostingSettings:
+      type: object
+      properties:
+        min_gap_minutes: { type: integer, minimum: 0, maximum: 720, default: 45 }
+        min_gap_scope: { type: string, enum: [account, workspace], default: account }
+        outside_window_policy: { type: string, enum: [warn, admins_only, block], default: warn }
+    PostingSlot:
+      type: object
+      properties:
+        at: { type: string, format: date-time }
+        window_id: { type: string, format: uuid }
+        window_name: { type: string }
+    OutsideWindowWarning:
+      type: object
+      description: "Returned in meta.warnings when a post is scheduled outside the posting windows under the warn policy (or admins_only, for an admin)"
+      properties:
+        code: { type: string, enum: [outside_posting_window] }
+        message: { type: string }
+        window_ids: { type: array, items: { type: string, format: uuid } }
+    PostingWindowSaved:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/PostingWindowResource" }
+        meta:
+          type: object
+          properties:
+            warnings: { type: array, items: { $ref: "#/components/schemas/PostingWindowWarning" } }
+    PostingSettingsResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            type: { type: string, enum: [posting_settings] }
+            attributes: { $ref: "#/components/schemas/PostingSettings" }
+    NavCountsResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            type: { type: string, enum: [nav_counts] }
+            attributes:
+              type: object
+              properties:
+                drafts_unscheduled:
+                  type: integer
+                  description: The caller's drafts with no publish time.
+                amplification_open:
+                  type: integer
+                  description: >-
+                    Amplification requests from the last 14 days, made by
+                    someone else, that the caller has not joined.
     MessageResponse:
       type: object
       properties:
         message:
           type: string
+
+    # --- Goals (redesign phase 4) ---
+    Goal:
+      type: object
+      description: >-
+        A personal goal with its progress in the current period, worked out when read. Goals are personal: nobody
+        else can read them, admins and other people's API keys included. Meeting one earns no points.
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [goal] }
+        attributes:
+          type: object
+          properties:
+            kind: { type: string, enum: [publish_posts, join_amplifications, reach_impressions] }
+            target: { type: integer, minimum: 1, description: "At most 100 for publish_posts and join_amplifications, 10,000,000 for reach_impressions" }
+            period: { type: string, enum: [week, month], description: reach_impressions goals are always month }
+            sentence: { type: string, description: "The goal in words, such as Publish 2 posts a week" }
+            progress: { type: integer, description: The number so far in the current period }
+            met: { type: boolean }
+            behind: { type: boolean, description: Not met, and the share done is less than the share of the period gone }
+            days_left: { type: integer }
+            period_starts_at: { type: string, format: date-time }
+            period_ends_at: { type: string, format: date-time }
+            detail: { type: string, description: A line on what counted so far }
+            hint: { type: string, nullable: true, description: "join_amplifications goals that are not met: how many requests are open" }
+            created_at: { type: string, format: date-time }
+    GoalInput:
+      type: object
+      description: Send kind, target and period to create. Send target and period to change (kind cannot be changed).
+      properties:
+        kind: { type: string, enum: [publish_posts, join_amplifications, reach_impressions] }
+        target: { type: integer, minimum: 1 }
+        period: { type: string, enum: [week, month] }
+      example: { kind: publish_posts, target: 2, period: week }
+    GoalResponse:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/Goal" }
+    GoalListResponse:
+      type: object
+      description: The caller's active goals, oldest first
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/Goal" } }
+    GoalError:
+      type: object
+      description: >-
+        A goal that fails validation. message is the first problem; details maps each field (base for the limit of 10
+        active goals) to its messages.
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: UNPROCESSABLE_ENTITY }
+            message: { type: string, example: Period must be month for an impressions goal }
+            details:
+              type: object
+              additionalProperties: { type: array, items: { type: string } }
+              example: { period: [must be month for an impressions goal] }
+          required: [code, message]
+      required: [error]
+    Streak:
+      type: object
+      description: The caller's weekly streak. A week (Monday to Sunday, workspace time zone) counts when at least one of their posts publishes.
+      properties:
+        id: { type: string, format: uuid, description: The caller's user id }
+        type: { type: string, enum: [streak] }
+        attributes:
+          type: object
+          properties:
+            current_weeks: { type: integer }
+            longest_weeks: { type: integer }
+            this_week_counted: { type: boolean }
+            week_ends_at: { type: string, format: date-time }
+            weeks:
+              type: array
+              description: The last 12 weeks, oldest first
+              items:
+                type: object
+                properties:
+                  starts_on: { type: string, format: date, description: The Monday }
+                  posted: { type: boolean }
+            helper: { type: string, description: A sentence on what keeps or extends the streak }
+    StreakResponse:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/Streak" }
+    NextAction:
+      type: object
+      description: One thing for the caller to do, with a button that opens a page of the app
+      properties:
+        id: { type: string, example: schedule_draft }
+        type: { type: string, enum: [next_action] }
+        attributes:
+          type: object
+          properties:
+            title: { type: string }
+            reason: { type: string }
+            cta_label: { type: string }
+            target:
+              type: object
+              properties:
+                page: { type: string, description: "The page the button opens, such as compose, drafts, feed, amplification, campaigns or settings" }
+                params: { type: object, additionalProperties: { type: string } }
+            points_hint: { type: string, nullable: true, description: "Points the action can earn, such as +10 points when it publishes. Goals themselves earn none." }
+    NextActionListResponse:
+      type: object
+      description: Up to three actions. What waits on the person comes first, then what has a date, then habits.
+      properties:
+        data: { type: array, maxItems: 3, items: { $ref: "#/components/schemas/NextAction" } }
+    Dashboard:
+      type: object
+      description: The Dashboard's blocks in one call
+      properties:
+        id: { type: string, format: uuid, description: The caller's user id }
+        type: { type: string, enum: [dashboard] }
+        attributes:
+          type: object
+          properties:
+            needs_attention:
+              type: object
+              properties:
+                failed_posts:
+                  type: array
+                  description: Failed posts of the last 14 days, up to 5. Admins see the workspace's, others their own.
+                  items:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      platform: { type: string }
+                      content: { type: string }
+                      error: { type: string, nullable: true }
+                      failed_at: { type: string, format: date-time }
+                drafts:
+                  type: object
+                  description: The caller's drafts with no publish time
+                  properties:
+                    count: { type: integer }
+                    newest_saved_at: { type: string, format: date-time, nullable: true }
+                open_requests:
+                  type: array
+                  description: Up to 3 open amplification requests the caller has not joined
+                  items:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      platform: { type: string }
+                      content: { type: string }
+                      submitted_by: { type: string, nullable: true }
+                      created_at: { type: string, format: date-time }
+            next_action:
+              nullable: true
+              description: The first next action, flat (id with the attributes of NextAction)
+              type: object
+              properties:
+                id: { type: string }
+                title: { type: string }
+                reason: { type: string }
+                cta_label: { type: string }
+                target:
+                  type: object
+                  properties:
+                    page: { type: string }
+                    params: { type: object, additionalProperties: { type: string } }
+                points_hint: { type: string, nullable: true }
+            streak:
+              type: object
+              description: The attributes of Streak
+              properties:
+                current_weeks: { type: integer }
+                longest_weeks: { type: integer }
+                this_week_counted: { type: boolean }
+                week_ends_at: { type: string, format: date-time }
+                weeks:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      starts_on: { type: string, format: date }
+                      posted: { type: boolean }
+                helper: { type: string }
+            goals:
+              type: array
+              description: The caller's active goals, each as the attributes of Goal plus its id
+              items:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  kind: { type: string, enum: [publish_posts, join_amplifications, reach_impressions] }
+                  target: { type: integer }
+                  period: { type: string, enum: [week, month] }
+                  sentence: { type: string }
+                  progress: { type: integer }
+                  met: { type: boolean }
+                  behind: { type: boolean }
+                  days_left: { type: integer }
+                  period_starts_at: { type: string, format: date-time }
+                  period_ends_at: { type: string, format: date-time }
+                  detail: { type: string }
+                  hint: { type: string, nullable: true }
+                  created_at: { type: string, format: date-time }
+            ready_to_share:
+              type: array
+              description: Up to 3 approved Feed items, pinned first. Empty when the feed module is off.
+              items:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  url: { type: string }
+                  title: { type: string, nullable: true }
+                  body_text: { type: string }
+                  site_name: { type: string, nullable: true }
+                  image_path: { type: string, nullable: true }
+                  source_type: { type: string }
+                  pinned: { type: boolean }
+                  approved_at: { type: string, format: date-time, nullable: true }
+            last_30_days:
+              type: object
+              properties:
+                content_published: { type: integer }
+                active_campaigns: { type: integer }
+                active_members: { type: integer }
+    DashboardResponse:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/Dashboard" }
+
+    # --- Automations (redesign phase 3) ---
+    Automation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [automation] }
+        attributes:
+          type: object
+          properties:
+            name: { type: string, maxLength: 80 }
+            enabled: { type: boolean, description: New automations start off; enable checks every step }
+            trigger_type: { type: string, enum: [rss_item, webhook] }
+            rss_feed_id: { type: string, format: uuid, nullable: true }
+            field_map:
+              type: object
+              description: Which webhook body field holds each value. A missing key means the field of the same name.
+              properties:
+                title: { type: string }
+                url: { type: string }
+                summary: { type: string }
+                image_url: { type: string }
+            studio_template_id: { type: string, format: uuid, nullable: true }
+            campaign_id: { type: string, format: uuid, nullable: true }
+            prompt_mode: { type: string, enum: [rotate, first], description: Which of the campaign's prompts writes the post }
+            social_account_ids: { type: array, items: { type: string, format: uuid } }
+            schedule_mode: { type: string, enum: [next_open_slot, next_weekday_9am, immediately] }
+            hold_for_approval: { type: boolean, description: Save the post as a draft for an admin to approve instead of scheduling it }
+            consecutive_failures: { type: integer, description: Three failed runs in a row turn the automation off }
+            last_run_at: { type: string, format: date-time, nullable: true }
+            created_by_id: { type: string, format: uuid, nullable: true, description: The admin the automation writes and posts as }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+            summary: { type: string, description: The sentence the list and form show }
+            webhook_url: { type: string, nullable: true, description: "Webhook trigger only. Post signed JSON here (POST /v1/hooks/in/{token})." }
+            has_secret: { type: boolean, description: Whether a signing secret exists. The secret itself is never returned here. }
+            rss_feed_name: { type: string, nullable: true }
+            studio_template_name: { type: string, nullable: true }
+            campaign_title: { type: string, nullable: true }
+            prompt_count: { type: integer }
+            run_count: { type: integer, description: Real runs; test runs are not counted }
+            problems: { type: array, items: { type: string }, description: What stops it being turned on, in the words the form shows }
+    AutomationInput:
+      type: object
+      properties:
+        name: { type: string, maxLength: 80 }
+        trigger_type: { type: string, enum: [rss_item, webhook] }
+        rss_feed_id: { type: string, format: uuid, nullable: true }
+        studio_template_id: { type: string, format: uuid, nullable: true }
+        campaign_id: { type: string, format: uuid, nullable: true }
+        prompt_mode: { type: string, enum: [rotate, first] }
+        schedule_mode: { type: string, enum: [next_open_slot, next_weekday_9am, immediately] }
+        hold_for_approval: { type: boolean }
+        social_account_ids: { type: array, items: { type: string, format: uuid } }
+        field_map:
+          type: object
+          properties:
+            title: { type: string }
+            url: { type: string }
+            summary: { type: string }
+            image_url: { type: string }
+    AutomationResponse:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/Automation" }
+        meta:
+          type: object
+          properties:
+            webhook_secret:
+              type: string
+              example: whsec_0123abcd
+              description: Shown once, only on create (webhook trigger), on switching an automation to a webhook, and on rotate_secret. Never returned by get or list.
+            warnings:
+              type: array
+              description: Present when an edit turned an enabled automation off
+              items:
+                type: object
+                properties:
+                  code: { type: string, example: automation_turned_off }
+                  message: { type: string }
+    AutomationListResponse:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/Automation" } }
+        meta:
+          type: object
+          properties:
+            total: { type: integer }
+            enabled: { type: integer }
+            runs_this_month: { type: integer, description: Real runs this month, in the workspace's time zone }
+    AutomationRun:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [automation_run] }
+        attributes:
+          type: object
+          properties:
+            automation_id: { type: string, format: uuid }
+            test: { type: boolean, description: A test run saves a draft and schedules nothing }
+            status: { type: string, enum: [running, scheduled, held, drafted, failed] }
+            title: { type: string, nullable: true }
+            rss_feed_item_id: { type: string, format: uuid, nullable: true }
+            feed_item_id: { type: string, format: uuid, nullable: true }
+            studio_render_id: { type: string, format: uuid, nullable: true }
+            draft_id: { type: string, format: uuid, nullable: true }
+            calendar_event_ids: { type: array, items: { type: string, format: uuid } }
+            scheduled_for: { type: string, format: date-time, nullable: true }
+            failed_step: { type: integer, nullable: true, minimum: 1, maximum: 5 }
+            error: { type: string, nullable: true }
+            created_at: { type: string, format: date-time }
+            finished_at: { type: string, format: date-time, nullable: true }
+            outcome: { type: string, description: "A short line, for example: Scheduled for 2026-12-14T14:00:00Z" }
+            failed_step_name:
+              type: string
+              nullable: true
+              enum: [When, Make an image, Write the post, Attach the image, Schedule it]
+              description: "Steps 1 to 5, in order"
+            platforms: { type: array, items: { type: string }, description: Networks the run scheduled to }
+            image_asset_id: { type: string, format: uuid, nullable: true }
+    AutomationRunResponse:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/AutomationRun" }
+    AutomationRunListResponse:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/AutomationRun" } }
+        meta: { $ref: "#/components/schemas/PaginationMeta" }
+    AutomationWebhookBody:
+      type: object
+      description: >
+        A JSON object. title is required. Each field name can be remapped per automation with field_map,
+        and the mapped name is the one that must be present.
+      additionalProperties: true
+      properties:
+        title: { type: string }
+        url: { type: string }
+        summary: { type: string }
+        image_url: { type: string }
+      required: [title]
+    AutomationWebhookAccepted:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            run_id: { type: string, format: uuid }
+            status: { type: string, enum: [running, scheduled, held, drafted, failed] }
+            repeat: { type: boolean, description: True when the Idempotency-Key or url matched a run in the last 24 hours and that run is returned }
+    DraftApprovalResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            draft_id: { type: string, format: uuid }
+            calendar_event_ids: { type: array, items: { type: string, format: uuid } }
+            scheduled_for: { type: string, format: date-time, nullable: true }
+        meta:
+          type: object
+          properties:
+            warnings: { type: array, items: { type: object } }
 
     # --- Publish / Schedule ---
     PublishResponse:
@@ -610,6 +1259,60 @@ components:
               type: string
               format: date-time
 
+    PostPreviewLink:
+      type: object
+      nullable: true
+      properties:
+        token: { type: string }
+        url: { type: string, format: uri }
+        created_at: { type: string, format: date-time }
+    PostPreview:
+      type: object
+      properties:
+        platform: { type: string, nullable: true, enum: [linkedin, twitter, facebook, instagram, threads, bluesky, youtube] }
+        status: { type: string, enum: [scheduled, published, failed, publishing, processing] }
+        scheduled_for: { type: string, format: date-time }
+        published_at: { type: string, format: date-time, nullable: true }
+        content: { type: string, description: The text as it will publish }
+        thread_replies: { type: array, items: { type: string } }
+        external_post_url: { type: string, nullable: true, description: Only once published }
+        account:
+          type: object
+          nullable: true
+          properties:
+            name: { type: string }
+            handle: { type: string, nullable: true }
+            avatar_url: { type: string, nullable: true }
+            account_type: { type: string }
+            platform: { type: string }
+        media:
+          type: array
+          items:
+            type: object
+            properties:
+              kind: { type: string, enum: [image, video] }
+              url: { type: string }
+              thumbnail_url: { type: string, nullable: true }
+              alt_text: { type: string, nullable: true }
+              width: { type: integer, nullable: true }
+              height: { type: integer, nullable: true }
+        link_preview:
+          type: object
+          nullable: true
+          description: The first link in the text, only when the post has no files
+          properties:
+            url: { type: string }
+            title: { type: string, nullable: true }
+            description: { type: string, nullable: true }
+            image_url: { type: string, nullable: true }
+            site_name: { type: string, nullable: true }
+        youtube:
+          type: object
+          nullable: true
+          properties:
+            title: { type: string }
+            description: { type: string }
+
   parameters:
     WorkspaceId:
       name: workspace_id
@@ -618,6 +1321,30 @@ components:
       description: Workspace slug or UUID
       schema:
         type: string
+    FeedItemId:
+      name: id
+      in: path
+      required: true
+      description: Feed item UUID
+      schema:
+        type: string
+        format: uuid
+    AutomationId:
+      name: id
+      in: path
+      required: true
+      description: Automation UUID
+      schema:
+        type: string
+        format: uuid
+    GoalId:
+      name: id
+      in: path
+      required: true
+      description: Goal UUID
+      schema:
+        type: string
+        format: uuid
     PageParam:
       name: page
       in: query
@@ -841,6 +1568,126 @@ paths:
           $ref: "#/components/responses/UnprocessableEntity"
 
   # ===================== WORKSPACES =====================
+  /v1/extension/status:
+    get:
+      operationId: getExtensionStatus
+      tags: [Extension]
+      summary: Who the token belongs to, and whether they can clip
+      security:
+        - extensionToken: []
+      responses:
+        "200":
+          description: The token's person and workspace, and the Feed for them
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      connected: { type: boolean }
+                      user:
+                        type: object
+                        properties:
+                          id: { type: string, format: uuid }
+                          name: { type: string }
+                          email: { type: string }
+                      workspace:
+                        type: object
+                        properties:
+                          id: { type: string, format: uuid }
+                          name: { type: string }
+                      last_sync: { type: string, format: date-time, nullable: true }
+                      expires_at: { type: string, format: date-time, nullable: true }
+                      app_url: { type: string, description: The web app, for links to the Feed and settings }
+                      feed:
+                        type: object
+                        properties:
+                          enabled: { type: boolean, description: The feed module is on for this person }
+                          can_clip: { type: boolean }
+                          clips_approved_at_once: { type: boolean, description: True for admins; others' clips wait }
+        "401":
+          description: Token missing, invalid, expired, or its owner has left the workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/extension/clips:
+    post:
+      operationId: clipFromExtension
+      tags: [Extension, Feed]
+      summary: Clip a page, a selection or an image to the Feed
+      description: >
+        The same service and rules as POST /v1/workspaces/{workspace_id}/feed_items: an admin's clip is approved at
+        once, anyone else's waits, and a second clip of a waiting link adds its quote and note. The server reads the
+        page itself and uses page_metadata only when it cannot. image_url, from "Clip image to Olli", becomes the
+        picture; like every picture it is fetched and stored by the server, never shown from its source.
+        Limited to 30 a minute per token.
+      security:
+        - extensionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, description: The page's address (http or https) }
+                quote: { type: string, maxLength: 500, description: The selected text }
+                note: { type: string, maxLength: 140, description: Why share it }
+                image_url: { type: string, description: The picture chosen with Clip image }
+                entry: { type: string, enum: [popup, page, selection, image, shortcut], description: How the clip was started, for analytics }
+                page_metadata:
+                  type: object
+                  properties:
+                    title: { type: string }
+                    description: { type: string }
+                    site_name: { type: string }
+                    image_url: { type: string }
+                    canonical_url: { type: string }
+      responses:
+        "201":
+          description: The new or merged clip
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      status: { type: string, enum: [approved, pending] }
+                      title: { type: string, nullable: true }
+                      site_name: { type: string, nullable: true }
+                      url: { type: string }
+                      app_url: { type: string, description: The item in the web app }
+        "401":
+          description: Token missing, invalid or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The token's owner cannot clip in this workspace
+        "404":
+          description: The feed module is off (code module_disabled)
+        "409":
+          description: The link is already in the Feed (code DUPLICATE; details.existing_id, existing_status and app_url)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Not a web address, or a quote or note over its limit (code INVALID)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: More than 30 clips in a minute
   /v1/workspaces:
     get:
       operationId: listWorkspaces
@@ -964,6 +1811,10 @@ paths:
                       type: string
                     company_size:
                       type: string
+                    time_zone:
+                      type: string
+                      description: IANA time zone name. Admins only. An unknown name is refused with 422.
+                      example: Europe/London
                     settings:
                       type: object
                       description: >-
@@ -1036,6 +1887,753 @@ paths:
           $ref: "#/components/responses/NotFound"
 
   # ===================== COMPOSE AI =====================
+  /v1/workspaces/{workspace_id}/me/preferences:
+    get:
+      operationId: getMyPreferences
+      tags: [Workspaces]
+      summary: Get the caller's interface preferences in this workspace
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiPreferencesResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    patch:
+      operationId: updateMyPreferences
+      tags: [Workspaces]
+      summary: Change the caller's interface preferences in this workspace
+      description: Only the keys sent change. Unknown pages are ignored.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                preferences:
+                  $ref: "#/components/schemas/UiPreferences"
+            example:
+              preferences:
+                sidebar_collapsed: true
+                side_column_hidden: { feed: true }
+      responses:
+        "200":
+          description: Preferences after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiPreferencesResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/me/nav_counts:
+    get:
+      operationId: getMyNavCounts
+      tags: [Workspaces]
+      summary: Get the counts shown in the sidebar for the caller
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NavCountsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/me/goals:
+    get:
+      operationId: listMyGoals
+      tags: [Goals]
+      summary: The caller's goals, oldest first, with progress
+      description: >-
+        Goals are personal: only their owner can read them, not other members, admins or other people's API keys.
+        Progress is worked out when read. Meeting a goal earns no points.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Active goals
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoalListResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The goals module is off (code module_disabled)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    post:
+      operationId: createMyGoal
+      tags: [Goals]
+      summary: Add a goal for the caller
+      description: >-
+        A person can have up to 10 active goals. reach_impressions goals must have period month. Errors carry the
+        first problem in error.message and every problem by field in error.details.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                goal: { $ref: "#/components/schemas/GoalInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoalResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The goals module is off (code module_disabled)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoalError" }
+  /v1/workspaces/{workspace_id}/me/goals/{id}:
+    patch:
+      operationId: updateMyGoal
+      tags: [Goals]
+      summary: Change the target or period of one of the caller's goals
+      description: Another person's goal is not found, whoever asks, admins included.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/GoalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                goal:
+                  type: object
+                  properties:
+                    target: { type: integer, minimum: 1 }
+                    period: { type: string, enum: [week, month] }
+            example:
+              goal: { target: 3 }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoalResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The goals module is off (code module_disabled), or the goal does not exist, is archived, or is someone else's (admins included)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoalError" }
+    delete:
+      operationId: deleteMyGoal
+      tags: [Goals]
+      summary: Remove one of the caller's goals
+      description: The goal is archived, not erased. Another person's goal is not found, admins included.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/GoalId"
+      responses:
+        "204":
+          description: Archived
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The goals module is off (code module_disabled), or the goal does not exist, is archived, or is someone else's (admins included)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /v1/workspaces/{workspace_id}/me/streak:
+    get:
+      operationId: getMyStreak
+      tags: [Goals]
+      summary: The caller's weekly streak
+      description: Personal to the caller. A week counts when at least one of their posts publishes.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: The streak
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StreakResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The goals module is off (code module_disabled)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /v1/workspaces/{workspace_id}/me/next_actions:
+    get:
+      operationId: listMyNextActions
+      tags: [Goals]
+      summary: Up to three things for the caller to do next
+      description: What waits on the person comes first, then what has a date, then habits. Some actions are for admins only.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Actions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NextActionListResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The goals module is off (code module_disabled)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /v1/workspaces/{workspace_id}/me/dashboard:
+    get:
+      operationId: getMyDashboard
+      tags: [Goals]
+      summary: The Dashboard blocks for the caller in one call
+      description: >-
+        Needs attention, the first next action, the streak, the caller's goals, items ready to share and the last 30
+        days. The goals are the caller's own and are never shown to anyone else.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: The Dashboard
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The goals module is off (code module_disabled)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /v1/workspaces/{workspace_id}/feed_items:
+    get:
+      operationId: listFeedItems
+      tags: [Feed]
+      summary: List Feed items
+      description: >
+        approved (default) for every member, pinned first; pending returns every waiting item for admins and only
+        one's own clips for others; dismissed (admins, last 30 days) for restoring. Newest first.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - { name: status, in: query, schema: { type: string, enum: [approved, pending, dismissed] } }
+        - { name: source, in: query, schema: { type: string, enum: [team, rss, clip] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        "200":
+          description: Items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: The feed module is off (code MODULE_DISABLED)
+    post:
+      operationId: clipToFeed
+      tags: [Feed]
+      summary: Clip a link to the Feed
+      description: >
+        Approved at once for admins, pending for others. A second clip of a waiting link adds its quote and note to
+        that item. page_metadata is what the extension read off a page the server could not open.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [feed_item]
+              properties:
+                feed_item:
+                  type: object
+                  required: [url]
+                  properties:
+                    url: { type: string }
+                    quote: { type: string, maxLength: 500 }
+                    note: { type: string, maxLength: 140 }
+                    origin: { type: string, enum: [app, extension] }
+                    page_metadata:
+                      type: object
+                      properties:
+                        title: { type: string }
+                        description: { type: string }
+                        site_name: { type: string }
+                        image_url: { type: string }
+                        canonical_url: { type: string }
+      responses:
+        "201":
+          description: The new or merged item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemResponse"
+        "409":
+          description: The same link is already in the Feed (code DUPLICATE, details.existing_id)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/workspaces/{workspace_id}/feed_items/preview:
+    post:
+      operationId: previewLink
+      tags: [Feed]
+      summary: Read a link's title, site, description and picture without saving
+      description: >
+        Fetched safely: http and https only, public addresses only, three redirects, 2 MB page cap. Limited to 30 a
+        minute per person (429 after that).
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string }
+      responses:
+        "200":
+          description: What the page says
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkPreviewResponse"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          description: More than 30 previews in a minute
+
+  /v1/workspaces/{workspace_id}/feed_items/{id}:
+    get:
+      operationId: getFeedItem
+      tags: [Feed]
+      summary: Get a Feed item
+      description: Members; a waiting clip only for admins and the person who clipped it.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/FeedItemId"
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/workspaces/{workspace_id}/feed_items/{id}/approve:
+    post:
+      operationId: approveFeedItem
+      tags: [Feed]
+      summary: Approve a waiting item
+      description: Admins. Tells the person who clipped it.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/FeedItemId"
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/workspaces/{workspace_id}/feed_items/{id}/dismiss:
+    post:
+      operationId: dismissFeedItem
+      tags: [Feed]
+      summary: Dismiss an item
+      description: Admins, or the person who clipped it while it waits. Restorable for 30 days.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/FeedItemId"
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/workspaces/{workspace_id}/feed_items/{id}/restore:
+    post:
+      operationId: restoreFeedItem
+      tags: [Feed]
+      summary: Restore a dismissed item, as approved
+      description: Admins, within 30 days of dismissing.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/FeedItemId"
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemResponse"
+        "409":
+          description: The same link is already in the Feed (code DUPLICATE, details.existing_id)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/workspaces/{workspace_id}/feed_items/{id}/pin:
+    post:
+      operationId: pinFeedItem
+      tags: [Feed]
+      summary: Pin an approved item to the top of the Feed
+      description: Admins.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/FeedItemId"
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemResponse"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: unpinFeedItem
+      tags: [Feed]
+      summary: Unpin an item
+      description: Admins.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/FeedItemId"
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedItemResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/workspaces/{workspace_id}/feed_items/{id}/image:
+    get:
+      operationId: getFeedItemImage
+      tags: [Feed]
+      summary: The item's stored picture
+      description: Olli's own copy, never the third party's. size=card returns the 640px-wide copy.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/FeedItemId"
+        - { name: size, in: query, schema: { type: string, enum: [card] } }
+      responses:
+        "200":
+          description: The picture
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/workspaces/{workspace_id}/feed_settings:
+    get:
+      operationId: getFeedSettings
+      tags: [Feed]
+      summary: The Feed's three approval settings
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedSettingsResponse"
+    patch:
+      operationId: updateFeedSettings
+      tags: [Feed]
+      summary: Change the Feed's approval settings (admins)
+      description: Only the keys sent change.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                feed_settings: { $ref: "#/components/schemas/FeedSettings" }
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedSettingsResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  # ===================== POSTING WINDOWS =====================
+  /v1/workspaces/{workspace_id}/posting_windows:
+    get:
+      operationId: listPostingWindows
+      tags: [Posting windows]
+      summary: The workspace's posting windows, with the rules across them
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Windows, earliest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/PostingWindowResource" } }
+                  meta:
+                    type: object
+                    properties:
+                      settings: { $ref: "#/components/schemas/PostingSettings" }
+                      time_zone: { type: string, example: America/New_York }
+    post:
+      operationId: createPostingWindow
+      tags: [Posting windows]
+      summary: Add a posting window (admins)
+      description: Overlaps and set times outside the hours are saved and returned as warnings. An end time not after the start is refused.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                posting_window: { $ref: "#/components/schemas/PostingWindow" }
+      responses:
+        "201":
+          description: Window added
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingWindowSaved" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /v1/workspaces/{workspace_id}/posting_windows/{id}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPostingWindow
+      tags: [Posting windows]
+      summary: One posting window
+      responses:
+        "200":
+          description: Window
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/PostingWindowResource" }
+    patch:
+      operationId: updatePostingWindow
+      tags: [Posting windows]
+      summary: Change a posting window (admins)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                posting_window: { $ref: "#/components/schemas/PostingWindow" }
+      responses:
+        "200":
+          description: Window saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingWindowSaved" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+    delete:
+      operationId: deletePostingWindow
+      tags: [Posting windows]
+      summary: Delete a posting window (admins)
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/workspaces/{workspace_id}/posting_settings:
+    get:
+      operationId: getPostingSettings
+      tags: [Posting windows]
+      summary: The rules across all posting windows
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingSettingsResponse" }
+    patch:
+      operationId: updatePostingSettings
+      tags: [Posting windows]
+      summary: Change the rules across all posting windows (admins)
+      description: Only the keys sent change.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                posting_settings: { $ref: "#/components/schemas/PostingSettings" }
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingSettingsResponse" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /v1/workspaces/{workspace_id}/posting_slots:
+    get:
+      operationId: listPostingSlots
+      tags: [Posting windows]
+      summary: Open posting slots between two dates
+      description: "Spec 8.6. Days are in the workspace's time zone. author_id defaults to the caller; only admins may pass another person."
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - { name: from, in: query, schema: { type: string, format: date }, description: Default today }
+        - { name: to, in: query, schema: { type: string, format: date }, description: "Default six days after from; at most 62 days after it" }
+        - { name: "social_account_ids[]", in: query, schema: { type: array, items: { type: string, format: uuid } } }
+        - { name: author_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Slots, earliest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/PostingSlot" } }
+                  meta: { type: object, properties: { time_zone: { type: string } } }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/workspaces/{workspace_id}/posting_slots/next:
+    get:
+      operationId: getNextPostingSlot
+      tags: [Posting windows]
+      summary: The first open posting slot from now, or null
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - { name: "social_account_ids[]", in: query, schema: { type: array, items: { type: string, format: uuid } } }
+      responses:
+        "200":
+          description: Slot or null
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { allOf: [{ $ref: "#/components/schemas/PostingSlot" }], nullable: true }
+                  meta: { type: object, properties: { time_zone: { type: string } } }
+
   /v1/workspaces/{workspace_id}/ai/generate:
     post:
       operationId: aiGenerate
@@ -1272,6 +2870,337 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  # ===================== AUTOMATIONS =====================
+  /v1/workspaces/{workspace_id}/automations:
+    get:
+      operationId: listAutomations
+      tags: [Automations]
+      summary: The workspace's automations, oldest first
+      description: Members read. meta carries the numbers for the state sentence.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Automations
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationListResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    post:
+      operationId: createAutomation
+      tags: [Automations]
+      summary: Create an automation (admins)
+      description: It is created off; turn it on with enable. A webhook automation returns its signing secret once, in meta.webhook_secret. Errors use code INVALID_AUTOMATION with the messages in details.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                automation: { $ref: "#/components/schemas/AutomationInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /v1/workspaces/{workspace_id}/automations/{id}:
+    get:
+      operationId: getAutomation
+      tags: [Automations]
+      summary: One automation
+      description: The signing secret is never returned.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/AutomationId"
+      responses:
+        "200":
+          description: The automation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    patch:
+      operationId: updateAutomation
+      tags: [Automations]
+      summary: Change an automation (admins)
+      description: Saving makes the admin the person it writes and posts as. An edit that leaves an enabled automation unable to run turns it off and says so in meta.warnings. Switching an automation to a webhook trigger returns a new signing secret once in meta.webhook_secret.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/AutomationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                automation: { $ref: "#/components/schemas/AutomationInput" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+    delete:
+      operationId: deleteAutomation
+      tags: [Automations]
+      summary: Delete an automation and its runs (admins)
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/AutomationId"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /v1/workspaces/{workspace_id}/automations/{id}/enable:
+    post:
+      operationId: enableAutomation
+      tags: [Automations]
+      summary: Turn an automation on (admins)
+      description: Checks every step first.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/AutomationId"
+      responses:
+        "200":
+          description: Turned on
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Not ready (code AUTOMATION_NOT_READY, with the problems in details)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+  /v1/workspaces/{workspace_id}/automations/{id}/disable:
+    post:
+      operationId: disableAutomation
+      tags: [Automations]
+      summary: Turn an automation off (admins)
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/AutomationId"
+      responses:
+        "200":
+          description: Turned off
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /v1/workspaces/{workspace_id}/automations/{id}/test:
+    post:
+      operationId: testAutomation
+      tags: [Automations]
+      summary: Run an automation once as a test (admins)
+      description: Uses the newest feed item, or a sample webhook body. Saves a draft and schedules nothing. The run finishes in the background; read it from the runs list.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/AutomationId"
+      responses:
+        "202":
+          description: The run, still running
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationRunResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Not ready (code AUTOMATION_NOT_READY, with the problems in details)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+  /v1/workspaces/{workspace_id}/automations/{id}/rotate_secret:
+    post:
+      operationId: rotateAutomationSecret
+      tags: [Automations]
+      summary: Issue a new signing secret (admins)
+      description: Webhook automations only. The old secret stops working. The new one is returned once, in meta.webhook_secret. Any other trigger gets code NOT_WEBHOOK.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/AutomationId"
+      responses:
+        "200":
+          description: The automation, with meta.webhook_secret
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Not a webhook automation (code NOT_WEBHOOK)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /v1/workspaces/{workspace_id}/automations/{automation_id}/runs:
+    get:
+      operationId: listAutomationRuns
+      tags: [Automations]
+      summary: An automation's runs, newest first
+      description: Paginated.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - { name: automation_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PerPageParam"
+        - { name: test, in: query, required: false, schema: { type: string, enum: ["false"] }, description: "Pass false to leave out test runs" }
+      responses:
+        "200":
+          description: Runs
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationRunListResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The automations module is off (code MODULE_DISABLED), or the automation does not exist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /v1/hooks/in/{token}:
+    post:
+      operationId: receiveAutomationHook
+      tags: [Automations]
+      summary: Trigger a webhook automation
+      description: >
+        No bearer token or API key; the signature is the credential. Send a JSON object, signed with the
+        automation's secret in X-Olli-Signature: `t=<unix>,v1=<hex HMAC-SHA256 of "t.body">`, where t is the
+        Unix time in seconds, body is the raw request body, and t must be within 5 minutes of the server's clock.
+        Up to 256 KB. Limited to 60 requests a minute per address. Errors here use lowercase codes.
+        The address is the automation's webhook_url.
+      security: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string }, description: The token in the automation's webhook_url }
+        - name: X-Olli-Signature
+          in: header
+          required: true
+          schema: { type: string, example: "t=1765456800,v1=9f2c...e1" }
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string }
+          description: A repeat with the same key (or the same url) within 24 hours returns the first run, with repeat true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AutomationWebhookBody" }
+      responses:
+        "202":
+          description: Accepted. The run finishes in the background.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationWebhookAccepted" }
+        "400":
+          description: The body is not a JSON object (code bad_request)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: The token is unknown, or the signature is missing, wrong or more than 5 minutes old (code unauthorized)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: The automation is off, or its module is off (code automation_off)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413":
+          description: The body is larger than 256 KB (code payload_too_large)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: The body has no value for the title field (code missing_title)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429":
+          description: More than 60 requests a minute to this address
+
   # ===================== DRAFTS =====================
   /v1/workspaces/{workspace_id}/drafts:
     get:
@@ -1318,7 +3247,14 @@ paths:
                     items:
                       $ref: "#/components/schemas/DraftResource"
                   meta:
-                    $ref: "#/components/schemas/PaginationMeta"
+                    allOf:
+                      - $ref: "#/components/schemas/PaginationMeta"
+                      - type: object
+                        properties:
+                          scheduled_count:
+                            type: integer
+                            description: How many of the listed drafts (every page, after filters) have a publish time.
+                            example: 0
         "401":
           $ref: "#/components/responses/Unauthorized"
     post:
@@ -1336,9 +3272,8 @@ paths:
               properties:
                 draft:
                   type: object
+                  description: A field not listed here is refused with a 422 that names it.
                   properties:
-                    title:
-                      type: string
                     content:
                       type: string
                     platform:
@@ -1347,12 +3282,22 @@ paths:
                     campaign_id:
                       type: string
                       format: uuid
-                    status:
+                    media_asset_id:
                       type: string
-                    notes:
-                      type: string
-                    media_url:
-                      type: string
+                      format: uuid
+                      nullable: true
+                    media_items:
+                      type: array
+                      items:
+                        type: object
+                    fit_media_sizes:
+                      type: boolean
+                    link_settings:
+                      type: object
+                    variants:
+                      type: object
+                      description: Per-network versions, keyed by platform.
+                  additionalProperties: false
                   required: [content]
               required: [draft]
       responses:
@@ -1422,9 +3367,8 @@ paths:
               properties:
                 draft:
                   type: object
+                  description: A field not listed here is refused with a 422 that names it.
                   properties:
-                    title:
-                      type: string
                     content:
                       type: string
                     platform:
@@ -1432,12 +3376,22 @@ paths:
                     campaign_id:
                       type: string
                       format: uuid
-                    status:
+                    media_asset_id:
                       type: string
-                    notes:
-                      type: string
-                    media_url:
-                      type: string
+                      format: uuid
+                      nullable: true
+                    media_items:
+                      type: array
+                      items:
+                        type: object
+                    fit_media_sizes:
+                      type: boolean
+                    link_settings:
+                      type: object
+                    variants:
+                      type: object
+                      description: Per-network versions, keyed by platform.
+                  additionalProperties: false
               required: [draft]
       responses:
         "200":
@@ -1580,14 +3534,16 @@ paths:
                   description: LinkedIn integration to publish through
                 scheduled_for:
                   type: string
-                  format: date-time
-                  description: Future datetime to publish (must be in the future)
-                author_type:
+                  description: "A future date-time, or next_open_slot for the first open posting slot"
+                at:
                   type: string
+                  enum: [next_open_slot]
+                  description: Same as scheduled_for next_open_slot
                 social_account_id:
                   type: string
                   format: uuid
-                  description: Account to post to (use this instead of integration_id)
+                author_type:
+                  type: string
                 media_asset_id:
                   type: string
                   format: uuid
@@ -1597,14 +3553,26 @@ paths:
                     Refuse with 409 min_gap (and next_allowed_at) when another scheduled,
                     publishing or published post to the account is closer than the account's
                     gap (60 minutes by default). Always on for API-key requests.
-              required: [scheduled_for]
+      description: >-
+        Runs the outside-posting-window check (spec 8.5). Under the warn policy the response's meta.warnings
+        carries an outside_posting_window warning; admins_only refuses non-admins with 403 and block refuses
+        everyone with 422, both with code OUTSIDE_POSTING_WINDOW.
       responses:
         "201":
           description: Post scheduled
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ScheduleResponse"
+                allOf:
+                  - $ref: "#/components/schemas/ScheduleResponse"
+                  - type: object
+                    properties:
+                      meta:
+                        type: object
+                        properties:
+                          warnings: { type: array, items: { $ref: "#/components/schemas/OutsideWindowWarning" } }
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "409":
           description: >
             idempotency_key_conflict (the key was used for another draft or account), or
@@ -1615,6 +3583,33 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+
+  /v1/workspaces/{workspace_id}/drafts/{id}/approve:
+    post:
+      operationId: approveDraft
+      tags: [Automations]
+      summary: Approve a draft an automation held (admins)
+      description: Schedules it at the run's planned slot, or the next open slot if that time has passed.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201":
+          description: Scheduled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DraftApprovalResponse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: The draft cannot be approved (code NOT_APPROVABLE), or its post is not valid (code INVALID_POST, with details)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
 
   # ===================== CAMPAIGNS =====================
   /v1/workspaces/{workspace_id}/campaigns:
@@ -1648,7 +3643,7 @@ paths:
             type: boolean
         - name: q
           in: query
-          description: Search by campaign title
+          description: Search by campaign title. search is accepted as the same filter.
           schema:
             type: string
         - $ref: "#/components/parameters/PageParam"
@@ -1670,7 +3665,14 @@ paths:
                     items:
                       type: object
                   meta:
-                    $ref: "#/components/schemas/PaginationMeta"
+                    allOf:
+                      - $ref: "#/components/schemas/PaginationMeta"
+                      - type: object
+                        properties:
+                          active_count:
+                            type: integer
+                            description: How many of the listed campaigns (every page, after filters) are active.
+                            example: 1
         "401":
           $ref: "#/components/responses/Unauthorized"
     post:
@@ -2248,3 +4250,158 @@ paths:
                     properties:
                       disconnected:
                         type: boolean
+
+  /v1/workspaces/{workspace_id}/calendar_events/{id}/preview:
+    get:
+      operationId: calendarEventPreview
+      tags: [Calendar]
+      summary: Preview a post as it will look in its network's feed
+      description: Same access as reading the event. The payload is the one the shared preview link returns.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The post preview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PostPreview"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/workspaces/{workspace_id}/calendar_events/{id}/preview_link:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: calendarEventPreviewLink
+      tags: [Calendar]
+      summary: The post's open preview link, or null
+      description: Needs the access that editing the event needs (an admin, or the event's creator).
+      responses:
+        "200":
+          description: The open link, or null when there is none
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PostPreviewLink"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: createCalendarEventPreviewLink
+      tags: [Calendar]
+      summary: Create the post's preview link, or return the open one
+      responses:
+        "200":
+          description: A link was already open
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PostPreviewLink"
+        "201":
+          description: A new link
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PostPreviewLink"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: revokeCalendarEventPreviewLink
+      tags: [Calendar]
+      summary: Revoke the post's preview link
+      description: The token stops working at once.
+      responses:
+        "204":
+          description: Revoked, or there was none
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/public/post_previews/{token}:
+    get:
+      operationId: publicPostPreview
+      tags: [Calendar]
+      summary: A shared post preview, without signing in
+      description: Holds the post and nothing else of the workspace. Sent with Cache-Control no-store.
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The post preview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PostPreview"
+        "404":
+          description: Unknown or revoked token, or the post is gone
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string, example: not_found }
+        "429":
+          description: Rate limited
+
+  /v1/post_previews/{token}/resolve:
+    get:
+      operationId: resolvePostPreview
+      tags: [Calendar]
+      summary: Where a shared preview lives in the app, for a member of its workspace
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The workspace and post
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      workspace_id: { type: string, format: uuid }
+                      calendar_event_id: { type: string, format: uuid }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+

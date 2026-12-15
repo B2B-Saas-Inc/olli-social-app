@@ -3,6 +3,9 @@ module Api
     class AssetsController < BaseController
       before_action :set_asset, only: %i[show update destroy]
 
+      COVER_CONTENT_TYPES = %w[image/jpeg image/png image/webp].freeze
+      MAX_COVER_BYTES = 5.megabytes
+
       ALLOWED_FILE_CONTENT_TYPES = %w[
         image/jpeg image/png image/gif image/webp image/svg+xml
         video/mp4 video/quicktime video/webm
@@ -39,12 +42,15 @@ module Api
       def index
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
 
-        assets = current_workspace.assets.includes(:uploader)
+        # Extra sizes of a video are listed inside their main one.
+        assets = current_workspace.assets.main.includes(:uploader, sizes: [{ file_attachment: :blob }, { thumbnail_attachment: :blob }])
+                                  .with_attached_file.with_attached_thumbnail
 
         type = filter_param(:type, :asset_type)
         query = filter_param(:q, :search)
 
-        assets = assets.by_type(type) if type
+        # A comma list, such as image,video for the Compose media picker.
+        assets = assets.by_type(type.split(",").map(&:strip)) if type
         assets = assets.by_tag(params[:tag]) if params[:tag].present?
         assets = assets.search_by_name(query) if query
 
@@ -75,6 +81,7 @@ module Api
 
         if asset.save
           record_file_details(asset) if asset.file.attached?
+          asset.queue_preview
           render_resource(asset, AssetSerializer, status: :created)
         else
           render json: {
@@ -106,13 +113,15 @@ module Api
       def update
         authorize @asset
 
-        if (refusal = file_refusal)
+        if (refusal = file_refusal || cover_refusal)
           return render_file_refusal(refusal)
         end
 
         if @asset.update(asset_params)
           # A file key, even a blank one, replaces or removes the attachment.
           record_file_details(@asset) if asset_params.key?(:file)
+          change_cover if asset_object.key?(:cover)
+          @asset.queue_preview if asset_params.key?(:file) || @asset.saved_change_to_url?
           render_resource(@asset, AssetSerializer)
         else
           render json: {
@@ -172,6 +181,33 @@ module Api
 
         detected = detected_content_type(file)
         content_type_refusal(detected) unless allowed_detected_type?(detected, file)
+      end
+
+      # Why asset[cover] is refused, or nil. A blank value removes the cover.
+      def cover_refusal
+        cover = asset_object[:cover]
+        return if cover.nil? || cover == ""
+        return "asset[cover] must be an uploaded image." unless cover.is_a?(ActionDispatch::Http::UploadedFile)
+
+        # The bytes are sniffed on their own: a filename or declared type can't make text an image.
+        types = [cover.content_type, Marcel::MimeType.for(cover.open)]
+        return "A cover can be a JPEG, PNG or WebP image." unless types.all? { |type| COVER_CONTENT_TYPES.include?(type) }
+
+        "A cover can be at most 5 MB." if cover.size > MAX_COVER_BYTES
+      end
+
+      # An uploaded cover replaces the thumbnail; removing it brings back the
+      # first frame or og:image.
+      def change_cover
+        cover = asset_object[:cover]
+        if cover.is_a?(ActionDispatch::Http::UploadedFile)
+          @asset.thumbnail.attach(cover)
+          @asset.update_columns(thumbnail_kind: "cover", preview_status: "ready")
+        elsif @asset.thumbnail_kind == "cover"
+          @asset.thumbnail.purge
+          @asset.update_columns(thumbnail_kind: nil, preview_status: nil)
+          @asset.queue_preview
+        end
       end
 
       # The type Active Storage will store for this upload.

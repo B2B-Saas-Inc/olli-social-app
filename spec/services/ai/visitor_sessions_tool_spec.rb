@@ -68,6 +68,10 @@ end
 
 RSpec.describe Ai::AvatarToolRegistry, "#get_visitor_sessions" do
   it_behaves_like "the avatar visitor session list" do
+    include_context "with every module on"
+
+    before { put_on_plan(workspace, "team") }
+
     let(:registry) { described_class.registry_for(user: user, workspace: workspace) }
 
     def call_tool(input)
@@ -80,6 +84,36 @@ RSpec.describe Ai::AvatarToolRegistry, "#get_visitor_sessions" do
       outcome = executor.execute([{ name: "get_visitor_sessions", arguments: input }]).first
       expect(outcome).not_to be_success
       outcome.error
+    end
+  end
+
+  # As VisitorSessionsController: the Team plan's pixel_tracking and the prospecting module.
+  context "with the gates the endpoint applies" do
+    include_context "with every module on"
+
+    let(:user) { create(:user) }
+    let(:workspace) { create(:workspace, owner: user) }
+
+    def call_tool
+      described_class.registry_for(user: user, workspace: workspace).find(:get_visitor_sessions).call({})
+    end
+
+    it "refuses on the Free plan with the endpoint's upgrade message" do
+      expect(call_tool).to include(success: false, code: "feature_not_available", upgrade_url: "/billing",
+                                   error: "Pixel tracking requires a Team or Custom plan.")
+    end
+
+    it "is closed while the prospecting module is off" do
+      put_on_plan(workspace, "team")
+      allow(FeatureFlagService).to receive(:evaluate).and_return({})
+
+      expect(call_tool).to include(success: false, code: "module_disabled")
+    end
+
+    it "lists sessions on the Team plan" do
+      put_on_plan(workspace, "team")
+
+      expect(call_tool).to include(:sessions)
     end
   end
 

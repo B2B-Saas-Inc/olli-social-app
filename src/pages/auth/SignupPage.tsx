@@ -41,7 +41,7 @@ return (
 <Card className="w-full max-w-md text-center">
 <CardHeader>
 <div className="mx-auto mb-4">
-<CheckCircle className="h-16 w-16 text-green-500" />
+<CheckCircle className="h-16 w-16 text-status-positive-text" />
 </div>
 <CardTitle>Check your email</CardTitle>
 <CardDescription className="break-words">
@@ -105,7 +105,7 @@ return (
           <div className="w-full border-t border-border" />  
         </div>  
         <div className="relative flex justify-center text-xs uppercase">  
-          <span className="bg-white px-2 text-muted-foreground">Or</span>  
+          <span className="bg-surface-raised px-2 text-muted-foreground">Or</span>  
         </div>  
       </div>
 

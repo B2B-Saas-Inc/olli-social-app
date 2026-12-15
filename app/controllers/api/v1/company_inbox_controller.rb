@@ -129,8 +129,9 @@ module Api
       end
 
       def unavailable(platform)
-        return "DMs unavailable in Olli" if %w[threads youtube].include?(platform)
-        return "Page messaging unavailable" if platform == "linkedin"
+        return "Public replies and mentions · Setup required" if platform == "threads"
+        return "Public video comments · Setup required" if platform == "youtube"
+        return "Page DMs require LinkedIn partner access" if platform == "linkedin"
 
         "Setup required"
       end
@@ -146,6 +147,12 @@ module Api
         result = { id: box&.id, account_id: account.id, name: account.name, platform: account.platform,
                    status: status, last_sync_at: box&.last_sync_at }
         if admin
+          if account.platform == "linkedin" && account.external_id.match?(/\A\d+\z/)
+            result[:page_url] = "https://www.linkedin.com/company/#{account.external_id}/"
+          end
+          if %w[threads youtube bluesky].include?(account.platform) && account.user_id == current_user.id && CompanyMailbox.approved?(account, "read")
+            result[:reconnect] = (CompanyMailbox.requested(account) - account.integration.scopes.to_a).any?
+          end
           result[:x_reconnect] = account.platform == "twitter" && account.user_id == current_user.id &&
                                  CompanyMailbox.approved?(account, "read") &&
                                  (account.integration.scopes.to_a.exclude?("dm.read") ||
@@ -158,6 +165,7 @@ module Api
       def summary(row)
         read_at = row.read_through[current_membership.id]
         { id: row.id, mailbox_id: row.company_mailbox_id, peer: row.peer, at: row.last_activity_at,
+          public_reply: %w[threads youtube].include?(row.company_mailbox.platform),
           last_inbound_at: row.last_inbound_at&.iso8601(6),
           unread: row.last_inbound_at.present? && (!read_at || Time.iso8601(read_at) < row.last_inbound_at),
           reply_block: row.reply_block(current_membership) }

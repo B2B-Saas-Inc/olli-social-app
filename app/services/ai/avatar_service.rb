@@ -66,6 +66,10 @@ module Ai
     # Older messages are trimmed to stay within token budgets.
     MAX_CONTEXT_MESSAGES = 50
 
+    # Stands in for a reply that was never recorded, so an interrupted turn's
+    # prompt stays in context without two user messages in a row.
+    UNANSWERED_TURN_NOTE = "(No reply was recorded for the previous message.)"
+
     # @param workspace [Workspace] the active workspace scope
     # @param user [User] the authenticated user driving the conversation
     def initialize(workspace:, user:)
@@ -146,18 +150,30 @@ module Ai
     #
     # @param conversation_id [String, nil] existing conversation UUID, or nil for new
     # @param message [String] the user's input message
+    # @param client_turn_id [String, nil] the client's id for this turn. A retry
+    #   that repeats it reuses the prompt saved the first time, in the same
+    #   conversation, and returns the recorded reply without calling the model.
     # @return [Hash] { message: AiMessage, conversation: AiConversation }
-    def chat(conversation_id:, message:)
+    def chat(conversation_id:, message:, client_turn_id: nil)
+      previous = find_turn(client_turn_id)
+      if previous && (reply = recorded_reply(previous))
+        return { message: reply, conversation: previous.ai_conversation }
+      end
+
       check_quota!
-      conversation = find_or_create_conversation(conversation_id)
+      conversation = previous&.ai_conversation || find_or_create_conversation(conversation_id)
 
       # Build prior conversation context before persisting the current message.
-      # RubyPi::Agent#run appends the current prompt to state, so including the
-      # just-created user row here would duplicate the current turn.
-      messages = build_messages(conversation)
+      # RubyPi::Agent#run appends the current prompt to state, so the current
+      # turn's row must not be part of it.
+      messages = build_messages(conversation, excluding: previous)
 
-      # Persist the incoming user message
-      @turn = conversation.ai_messages.create!(role: "user", content: message)
+      if previous
+        @turn = previous
+        message = previous.content
+      else
+        @turn = conversation.ai_messages.create!(role: "user", content: message, client_turn_id: client_turn_id)
+      end
 
       # Auto-generate a title from the first user message
       generate_title_if_needed(conversation)
@@ -183,6 +199,28 @@ module Ai
     end
 
     private
+
+    def visible_conversations
+      Ai::ConversationService.new(workspace: @workspace, user: @user).visible_conversations
+    end
+
+    # The user row an earlier attempt at this turn saved, if any.
+    def find_turn(client_turn_id)
+      return if client_turn_id.blank?
+
+      AiMessage.find_by(ai_conversation: visible_conversations, role: "user", client_turn_id: client_turn_id)
+    end
+
+    # The assistant reply recorded for a user turn: the next non-tool message,
+    # when it is an assistant one.
+    def recorded_reply(turn)
+      following = turn.ai_conversation.ai_messages
+                      .where(role: %w[user assistant])
+                      .where("created_at > ?", turn.created_at)
+                      .order(:created_at)
+                      .first
+      following if following&.assistant_message?
+    end
 
     def check_quota!
       UsageEnforcementService.new(@workspace).check_ai_request_quota!
@@ -217,10 +255,7 @@ module Ai
     # @return [AiConversation]
     def find_or_create_conversation(conversation_id)
       if conversation_id.present?
-        @workspace.ai_conversations
-                  .where(user: @user)
-                  .active
-                  .find(conversation_id)
+        visible_conversations.find(conversation_id)
       else
         @workspace.ai_conversations.create!(
           user: @user,
@@ -246,17 +281,18 @@ module Ai
     # assistant summaries that both Gemini and Anthropic accept without
     # requiring structured tool_use / tool_result pairing.
     #
+    # A user message that never got a reply (the earlier turn was interrupted)
+    # stays in the context, followed by a short note, so the model still sees
+    # what was asked and the roles keep alternating.
+    #
     # @param conversation [AiConversation]
+    # @param excluding [AiMessage, nil] the current turn's own row, when a retry
+    #   reuses one; RubyPi::Agent#run adds the prompt itself
     # @return [Array<Hash>] messages in ruby-pi internal format
-    def build_messages(conversation)
-      history = conversation.ai_messages
-                            .chronological
-                            .last(MAX_CONTEXT_MESSAGES)
-
-      # Exclude the most recent user message — agent.run(message) adds it
-      # to state automatically, so including it here would duplicate it in
-      # the LLM context window and create consecutive user-role messages.
-      history = history[0...-1] if history.last&.role == "user"
+    def build_messages(conversation, excluding: nil)
+      rows = conversation.ai_messages.chronological
+      rows = rows.where.not(id: excluding.id) if excluding
+      history = rows.last(MAX_CONTEXT_MESSAGES)
 
       # NOTE: The system prompt is NOT included here. It is passed separately
       # via Agent.new(system_prompt:) and prepended by the agent's Loop before
@@ -267,6 +303,7 @@ module Ai
       history.each do |msg|
         case msg.role
         when "user"
+          messages << { role: "assistant", content: UNANSWERED_TURN_NOTE } if messages.last&.dig(:role) == "user"
           messages << { role: "user", content: msg.content }
         when "assistant"
           # Merge into the preceding assistant message if it exists, to avoid
@@ -294,6 +331,8 @@ module Ai
           end
         end
       end
+
+      messages << { role: "assistant", content: UNANSWERED_TURN_NOTE } if messages.last&.dig(:role) == "user"
 
       # Final safety pass: merge any remaining consecutive same-role messages.
       # This handles edge cases like DB rows that were manually edited or

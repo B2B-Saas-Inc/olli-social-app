@@ -3,6 +3,12 @@
 module Api
   module V1
     class CalendarEventsController < BaseController
+      RECURRENCE_SCOPES = %w[this this_and_future all].freeze
+      SERIES_BEING_PUBLISHED = "A post in this series is being published. Wait until it finishes, then delete."
+
+      # Raised inside the delete transaction when a post it would remove is going out.
+      class PostLocked < StandardError; end
+
       before_action :set_calendar_event, only: %i[show update destroy retry retry_thumbnail]
 
       # Skip policy_scope — events are scoped by workspace, not policy_scope
@@ -23,7 +29,8 @@ module Api
 
         events = events.in_range(params[:start_date], params[:end_date]) if params[:start_date].present? && params[:end_date].present?
 
-        events = events.order(scheduled_for: :asc)
+        # id breaks ties, so posts at the same time keep their place across pages.
+        events = events.order(scheduled_for: :asc, id: :asc)
 
         render_paginated(events, CalendarEventSerializer)
       end
@@ -52,12 +59,7 @@ module Api
       def update
         authorize @calendar_event
 
-        if @calendar_event.recurrence_series_id.present? && recurrence_scope.blank?
-          return render json: {
-            error: { code: "missing_recurrence_scope",
-                     message: "recurrence_scope is required for recurring events" }
-          }, status: :unprocessable_content
-        end
+        return if @calendar_event.recurrence_series_id.present? && !valid_recurrence_scope?
 
         if @calendar_event.status_publishing? || @calendar_event.status_processing?
           return render_error(::Social::EventEdit::BEING_PUBLISHED,
@@ -68,6 +70,7 @@ module Api
         problem = edit.problem
         return render_error(problem) if problem
 
+        warnings = update_window_warnings
         update_params = edit.attributes
 
         if @calendar_event.recurrence_series_id.present?
@@ -86,8 +89,9 @@ module Api
           return render_update_failure(@calendar_event.errors.full_messages)
         end
 
+        ::Posting::Telemetry.scheduled_outside(warnings, workspace: current_workspace, user: current_user)
         render_resource(@calendar_event.reload, CalendarEventSerializer,
-                        include: [:campaign])
+                        include: [:campaign], meta: { warnings: warnings })
       end
 
       # POST /api/v1/workspaces/:workspace_id/calendar_events/:id/retry
@@ -121,25 +125,22 @@ module Api
       def destroy
         authorize @calendar_event
 
-        if @calendar_event.status_publishing? || @calendar_event.status_processing?
-          return render_error(::Social::EventEdit::BEING_PUBLISHED,
-                              code: "post_locked")
-        end
+        recurring = @calendar_event.recurrence_series_id.present?
+        return if recurring && !valid_recurrence_scope?
 
-        if @calendar_event.recurrence_series_id.present?
-          if recurrence_scope.blank?
-            return render json: {
-              error: { code: "missing_recurrence_scope",
-                       message: "recurrence_scope is required for recurring events" }
-            }, status: :unprocessable_content
-          end
+        # Every post the delete removes is locked and checked, so none that is
+        # going out (or starts to while this runs) loses its record.
+        ActiveRecord::Base.transaction do
+          affected = recurring ? bulk_scope_relation(@calendar_event) : current_workspace.calendar_events.where(id: @calendar_event.id)
+          locked = affected.lock.pluck(:status).intersect?(%w[publishing processing])
+          raise PostLocked, (recurring ? SERIES_BEING_PUBLISHED : ::Social::EventEdit::BEING_PUBLISHED) if locked
 
-          destroy_recurring(@calendar_event)
-        else
-          @calendar_event.destroy!
+          recurring ? destroy_recurring(@calendar_event) : @calendar_event.destroy!
         end
 
         render json: { message: "Calendar event deleted successfully." }, status: :ok
+      rescue PostLocked => e
+        render_error(e.message, code: "post_locked")
       end
 
       private
@@ -148,13 +149,34 @@ module Api
         @calendar_event = current_workspace.calendar_events.find(params[:id])
       end
 
+      # The outside-posting-window rule (spec 8.5) for a post that publishes to
+      # an account. Raises Posting::WindowCheck::Refused when the policy refuses.
+      def window_warnings(times:, account_id:)
+        return [] if account_id.blank?
+
+        times = times.map { |time| time.is_a?(String) ? Time.zone.parse(time) : time }
+        [::Posting::WindowCheck.new(workspace: current_workspace, user: current_user)
+                               .call(times: times, account_ids: [account_id])].compact
+      end
+
+      # An edit is checked when it gives a publishing post a new time or account.
+      def update_window_warnings
+        changes = calendar_event_params
+        account_id = changes.key?(:social_account_id) ? changes[:social_account_id].presence : @calendar_event.social_account_id
+        time = changes[:scheduled_for].present? ? Time.zone.parse(changes[:scheduled_for].to_s) : @calendar_event.scheduled_for
+        moved = time && @calendar_event.scheduled_for && time.beginning_of_minute != @calendar_event.scheduled_for.beginning_of_minute
+        return [] unless moved || account_id != @calendar_event.social_account_id
+
+        window_warnings(times: [time], account_id: account_id)
+      end
+
       def event_edit(event)
         ::Social::EventEdit.new(workspace: current_workspace, user: current_user, event: event,
                                 changes: calendar_event_params)
       end
 
       def update_series(update_params) # rubocop:disable Naming/PredicateMethod -- false means it already rendered
-        bulk_names = %w[title content thread_replies platform assigned_to_id status social_account_id media_asset_id]
+        bulk_names = %w[title content thread_replies platform assigned_to_id status social_account_id media_asset_id media_items]
 
         # update_all skips validations, so check the edited event first.
         preview = current_workspace.calendar_events.find(@calendar_event.id)
@@ -170,6 +192,11 @@ module Api
         # one gets this far without being an active member.
         bulk_names -= %w[assigned_to_id] if preview.assigned_to_id && !preview.assignee_active_member?
         bulk_fields = update_params.slice(*bulk_names)
+        # update_all skips the model keeping the files in step, so the edited
+        # event's own values go to every occurrence.
+        if bulk_fields.keys.intersect?(%w[media_asset_id media_items])
+          bulk_fields = bulk_fields.merge(preview.attributes.slice("media_asset_id", "media_items", "publishing_alt_text"))
+        end
         single_fields = update_params.except(*bulk_names)
 
         scope_relation = bulk_scope_relation(@calendar_event)
@@ -197,7 +224,7 @@ module Api
         locked = relation.where.not(social_account_id: nil).where(status: %i[publishing processing published])
         locked = locked.or(relation.where.not(publishing_state: {}))
         # Nor does a thread that is partly on X take new text.
-        if fields.keys.intersect?(%w[content thread_replies social_account_id media_asset_id])
+        if fields.keys.intersect?(%w[content thread_replies social_account_id media_asset_id media_items])
           locked = locked.or(relation.where("calendar_events.thread_post_ids <> '[]'::jsonb")
                                      .where.not(id: preview.id))
         end
@@ -228,6 +255,7 @@ module Api
         event = current_workspace.calendar_events.build(calendar_event_params.except(:recurrence))
         event.status = :scheduled if event.social_account
         event.user = current_user
+        warnings = window_warnings(times: [event.scheduled_for], account_id: event.social_account_id)
 
         if event.save
           PosthogService.capture(
@@ -242,7 +270,8 @@ module Api
           )
 
           notify_assignee(event)
-          render_resource(event, CalendarEventSerializer, status: :created)
+          ::Posting::Telemetry.scheduled_outside(warnings, workspace: current_workspace, user: current_user)
+          render_resource(event, CalendarEventSerializer, status: :created, meta: { warnings: warnings })
         else
           render json: {
             error: { code: "unprocessable_entity", message: "Calendar event creation failed.",
@@ -277,6 +306,7 @@ module Api
                                                    workspace_id: current_workspace.id)
         shared_attrs["status"] = "scheduled" if shared_attrs["social_account_id"].present?
 
+        warnings = window_warnings(times: datetimes, account_id: shared_attrs["social_account_id"])
         first_event = nil
         saved_count = 0
 
@@ -306,7 +336,8 @@ module Api
         )
 
         notify_assignee(first_event)
-        render_resource(first_event.reload, CalendarEventSerializer, status: :created)
+        ::Posting::Telemetry.scheduled_outside(warnings, workspace: current_workspace, user: current_user)
+        render_resource(first_event.reload, CalendarEventSerializer, status: :created, meta: { warnings: warnings })
       rescue ActiveRecord::RecordInvalid => e
         render json: {
           error: { code: "unprocessable_entity", message: "Calendar event creation failed.",
@@ -349,6 +380,21 @@ module Api
         params[:recurrence_scope]
       end
 
+      # Renders the error and returns false unless recurrence_scope is one of RECURRENCE_SCOPES.
+      def valid_recurrence_scope?
+        if recurrence_scope.blank?
+          render json: { error: { code: "missing_recurrence_scope", message: "recurrence_scope is required for recurring events" } },
+                 status: :unprocessable_content
+          return false
+        end
+        return true if RECURRENCE_SCOPES.include?(recurrence_scope)
+
+        render json: { error: { code: "invalid_recurrence_scope",
+                                message: "recurrence_scope must be one of: #{RECURRENCE_SCOPES.join(", ")}." } },
+               status: :unprocessable_content
+        false
+      end
+
       def bulk_scope_relation(event)
         series = event.recurrence_series
         case recurrence_scope
@@ -365,7 +411,8 @@ module Api
         params.require(:calendar_event).permit(
           :title, :content, :publishing_alt_text, :platform, :scheduled_for,
           :campaign_id, :assigned_to_id, :status, :social_account_id, :media_asset_id,
-          youtube_options: %i[visibility made_for_kids thumbnail_asset_id], thread_replies: [],
+          youtube_options: %i[visibility made_for_kids thumbnail_asset_id], thread_replies: [], media_items: %i[asset_id alt_text],
+          link_settings: ::ShortLinks::Plan::PERMITTED,
           recurrence: [:frequency, :interval, :end_type, :occurrences, :ends_on, { days_of_week: [] }]
         )
       end

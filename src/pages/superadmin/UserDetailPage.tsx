@@ -101,7 +101,7 @@ export default function UserDetailPage() {
           {user.photo_url ? (
             <img src={user.photo_url} alt="" className="h-14 w-14 rounded-full" />
           ) : (
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gray-200 text-xl font-bold text-gray-500">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-skeleton text-xl font-bold text-text-secondary">
               {(user.display_name || user.email)[0].toUpperCase()}
             </div>
           )}

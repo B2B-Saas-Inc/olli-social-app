@@ -21,14 +21,16 @@ module Api
         authorize AmplificationPost.new(workspace: current_workspace)
 
         posts = current_workspace.amplification_posts
-                                 .includes(:submitted_by, :amplification_participants)
+                                 .includes(:submitted_by, :amplification_actions, amplification_participants: :user)
                                  .recent
 
         posts = posts.by_platform(params[:platform]) if params[:platform].present?
         posts = posts.submitted_by_user(params[:user_id]) if params[:user_id].present?
         posts = filter_for_current_user(posts)
 
-        render_paginated(posts, AmplificationPostSerializer, params: { current_user: current_user })
+        render_paginated(posts, AmplificationPostSerializer,
+                         params: { current_user: current_user,
+                                   accounts: Amplification::Options.accounts_for(current_user, current_workspace) })
       end
 
       # GET /api/v1/workspaces/:workspace_id/amplification_posts/:id
@@ -43,7 +45,8 @@ module Api
             user_id: ap.user.id,
             display_name: ap.user.display_name || ap.user.full_name,
             photo_url: ap.user.photo_url,
-            participated_at: ap.created_at
+            participated_at: ap.created_at,
+            verification: AmplificationPostSerializer.verification(@post.amplification_actions.select { |a| a.user_id == ap.user_id })
           }
         end
 

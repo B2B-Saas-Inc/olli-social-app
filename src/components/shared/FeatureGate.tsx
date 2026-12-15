@@ -61,13 +61,13 @@ export function UsageFeatureGate({ feature, children, fallback }: UsageFeatureGa
             </span>
           </div>
           {usageInfo.limit !== null && (
-            <div className="w-full bg-gray-200 rounded-full h-1.5">
+            <div className="w-full bg-surface-skeleton rounded-full h-1.5">
               <div
                 className={`h-1.5 rounded-full transition-all ${
                   usageInfo.percentage > 90
-                    ? 'bg-red-500'
+                    ? 'bg-status-negative-fill'
                     : usageInfo.percentage > 70
-                      ? 'bg-yellow-500'
+                      ? 'bg-status-warning-icon'
                       : 'bg-primary'
                 }`}
                 style={{ width: `${Math.min(100, usageInfo.percentage)}%` }}
@@ -80,9 +80,9 @@ export function UsageFeatureGate({ feature, children, fallback }: UsageFeatureGa
         <>{children}</>
       ) : (
         fallback || (
-          <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-center">
-            <p className="text-sm font-medium text-yellow-800">Usage limit reached</p>
-            <p className="text-xs text-yellow-600 mt-1">
+          <div className="rounded-lg border border-status-warning-border bg-status-warning-subtle p-4 text-center">
+            <p className="text-sm font-medium text-status-warning-text">Usage limit reached</p>
+            <p className="text-xs text-status-warning-text mt-1">
               Upgrade your plan to continue using this feature.
             </p>
           </div>
@@ -114,7 +114,7 @@ export function EnhancedFeatureGate({
   return (
     <div className="relative">
       <div className="pointer-events-none opacity-40 blur-[1px]">{children}</div>
-      <div className="absolute inset-0 flex items-center justify-center bg-white/60 backdrop-blur-sm rounded-lg">
+      <div className="absolute inset-0 flex items-center justify-center bg-surface-raised/60 backdrop-blur-sm rounded-lg">
         <UpgradePrompt
           variant="inline"
           feature={feature}

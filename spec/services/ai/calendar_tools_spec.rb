@@ -356,7 +356,7 @@ RSpec.shared_examples "the avatar calendar tools" do
   end
 end
 
-RSpec.describe Ai::AvatarToolRegistry, "#calendar_tools" do
+RSpec.describe Ai::AvatarToolRegistry, "#calendar_tools", :x_on_plan do
   it_behaves_like "the avatar calendar tools" do
     def run_tool(name, **args)
       described_class.registry_for(user: user, workspace: workspace, conversation: conversation, turn: turn)

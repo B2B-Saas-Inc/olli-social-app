@@ -11,7 +11,7 @@ class AmplificationMailer < ApplicationMailer
 
     mail(
       to: @user.email,
-      subject: "Your team needs your help amplifying a post on #{@post.platform.capitalize}"
+      subject: "Your team needs your help amplifying a post on #{Social::PostRules::NAMES.fetch(@post.platform, @post.platform.to_s.capitalize)}"
     )
   end
 
@@ -24,7 +24,7 @@ class AmplificationMailer < ApplicationMailer
 
     mail(
       to: @user.email,
-      subject: "Your post has been submitted for amplification"
+      subject: "Your post is out for amplification"
     )
   end
 end

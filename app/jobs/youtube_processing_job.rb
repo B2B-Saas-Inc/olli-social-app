@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class YoutubeProcessingJob < ApplicationJob
+  queue_as :publishing
+
   def perform(id)
     event = CalendarEvent.find_by(id: id, platform: "youtube", status: :processing)
     return unless event

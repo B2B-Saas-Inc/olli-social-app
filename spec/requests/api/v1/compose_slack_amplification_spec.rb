@@ -48,6 +48,24 @@ RSpec.describe "Compose Slack amplification" do
     expect(AmplificationPost.sole.live_links.pluck("url")).to eq(urls)
   end
 
+  it "adds an Amplify button for the post and asks for a suggested comment" do
+    schedule
+    request = SlackAmplification.sole
+    first, *others = request.calendar_events.order(:id)
+    others.each { |event| event.update_column(:status, :failed) }
+    publish(first, 4)
+    blocks = nil
+    send_message.with { |r| blocks = JSON.parse(r.body)["blocks"] }
+
+    expect { DeliverSlackAmplificationJob.perform_now(request.id) }.to have_enqueued_job(SuggestAmplificationCommentJob)
+
+    post = AmplificationPost.sole
+    expect(post.live_links.sole).to include("id" => "p4", "account_id" => first.social_account_id)
+    buttons = blocks.find { |b| b["type"] == "actions" }["elements"]
+    expect(buttons.first).to include("action_id" => "amplify_open", "value" => post.id)
+    expect(buttons.last["url"]).to include("/amplification/#{post.id}")
+  end
+
   it "appends links to custom copy, and does not duplicate the item or send after an ambiguous response" do
     schedule(choice.merge(message: "Launch day!"))
     request = SlackAmplification.sole

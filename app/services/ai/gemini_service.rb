@@ -38,6 +38,38 @@ module Ai
       }
     end
 
+    # One user turn with an image ahead of the text, answered as JSON. The image
+    # goes inline as base64; observability gets a placeholder instead of the bytes.
+    def generate_text_with_image(prompt:, image:, media_type:, system_prompt: nil, max_tokens: 8192, temperature: 0.2)
+      body = {
+        contents: [{
+          role: "user",
+          parts: [
+            { inline_data: { mime_type: media_type, data: Base64.strict_encode64(image) } },
+            { text: prompt }
+          ]
+        }],
+        generationConfig: { maxOutputTokens: max_tokens, temperature: temperature, responseMimeType: "application/json" }
+      }
+      body[:systemInstruction] = { parts: [{ text: system_prompt }] } if system_prompt.present?
+
+      input_messages = []
+      input_messages << { role: "system", content: system_prompt } if system_prompt.present?
+      input_messages << { role: "user", content: "#{Ai::ImageInput.describe(image, media_type)}\n\n#{prompt}" }
+
+      response = observed_request(body, input: input_messages)
+      text = extract_text(response)
+      usage = response.dig("usageMetadata") || {}
+
+      {
+        content: text,
+        input_tokens: usage["promptTokenCount"],
+        output_tokens: usage["candidatesTokenCount"],
+        input_messages: input_messages,
+        output_content: text
+      }
+    end
+
     # Generate a response with function calling support.
     # Returns { content:, tool_calls:, input_tokens:, output_tokens:, input_messages:, output_content: }
     def generate_with_tools(messages:, tools:, system_prompt: nil)

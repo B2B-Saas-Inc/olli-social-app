@@ -32,10 +32,14 @@ module Api
           campaigns = campaigns.for_team(params[:team_id]) if params[:team_id].present?
         end
 
-        campaigns = campaigns.where("title ILIKE ?", "%#{Campaign.sanitize_sql_like(params[:q])}%") if params[:q].present?
+        # The app has always sent search; q is what the API documents.
+        query = params[:q].presence || params[:search].presence
+        campaigns = campaigns.where("title ILIKE ?", "%#{Campaign.sanitize_sql_like(query)}%") if query
         campaigns = campaigns.order(created_at: :desc)
 
+        # The page's state sentence counts the whole list, not one page of it.
         render_paginated(campaigns, CampaignSerializer,
+                         meta: { active_count: campaigns.unscope(:includes).status_active.count },
                          include: %i[creator assigned_users teams products icps industries])
       end
 
@@ -73,20 +77,12 @@ module Api
       def update
         authorize @campaign
 
-        previous_assigned_ids = @campaign.assigned_user_ids || []
-
         result = CampaignService.new(current_user, current_workspace).update_campaign(
           campaign: @campaign,
           params: campaign_params
         )
 
         if result[:success]
-          new_assigned_ids = (result[:campaign].assigned_user_ids || []) - previous_assigned_ids
-          if new_assigned_ids.any?
-            new_users = User.where(id: new_assigned_ids)
-            notify_campaign_users(result[:campaign], new_users)
-          end
-
           render_resource(result[:campaign], CampaignSerializer,
                           include: %i[creator assigned_users teams products icps industries])
         else
@@ -117,21 +113,6 @@ module Api
           assigned_user_ids: [], icp_ids: [], industry_ids: [],
           messaging_snippets: [:text]
         )
-      end
-
-      def notify_campaign_users(campaign, users)
-        notification_service = NotificationService.new(workspace: current_workspace)
-        users.each do |user|
-          next if user.id == current_user.id
-
-          notification_service.campaign_assigned(
-            campaign: campaign,
-            user: user,
-            assigned_by: current_user
-          )
-        end
-      rescue StandardError => e
-        Rails.logger.error("[CampaignsController] Failed to notify newly assigned users: #{e.message}")
       end
     end
   end

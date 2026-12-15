@@ -52,13 +52,13 @@ export function TrialBanner() {
 
   const urgencyClass =
     daysRemaining <= 3
-      ? 'bg-red-600'
+      ? 'bg-status-negative-fill'
       : daysRemaining <= 7
-        ? 'bg-yellow-500'
+        ? 'bg-status-warning-icon'
         : 'bg-primary'
 
   return (
-    <div className={`sticky top-0 z-50 ${urgencyClass} text-white`}>
+    <div className={`sticky top-0 z-50 ${urgencyClass} text-text-on-brand`}>
       <div className="flex items-center justify-between px-4 py-2">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4" />
@@ -84,7 +84,7 @@ export function TrialBanner() {
           </Button>
           <button
             onClick={handleDismiss}
-            className="rounded-full p-1 hover:bg-white/20 transition-colors"
+            className="rounded-full p-1 hover:bg-surface-raised/20 transition-colors"
             aria-label="Dismiss trial banner"
           >
             <X className="h-3.5 w-3.5" />

@@ -1,29 +1,44 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { Calendar, Send } from 'lucide-react'
+import { CalendarClockIcon, SendIcon } from '@olli-social/icons/react'
 import toast from 'react-hot-toast'
 import { integrationsApi } from '@/api/integrations'
 import { Textarea } from '@/components/ui/textarea'
 import { socialAccountsApi, type EngagementInput, type SocialAccountsResponse } from '@/api/socialAccounts'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { youtubeProblems, problemsFor, resolvePost, toSentVersions, type ComposerState } from '@/lib/composer'
-import { PLATFORM_NAMES, accountKind, fromLocalInput, selectionProblem, toLocalInput } from '@/lib/social'
-import type { SocialAccount } from '@/types'
+import { filesOf, youtubeProblems, problemsFor, resolvePost, toMediaItems, toSentVersions, type ComposerState } from '@/lib/composer'
+import { renderMentions } from '@/lib/mentions'
+import { knownShortLinkSettings, unknownFields, type LinkChoice } from '@/lib/shortLinks'
+import { PLATFORM_NAMES, PLATFORM_TEXT_LIMITS, accountKind, fromLocalInput, selectionProblem, toLocalInput } from '@/lib/social'
+import type { SocialAccount, SocialPlatform } from '@/types'
+import { mediaNeed, textFit } from '@/utils/composeFit'
+import { counted } from '@/utils/tabSentences'
 import { cn } from '@/lib/utils'
 import { apiErrorMessage } from '@/utils/apiError'
+import { BILLING_PATH } from '@/utils/subscription'
+import { NextSlotField, WindowNotice } from '@/components/posting/NextSlotField'
+import { useWindowNotice } from '@/hooks/usePostingWindows'
 
 interface Props {
   workspaceId: string
   state: ComposerState
   accountsQuery: UseQueryResult<SocialAccountsResponse>
   campaignId: string | null
+  /** The plan leaves X out: X accounts show but cannot be chosen. */
+  xLocked?: boolean
+  /** The plan adds a closing line to every post. */
+  signoff?: boolean
   onPublished: (scheduled: boolean, platforms: string[]) => void
+  onLinksChange?: (links: LinkChoice) => void
+  /** An open slot picked on the Calendar (spec 8.2): its time and its window's networks. */
+  slot?: { at: string; networks: string[] } | null
+  /** "company" from a next action (spec 9.3): the organization accounts are picked. */
+  preselect?: 'company' | null
 }
 
 /** How one account's post will go out: a single post or a thread. */
@@ -32,15 +47,34 @@ function shape(state: ComposerState, account: SocialAccount): string {
   return count > 1 ? `thread of ${count}` : '1 post'
 }
 
-export function PublishPanel({ workspaceId, state, accountsQuery: query, campaignId, onPublished }: Props) {
+export function PublishPanel({ workspaceId, state, accountsQuery: query, campaignId, xLocked = false, signoff = false, onPublished, onLinksChange, slot = null, preselect = null }: Props) {
   const queryClient = useQueryClient()
+  // Drafts are scheduled here, opened with ?draft= (spec 5.4).
+  const fromDraft = useSearchParams()[0].has('draft')
   const [selected, setSelected] = useState<string[]>([])
   const [mode, setMode] = useState<'now' | 'later' | null>(null)
-  const [scheduledAt, setScheduledAt] = useState('')
+  const [scheduledAt, setScheduledAt] = useState(slot ? toLocalInput(slot.at) : '')
 
   const [engagements, setEngagements] = useState<EngagementInput[]>([])
+  const shortLinks = knownShortLinkSettings()
   const accounts = query.data?.accounts ?? []
-  const eligible = accounts.filter(account => !account.needs_reconnect)
+  const planLocked = (account: SocialAccount) => xLocked && account.platform === 'twitter'
+  const unusable = (account: SocialAccount) => account.needs_reconnect || planLocked(account)
+  const eligible = accounts.filter(account => !unusable(account))
+  // A slot from the Calendar picks the accounts on its window's networks, once they load.
+  const [slotApplied, setSlotApplied] = useState(false)
+  useEffect(() => {
+    if (!slot || slotApplied || !query.data) return
+    setSelected(eligible.filter((a) => slot.networks.includes(a.platform)).map((a) => a.id))
+    setSlotApplied(true)
+  }, [slot, slotApplied, query.data]) // eslint-disable-line react-hooks/exhaustive-deps
+  // "Write a company post" picks the company pages, once they load.
+  const [preselectApplied, setPreselectApplied] = useState(false)
+  useEffect(() => {
+    if (preselect !== 'company' || slot || preselectApplied || !query.data) return
+    setSelected(eligible.filter((a) => a.account_type === 'organization').map((a) => a.id))
+    setPreselectApplied(true)
+  }, [preselect, slot, preselectApplied, query.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const slack = query.data?.slackAmplification
   const [amplify, setAmplify] = useState(false)
   const [channelId, setChannelId] = useState('')
@@ -55,16 +89,20 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
   const message = customMessage ?? slack?.default_message ?? ''
   const needed = (query.data?.companyPagesNeeded ?? []).map((platform) => PLATFORM_NAMES[platform])
   // An account that has stopped working cannot stay chosen.
-  const chosen = accounts.filter((a) => !a.needs_reconnect && selected.includes(a.id))
-  const started = !!state.text.trim() || !!state.media || Object.keys(state.versions).length > 0
+  const chosen = accounts.filter((a) => !unusable(a) && selected.includes(a.id))
+  const started = !!state.text.trim() || filesOf(state).length > 0 || Object.keys(state.versions).length > 0
+  const utmProblem = shortLinks && Object.values(state.links?.utm ?? {}).some((own) => own && unknownFields(own.value, shortLinks.utm_fields).length > 0)
+    ? 'Fix the UTM values on the Advanced tab.' : null
   const problems = [...new Set([
     selectionProblem(chosen),
+    utmProblem,
     ...chosen.flatMap((a) => {
-      const { posts, media } = resolvePost(state, a.platform)
-      return [...problemsFor(a.platform, posts, media), ...(a.platform === 'youtube' ? [...youtubeProblems(state.versions.youtube), ...((a.youtube_visibilities ?? ['private']).includes(state.versions.youtube?.visibility ?? 'private') ? [] : [`${a.name} does not allow the selected visibility.`])] : [])]
+      const { posts, files } = resolvePost(state, a.platform)
+      return [...problemsFor(a.platform, posts, files, state.links, signoff), ...(a.platform === 'youtube' ? [...youtubeProblems(state.versions.youtube), ...((a.youtube_visibilities ?? ['private']).includes(state.versions.youtube?.visibility ?? 'private') ? [] : [`${a.name} does not allow the selected visibility.`])] : [])]
     }),
   ].filter((problem): problem is string => problem !== null))]
-  const ready = chosen.length > 0 && problems.length === 0 && (!slack || !amplify || !!channel)
+  const windowNotice = useWindowNotice(workspaceId, mode === 'later' && scheduledAt ? new Date(scheduledAt) : null, [...new Set(chosen.map((a) => a.platform))])
+  const ready = chosen.length > 0 && problems.length === 0 && (!slack || !amplify || !!channel) && !windowNotice?.refused
 
   const publish = useMutation({
     mutationFn: () =>
@@ -72,7 +110,9 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
         social_account_ids: chosen.map((a) => a.id),
         content: state.text,
         media_asset_id: state.media?.id,
+        media_items: toMediaItems(filesOf(state)),
         versions: toSentVersions(state, [...new Set(chosen.map((a) => a.platform))]),
+        link_settings: state.links,
         scheduled_for: mode === 'later' ? fromLocalInput(scheduledAt) : undefined,
         engagements: mode === 'later' ? engagements : undefined,
         slack_amplification: slack && amplify && channel
@@ -80,10 +120,11 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
           : undefined,
         campaign_id: campaignId ?? undefined,
       }),
-    onSuccess: () => {
+    onSuccess: ({ warnings }) => {
       const scheduled = mode === 'later'
       const count = `${chosen.length} ${chosen.length === 1 ? 'account' : 'accounts'}`
       toast.success(scheduled ? `Scheduled for ${count}.` : `Publishing to ${count}. Check the calendar for the result.`)
+      if (warnings[0]) toast(warnings[0].message)
       queryClient.invalidateQueries({ queryKey: ['calendar_events', workspaceId] })
       queryClient.invalidateQueries({ queryKey: ['drafts'] })
       onPublished(scheduled, chosen.map((a) => a.platform))
@@ -100,54 +141,100 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
   const toggle = (id: string, on: boolean) =>
     setSelected((current) => (on ? [...current, id] : current.filter((x) => x !== id)))
 
+  // Accounts grouped by network, each with whether its version fits (spec 5.3).
+  const networks = [...new Set(accounts.map((a) => a.platform))] as SocialPlatform[]
+  const fitFor = (platform: SocialPlatform) => {
+    const { posts, files } = resolvePost(state, platform)
+    const limit = query.data?.textLimits?.[platform] ?? PLATFORM_TEXT_LIMITS[platform]
+    return { need: mediaNeed(platform, files.length), ...textFit(platform, posts.map((post) => renderMentions(platform, post)), limit) }
+  }
+  const linkClass = 'text-text-link underline'
+
   return (
-    <Card>
-      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-3">
-        <CardTitle className="text-base">Publish to</CardTitle>
+    <section aria-labelledby="publish-to" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="publish-to" className="text-lg font-semibold text-text-primary">Publish to</h2>
         {eligible.length > 0 && (
           <div className="flex items-center gap-1">
-            <Button type="button" variant="ghost" size="sm" disabled={chosen.length === eligible.length}
+            <Button type="button" variant="ghost" size="sm" className="text-text-link" disabled={chosen.length === eligible.length}
               onClick={() => setSelected(eligible.map(account => account.id))}>Select all</Button>
-            <Button type="button" variant="ghost" size="sm" disabled={!chosen.length}
+            <Button type="button" variant="ghost" size="sm" className="text-text-link" disabled={!chosen.length}
               onClick={() => setSelected([])}>Select none</Button>
           </div>
         )}
-      </CardHeader>
-      <CardContent className="space-y-4">
+      </div>
+      <div className="space-y-4">
         {query.isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading accounts...</p>
+          <p className="text-sm text-text-tertiary">Loading accounts…</p>
         ) : query.isError ? (
           <div className="flex items-center gap-3">
-            <p className="text-sm text-destructive">Your accounts did not load.</p>
+            <p className="text-sm text-status-negative-text">Your accounts did not load.</p>
             <Button variant="outline" size="sm" onClick={() => query.refetch()}>Retry</Button>
           </div>
         ) : accounts.length === 0 && needed.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-secondary">
             No accounts connected yet.{' '}
-            <Link to="/settings?tab=integrations" className="text-primary underline">Connect one in Settings.</Link>
+            <Link to="/settings?tab=integrations" className={linkClass}>Connect one in Settings.</Link>
           </p>
         ) : (
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {accounts.map((account) => (
-              <li key={account.id}>
-                <label className={cn('flex items-start gap-3 rounded-md border p-3', account.needs_reconnect ? 'opacity-60' : 'cursor-pointer hover:bg-accent')}>
-                  <Checkbox
-                    className="mt-0.5"
-                    disabled={account.needs_reconnect}
-                    checked={!account.needs_reconnect && selected.includes(account.id)}
-                    onCheckedChange={(on) => toggle(account.id, on === true)}
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{account.name}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {PLATFORM_NAMES[account.platform]} · {accountKind(account)}
-                      {account.needs_reconnect && ' · Reconnect needed'}
-                    </span>
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
+          <div className="divide-y divide-border-subtle border-t border-border-default">
+            {networks.map((platform) => {
+              const fit = fitFor(platform)
+              const name = PLATFORM_NAMES[platform] ?? platform
+              return (
+                <fieldset key={platform} className="py-3">
+                  <legend className="sr-only">{name}</legend>
+                  <div className="flex items-baseline justify-between gap-3 text-sm" aria-hidden>
+                    <span className="font-semibold text-text-primary">{name}</span>
+                    {fit.need
+                      ? <span className="text-status-warning-text">{fit.need}</span>
+                      : <span className={fit.over ? 'font-medium text-status-negative-text' : 'text-text-secondary'}>{fit.label}</span>}
+                  </div>
+                  <p className="sr-only" aria-live="polite">
+                    {fit.need ? `${name}: ${fit.need.toLowerCase()}.` : `${name}: ${fit.label} characters${fit.over ? ', too long' : ''}.`}
+                  </p>
+                  {!fit.need && (
+                    <div className="mt-1.5 h-1 rounded-full bg-surface-muted" aria-hidden>
+                      <div className={cn('h-full rounded-full', fit.over ? 'bg-status-negative-fill' : 'bg-fill-brand')} style={{ width: `${Math.round(fit.ratio * 100)}%` }} />
+                    </div>
+                  )}
+                  <ul className="mt-2">
+                    {accounts.filter((a) => a.platform === platform).map((account) => (
+                      <li key={account.id}>
+                        <label className={cn('flex min-h-9 items-center gap-3 py-1 text-sm', unusable(account) ? 'opacity-60' : 'cursor-pointer')}>
+                          <Checkbox
+                            disabled={unusable(account)}
+                            checked={!unusable(account) && selected.includes(account.id)}
+                            onCheckedChange={(on) => toggle(account.id, on === true)}
+                          />
+                          <span className="min-w-0 flex-1 truncate text-text-primary">{account.name}</span>
+                          <span className="shrink-0 text-text-secondary">
+                            {account.needs_reconnect ? 'Reconnect needed' : planLocked(account) ? 'Team plan' : accountKind(account)}
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </fieldset>
+              )
+            })}
+          </div>
+        )}
+
+        {shortLinks?.enabled && onLinksChange && (
+          <label className="flex cursor-pointer items-start gap-2 text-sm font-medium">
+            <Checkbox
+              className="mt-0.5"
+              checked={state.links?.shorten ?? shortLinks.shorten_by_default}
+              onCheckedChange={(on) => onLinksChange({ skip: state.links?.skip ?? [], shorten: on === true })}
+            />
+            <span>
+              Shorten links
+              <span className="block text-xs font-normal text-text-secondary">
+                As {shortLinks.host} links that add your UTM values. Instagram keeps links as written.
+              </span>
+            </span>
+          </label>
         )}
 
         {slack && (
@@ -166,7 +253,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
                     {options.map(option => <option key={option.id} value={option.id}>#{option.name}</option>)}
                   </select>
                   {channels.isError ? <Button type="button" size="sm" variant="outline" onClick={() => channels.refetch()}>Retry loading channels</Button>
-                    : channels.isSuccess && !options.length && <p className="text-sm text-muted-foreground">
+                    : channels.isSuccess && !options.length && <p className="text-sm text-text-secondary">
                       No public channel is available. If this Slack team is shared, link a channel with <code>/olli workspace</code> and your workspace name.
                     </p>}
                 </div>
@@ -174,7 +261,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
                   <Label htmlFor="amplification-message">Slack message</Label>
                   <Textarea id="amplification-message" rows={4} maxLength={1500} value={message}
                     onChange={e => setCustomMessage(e.target.value)} />
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-text-secondary">
                     {'{User}'} becomes your name. Live links replace [links], or appear at the end if you leave it out.
                     The post also appears in Amplification.
                   </p>
@@ -185,37 +272,55 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
         )}
 
         {needed.length > 0 && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-secondary">
             No {needed.join(' or ')} company page is chosen for this workspace.{' '}
-            <Link to="/settings?tab=integrations" className="text-primary underline">Choose one in Settings.</Link>
+            <Link to="/settings?tab=integrations" className={linkClass}>Choose one in Settings.</Link>
+          </p>
+        )}
+
+        {accounts.some(planLocked) && (
+          <p className="text-sm text-text-secondary">
+            Posting to X is part of the Team plan.{' '}
+            <Link to={BILLING_PATH} className={linkClass}>Upgrade to post to X.</Link>
           </p>
         )}
 
         {accounts.some((a) => a.needs_reconnect) && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-secondary">
             Some accounts need to be reconnected before you can post to them.{' '}
-            <Link to="/settings?tab=integrations" className="text-primary underline">Reconnect in Settings.</Link>
+            <Link to="/settings?tab=integrations" className={linkClass}>Reconnect in Settings.</Link>
           </p>
         )}
 
         {problems.length > 0 && started && (
-          <ul className="space-y-1 text-sm text-destructive" role="alert">
+          <ul className="space-y-1 text-sm text-status-negative-text" role="alert">
             {problems.map((problem) => <li key={problem}>{problem}</li>)}
           </ul>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-          <Button size="sm" onClick={() => setMode('now')} disabled={!ready}>
-            <Send className="mr-1 h-3.5 w-3.5" /> Post now
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => { setEngagements([]); setMode('later') }} disabled={!ready}>
-            <Calendar className="mr-1 h-3.5 w-3.5" /> Schedule
-          </Button>
-          {chosen.length === 0 && accounts.length > 0 && (
-            <span className="text-xs text-muted-foreground">Choose at least one account.</span>
+        <div className="space-y-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => setMode('now')} disabled={!ready}>
+              <SendIcon className="mr-1.5 h-4 w-4" aria-hidden /> Post now
+            </Button>
+            <Button variant="outline" onClick={() => { setEngagements([]); setMode('later') }} disabled={!ready}>
+              <CalendarClockIcon className="mr-1.5 h-4 w-4" aria-hidden /> Schedule
+            </Button>
+          </div>
+          {accounts.length > 0 && (
+            <p className="text-sm text-text-secondary">
+              {chosen.length === 0
+                ? 'Choose at least one account.'
+                : `${counted(chosen.length, 'account').replace(/^./, (c) => c.toUpperCase())} selected. Each account receives its network's version.`}
+            </p>
+          )}
+          {slot && scheduledAt && (
+            <p className="text-sm text-text-secondary">
+              Schedule is set to the open slot you picked, {new Date(slot.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.
+            </p>
           )}
         </div>
-      </CardContent>
+      </div>
 
       <Dialog open={mode !== null} onOpenChange={(open) => !open && setMode(null)}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto">
@@ -235,6 +340,12 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
           </p>}
           {mode === 'later' && (
             <div className="space-y-1.5">
+              <NextSlotField
+                workspaceId={workspaceId}
+                accountIds={chosen.map((a) => a.id)}
+                onPick={(at) => setScheduledAt(toLocalInput(at))}
+                surface={fromDraft ? 'drafts' : 'compose'}
+              />
               <Label htmlFor="publish-at">Date and time</Label>
               <Input
                 id="publish-at"
@@ -243,20 +354,21 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
                 min={toLocalInput(new Date(Date.now() + 60_000))}
                 onChange={(e) => setScheduledAt(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-text-secondary">
                 In your time zone, {Intl.DateTimeFormat().resolvedOptions().timeZone}.
               </p>
+              <WindowNotice notice={windowNotice} />
             </div>
           )}
           {mode === 'later' && chosen.map(target => {
-            const firstPost = resolvePost(state, target.platform).posts[0] ?? ''
+            const firstPost = renderMentions(target.platform, resolvePost(state, target.platform).posts[0] ?? '')
             const mentioned = firstPost.match(/(?<!\w)@[a-z\d_]+/gi)?.map(s => s.toLowerCase()) ?? []
             const actors = accounts.filter(a => a.platform === target.platform && !a.needs_reconnect && a.engagement_actions?.length &&
               (a.id === target.id || target.platform === 'linkedin' || (target.platform === 'twitter' && a.handle && mentioned.includes('@' + a.handle.replace(/^@/, '').toLowerCase()))))
             return (
               <fieldset key={target.id} className="space-y-2 border-t pt-2">
                 <legend className="text-sm font-medium">After {target.name} publishes · {PLATFORM_NAMES[target.platform]}</legend>
-                {!actors.length && <p className="text-xs text-muted-foreground">No connected account has permission for a scheduled engagement here.</p>}
+                {!actors.length && <p className="text-xs text-text-secondary">No connected account has permission for a scheduled engagement here.</p>}
                 {actors.map(actor => (
                   <div key={actor.id} className="space-y-2">
                     <p className="text-sm">Act as <strong>{actor.name}</strong></p>
@@ -298,6 +410,6 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </section>
   )
 }

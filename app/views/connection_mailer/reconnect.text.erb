@@ -1,11 +1,8 @@
 <%= @title %>
 
-Hi <%= @user.display_name.presence || @user.email %>,
+Hi <%= mail_name(@user) %>,
 
 <%= @message %>
 
 <%= @title %>:
 <%= @settings_url %>
-
---
-This email was sent by Olli Social.

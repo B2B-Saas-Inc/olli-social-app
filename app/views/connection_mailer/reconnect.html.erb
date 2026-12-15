@@ -1,33 +1,7 @@
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><%= @title %></title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #f4f4f7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f7;">
-    <tr>
-      <td align="center" style="padding: 40px 12px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 600px; background-color: #ffffff; border-radius: 8px;">
-          <tr>
-            <td style="padding: 40px;">
-              <h1 style="color: #1a1a2e; margin: 0 0 16px; font-size: 20px;"><%= @title %></h1>
-              <p style="color: #51545e; font-size: 16px; line-height: 24px; margin: 0 0 16px;">
-                Hi <%= @user.display_name.presence || @user.email %>,
-              </p>
-              <p style="color: #51545e; font-size: 16px; line-height: 24px; margin: 0 0 24px;">
-                <%= @message %>
-              </p>
-              <p style="margin: 0;">
-                <a href="<%= @settings_url %>" style="display: inline-block; padding: 14px 32px; background-color: #4F46E5; border-radius: 6px; color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 600;"><%= @title %></a>
-              </p>
-            </td>
-          </tr>
-        </table>
-        <p style="color: #6b6d76; font-size: 13px; line-height: 20px; margin: 16px 0 0;">This email was sent by Olli Social.</p>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
+<% content_for :eyebrow, "Connections" %>
+<% content_for :preheader, "Posts can't publish until this is reconnected." %>
+<% content_for :footer_note, "We send this whatever your notification settings say, because nothing publishes until someone acts." %>
+<%= mail_heading @title %>
+<%= mail_paragraph "Hi #{mail_name(@user)}," %>
+<%= mail_paragraph @message %>
+<%= render "shared/mailer/button", label: @title, url: @settings_url %>

@@ -6,6 +6,7 @@ import type {
   ExtensionToken,
   ExtensionSnapshot,
   PostAnalyticsSummary,
+  EmployeeReachEntry,
   FollowerSnapshot,
   EnhancedLeaderboardEntry,
   CampaignMetrics,
@@ -19,7 +20,7 @@ import type {
 
 // ── Post Analytics ──
 
-export function usePostAnalytics(dateRange?: string) {
+export function usePostAnalytics(dateRange?: string, { enabled = true }: { enabled?: boolean } = {}) {
   const { workspaceId } = useWorkspace()
   return useQuery({
     queryKey: ['post-analytics', workspaceId, dateRange],
@@ -29,7 +30,38 @@ export function usePostAnalytics(dateRange?: string) {
       })
       return (response.data.data || response.data) as PostAnalyticsSummary
     },
+    enabled: !!workspaceId && enabled,
+  })
+}
+
+/** Each member's reach on their personal LinkedIn posts. Off with the analytics module. */
+export function useEmployeeReach(dateRange?: string) {
+  const { workspaceId } = useWorkspace()
+  return useQuery({
+    queryKey: ['employee-reach', workspaceId, dateRange],
+    queryFn: async () => {
+      const response = await apiClient.get(`/workspaces/${workspaceId}/analytics/employees`, {
+        params: dateRange ? { period: dateRange } : undefined,
+      })
+      return (response.data.data || response.data) as EmployeeReachEntry[]
+    },
     enabled: !!workspaceId,
+    retry: false,
+  })
+}
+
+/** X bills every read, so X numbers are synced by hand, once a day. */
+export function useSyncXMetrics() {
+  const { workspaceId } = useWorkspace()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const response = await apiClient.post(`/workspaces/${workspaceId}/analytics/sync_x`)
+      return response.data.data as { status: 'queued'; next_sync_at: string | null }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['post-analytics', workspaceId] })
+    },
   })
 }
 

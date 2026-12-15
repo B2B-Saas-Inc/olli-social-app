@@ -40,9 +40,11 @@ module Social
         pages = stored.merge(platform => account&.external_id.to_s)
         @workspace.update_columns(settings: @workspace.settings.merge(SETTING => pages), updated_at: Time.current)
         CompanyMailbox.where(workspace: @workspace, platform: platform).where.not(social_account_id: account&.id).delete_all
-        follow_in_analytics(account) if account && platform == "linkedin"
+        follow_in_analytics(account) if platform == "linkedin"
       end
       @chosen = nil
+      # The sync imports the new page's posts and removes the old page's.
+      LinkedinSyncJob.perform_later(@workspace.id) if platform == "linkedin"
     end
 
     private
@@ -74,13 +76,15 @@ module Social
     end
 
     # Workspace analytics and sync read the page named on a LinkedIn connection,
-    # so only the chosen page's connection keeps one.
+    # so only the chosen page's connection keeps one. With no page chosen, no
+    # connection keeps one: the sync would otherwise go on importing the old
+    # page's posts into this workspace.
     def follow_in_analytics(account)
       keys = %w[selected_organization_id selected_organization_name selected_organization_logo_url]
 
       @workspace.integrations.by_platform("linkedin").find_each do |integration|
         settings = integration.platform_settings.to_h.except(*keys)
-        if integration.id == account.integration_id
+        if account && integration.id == account.integration_id
           settings.merge!("selected_organization_id" => account.external_id,
                           "selected_organization_name" => account.name,
                           "selected_organization_logo_url" => account.avatar_url)

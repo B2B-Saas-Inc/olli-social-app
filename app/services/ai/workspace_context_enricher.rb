@@ -8,7 +8,7 @@ module Ai
   # and injected into the system prompt before the first LLM call.
   #
   # Context sections injected:
-  # - Workspace identity (name, industry, company size)
+  # - Workspace identity (name, industry, company size, time zone)
   # - Current user identity and role
   # - Brand voice guidelines (from workspace settings or writing samples)
   # - User-specific AI instructions
@@ -39,7 +39,9 @@ module Ai
         ai_instructions_section,
         active_campaigns_section,
         icp_section,
-        recent_activity_section
+        recent_activity_section,
+        feed_section,
+        next_action_section
       ].compact
 
       sections.join("\n\n")
@@ -57,9 +59,47 @@ module Ai
         Name: #{@workspace.name}
         Industry: #{@workspace.industry || "Not specified"}
         Company Size: #{@workspace.company_size || "Not specified"}
+        Time Zone: #{@workspace.tz.tzinfo.name} (local time now #{Time.current.in_time_zone(@workspace.tz).strftime("%a %-d %b %H:%M")})
       TEXT
     rescue StandardError => e
       Rails.logger.warn("[WorkspaceContextEnricher] workspace_section failed: #{e.message}")
+      nil
+    end
+
+    # Feed items waiting for approval (spec 13.2), so the avatar can bring them
+    # up without a tool call. Admins see every waiting item; members their own.
+    # Nothing when the Feed module is off or nothing waits.
+    #
+    # @return [String, nil]
+    def feed_section
+      waiting = @workspace.feed_items.pending
+      admin = FeedItemPolicy.new(@user, FeedItem.new(workspace: @workspace)).approve?
+      waiting = waiting.where(submitted_by_id: @user.id) unless admin
+      count = waiting.count
+      return if count.zero?
+      return if FeatureFlagService.flags_for(workspace: @workspace, user: @user)["feed"] != true
+
+      whose = admin ? "waiting for approval" : "of your clips waiting for an admin"
+      "## Feed\nOpen approvals: #{count} #{count == 1 ? "item" : "items"} #{whose} (get_feed_approvals lists them)."
+    rescue StandardError => e
+      Rails.logger.warn("[WorkspaceContextEnricher] feed_section failed: #{e.message}")
+      nil
+    end
+
+    # The person's top next action (spec 9.3, 13.2), so the avatar can suggest
+    # it without a tool call. Nothing when the Goals module is off or there is
+    # nothing to do.
+    #
+    # @return [String, nil]
+    def next_action_section
+      return if FeatureFlagService.flags_for(workspace: @workspace, user: @user)["goals"] != true
+
+      action = ::Goals::NextActions.new(@workspace, @user).call(limit: 1).first
+      return unless action
+
+      "## Next for you\nTop next action: #{action[:title]}. #{action[:reason]} (get_my_next_actions lists more)."
+    rescue StandardError => e
+      Rails.logger.warn("[WorkspaceContextEnricher] next_action_section failed: #{e.message}")
       nil
     end
 

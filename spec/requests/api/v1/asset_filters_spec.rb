@@ -34,6 +34,10 @@ RSpec.describe "Asset filters", type: :request do
     end
   end
 
+  it "takes several types as a comma list" do
+    expect(listed(asset_type: "video,document")).to contain_exactly("Launch video", "Pricing sheet")
+  end
+
   it "applies a type and a search together" do
     expect(listed(asset_type: "quote", search: "launch")).to eq(["Launch quote"])
   end

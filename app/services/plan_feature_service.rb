@@ -7,6 +7,13 @@ class PlanFeatureService
       avatar_chat: false,
       pixel_tracking: false,
       linkedin_messaging: false,
+      x_publishing: false, # X bills Olli for every API call
+      branded_short_links: false, # each domain needs its own certificate
+      studio: false,
+      remove_olli_signoff: false, # Free posts end with Social::Signoff::TEXT
+      bio_scheduling: false, # scheduled and expiring Link in bio links
+      max_bio_links: 30,
+      bio_analytics_days: 30, # how far back Link in bio analytics goes; nil is all
       api_access: false,
       max_members: 1,
       max_ai_requests_per_month: 100,
@@ -18,6 +25,13 @@ class PlanFeatureService
       avatar_chat: true,
       pixel_tracking: true,
       linkedin_messaging: true,
+      x_publishing: true,
+      branded_short_links: true,
+      studio: true,
+      remove_olli_signoff: true,
+      bio_scheduling: true,
+      max_bio_links: 100,
+      bio_analytics_days: nil,
       api_access: true,
       max_members: 3, # plus the seats Stripe bills beyond these
       max_ai_requests_per_month: 5_000,
@@ -29,6 +43,13 @@ class PlanFeatureService
       avatar_chat: true,
       pixel_tracking: true,
       linkedin_messaging: true,
+      x_publishing: true,
+      branded_short_links: true,
+      studio: true,
+      remove_olli_signoff: true,
+      bio_scheduling: true,
+      max_bio_links: nil,
+      bio_analytics_days: nil,
       api_access: true,
       max_members: nil, # unlimited
       max_ai_requests_per_month: nil, # unlimited

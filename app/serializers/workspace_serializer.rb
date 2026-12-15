@@ -3,7 +3,7 @@ class WorkspaceSerializer
 
   attributes :name, :slug, :description, :domain,
              :domain_verified, :health_score, :settings,
-             :industry, :company_size,
+             :industry, :company_size, :time_zone,
              :created_at, :updated_at
 
   attribute :logo_url do |workspace|

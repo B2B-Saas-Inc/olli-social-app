@@ -14,7 +14,7 @@ class VisitorSession < ApplicationRecord
   scope :active_this_week, -> { where("last_seen_at >= ?", 1.week.ago) }
   scope :by_company, ->(company) { where("company ILIKE ?", "%#{sanitize_sql_like(company)}%") }
   scope :by_source, ->(source) { where(referrer_source: source) }
-  scope :from_social, -> { where(referrer_source: %w[linkedin twitter facebook instagram]) }
+  scope :from_social, -> { where(referrer_source: ReferrerClassifierService::SOCIAL_DOMAINS.keys) }
   scope :matching, lambda { |term|
     where("email ILIKE :term OR company ILIKE :term OR visitor_id ILIKE :term",
           term: "%#{sanitize_sql_like(term)}%")

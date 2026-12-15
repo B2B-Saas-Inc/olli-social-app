@@ -24,6 +24,12 @@ const ComposePage = lazy(() => import('@/pages/app/compose/ComposePage'))
 const DraftsPage = lazy(() => import('@/pages/app/drafts/DraftsPage'))
 const CalendarPage = lazy(() => import('@/pages/app/calendar/CalendarPage'))
 const LibraryPage = lazy(() => import('@/pages/app/library/LibraryPage'))
+const FeedPage = lazy(() => import('@/pages/app/feed/FeedPage'))
+const AutomationsPage = lazy(() => import('@/pages/app/automations/AutomationsPage'))
+const GoalsPage = lazy(() => import('@/pages/app/goals/GoalsPage'))
+const StudioPage = lazy(() => import('@/pages/app/studio/StudioPage'))
+const LinkInBioPage = lazy(() => import('@/pages/app/bio/LinkInBioPage'))
+const StudioTemplatePage = lazy(() => import('@/pages/app/studio/StudioTemplatePage'))
 const AnalyticsPage = lazy(() => import('@/pages/app/analytics/AnalyticsPage'))
 const AmplificationPage = lazy(() => import('@/pages/app/amplification/AmplificationPage'))
 const LeaderboardPage = lazy(() => import('@/pages/app/leaderboard/LeaderboardPage'))
@@ -50,6 +56,7 @@ const InboxPage = lazy(() => import('@/pages/app/inbox/InboxPage'))
 const IncentivesPage = lazy(() => import('@/pages/app/incentives/IncentivesPage'))
 const TrackedProfilesPage = lazy(() => import('@/pages/app/influencer/TrackedProfilesPage'))
 const HelpPage = lazy(() => import('@/pages/app/help/HelpPage'))
+const PostPreviewPage = lazy(() => import('@/pages/public/PostPreviewPage'))
 
 function AppSuspense({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<LoadingSpinner />}>{children}</Suspense>
@@ -78,6 +85,9 @@ export default function App() {
           <Route path="/auth/reset-password" element={<AppSuspense><ResetPasswordPage /></AppSuspense>} />
           <Route path="/auth/callback" element={<AppSuspense><AuthCallbackPage /></AppSuspense>} />
 
+          {/* A post shared for review: public, no sign-in needed */}
+          <Route path="/p/:token" element={<AppSuspense><PostPreviewPage /></AppSuspense>} />
+
           {/* Invitation acceptance */}
           <Route path="/invitations/:token/accept" element={<AppSuspense><InvitationAcceptPage /></AppSuspense>} />
 
@@ -99,7 +109,25 @@ export default function App() {
             <Route path="calendar" element={<AppSuspense><CalendarPage /></AppSuspense>} />
             {/* Notification links (Slack, email, the bell) name one event or post */}
             <Route path="calendar/:eventId" element={<AppSuspense><CalendarPage /></AppSuspense>} />
+            <Route path="feed" element={
+              <FlaggedRoute flag="feed"><AppSuspense><FeedPage /></AppSuspense></FlaggedRoute>
+            } />
+            <Route path="automations" element={
+              <FlaggedRoute flag="automations"><AppSuspense><AutomationsPage /></AppSuspense></FlaggedRoute>
+            } />
+            <Route path="goals" element={
+              <FlaggedRoute flag="goals"><AppSuspense><GoalsPage /></AppSuspense></FlaggedRoute>
+            } />
             <Route path="library" element={<AppSuspense><LibraryPage /></AppSuspense>} />
+            <Route path="studio" element={
+              <FlaggedRoute flag="studio"><AppSuspense><StudioPage /></AppSuspense></FlaggedRoute>
+            } />
+            <Route path="studio/:templateId" element={
+              <FlaggedRoute flag="studio"><AppSuspense><StudioTemplatePage /></AppSuspense></FlaggedRoute>
+            } />
+            <Route path="link-in-bio" element={
+              <FlaggedRoute flag="link_in_bio"><AppSuspense><LinkInBioPage /></AppSuspense></FlaggedRoute>
+            } />
             <Route path="analytics" element={
               <FlaggedRoute flag="analytics"><AppSuspense><AnalyticsPage /></AppSuspense></FlaggedRoute>
             } />

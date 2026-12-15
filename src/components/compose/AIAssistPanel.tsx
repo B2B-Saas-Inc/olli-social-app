@@ -40,7 +40,7 @@ function TabButton({
       type="button"
       onClick={onClick}
       className={`px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-        active ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'
+        active ? 'bg-fill-selected text-text-link' : 'text-text-secondary hover:text-text-primary hover:bg-surface-muted'
       }`}
     >
       {label}
@@ -56,7 +56,7 @@ function Skeleton({ lines = 3 }: { lines?: number }) {
       {Array.from({ length: lines }).map((_, i) => (
         <div
           key={i}
-          className="h-4 bg-gray-200 rounded"
+          className="h-4 bg-surface-skeleton rounded"
           style={{ width: `${85 - i * 10}%` }}
         />
       ))}
@@ -68,16 +68,16 @@ function Skeleton({ lines = 3 }: { lines?: number }) {
 
 function ErrorMessage({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="rounded-md bg-red-50 p-4">
+    <div className="rounded-md bg-status-negative-subtle p-4">
       <div className="flex">
         <div className="flex-1">
-          <p className="text-sm text-red-700">{message}</p>
+          <p className="text-sm text-status-negative-text">{message}</p>
         </div>
         {onRetry && (
           <button
             type="button"
             onClick={onRetry}
-            className="ml-3 text-sm font-medium text-red-700 hover:text-red-600 underline"
+            className="ml-3 text-sm font-medium text-status-negative-text hover:text-status-negative-text underline"
           >
             Retry
           </button>
@@ -99,13 +99,13 @@ function ResultCard({
   label?: string
 }) {
   return (
-    <div className="border border-gray-200 rounded-lg p-4 space-y-3">
-      {label && <p className="text-xs font-medium text-gray-500 uppercase">{label}</p>}
-      <p className="text-sm text-gray-800 whitespace-pre-wrap">{content}</p>
+    <div className="border border-border-subtle rounded-lg p-4 space-y-3">
+      {label && <p className="text-xs font-medium text-text-secondary uppercase">{label}</p>}
+      <p className="text-sm text-text-primary whitespace-pre-wrap">{content}</p>
       <button
         type="button"
         onClick={onInsert}
-        className="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-md text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-colors"
+        className="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-md text-text-link bg-fill-brand-subtle hover:bg-fill-selected transition-colors"
       >
         Insert
       </button>
@@ -146,7 +146,7 @@ function GenerateTab({
   return (
     <div className="space-y-4">
       <div>
-        <label htmlFor="ai-topic" className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor="ai-topic" className="block text-sm font-medium text-text-primary mb-1">
           Topic
         </label>
         <textarea
@@ -155,20 +155,20 @@ function GenerateTab({
           onChange={(e) => setTopic(e.target.value)}
           placeholder="What should the post be about?"
           rows={3}
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+          className="w-full rounded-md border border-border-default px-3 py-2 text-sm focus:border-fill-brand focus:ring-1 focus:ring-focus-ring"
         />
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label htmlFor="ai-tone" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="ai-tone" className="block text-sm font-medium text-text-primary mb-1">
             Tone
           </label>
           <select
             id="ai-tone"
             value={tone}
             onChange={(e) => setTone(e.target.value)}
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+            className="w-full rounded-md border border-border-default px-3 py-2 text-sm focus:border-fill-brand focus:ring-1 focus:ring-focus-ring"
           >
             <option value="professional">Professional</option>
             <option value="casual">Casual</option>
@@ -179,14 +179,14 @@ function GenerateTab({
           </select>
         </div>
         <div>
-          <label htmlFor="ai-length" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="ai-length" className="block text-sm font-medium text-text-primary mb-1">
             Length
           </label>
           <select
             id="ai-length"
             value={length}
             onChange={(e) => setLength(e.target.value)}
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+            className="w-full rounded-md border border-border-default px-3 py-2 text-sm focus:border-fill-brand focus:ring-1 focus:ring-focus-ring"
           >
             <option value="short">Short</option>
             <option value="medium">Medium</option>
@@ -199,7 +199,7 @@ function GenerateTab({
         type="button"
         onClick={handleGenerate}
         disabled={!topic.trim() || generateMutation.isPending}
-        className="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        className="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-text-on-brand bg-fill-brand hover:bg-fill-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
       >
         {generateMutation.isPending ? 'Generating...' : 'Generate Post'}
       </button>
@@ -221,7 +221,7 @@ function GenerateTab({
             content={generateMutation.data.content}
             onInsert={() => handleInsertWithDraft(generateMutation.data!.content)}
           />
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-text-tertiary">
             Tokens used: {generateMutation.data.tokens_used}
           </p>
         </div>
@@ -271,15 +271,15 @@ function ImproveTab({
   return (
     <div className="space-y-4">
       {!currentContent.trim() && (
-        <div className="rounded-md bg-yellow-50 p-3">
-          <p className="text-sm text-yellow-700">
+        <div className="rounded-md bg-status-warning-subtle p-3">
+          <p className="text-sm text-status-warning-text">
             Write some content first, then use AI to improve it.
           </p>
         </div>
       )}
 
       <div>
-        <label htmlFor="ai-instruction" className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor="ai-instruction" className="block text-sm font-medium text-text-primary mb-1">
           Improvement Instruction
         </label>
         <textarea
@@ -288,7 +288,7 @@ function ImproveTab({
           onChange={(e) => setInstruction(e.target.value)}
           placeholder="How should the post be improved?"
           rows={2}
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+          className="w-full rounded-md border border-border-default px-3 py-2 text-sm focus:border-fill-brand focus:ring-1 focus:ring-focus-ring"
         />
       </div>
 
@@ -298,7 +298,7 @@ function ImproveTab({
             key={qi}
             type="button"
             onClick={() => setInstruction(qi)}
-            className="px-2.5 py-1 text-xs font-medium rounded-full border border-gray-300 text-gray-600 hover:bg-gray-50 transition-colors"
+            className="px-2.5 py-1 text-xs font-medium rounded-full border border-border-default text-text-secondary hover:bg-surface-canvas transition-colors"
           >
             {qi}
           </button>
@@ -309,7 +309,7 @@ function ImproveTab({
         type="button"
         onClick={handleImprove}
         disabled={!instruction.trim() || !currentContent.trim() || improveMutation.isPending}
-        className="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        className="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-text-on-brand bg-fill-brand hover:bg-fill-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
       >
         {improveMutation.isPending ? 'Improving...' : 'Improve Post'}
       </button>
@@ -368,22 +368,22 @@ function VariationsTab({
   return (
     <div className="space-y-4">
       {!currentContent.trim() && (
-        <div className="rounded-md bg-yellow-50 p-3">
-          <p className="text-sm text-yellow-700">
+        <div className="rounded-md bg-status-warning-subtle p-3">
+          <p className="text-sm text-status-warning-text">
             Write some content first, then generate variations.
           </p>
         </div>
       )}
 
       <div>
-        <label htmlFor="ai-count" className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor="ai-count" className="block text-sm font-medium text-text-primary mb-1">
           Number of Variations
         </label>
         <select
           id="ai-count"
           value={count}
           onChange={(e) => setCount(Number(e.target.value))}
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+          className="w-full rounded-md border border-border-default px-3 py-2 text-sm focus:border-fill-brand focus:ring-1 focus:ring-focus-ring"
         >
           <option value={2}>2 variations</option>
           <option value={3}>3 variations</option>
@@ -396,7 +396,7 @@ function VariationsTab({
         type="button"
         onClick={handleGenerate}
         disabled={!currentContent.trim() || variationsMutation.isPending}
-        className="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        className="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-text-on-brand bg-fill-brand hover:bg-fill-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
       >
         {variationsMutation.isPending ? 'Generating...' : 'Generate Variations'}
       </button>
@@ -470,8 +470,8 @@ function HashtagsTab({
   return (
     <div className="space-y-4">
       {!currentContent.trim() && (
-        <div className="rounded-md bg-yellow-50 p-3">
-          <p className="text-sm text-yellow-700">
+        <div className="rounded-md bg-status-warning-subtle p-3">
+          <p className="text-sm text-status-warning-text">
             Write some content first to get hashtag suggestions.
           </p>
         </div>
@@ -481,7 +481,7 @@ function HashtagsTab({
         type="button"
         onClick={handleGenerate}
         disabled={!currentContent.trim() || hashtagsMutation.isPending}
-        className="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        className="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-text-on-brand bg-fill-brand hover:bg-fill-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
       >
         {hashtagsMutation.isPending ? 'Analyzing...' : 'Suggest Hashtags'}
       </button>
@@ -507,8 +507,8 @@ function HashtagsTab({
                 onClick={() => toggleTag(tag)}
                 className={`px-3 py-1.5 text-sm rounded-full border transition-colors ${
                   selectedTags.has(tag)
-                    ? 'bg-indigo-100 border-indigo-300 text-indigo-700'
-                    : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+                    ? 'bg-fill-selected border-border-brand-subtle text-text-link'
+                    : 'bg-surface-raised border-border-default text-text-primary hover:bg-surface-canvas'
                 }`}
               >
                 {tag}
@@ -520,7 +520,7 @@ function HashtagsTab({
             <button
               type="button"
               onClick={handleInsertSelected}
-              className="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-colors"
+              className="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-text-link bg-fill-brand-subtle hover:bg-fill-selected transition-colors"
             >
               Append {selectedTags.size} hashtag{selectedTags.size !== 1 ? 's' : ''} to post
             </button>
@@ -548,22 +548,22 @@ function AnalyzeTab({
   }, [currentContent, platform, analyzeMutation])
 
   const getScoreColor = (score: number) => {
-    if (score >= 80) return 'text-green-600'
-    if (score >= 60) return 'text-yellow-600'
-    return 'text-red-600'
+    if (score >= 80) return 'text-status-positive-text'
+    if (score >= 60) return 'text-status-warning-text'
+    return 'text-status-negative-text'
   }
 
   const getScoreBarColor = (score: number) => {
-    if (score >= 80) return 'bg-green-500'
-    if (score >= 60) return 'bg-yellow-500'
-    return 'bg-red-500'
+    if (score >= 80) return 'bg-status-positive-fill'
+    if (score >= 60) return 'bg-status-warning-icon'
+    return 'bg-status-negative-fill'
   }
 
   return (
     <div className="space-y-4">
       {!currentContent.trim() && (
-        <div className="rounded-md bg-yellow-50 p-3">
-          <p className="text-sm text-yellow-700">
+        <div className="rounded-md bg-status-warning-subtle p-3">
+          <p className="text-sm text-status-warning-text">
             Write some content first to analyze its effectiveness.
           </p>
         </div>
@@ -573,7 +573,7 @@ function AnalyzeTab({
         type="button"
         onClick={handleAnalyze}
         disabled={!currentContent.trim() || analyzeMutation.isPending}
-        className="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        className="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-text-on-brand bg-fill-brand hover:bg-fill-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
       >
         {analyzeMutation.isPending ? 'Analyzing...' : 'Analyze Post'}
       </button>
@@ -596,8 +596,8 @@ function AnalyzeTab({
             <p className={`text-4xl font-bold ${getScoreColor(analyzeMutation.data.score)}`}>
               {analyzeMutation.data.score}
             </p>
-            <p className="text-sm text-gray-500 mt-1">out of 100</p>
-            <div className="w-full bg-gray-200 rounded-full h-2 mt-3">
+            <p className="text-sm text-text-secondary mt-1">out of 100</p>
+            <div className="w-full bg-surface-skeleton rounded-full h-2 mt-3">
               <div
                 className={`h-2 rounded-full transition-all ${getScoreBarColor(analyzeMutation.data.score)}`}
                 style={{ width: `${analyzeMutation.data.score}%` }}
@@ -608,11 +608,11 @@ function AnalyzeTab({
           {/* Strengths */}
           {analyzeMutation.data.strengths.length > 0 && (
             <div>
-              <h4 className="text-sm font-medium text-green-700 mb-2">Strengths</h4>
+              <h4 className="text-sm font-medium text-status-positive-text mb-2">Strengths</h4>
               <ul className="space-y-1.5">
                 {analyzeMutation.data.strengths.map((s, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-gray-700">
-                    <span className="text-green-500 mt-0.5 flex-shrink-0">+</span>
+                  <li key={i} className="flex items-start gap-2 text-sm text-text-primary">
+                    <span className="text-status-positive-text mt-0.5 flex-shrink-0">+</span>
                     {s}
                   </li>
                 ))}
@@ -623,11 +623,11 @@ function AnalyzeTab({
           {/* Suggestions */}
           {analyzeMutation.data.suggestions.length > 0 && (
             <div>
-              <h4 className="text-sm font-medium text-amber-700 mb-2">Suggestions</h4>
+              <h4 className="text-sm font-medium text-status-warning-text mb-2">Suggestions</h4>
               <ul className="space-y-1.5">
                 {analyzeMutation.data.suggestions.map((s, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-gray-700">
-                    <span className="text-amber-500 mt-0.5 flex-shrink-0">*</span>
+                  <li key={i} className="flex items-start gap-2 text-sm text-text-primary">
+                    <span className="text-status-warning-text mt-0.5 flex-shrink-0">*</span>
                     {s}
                   </li>
                 ))}
@@ -657,17 +657,17 @@ export function AIAssistPanel({
   return (
     <div className="fixed inset-y-0 right-0 z-50 flex">
       {/* Backdrop */}
-      <div className="fixed inset-0 bg-black/20 transition-opacity" onClick={onClose} />
+      <div className="fixed inset-0 bg-surface-backdrop/20 transition-opacity" onClick={onClose} />
 
       {/* Panel */}
-      <div className="relative w-96 bg-white shadow-xl flex flex-col ml-auto">
+      <div className="relative w-96 bg-surface-raised shadow-xl flex flex-col ml-auto">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
-          <h2 className="text-lg font-semibold text-gray-900">AI Assist</h2>
+        <div className="flex items-center justify-between px-4 py-3 border-b border-border-subtle">
+          <h2 className="text-lg font-semibold text-text-primary">AI Assist</h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-gray-400 hover:text-gray-600 rounded-md"
+            className="p-1 text-text-tertiary hover:text-text-secondary rounded-md"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -676,7 +676,7 @@ export function AIAssistPanel({
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 px-4 py-2 border-b border-gray-200 overflow-x-auto">
+        <div className="flex gap-1 px-4 py-2 border-b border-border-subtle overflow-x-auto">
           <TabButton label="Generate"   active={activeTab === 'generate'}   onClick={() => setActiveTab('generate')} />
           <TabButton label="Improve"    active={activeTab === 'improve'}    onClick={() => setActiveTab('improve')} />
           <TabButton label="Variations" active={activeTab === 'variations'} onClick={() => setActiveTab('variations')} />

@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Social::Publisher do
+RSpec.describe Social::Publisher, :without_signoff, :x_on_plan do
   let(:workspace) { create(:workspace) }
   let(:user) { member_of(workspace) }
 
@@ -15,9 +15,8 @@ RSpec.describe Social::Publisher do
     create(:social_account, workspace: workspace, user: user, platform_name: platform, **attributes)
   end
 
-  def approved_bluesky_account(did, pds)
+  def connected_bluesky_account(did, pds)
     account = account_for("bluesky", external_id: did)
-    stub_const("ENV", ENV.to_h.merge("BLUESKY_PUBLISH_ACCOUNTS" => "#{workspace.id}:#{did}"))
     account.integration.update!(platform_settings: { did: did }, refresh_token: [Bluesky::OAuthService.new.private_pem, "refresh"].to_json,
                                 token_expires_at: 1.day.from_now)
     allow(Bluesky::OAuthService).to receive(:discover).with(did).and_return([pds, "renamed.bsky.social"])
@@ -27,7 +26,6 @@ RSpec.describe Social::Publisher do
   it "reconciles the original Threads container without resending when publication times out" do
     account = account_for("threads", external_id: "123")
     account.integration.update!(platform_settings: { user_id: "123" }, token_expires_at: 40.days.from_now)
-    stub_const("ENV", ENV.to_h.merge("THREADS_PUBLISH_ACCOUNTS" => "#{workspace.id}:123"))
     api = Threads::OAuthService::API
     container = stub_request(:post, "#{api}/123/threads").to_return(body: { id: "456" }.to_json)
     stub_request(:get, "#{api}/456").with(query: hash_including("fields" => "status"))
@@ -45,7 +43,7 @@ RSpec.describe Social::Publisher do
     expect(send_post).to have_been_requested.once
   end
 
-  context "with an approved YouTube channel" do
+  context "with a connected YouTube channel" do
     let(:account) { account_for("youtube", external_id: "channel") }
     let(:api) { Youtube::OAuthService::API }
     let(:upload) { Social::Publishers::Youtube::UPLOAD }
@@ -56,7 +54,6 @@ RSpec.describe Social::Publisher do
 
     before do
       account.integration.update!(platform_settings: { channel_id: "channel" }, token_expires_at: 1.day.from_now)
-      stub_const("ENV", ENV.to_h.merge("YOUTUBE_PUBLISH_ACCOUNTS" => "#{workspace.id}:channel"))
       stub_request(:get, "#{api}/channels").with(query: { mine: "true", part: "snippet" }).to_return(body: '{"items":[{"id":"channel"}]}')
     end
 
@@ -77,6 +74,26 @@ RSpec.describe Social::Publisher do
       Social::Dispatcher.dispatch_due(now: 20.minutes.from_now)
       expect(event.reload).to be_status_processing
       expect([start, first, probe, finish]).to all(have_been_requested.once)
+    end
+
+    it "updates goals, streaks, points and analytics once when processing finishes, however many checks overlap" do
+      id = "abcdefghijk"
+      event.update!(status: :processing, publishing_state: { video_id: id, poll_started: Time.current.iso8601 })
+      video = { id: id, snippet: { channelId: "channel" }, status: { uploadStatus: "processed", privacyStatus: "public" } }
+      stub_request(:get, "#{api}/videos").with(query: hash_including(id: id)).to_return(body: { items: [video] }.to_json)
+      stub_request(:post, "#{upload}/thumbnails/set").with(query: hash_including(videoId: id)).to_return(body: '{"items":[{}]}')
+      allow(PosthogService).to receive(:track_post_published)
+      ledger = instance_double(Points::Ledger, post_published: nil)
+      allow(Points::Ledger).to receive(:new).and_return(ledger)
+      # Two checks that both read the post while it was still processing.
+      seen = [CalendarEvent.find(event.id), CalendarEvent.find(event.id)]
+
+      expect { seen.each { |copy| Social::Publishers::Youtube.new(copy).poll } }
+        .to have_enqueued_job(Goals::PublishedJob).with(event.id).exactly(:once)
+        .and have_enqueued_job(Feed::SyncPostJob).with(event.id).exactly(:once)
+      expect(event.reload).to be_status_published
+      expect(PosthogService).to have_received(:track_post_published).once
+      expect(ledger).to have_received(:post_published).once
     end
 
     it "confirms actual visibility and retries only the failed thumbnail" do
@@ -100,7 +117,7 @@ RSpec.describe Social::Publisher do
   it "recovers a Bluesky create timeout by DID and stable record key, with byte-indexed link facets" do
     did = "did:plc:#{"a" * 24}"
     pds = "https://demo.us-east.host.bsky.network"
-    account = approved_bluesky_account(did, pds)
+    account = connected_bluesky_account(did, pds)
     event = claimed_event(account, content: "🌱 https://example.com")
     rpc = "#{pds}/xrpc/com.atproto.repo"
     read = stub_request(:get, "#{rpc}.getRecord").with(query: hash_including("repo" => did)).to_return(status: 400,
@@ -117,6 +134,48 @@ RSpec.describe Social::Publisher do
     described_class.new(event).call
     expect(event.reload).to have_attributes(status: "published", external_post_id: uri, external_post_url: "https://bsky.app/profile/#{did}/post/#{key}")
     expect(create).to have_been_requested.once
+  end
+
+  it "runs every other follow-up when the analytics one fails" do
+    account = account_for("linkedin", external_id: "abc")
+    stub_request(:post, "https://api.linkedin.com/rest/posts")
+      .to_return(status: 201, body: "", headers: { "x-restli-id" => "urn:li:share:9" })
+    allow(PosthogService).to receive(:track_post_published).and_raise(StandardError, "analytics down")
+    ledger = instance_double(Points::Ledger, post_published: nil)
+    allow(Points::Ledger).to receive(:new).and_return(ledger)
+    allow(Rails.error).to receive(:report)
+    event = claimed_event(account)
+
+    expect { described_class.new(event).call }
+      .to have_enqueued_job(Goals::PublishedJob).with(event.id)
+      .and have_enqueued_job(Feed::SyncPostJob).with(event.id)
+      .and have_enqueued_job(LinkedinSyncJob).with(workspace.id)
+    expect(event.reload).to be_status_published
+    expect(ledger).to have_received(:post_published)
+    expect(Rails.error).to have_received(:report)
+      .with(an_instance_of(StandardError), hash_including(context: hash_including(follow_up: :analytics)))
+  end
+
+  it "checks a Threads container again a minute later instead of holding a worker" do
+    account = account_for("threads", external_id: "123")
+    account.integration.update!(platform_settings: { user_id: "123" }, token_expires_at: 40.days.from_now)
+    api = Threads::OAuthService::API
+    container = stub_request(:post, "#{api}/123/threads").to_return(body: { id: "456" }.to_json)
+    stub_request(:get, "#{api}/456").with(query: hash_including("fields" => "status"))
+                                    .to_return(body: { status: "IN_PROGRESS" }.to_json).then.to_return(body: { status: "FINISHED" }.to_json)
+    send_post = stub_request(:post, "#{api}/123/threads_publish").to_return(body: { id: "789" }.to_json)
+    stub_request(:get, "#{api}/789").with(query: hash_including("fields" => "permalink"))
+                                    .to_return(body: { permalink: "https://www.threads.net/@x/post/1" }.to_json)
+    event = claimed_event(account)
+
+    expect { PublishSocialPostJob.perform_now(event.id) }
+      .to have_enqueued_job(PublishSocialPostJob).with(event.id).on_queue("publishing")
+    expect(event.reload).to have_attributes(status: "publishing", publish_started_at: nil)
+    expect(event.publishing_state).to include("container_id" => "456", "ready_checks" => 1)
+    PublishSocialPostJob.perform_now(event.id)
+
+    expect(event.reload.status).to eq("published")
+    expect([container, send_post]).to all(have_been_requested.once)
   end
 
   it "publishes to LinkedIn, reading the post id from the header of an empty 201" do
@@ -204,19 +263,21 @@ RSpec.describe Social::Publisher do
     expect(event.reload.external_post_id).to eq("42_7")
   end
 
-  it "publishes to Instagram after the media container is ready" do
+  it "publishes to Instagram after the media container is ready, reusing the container on the next run" do
     account = account_for("instagram", external_id: "ig1")
-    stub_request(:post, "https://graph.facebook.com/v27.0/ig1/media").to_return(body: { id: "c1" }.to_json)
+    container = stub_request(:post, "https://graph.facebook.com/v27.0/ig1/media").to_return(body: { id: "c1" }.to_json)
     stub_request(:get, %r{graph\.facebook\.com/v27\.0/c1}).to_return(
       { body: { status_code: "IN_PROGRESS" }.to_json }, { body: { status_code: "FINISHED" }.to_json }
     )
     stub_request(:post, "https://graph.facebook.com/v27.0/ig1/media_publish").to_return(body: { id: "p1" }.to_json)
     stub_request(:get, %r{graph\.facebook\.com/v27\.0/p1}).to_return(body: { permalink: "https://instagram.com/p/x" }.to_json)
-    stub_const("Social::Publishers::Instagram::POLL_SECONDS", 0)
     event = claimed_event(account, media_asset: image_asset(workspace, user))
 
+    expect { described_class.new(event).call }.to raise_error(Social::Publishers::NotReady)
+    expect(event.reload.publishing_state).to include("container_id" => "c1", "ready_checks" => 1)
     described_class.new(event).call
 
+    expect(container).to have_been_requested.once
     expect(event.reload).to have_attributes(status: "published", external_post_url: "https://instagram.com/p/x")
   end
 

@@ -55,7 +55,9 @@ if (!window.location.pathname.startsWith('/login') &&
 !window.location.pathname.startsWith('/forgot-password') &&
 !window.location.pathname.startsWith('/reset-password') &&
 !window.location.pathname.startsWith('/auth/reset-password') &&
-!window.location.pathname.startsWith('/auth/confirm')) {
+!window.location.pathname.startsWith('/auth/confirm') &&
+// A shared post preview is public: an expired session there just shows the preview.
+!window.location.pathname.startsWith('/p/')) {
 window.location.href = '/login'
 }
 }

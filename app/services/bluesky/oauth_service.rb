@@ -5,19 +5,20 @@ module Bluesky
   # URL supplied by a handle, DID document, callback or remote metadata.
   class OAuthService
     ISSUER = "https://bsky.social"
-    SCOPE = "atproto repo:app.bsky.feed.post?action=create blob:image/*"
+    # Publishing needs only the base scope. A connection made before likes and
+    # reposts were asked for keeps working without them until it reconnects.
+    BASE_SCOPE = "atproto repo:app.bsky.feed.post?action=create blob:image/*"
+    LIKE_SCOPE = "repo:app.bsky.feed.like?action=create"
+    REPOST_SCOPE = "repo:app.bsky.feed.repost?action=create"
+    SCOPE = [BASE_SCOPE, LIKE_SCOPE, REPOST_SCOPE].join(" ")
     DID = /\Adid:plc:[a-z2-7]{24}\z/
     PDS = %r{\Ahttps://(?:[a-z0-9-]+\.)+host\.bsky\.network\z}
-    ERROR = "Bluesky could not confirm this connection. Reconnect the approved account."
+    ERROR = "Bluesky could not confirm this connection. Reconnect this account."
 
     def self.metadata
       { client_id: ENV.fetch("BLUESKY_CLIENT_ID"), client_name: "Olli Social", application_type: "web",
         grant_types: %w[authorization_code refresh_token], response_types: ["code"], redirect_uris: [ENV.fetch("BLUESKY_REDIRECT_URI")],
-        scope: SCOPE, token_endpoint_auth_method: "none", dpop_bound_access_tokens: true }
-    end
-
-    def self.approved?(workspace_id, did)
-      DID.match?(did.to_s) && ENV.fetch("BLUESKY_PUBLISH_ACCOUNTS", "").split(",").include?("#{workspace_id}:#{did}")
+        scope: "#{SCOPE} transition:chat.bsky", token_endpoint_auth_method: "none", dpop_bound_access_tokens: true }
     end
 
     def self.discover(did)
@@ -53,7 +54,7 @@ module Bluesky
       @key.private_to_pem
     end
 
-    def authorize(state, verifier)
+    def authorize(state, verifier, extra: [])
       config = Social::Http.get("#{ISSUER}/.well-known/oauth-authorization-server")
       expected = { "issuer" => ISSUER, "authorization_endpoint" => "#{ISSUER}/oauth/authorize", "token_endpoint" => "#{ISSUER}/oauth/token",
                    "pushed_authorization_request_endpoint" => "#{ISSUER}/oauth/par" }
@@ -61,7 +62,8 @@ module Bluesky
 
       request = signed(:post, expected.fetch("pushed_authorization_request_endpoint"), body: {
                          client_id: ENV.fetch("BLUESKY_CLIENT_ID"), redirect_uri: ENV.fetch("BLUESKY_REDIRECT_URI"), response_type: "code",
-                         scope: SCOPE, state: state, code_challenge_method: "S256", code_challenge: self.class.digest(verifier)
+                         scope: (SCOPE.split | extra).join(" "), state: state, code_challenge_method: "S256",
+                         code_challenge: self.class.digest(verifier)
                        })
       query = { client_id: ENV.fetch("BLUESKY_CLIENT_ID"), request_uri: request.fetch("request_uri") }
       "#{expected.fetch("authorization_endpoint")}?#{query.to_query}"
@@ -69,13 +71,13 @@ module Bluesky
 
     def tokens(params)
       response = signed(:post, "#{ISSUER}/oauth/token", body: params.merge(client_id: ENV.fetch("BLUESKY_CLIENT_ID")))
-      ok = response["token_type"].to_s.casecmp?("DPoP") && (SCOPE.split - response.fetch("scope", "").split).empty?
+      ok = response["token_type"].to_s.casecmp?("DPoP") && (BASE_SCOPE.split - response.fetch("scope", "").split).empty?
       raise Social::PublishError, ERROR unless ok
 
       response
     end
 
-    def signed(method, url, token: nil, body: nil, type: nil, query: {})
+    def signed(method, url, token: nil, body: nil, type: nil, query: {}, chat: false)
       origin = URI(url).host
       2.times do |i|
         claims = { jti: SecureRandom.uuid, iat: Time.current.to_i, htm: method.to_s.upcase, htu: url, nonce: @nonces[origin] }.compact
@@ -83,6 +85,7 @@ module Bluesky
         proof = JWT.encode(claims, @key, "ES256", typ: "dpop+jwt", jwk: JWT::JWK.new(@key).export.except(:kid))
         headers = { "DPoP" => proof }
         headers["Authorization"] = "DPoP #{token}" if token
+        headers["atproto-proxy"] = "did:web:api.bsky.chat#bsky_chat" if chat
         headers["Content-Type"] = type if type
         begin
           response = Social::Http.connection(headers: headers).run_request(method, url, body, {}) { |r| r.params.update(query) }

@@ -7,3 +7,4 @@ storage/*
 node_modules
 .bundle
 vendor/bundle
+vendor/olli-social-design

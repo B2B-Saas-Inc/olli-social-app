@@ -41,6 +41,7 @@ class User < ApplicationRecord
   has_many :drafts, dependent: :destroy
   has_many :calendar_events, dependent: :destroy
   has_many :assets_uploaded, class_name: "Asset", foreign_key: :uploaded_by_id, dependent: :nullify, inverse_of: :uploader
+  has_many :brand_fonts_uploaded, class_name: "BrandFont", foreign_key: :uploaded_by_id, dependent: :nullify, inverse_of: :uploader
   has_many :integrations, dependent: :destroy
   has_many :social_accounts, dependent: :destroy
   has_many :notifications, dependent: :destroy
@@ -57,12 +58,15 @@ class User < ApplicationRecord
   has_many :referral_received, class_name: "Referral", foreign_key: :referred_user_id, dependent: :destroy, inverse_of: :referred_user
 
   has_many :amplification_participants, dependent: :destroy
+  has_many :amplification_actions, dependent: :delete_all
 
   has_many :extension_tokens, dependent: :destroy
   has_many :extension_analytics_snapshots, dependent: :delete_all
 
   has_many :user_streaks, dependent: :delete_all
+  has_many :goals, dependent: :delete_all
   has_many :user_point_balances, dependent: :delete_all
+  has_many :point_entries, dependent: :delete_all
   has_many :user_achievements, dependent: :delete_all
   has_many :writing_samples, dependent: :delete_all
   has_many :notification_preferences, dependent: :delete_all
@@ -75,6 +79,7 @@ class User < ApplicationRecord
     has_many :icps_created, class_name: "ICP", foreign_key: :created_by_id
     has_many :industries_created, class_name: "Industry", foreign_key: :created_by_id
     has_many :compose_prompts_created, class_name: "ComposePrompt", foreign_key: :created_by_id
+    has_many :mention_profiles_created, class_name: "MentionProfile", foreign_key: :created_by_id
     has_many :amplification_posts_submitted, class_name: "AmplificationPost", foreign_key: :submitted_by_id
     has_many :tracked_profiles
     has_many :tracked_profiles_added, class_name: "TrackedProfile", foreign_key: :added_by_id

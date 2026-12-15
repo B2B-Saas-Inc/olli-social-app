@@ -48,6 +48,10 @@ const FEATURE_LABELS: Record<string, string> = {
   advanced_ai: 'Advanced AI',
   white_label: 'White Label',
   compose: 'Compose',
+  x_publishing: 'Posting to X',
+  branded_short_links: 'Your own short-link domain',
+  remove_olli_signoff: 'No “Posted via Olli Social” line',
+  bio_scheduling: 'Scheduled Link in bio links',
   social_inbox: 'Social Inbox',
   incentives: 'Incentives',
   influencers: 'Influencers',
@@ -217,16 +221,16 @@ export default function BillingPage() {
     <div className="space-y-6">
       {/* Task 4: Optimistic checkout success banner */}
       {showSuccessBanner && (
-        <div className="rounded-lg bg-green-50 border border-green-200 p-4 mb-6">
+        <div className="rounded-lg bg-status-positive-subtle border border-status-positive-border p-4 mb-6">
           <div className="flex items-center justify-between">
-            <p className="text-green-800 font-medium">
+            <p className="text-status-positive-text font-medium">
               {isBlocked
                 ? 'Checkout complete. We are waiting for Stripe to confirm your subscription.'
                 : 'Your plan has been upgraded! Your new features will be available shortly.'}
             </p>
             <button
               onClick={() => setShowSuccessBanner(false)}
-              className="text-green-600 hover:text-green-800 text-sm"
+              className="text-status-positive-text hover:text-status-positive-text text-sm"
             >
               Dismiss
             </button>
@@ -478,9 +482,9 @@ export default function BillingPage() {
                 {/* Task 5: Contact Sales success state */}
                 {contactSubmitted && (
                   <div className="border-t pt-4">
-                    <div className="rounded-lg bg-green-50 border border-green-200 p-4 text-center">
-                      <CheckCircle2 className="h-8 w-8 text-green-600 mx-auto mb-2" />
-                      <p className="text-green-800 font-medium">
+                    <div className="rounded-lg bg-status-positive-subtle border border-status-positive-border p-4 text-center">
+                      <CheckCircle2 className="h-8 w-8 text-status-positive-text mx-auto mb-2" />
+                      <p className="text-status-positive-text font-medium">
                         Thanks! We will be in touch shortly.
                       </p>
                       <button
@@ -488,7 +492,7 @@ export default function BillingPage() {
                           setContactSubmitted(false)
                           setShowContactForm(false)
                         }}
-                        className="text-sm text-green-600 hover:text-green-800 mt-2"
+                        className="text-sm text-status-positive-text hover:text-status-positive-text mt-2"
                       >
                         Done
                       </button>
@@ -562,7 +566,7 @@ export default function BillingPage() {
                   <TrendingUp className="h-5 w-5" />
                   Usage This Month
                 </CardTitle>
-                <span className="flex items-center gap-1.5 text-xs text-green-500">
+                <span className="flex items-center gap-1.5 text-xs text-status-positive-text">
                   <Activity className="h-3 w-3" />
                   Real-time
                 </span>
@@ -644,6 +648,10 @@ export default function BillingPage() {
                   <LimitRow label="Drafts/Month" field="drafts" plans={plans} />
                   <LimitRow label="Assets" field="assets" plans={plans} />
                   <LimitRow label="Integrations" field="integrations" plans={plans} />
+                  <FeatureRow label="Posting to X" feature="x_publishing" plans={plans} />
+                  <FeatureRow label="Your own short-link domain" feature="branded_short_links" plans={plans} />
+                  <FeatureRow label="No “Posted via Olli Social” line" feature="remove_olli_signoff" plans={plans} />
+                  <FeatureRow label="Scheduled Link in bio links" feature="bio_scheduling" plans={plans} />
                 </TableBody>
               </Table>
             </CardContent>
@@ -818,6 +826,29 @@ function UsageRow({
         </div>
       )}
     </div>
+  )
+}
+
+function FeatureRow({
+  label,
+  feature,
+  plans,
+}: {
+  label: string
+  feature: string
+  plans: SubscriptionPlan[]
+}) {
+  return (
+    <TableRow>
+      <TableCell className="font-medium">{label}</TableCell>
+      {plans.map(plan => (
+        <TableCell key={plan.id}>
+          {plan.features.includes(feature)
+            ? <CheckCircle2 className="h-4 w-4 text-primary" aria-label="Included" />
+            : <span aria-label="Not included">{'\u2014'}</span>}
+        </TableCell>
+      ))}
+    </TableRow>
   )
 }
 

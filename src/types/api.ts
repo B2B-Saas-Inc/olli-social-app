@@ -26,6 +26,10 @@ export interface PaginationMeta {
   per_page: number
   total_count: number
   total_pages: number
+  /** Drafts list only: how many of the listed drafts have a publish time. */
+  scheduled_count?: number
+  /** Campaigns list only: how many of the listed campaigns are active. */
+  active_count?: number
 }
 
 export interface ApiError {
@@ -64,6 +68,8 @@ export interface Workspace {
   settings: WorkspaceSettings
   industry: string | null
   company_size: string | null
+  /** IANA name, for example Europe/London. Posting windows, goal weeks and streaks follow it. */
+  time_zone: string
   suspended: boolean
   active_member_count: number
   current_plan_name: string | null
@@ -168,8 +174,15 @@ export interface Draft {
   platform: string | null
   /** What differs for one network; see lib/composer.ts. */
   variants?: import('@/lib/composer').StoredVersions
+  link_settings?: Partial<import('@/lib/shortLinks').LinkChoice> | null
   media_asset_id?: string | null
+  /** Every file, in order. The first is media_asset_id. */
+  media_items?: import('@/lib/composer').MediaItem[]
+  fit_media_sizes?: boolean
   scheduled_for: string | null
+  /** 'waiting' when a held automation wrote it and an admin has not approved it (spec 11.5). */
+  approval_state?: 'none' | 'waiting' | 'approved'
+  automation_run_id?: string | null
   user?: User
   campaign?: Campaign
   created_at: string
@@ -189,6 +202,29 @@ export interface Asset {
   user?: User
   created_at: string
   updated_at: string
+  /** Where thumbnail_url came from: a video's first frame, an uploaded cover or a link's og:image. */
+  thumbnail_kind?: 'first_frame' | 'cover' | 'og_image' | null
+  preview_status?: 'pending' | 'ready' | 'none' | 'failed' | null
+  /** The main video this one is a size of. */
+  rendition_of_id?: string | null
+  width?: number | null
+  height?: number | null
+  duration?: number | null
+  /** Every size of a merged video, main first. Empty for a file with one size. */
+  renditions?: AssetRendition[]
+}
+
+export interface AssetRendition {
+  id: string
+  name: string
+  main: boolean
+  file_format: string | null
+  file_size_bytes: number | null
+  file_url: string | null
+  thumbnail_url: string | null
+  width: number | null
+  height: number | null
+  duration: number | null
 }
 
 export interface RecurrenceRule {
@@ -212,8 +248,10 @@ export interface CalendarEvent {
   /** True when the event posts to a social account at scheduled_for. */
   auto_publish: boolean
   social_account_id: string | null
-  social_account: Pick<SocialAccount, 'id' | 'platform' | 'account_type' | 'name' | 'handle'> & { owner_id: string } | null
+  social_account: Pick<SocialAccount, 'id' | 'platform' | 'account_type' | 'name' | 'handle'> & { owner_id: string; avatar_url?: string | null } | null
   media_asset_id: string | null
+  /** Every file, in order. The first is media_asset_id. */
+  media_items?: import('@/lib/composer').MediaItem[]
   /** X only: the posts replying under content, in order. */
   thread_replies?: string[]
   /** How many posts of the thread X has accepted. */
@@ -480,9 +518,7 @@ export interface Message {
 
 export interface AvatarConversation {
   id: string
-  title: string
-  status: 'active' | 'archived'
-  created_at: string
+  title: string | null
   updated_at: string
 }
 
@@ -492,6 +528,8 @@ export interface AvatarMessage {
   content: string
   tool_name?: string
   tool_result?: unknown
+  /** Recorded tool outcome; history sends this instead of the raw result. */
+  outcome?: 'succeeded' | 'failed' | 'unknown'
   created_at: string
 }
 
@@ -525,6 +563,13 @@ export interface PlanFeatures {
   avatar_chat: boolean
   pixel_tracking: boolean
   linkedin_messaging: boolean
+  x_publishing?: boolean
+  branded_short_links?: boolean
+  studio?: boolean
+  remove_olli_signoff?: boolean
+  bio_scheduling?: boolean
+  max_bio_links?: number | null
+  bio_analytics_days?: number | null
   advanced_analytics: boolean
   bulk_operations: boolean
   custom_integrations: boolean
@@ -550,6 +595,12 @@ export type ModuleFlags = {
   prospecting: boolean
   referrals: boolean
   social_inbox: boolean
+  studio: boolean
+  link_in_bio: boolean
+  feed: boolean
+  posting_windows: boolean
+  automations: boolean
+  goals: boolean
 }
 
 export interface PlanFeaturesResponse {
@@ -705,6 +756,7 @@ export interface UpdateWorkspaceInput {
   domain?: string
   industry?: string
   company_size?: string
+  time_zone?: string
   logo_url?: string
   settings?: Partial<WorkspaceSettings>
 }
@@ -733,7 +785,10 @@ export interface CreateDraftInput {
   content: string
   platform?: string
   variants?: import('@/lib/composer').StoredVersions
+  link_settings?: import('@/lib/shortLinks').LinkChoice
   media_asset_id?: string | null
+  media_items?: import('@/lib/composer').MediaItem[]
+  fit_media_sizes?: boolean
   scheduled_for?: string
   campaign_id?: string
 }
@@ -762,6 +817,8 @@ export interface CreateCalendarEventInput {
   /** Set to publish at scheduled_for. An empty string makes it a planning entry again. */
   social_account_id?: string
   media_asset_id?: string
+  /** Every file, in order; wins over media_asset_id. */
+  media_items?: import('@/lib/composer').MediaItem[]
   thread_replies?: string[]
 }
 
@@ -817,6 +874,7 @@ export interface CalendarEventFilters extends PaginationParams {
   start_date?: string
   end_date?: string
   platform?: string
+  status?: string
   user_id?: string
   campaign_id?: string
 }

@@ -10,6 +10,8 @@ module Api
 
       require_module :prospecting
 
+      ENRICHMENT_UNAVAILABLE = "Enrichment isn't available yet: no data provider is connected."
+
       before_action :require_pixel_tracking!
       before_action :set_visitor_session, only: %i[show enrich]
       before_action :set_since, only: %i[index stats]
@@ -54,10 +56,13 @@ module Api
       end
 
       # POST /api/v1/workspaces/:workspace_id/visitor_sessions/:id/enrich
+      #
+      # No enrichment provider is connected, so this says so instead of marking
+      # the visitor enriched with the data it already had. Only a provider's
+      # webhook (EnrichmentWebhookJob) marks a visitor enriched.
       def enrich
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
-        EnrichVisitorJob.perform_later(@visitor_session.id)
-        render json: { message: "Enrichment queued." }
+        render_error(ENRICHMENT_UNAVAILABLE, status: :unprocessable_content, code: "ENRICHMENT_UNAVAILABLE")
       end
 
       private

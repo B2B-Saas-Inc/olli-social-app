@@ -23,8 +23,25 @@ class Rack::Attack
     (req.get? || req.head?) && req.path.start_with?("/v1/invitations/")
   end
 
+  # A request on a short-link host (ShortLinkRedirectsController).
+  def self.short_link?(req)
+    ShortLinks::Hosts.serves?(req.host) || BioPages::Config.serves?(req.host)
+  end
+
   def self.account_deletion?(req)
     req.delete? && routed_to?(req, "/v1/profile")
+  end
+
+  # The person a request is signed in as: the user id in a valid session
+  # token, so a new sign-in does not reset a per-person limit. Other tokens
+  # (API keys, extension tokens) fall back to their digest.
+  def self.signed_in_person(req)
+    token = req.get_header("HTTP_AUTHORIZATION").to_s.split.last
+    return unless token
+
+    Warden::JWTAuth::TokenDecoder.new.call(token)["sub"].presence || session_token_digest(req)
+  rescue JWT::DecodeError
+    session_token_digest(req)
   end
 
   # A digest of the session token a request carries, so a throttle can follow
@@ -51,7 +68,34 @@ class Rack::Attack
   # proxy is left out: posthog-js sends events and session recordings often
   # enough to use up the allowance the app itself needs.
   throttle("req/ip", limit: 300, period: 5.minutes) do |req|
-    client_ip(req) unless req.path.start_with?("/ingest/")
+    client_ip(req) unless req.path.start_with?("/ingest/") || short_link?(req)
+  end
+
+  # Clicks on short links: busier than the app (a whole office can share one
+  # address), and the limit also slows anyone guessing codes.
+  throttle("short_links/ip", limit: 300, period: 1.minute) do |req|
+    client_ip(req) if short_link?(req)
+  end
+
+  # Reports about a Link in bio page, which anyone can send.
+  throttle("bio_reports/ip", limit: 5, period: 1.hour) do |req|
+    client_ip(req) if req.post? && short_link?(req) && req.path.end_with?("/report")
+  end
+
+  # Someone leaving their email on a page: a shared office or phone network is
+  # one address, so this is generous, and still stops a script filling a list.
+  throttle("bio_signups/ip", limit: 20, period: 1.hour) do |req|
+    client_ip(req) if req.post? && short_link?(req) && req.path.end_with?("/subscribe")
+  end
+
+  # Checking whether a handle is free, so nobody can list every handle.
+  throttle("bio_handles/ip", limit: 60, period: 1.minute) do |req|
+    client_ip(req) if req.get? && req.path.end_with?("/bio_page/handle_check")
+  end
+
+  # Automation webhooks: 60 a minute per automation (spec 7.3), whoever sends.
+  throttle("automation_hooks/token", limit: 60, period: 1.minute) do |req|
+    req.path.delete_prefix("/v1/hooks/in/") if req.post? && req.path.start_with?("/v1/hooks/in/")
   end
 
   # Limit login attempts by visitor (5 per 20 seconds)
@@ -107,15 +151,65 @@ class Rack::Attack
     session_token_digest(req) if account_deletion?(req)
   end
 
+  # Feed link previews (30 a minute per person, spec 12.1): each one makes the
+  # server fetch a page, so nobody may turn it into a crawler.
+  throttle("feed_previews/person", limit: 30, period: 1.minute) do |req|
+    signed_in_person(req) if req.post? && req.path.match?(%r{\A/v1/workspaces/[^/]+/feed_items/preview(\.[^/]*)?\z})
+  end
+
+  # Extension clips (30 a minute per token, spec 14.2): each one makes the
+  # server fetch a page and a picture, like a Feed preview.
+  throttle("extension_clips/token", limit: 30, period: 1.minute) do |req|
+    token = req.get_header("HTTP_X_OLLI_EXTENSION_TOKEN").to_s
+    Digest::SHA256.hexdigest(token) if token.present? && post_to?(req, "/v1/extension/clips")
+  end
+
   # Limit invitation lookups (10 a minute per visitor). They need no sign-in and
   # answer to whoever holds a token.
   throttle("invitations/ip", limit: 10, period: 1.minute) do |req|
     client_ip(req) if invitation_lookup?(req)
   end
 
+  # Shared post previews (60 a minute per visitor): they need no sign-in and
+  # answer to whoever holds a token, and a first view may read a link's page.
+  throttle("post_previews/ip", limit: 60, period: 1.minute) do |req|
+    client_ip(req) if req.get? && req.path.start_with?("/v1/public/post_previews/")
+  end
+
   # Limit Google sign-in callbacks (5 a minute per visitor)
   throttle("google_callback/ip", limit: 5, period: 1.minute) do |req|
     client_ip(req) if routed_to?(req, "/v1/auth/google_oauth2/callback")
+  end
+
+  # Studio's AI calls (reading a screenshot, writing copy): 30 per 10 minutes
+  # per session. The plan's monthly allowance caps the rest.
+  throttle("studio_ai/token", limit: 30, period: 10.minutes) do |req|
+    next unless req.post? && req.path.match?(%r{/studio/templates(?:/[^/]+/(?:retry|suggest_copy))?\z})
+
+    session_token_digest(req)
+  end
+
+  # Studio fetches an RSS item's picture from the feed's server the first time
+  # it is drawn: 120 per 10 minutes per session.
+  throttle("studio_feed_image/token", limit: 120, period: 10.minutes) do |req|
+    next unless req.get? && req.path.match?(%r{/studio/feed_items/[^/]+/image\z})
+
+    session_token_digest(req)
+  end
+
+  # One-click amplification sends on the member's own accounts: 30 actions per
+  # 10 minutes per session, under every network's own per-person limit. AI
+  # comment suggestions: 20 per 10 minutes.
+  throttle("amplification_actions/token", limit: 30, period: 10.minutes) do |req|
+    next unless req.post? && req.path.match?(%r{/amplification_posts/[^/]+/actions(?:/self_report)?\z})
+
+    session_token_digest(req)
+  end
+
+  throttle("amplification_suggest/token", limit: 20, period: 10.minutes) do |req|
+    next unless req.post? && req.path.match?(%r{/amplification_posts/[^/]+/actions/suggest_comment\z})
+
+    session_token_digest(req)
   end
 
   # Custom Responses

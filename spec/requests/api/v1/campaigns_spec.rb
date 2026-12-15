@@ -18,6 +18,29 @@ RSpec.describe "Api::V1::Campaigns", type: :request do
                            profile_type: "influencer", display_name: "Vee")
   end
 
+  describe "GET /v1/workspaces/:workspace_id/campaigns" do
+    before do
+      create(:campaign, workspace: workspace, creator: owner, title: "Spring launch", status: :active)
+      create(:campaign, workspace: workspace, creator: owner, title: "Autumn launch", status: :draft)
+    end
+
+    it "counts the active campaigns across every page, for the page's state sentence" do
+      get "/v1/workspaces/#{workspace.slug}/campaigns", params: { per_page: 1 }, headers: headers
+
+      expect(response.parsed_body["data"].size).to eq(1)
+      expect(response.parsed_body["meta"]).to include("total_count" => 3, "active_count" => 1)
+    end
+
+    it "searches titles by q, and by search, which the app sends" do
+      %i[q search].each do |key|
+        get "/v1/workspaces/#{workspace.slug}/campaigns", params: { key => "spring" }, headers: headers
+
+        expect(response.parsed_body["data"].map { |c| c.dig("attributes", "title") }).to eq(["Spring launch"])
+        expect(response.parsed_body["meta"]).to include("total_count" => 1, "active_count" => 1)
+      end
+    end
+  end
+
   describe "DELETE /v1/workspaces/:workspace_id/campaigns/:id" do
     def delete_campaign
       delete "/v1/workspaces/#{workspace.slug}/campaigns/#{campaign.id}", headers: headers

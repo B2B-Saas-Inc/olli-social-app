@@ -5,7 +5,13 @@ class ReferrerClassifierService
     "linkedin" => %w[linkedin.com lnkd.in],
     "twitter" => %w[twitter.com t.co x.com],
     "facebook" => %w[facebook.com fb.com fb.me m.facebook.com],
-    "instagram" => %w[instagram.com instagr.am]
+    "instagram" => %w[instagram.com instagr.am],
+    "tiktok" => %w[tiktok.com],
+    "threads" => %w[threads.net threads.com],
+    "bluesky" => %w[bsky.app bsky.social],
+    "youtube" => %w[youtube.com youtu.be],
+    "snapchat" => %w[snapchat.com],
+    "pinterest" => %w[pinterest.com pin.it]
   }.freeze
 
   SEARCH_DOMAINS = {
@@ -16,7 +22,8 @@ class ReferrerClassifierService
   }.freeze
 
   # @param referrer [String, nil] the referrer URL
-  # @return [String] source label: linkedin, twitter, facebook, instagram, google, bing, yahoo, duckduckgo, direct, other
+  # @return [String] source label: linkedin, twitter, facebook, instagram, tiktok, threads, bluesky, youtube,
+  #   snapchat, pinterest, google, bing, yahoo, duckduckgo, direct, other
   def self.classify(referrer)
     return "direct" if referrer.blank?
 

@@ -60,12 +60,12 @@ const COMPOSE_CATEGORIES: { value: ComposePromptCategory; label: string }[] = [
 ]
 
 const COMPOSE_CATEGORY_COLORS: Record<ComposePromptCategory, string> = {
-  thought_leadership: 'bg-blue-100 text-blue-800',
-  storytelling: 'bg-purple-100 text-purple-800',
-  engagement: 'bg-green-100 text-green-800',
-  educational: 'bg-amber-100 text-amber-800',
-  product: 'bg-rose-100 text-rose-800',
-  custom: 'bg-gray-100 text-gray-800',
+  thought_leadership: 'bg-status-info-subtle text-status-info-text',
+  storytelling: 'bg-fill-selected text-text-primary',
+  engagement: 'bg-status-positive-subtle text-status-positive-text',
+  educational: 'bg-status-warning-subtle text-status-warning-text',
+  product: 'bg-status-negative-subtle text-status-negative-text',
+  custom: 'bg-surface-muted text-text-primary',
 }
 
 // Build the model dropdown options.
@@ -393,7 +393,7 @@ export default function AIConfigPage() {
     return <div className="flex items-center justify-center h-64"><p className="text-muted-foreground">Loading AI config...</p></div>
   }
 
-  const statusColor = config.status === 'healthy' ? 'bg-green-500' : config.status === 'not_configured' ? 'bg-gray-400' : 'bg-red-500'
+  const statusColor = config.status === 'healthy' ? 'bg-status-positive-fill' : config.status === 'not_configured' ? 'bg-icon-secondary' : 'bg-status-negative-fill'
 
   return (
     <div>
@@ -458,7 +458,7 @@ export default function AIConfigPage() {
                   {testMut.isPending ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Testing...</> : 'Test Connection'}
                 </Button>
                 {testResult && (
-                  <div className={`p-3 rounded-lg text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+                  <div className={`p-3 rounded-lg text-sm ${testResult.success ? 'bg-status-positive-subtle text-status-positive-text border border-status-positive-border' : 'bg-status-negative-subtle text-status-negative-text border border-status-negative-border'}`}>
                     <p className="font-medium">{testResult.success ? 'Success' : 'Failed'} -- {testResult.latency_ms}ms</p>
                     {testResult.response_preview && <p className="mt-1 text-xs">{testResult.response_preview}</p>}
                     {testResult.error && <p className="mt-1 text-xs">{testResult.error}</p>}

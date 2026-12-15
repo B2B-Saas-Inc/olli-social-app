@@ -56,22 +56,22 @@ export function ExtensionTokenCard() {
     <Card>
       <CardHeader>
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-status-info-subtle text-status-info-text">
             <Chrome className="h-5 w-5" />
           </div>
           <div className="flex-1">
             <CardTitle className="text-base">Chrome Extension</CardTitle>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Post impressions, profile views and search appearances from LinkedIn
+              Clip pages to your team's feed, and sync your LinkedIn analytics
             </p>
           </div>
           {token ? (
             isConnected ? (
-              <Badge variant="secondary" className="bg-green-100 text-green-700">
+              <Badge variant="secondary" className="bg-status-positive-subtle text-status-positive-text">
                 <CheckCircle className="mr-1 h-3 w-3" /> Connected
               </Badge>
             ) : (
-              <Badge variant="secondary" className="bg-yellow-100 text-yellow-700">
+              <Badge variant="secondary" className="bg-status-warning-subtle text-status-warning-text">
                 <XCircle className="mr-1 h-3 w-3" /> Not connected
               </Badge>
             )
@@ -80,8 +80,9 @@ export function ExtensionTokenCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          Install the Olli Chrome extension, paste your token into it, then open your LinkedIn
-          analytics. Your token only reports your own data.
+          Install the Olli Chrome extension and paste your token into it. Then right-click any page,
+          selection or image to clip it to the feed, or open your LinkedIn analytics to sync them.
+          Your token only acts as you, in this workspace.
         </p>
 
         {token ? (

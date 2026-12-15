@@ -23,7 +23,17 @@ class Workspace < ApplicationRecord
   has_many :campaigns, dependent: :destroy
   has_many :drafts, dependent: :destroy
   has_many :assets, dependent: :destroy
+  has_many :studio_templates, dependent: :destroy
+  has_many :brand_fonts, dependent: :destroy
   has_many :calendar_events, dependent: :destroy
+  # Link in bio first (its items own short links), then clicks, links and domains: a domain refuses to
+  # go while links use it.
+  has_many :bio_page_views, dependent: :delete_all
+  has_many :bio_items, dependent: :delete_all
+  has_many :bio_pages, dependent: :delete_all
+  has_many :short_link_clicks, dependent: :delete_all
+  has_many :short_links, dependent: :delete_all
+  has_many :short_link_domains, dependent: :destroy
   has_many :social_accounts, dependent: :destroy
   has_many :webhook_endpoints, dependent: :destroy
   has_many :integrations, dependent: :destroy
@@ -33,6 +43,11 @@ class Workspace < ApplicationRecord
   has_many :feature_flag_overrides, dependent: :destroy
 
   has_many :amplification_posts, dependent: :destroy
+  has_many :feed_items, dependent: :destroy
+  has_many :posting_windows, dependent: :destroy
+  has_many :automations, dependent: :destroy
+  has_many :automation_runs, dependent: :delete_all
+  has_many :amplification_actions, dependent: :delete_all
   has_many :extension_analytics_snapshots, dependent: :destroy
 
   has_many :extension_tokens, dependent: :destroy
@@ -55,9 +70,11 @@ class Workspace < ApplicationRecord
   has_many :incentive_rewards, dependent: :destroy
   has_many :point_redemptions, dependent: :destroy
   has_many :user_point_balances, dependent: :destroy
+  has_many :point_entries, dependent: :delete_all
   has_many :writing_samples, dependent: :destroy
   has_many :follower_snapshots, dependent: :destroy
   has_many :user_streaks, dependent: :destroy
+  has_many :goals, dependent: :delete_all
   has_many :user_achievements, dependent: :destroy
 
   has_many :onboarding_states, dependent: :destroy
@@ -77,8 +94,12 @@ class Workspace < ApplicationRecord
                    length: { minimum: 3, maximum: 63 }
   validates :domain, uniqueness: { case_sensitive: false }, allow_nil: true
   validates :health_score, numericality: { in: 0..100 }, allow_nil: true
+  validates :time_zone, inclusion: { in: ->(_) { TZInfo::Timezone.all_identifiers }, message: "is not a known time zone" }
 
   # Callbacks
+  # When the points ledger began for this workspace (see Points::Ledger).
+  attribute :points_started_at, :datetime, default: -> { Time.current }
+
   before_validation :generate_slug, on: :create
   before_validation :normalize_domain
   before_save :reset_domain_verification_if_domain_changed
@@ -90,6 +111,11 @@ class Workspace < ApplicationRecord
   scope :with_domain, -> { where.not(domain: nil) }
 
   # Methods
+  # The workspace's clock. Posting windows, goal weeks and streaks follow it.
+  def tz
+    ActiveSupport::TimeZone[time_zone.presence || "UTC"] || ActiveSupport::TimeZone["UTC"]
+  end
+
   def suspended?
     suspended_at.present?
   end

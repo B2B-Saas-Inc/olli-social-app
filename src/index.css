@@ -1,15 +1,21 @@
+/* Order matters: fonts, then tokens, then the cascade layers the design system uses. */
+@import '@olli-social/fonts/inter.css';
+@import '@olli-social/fonts/jetbrains-mono.css';
+@import '@olli-social/tokens/tokens.css';
+
+@layer olli.tokens, olli.reset, olli.base, olli.components, olli.utilities;
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-
-{
-@apply border-border;
-}
-body {
-@apply bg-background text-foreground;
-}
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
 }
 
 /* PostHog's chat bubble is for the marketing site only. Support in the app is the

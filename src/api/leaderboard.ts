@@ -10,7 +10,6 @@ export interface LeaderboardEntry {
   }
   score: number
   trend: 'up' | 'down' | 'same'
-  trend_delta: number
   drafts_count: number
   published_count: number
   amplifications_count: number
@@ -18,9 +17,20 @@ export interface LeaderboardEntry {
     drafts: number
     published: number
     amplifications: number
+    // Confirmed by the network (like 1, comment 2, repost 3 points)
+    verified_amplifications?: number
+    // Shares members reported by hand (1 point per post)
+    self_reported_amplifications?: number
     linkedin_likes: number
     linkedin_comments: number
     linkedin_shares: number
+    /** Impressions LinkedIn gave the member on their personal posts. */
+    linkedin_impressions?: number
+    linkedin_members_reached?: number
+    /** One point per this many impressions. */
+    impressions_per_point?: number
+    /** The score split by source. */
+    points?: { drafts: number; published: number; amplifications: number; linkedin: number }
   }
 }
 

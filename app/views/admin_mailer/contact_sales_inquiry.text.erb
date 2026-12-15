@@ -1,9 +1,11 @@
-New Contact Sales Inquiry
+New contact sales inquiry
 
 Name: <%= @name %>
 Company: <%= @company %>
 Email: <%= @email %>
-Number of Users: <%= @user_count %>
+Number of users: <%= @user_count %>
+<% if @message.present? %>
 
 Message:
 <%= @message %>
+<% end %>

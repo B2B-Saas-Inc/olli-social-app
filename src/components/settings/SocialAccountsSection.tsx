@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { AtSign, Cloud, Youtube, Facebook, Instagram, Linkedin, RefreshCw, Twitter, type LucideIcon } from 'lucide-react'
+import { AtSign, Cloud, Youtube, Facebook, Instagram, Linkedin, Lock, RefreshCw, Twitter, type LucideIcon } from 'lucide-react'
 import { socialAccountsApi } from '@/api/socialAccounts'
 import { CompanyPagePicker } from '@/components/settings/CompanyPagePicker'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -11,9 +11,12 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { usePlanFeatures } from '@/hooks/usePlanFeatures'
+import { useWorkspace } from '@/hooks/useWorkspace'
 import { PLATFORM_NAMES, accountKind } from '@/lib/social'
 import { getInitials } from '@/lib/utils'
 import { apiErrorMessage } from '@/utils/apiError'
+import { BILLING_PATH } from '@/utils/subscription'
 import type { SocialAccount, SocialPlatform } from '@/types'
 
 interface PlatformSetup {
@@ -28,30 +31,30 @@ const PLATFORMS: PlatformSetup[] = [
   {
     key: 'linkedin',
     icon: Linkedin,
-    color: 'text-blue-600',
+    color: 'text-status-info-text',
     note: 'Connects your profile and the company pages you administer.',
     buttons: [{ label: 'Connect LinkedIn' }],
   },
   {
-    key: 'youtube', icon: Youtube, color: 'text-red-600',
-    note: 'Upload a video to an approved YouTube channel.', buttons: [{ label: 'Connect YouTube' }],
+    key: 'youtube', icon: Youtube, color: 'text-status-negative-text',
+    note: 'Upload videos to a YouTube channel you manage.', buttons: [{ label: 'Connect YouTube' }],
   },
   {
-    key: 'bluesky', icon: Cloud, color: 'text-sky-600',
-    note: 'Publish text and images from an approved Bluesky-hosted account.',
+    key: 'bluesky', icon: Cloud, color: 'text-status-info-text',
+    note: 'Publish text and images from a Bluesky-hosted account.',
     buttons: [{ label: 'Connect Bluesky' }],
   },
   {
     key: 'threads',
     icon: AtSign,
     color: 'text-foreground',
-    note: 'Connect an approved Threads profile to publish text and images.',
+    note: 'Connect your Threads profile to publish text and images.',
     buttons: [{ label: 'Connect Threads' }],
   },
   {
     key: 'instagram',
     icon: Instagram,
-    color: 'text-pink-600',
+    color: 'text-text-link',
     note: 'Needs a creator or business account and a Meta business portfolio. Instagram does not let apps post to other accounts.',
     buttons: [
       { label: 'Add creator account', accountType: 'personal' },
@@ -61,7 +64,7 @@ const PLATFORMS: PlatformSetup[] = [
   {
     key: 'twitter',
     icon: Twitter,
-    color: 'text-sky-500',
+    color: 'text-status-info-text',
     note: 'To add a second handle, switch accounts on x.com before connecting.',
     buttons: [
       { label: 'Add personal account', accountType: 'personal' },
@@ -71,7 +74,7 @@ const PLATFORMS: PlatformSetup[] = [
   {
     key: 'facebook',
     icon: Facebook,
-    color: 'text-indigo-600',
+    color: 'text-text-link',
     note: 'Connects the Pages you manage. Facebook does not let apps post to personal profiles.',
     buttons: [{ label: 'Connect Facebook Pages' }],
   },
@@ -82,6 +85,10 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
   const [searchParams, setSearchParams] = useSearchParams()
   const [disconnecting, setDisconnecting] = useState<SocialAccount[] | null>(null)
   const [busy, setBusy] = useState(false)
+  const { workspaceSlug } = useWorkspace()
+  const plan = usePlanFeatures(workspaceSlug)
+  // X bills Olli for every call, so only the Team plan and up can use it.
+  const xLocked = plan.workspaceData?.features.x_publishing === false
 
   // Outcome of the OAuth round trip.
   useEffect(() => {
@@ -153,6 +160,7 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
         const name = PLATFORM_NAMES[platform.key]
         const accounts = query.data?.accounts.filter((a) => a.platform === platform.key) ?? []
         const configured = query.data?.configured[platform.key] ?? false
+        const locked = platform.key === 'twitter' && xLocked
         const connections = Object.values(
           accounts.reduce<Record<string, SocialAccount[]>>((groups, account) => {
             ;(groups[account.integration_id] ||= []).push(account)
@@ -170,11 +178,22 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
                   </div>
                   <div className="min-w-0">
                     <h3 className="font-semibold">{name}</h3>
-                    <p className="max-w-prose text-sm text-muted-foreground">{platform.note}</p>
+                    <p className="max-w-prose text-sm text-muted-foreground">
+                      {locked && configured
+                        ? `Posting to X is part of the Team plan.${accounts.length ? ' Your X accounts stay connected but will not post until you upgrade.' : ''}`
+                        : platform.note}
+                    </p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {query.isLoading ? null : configured ? (
+                  {query.isLoading ? null : locked && configured ? (
+                    <Button size="sm" asChild>
+                      <Link to={BILLING_PATH}>
+                        <Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                        Upgrade to connect X
+                      </Link>
+                    </Button>
+                  ) : configured ? (
                     platform.buttons.map((button) => (
                       <Button
                         key={button.label}
@@ -208,10 +227,13 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
 
               {connections.map((group) => {
                 const first = group[0]!
+                // Company pages the workspace doesn't publish as stay out of sight; the picker above is where an admin changes the choice.
+                const shown = group.filter((account) => account.destination)
+                const hidden = group.length - shown.length
                 return (
                   <div key={first.integration_id} className="rounded-md border">
                     <ul className="divide-y">
-                      {group.map((account) => (
+                      {shown.map((account) => (
                         <li key={account.id} className="flex flex-wrap items-center gap-3 p-3">
                           <Avatar className="h-8 w-8">
                             <AvatarImage src={account.avatar_url ?? undefined} alt="" />
@@ -226,8 +248,7 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
                             </p>
                           </div>
                           {account.needs_reconnect && <Badge variant="destructive">Reconnect needed</Badge>}
-                          {!account.destination && <Badge variant="outline">Not used here</Badge>}
-                          {account.mine && (platform.key === 'twitter' || platform.key === 'instagram' || platform.key === 'threads' || platform.key === 'bluesky') ? (
+                          {account.mine && (platform.key === 'twitter' || platform.key === 'instagram' || platform.key === 'threads' || platform.key === 'bluesky' || platform.key === 'youtube') ? (
                             <Select
                               value={account.account_type}
                               onValueChange={(value) =>
@@ -251,6 +272,11 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
                         </li>
                       ))}
                     </ul>
+                    {hidden > 0 && (
+                      <p className={`${shown.length ? 'border-t ' : ''}px-3 py-2 text-xs text-muted-foreground`}>
+                        {hidden === 1 ? '1 other company page on this connection is' : `${hidden} other company pages on this connection are`} not used by this workspace.
+                      </p>
+                    )}
                     <div className="flex justify-end gap-2 border-t bg-muted/30 p-2">
                       {platform.key === 'linkedin' && (
                         <Button

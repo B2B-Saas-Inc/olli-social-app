@@ -1,163 +1,139 @@
+import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Megaphone, Users, FileText, BarChart3, Plus, ArrowRight, CheckCircle, Circle } from 'lucide-react'
+import { PlusIcon } from '@olli-social/icons/react'
 import { useWorkspace } from '@/hooks/useWorkspace'
+import { calendarApi } from '@/api/calendar'
 import { campaignsApi } from '@/api/campaigns'
 import { analyticsApi } from '@/api/analytics'
-import { notificationsApi } from '@/api/notifications'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { SideColumnLayout, SideColumnToggle } from '@/components/layout/SideColumn'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { formatRelative, statusColor } from '@/lib/utils'
+import { goalsApi } from '@/api/goals'
+import { useModuleFlag } from '@/hooks/usePlanFeatures'
+import { usePostAnalytics } from '@/hooks/useAnalytics'
+import { attentionSentence } from '@/utils/goals'
+import { counted } from '@/utils/tabSentences'
+import { upcomingByDay } from '@/utils/scheduledPosts'
+import { MetricsGallery, NeedsAttention, PublishedRecently, ReadyToShare, RecentCampaigns, ScheduledFeed, YourWeek, type Metric } from './DashboardBlocks'
 
+// Under the header, the last 30 days as a gallery of tiles. Then Needs attention
+// (drafts have their own page), Ready to share, Scheduled and Published recently.
+// The side column holds Your week and recent campaigns.
 export default function DashboardPage() {
-const { workspaceId } = useWorkspace()
+  const { workspace, workspaceId } = useWorkspace()
+  const timeZone = workspace?.time_zone || 'UTC'
 
-const campaignsQuery = useQuery({
-queryKey: ['campaigns', workspaceId, { per_page: 5 }],
-queryFn: () => campaignsApi.list(workspaceId, { per_page: 5 }),
-enabled: !!workspaceId,
-})
+  const campaignsQuery = useQuery({
+    queryKey: ['campaigns', workspaceId, { per_page: 5 }],
+    queryFn: () => campaignsApi.list(workspaceId, { per_page: 5 }),
+    enabled: !!workspaceId,
+  })
 
-const analyticsQuery = useQuery({
-queryKey: ['analytics', workspaceId, 'last_30_days'],
-queryFn: () => analyticsApi.get(workspaceId, 'last_30_days'),
-enabled: !!workspaceId,
-})
+  const analyticsQuery = useQuery({
+    queryKey: ['analytics', workspaceId, 'last_30_days'],
+    queryFn: () => analyticsApi.get(workspaceId, 'last_30_days'),
+    enabled: !!workspaceId,
+  })
 
-const notificationsQuery = useQuery({
-queryKey: ['notifications', workspaceId, { per_page: 5 }],
-queryFn: () => notificationsApi.list(workspaceId, { per_page: 5 }),
-enabled: !!workspaceId,
-})
+  // Published recently reads post analytics, which come with the analytics module.
+  const analyticsOn = useModuleFlag('analytics')
+  const postAnalytics = usePostAnalytics('last_30_days', { enabled: analyticsOn })
 
-const analytics = analyticsQuery.data
-const campaigns = campaignsQuery.data?.campaigns || []
-const notifications = notificationsQuery.data?.notifications || []
+  // Needs attention, Ready to share and Your week come with the goals module (spec 10).
+  const goalsOn = useModuleFlag('goals')
+  const dashboardQuery = useQuery({
+    queryKey: ['goals', workspaceId, 'dashboard'],
+    queryFn: () => goalsApi.dashboard(workspaceId),
+    enabled: !!workspaceId && goalsOn,
+  })
+  const dashboard = goalsOn ? dashboardQuery.data : undefined
 
-if (!workspaceId) return <LoadingSpinner />
+  // The next scheduled posts: ninety days ahead is far past the ten that are shown.
+  const scheduledQuery = useQuery({
+    queryKey: ['calendar_events', workspaceId, 'dashboard-scheduled'],
+    queryFn: () => {
+      const from = new Date()
+      return calendarApi.list(workspaceId, {
+        status: 'scheduled',
+        start_date: from.toISOString(),
+        end_date: new Date(from.getTime() + 90 * 86_400_000).toISOString(),
+        per_page: 50,
+      })
+    },
+    enabled: !!workspaceId,
+  })
+  const scheduled = useMemo(
+    () => upcomingByDay(scheduledQuery.data?.events ?? [], new Date(), timeZone, 10),
+    [scheduledQuery.data, timeZone],
+  )
 
-const stats = [
-{ label: 'Active Campaigns', value: analytics?.campaigns?.active ?? '--', icon: Megaphone, color: 'text-indigo-600 bg-indigo-100' },
-{ label: 'Content Published', value: analytics?.content?.events_published ?? '--', icon: BarChart3, color: 'text-green-600 bg-green-100' },
-{ label: 'Active Members', value: analytics?.workspace?.active_members ?? '--', icon: Users, color: 'text-blue-600 bg-blue-100' },
-{ label: 'AI Requests', value: analytics?.ai_usage?.total_requests ?? '--', icon: FileText, color: 'text-purple-600 bg-purple-100' },
-]
+  const analytics = analyticsQuery.data
+  const campaigns = campaignsQuery.data?.campaigns || []
 
-return (
-<div>
-<PageHeader
-title="Dashboard"
-description="Welcome back! Here is an overview of your workspace."
-action={
-<div className="flex gap-2">
-<Button asChild variant="outline">
-<Link to="/compose">
-<Plus className="mr-2 h-4 w-4" /> New Draft
-</Link>
-</Button>
-<Button asChild>
-<Link to="/campaigns">
-<Plus className="mr-2 h-4 w-4" /> New Campaign
-</Link>
-</Button>
-</div>
+  if (!workspaceId) return <LoadingSpinner />
+
+  const published = analytics?.content?.events_published
+  const sentence = dashboard
+    ? attentionSentence(dashboard.needs_attention, new Date(), { drafts: false })
+    : published != null
+      ? `${counted(published, 'post').replace(/^./, (c) => c.toUpperCase())} published in the last 30 days.`
+      : 'Your workspace at a glance.'
+
+  const totals = analyticsOn ? postAnalytics.data : undefined
+  const before = analytics?.previous_period
+  const totalsBefore = totals?.previous_period
+  // Each figure against the 30 days before. Active campaigns and members are
+  // counts of now with no history behind them, so they carry no comparison.
+  // More AI requests is neither good nor bad news, so that change stays grey.
+  const metrics: Metric[] = [
+    { label: 'Posts published', value: published, previous: before?.content?.events_published, riseIsGood: true, to: analyticsOn ? '/analytics' : undefined, detail: 'Last 30 days' },
+    { label: 'Impressions', value: totals?.total_impressions, previous: totalsBefore?.total_impressions, riseIsGood: true, to: analyticsOn ? '/analytics' : undefined, detail: 'Impressions and views' },
+    { label: 'Engagement', value: totals?.total_engagement, previous: totalsBefore?.total_engagement, riseIsGood: true, to: analyticsOn ? '/analytics' : undefined, detail: 'Likes, comments and shares' },
+    { label: 'Active campaigns', value: analytics?.campaigns?.active, to: '/campaigns', detail: 'Running now' },
+    { label: 'Active members', value: analytics?.workspace?.active_members, to: '/settings?tab=team', detail: 'In this workspace' },
+    { label: 'AI requests', value: analytics?.ai_usage?.total_requests, previous: before?.ai_usage?.total_requests, detail: 'Last 30 days' },
+  ]
+
+  return (
+    <div>
+      <PageHeader
+        title="Dashboard"
+        description={sentence}
+        action={
+          <>
+            <SideColumnToggle page="dashboard" />
+            {/* Both outlined, so the next action's button is the only filled one (spec 5.1). */}
+            <Button asChild variant="outline">
+              <Link to="/compose"><PlusIcon className="mr-2 h-4 w-4" aria-hidden /> New draft</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/campaigns?new=1"><PlusIcon className="mr-2 h-4 w-4" aria-hidden /> New campaign</Link>
+            </Button>
+          </>
+        }
+      />
+
+      <MetricsGallery metrics={metrics} />
+
+      <SideColumnLayout
+        page="dashboard"
+        sideLabel={dashboard ? 'Your week and recent campaigns' : 'Recent campaigns'}
+        side={
+          <div className="space-y-12">
+            {dashboard && <YourWeek dashboard={dashboard} />}
+            <RecentCampaigns campaigns={campaigns} loading={campaignsQuery.isLoading} />
+          </div>
+        }
+      >
+        <div className="space-y-12">
+          {dashboard && <NeedsAttention attention={dashboard.needs_attention} />}
+          {dashboard && dashboard.ready_to_share.length > 0 && <ReadyToShare workspaceId={workspaceId} items={dashboard.ready_to_share} />}
+          <ScheduledFeed workspaceId={workspaceId} groups={scheduled} timeZone={timeZone} loading={scheduledQuery.isLoading} failed={scheduledQuery.isError} />
+          {analyticsOn && postAnalytics.data && <PublishedRecently posts={postAnalytics.data.posts ?? []} />}
+        </div>
+      </SideColumnLayout>
+    </div>
+  )
 }
-/>
-
-  {/* Stats cards */}  
-  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">  
-    {stats.map((stat) => (  
-      <Card key={stat.label}>  
-        <CardContent className="p-6">  
-          <div className="flex items-center justify-between">  
-            <div>  
-              <p className="text-sm font-medium text-muted-foreground">{stat.label}</p>  
-              <p className="text-3xl font-bold mt-1">{stat.value}</p>  
-            </div>  
-            <div className={`flex h-12 w-12 items-center justify-center rounded-lg ${stat.color}`}>  
-              <stat.icon className="h-6 w-6" />  
-            </div>  
-          </div>  
-        </CardContent>  
-      </Card>  
-    ))}  
-  </div>
-
-  <div className="grid gap-6 lg:grid-cols-2">  
-    {/* Recent Campaigns */}  
-    <Card>  
-      <CardHeader className="flex flex-row items-center justify-between">  
-        <CardTitle className="text-lg">Recent Campaigns</CardTitle>  
-        <Button variant="ghost" size="sm" asChild>  
-          <Link to="/campaigns">  
-            View all <ArrowRight className="ml-1 h-4 w-4" />  
-          </Link>  
-        </Button>  
-      </CardHeader>  
-      <CardContent>  
-        {campaignsQuery.isLoading ? (  
-          <LoadingSpinner size="sm" />  
-        ) : campaigns.length === 0 ? (  
-          <p className="text-sm text-muted-foreground py-4 text-center">No campaigns yet</p>  
-        ) : (  
-          <div className="space-y-3">  
-            {campaigns.map((campaign) => (  
-              <Link  
-                key={campaign.id}  
-                to="/campaigns"  
-                className="flex items-center justify-between rounded-lg border p-3 hover:bg-muted/50 transition-colors"  
-              >  
-                <div>  
-                  <p className="font-medium text-sm">{campaign.title}</p>  
-                  <p className="text-xs text-muted-foreground">  
-                    {campaign.assigned_user_count} members assigned  
-                  </p>  
-                </div>  
-                <Badge variant="secondary" className={statusColor(campaign.status)}>  
-                  {campaign.status}  
-                </Badge>  
-              </Link>  
-            ))}  
-          </div>  
-        )}  
-      </CardContent>  
-    </Card>
-
-    {/* Recent Notifications */}  
-    <Card>  
-      <CardHeader className="flex flex-row items-center justify-between">  
-        <CardTitle className="text-lg">Recent Notifications</CardTitle>  
-      </CardHeader>  
-      <CardContent>  
-        {notificationsQuery.isLoading ? (  
-          <LoadingSpinner size="sm" />  
-        ) : notifications.length === 0 ? (  
-          <p className="text-sm text-muted-foreground py-4 text-center">No notifications</p>  
-        ) : (  
-          <div className="space-y-3">  
-            {notifications.slice(0, 5).map((n) => (  
-              <div key={n.id} className="flex items-start gap-3 rounded-lg border p-3">  
-                {n.read ? (  
-                  <CheckCircle className="h-5 w-5 text-muted-foreground mt-0.5 shrink-0" />  
-                ) : (  
-                  <Circle className="h-5 w-5 text-primary mt-0.5 shrink-0" />  
-                )}  
-                <div className="min-w-0">  
-                  <p className="text-sm font-medium">{n.title}</p>  
-                  {n.body && <p className="text-xs text-muted-foreground line-clamp-1">{n.body}</p>}  
-                  <p className="text-xs text-muted-foreground mt-1">{formatRelative(n.created_at)}</p>  
-                </div>  
-              </div>  
-            ))}  
-          </div>  
-        )}  
-      </CardContent>  
-    </Card>  
-  </div>  
-</div>  
-)
-}
-

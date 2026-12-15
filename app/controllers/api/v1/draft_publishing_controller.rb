@@ -27,13 +27,18 @@ module Api
       end
 
       # POST /api/v1/workspaces/:workspace_id/drafts/:draft_id/schedule
+      # scheduled_for: an ISO 8601 time, or "next_open_slot" (also accepted as
+      # at: "next_open_slot") for the first open posting slot (spec 12.3).
       def schedule
-        return render_error("scheduled_for is required") if params[:scheduled_for].blank?
+        requested = params[:at].presence || params[:scheduled_for].presence
+        return render_error("scheduled_for is required") if requested.blank?
 
-        event = compose(scheduled_for: params[:scheduled_for])
+        event = slot_booking(requested) { compose(scheduled_for: scheduled_time(requested, [@social_account_id])) }
         return unless event
 
         render_schedule(event)
+      rescue ::Social::Composer::Invalid => e
+        render_error(e.message, code: "invalid_post", details: e.details)
       end
 
       private
@@ -43,7 +48,7 @@ module Api
       end
 
       def render_schedule(event)
-        render json: { data: { calendar_event_id: event.id, scheduled_for: event.scheduled_for } }, status: :created
+        render json: { data: { calendar_event_id: event.id, scheduled_for: event.scheduled_for }, meta: { warnings: @composer&.warnings || [] } }, status: :created
       end
 
       # nil when the header is absent. A header that is present must be 1 to 255
@@ -116,10 +121,10 @@ module Api
       def compose(scheduled_for:)
         platform = current_workspace.social_accounts.find_by(id: @social_account_id)&.platform
         version = @draft.version_for(platform)
-        media_asset = attachment(version)
+        media_items = attachments(version)
         return if performed?
 
-        create_events(version, platform, media_asset, scheduled_for).first
+        create_events(version, platform, media_items, scheduled_for).first
       rescue ::Social::Composer::Invalid => e
         render_error(e.message, code: "invalid_post", details: e.details)
         nil
@@ -139,11 +144,11 @@ module Api
       # Saves the events. When the minimum gap applies, the account's row is
       # locked for the check and the save, so two requests cannot both pass.
       # A post to publish now is queued by the composer once the lock is released.
-      def create_events(version, platform, media_asset, scheduled_for)
-        composer = ::Social::Composer.new(workspace: current_workspace, user: current_user)
+      def create_events(version, platform, media_items, scheduled_for)
+        composer = @composer = ::Social::Composer.new(workspace: current_workspace, user: current_user)
         arguments = {
           account_ids: [@social_account_id], content: version[:content], scheduled_for: scheduled_for,
-          media_asset: media_asset, campaign: @draft.workspace_campaign,
+          media_items: media_items, link_settings: @draft.link_settings.presence, campaign: @draft.workspace_campaign,
           versions: platform ? { platform => version.slice(:replies, :alt_text, :title, :visibility, :made_for_kids, :thumbnail_asset_id) } : {},
           attributes: { draft_id: @draft.id, idempotency_key: idempotency_key }
         }
@@ -171,12 +176,14 @@ module Api
         @gap_account = ::SocialAccount.destinations_for(current_user, current_workspace).find_by(id: @social_account_id)
       end
 
-      def attachment(version)
-        return current_workspace.assets.find(params[:media_asset_id]) if params[:media_asset_id].present?
-        return if version[:media_asset_id].blank?
+      # The draft's files for this network, or the one file the request names.
+      def attachments(version)
+        return [{ "asset_id" => current_workspace.assets.find(params[:media_asset_id]).id }] if params[:media_asset_id].present?
 
-        current_workspace.assets.find_by(id: version[:media_asset_id]) ||
-          render_error("The file attached to this draft was removed.", code: "invalid_post")
+        items = version[:media_items]
+        return items if current_workspace.assets.where(id: ::Social::MediaList.asset_ids(items)).count == items.size
+
+        render_error("A file attached to this draft was removed.", code: "invalid_post")
       end
     end
   end

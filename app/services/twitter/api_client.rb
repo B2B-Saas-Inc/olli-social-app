@@ -25,7 +25,10 @@ module Twitter
     # Refreshes the token first when it is due, and once more if X refuses it.
     #
     # @raise [Twitter::ReconnectRequiredError] when only a new sign-in will help
+    # @raise [Social::XAccess::PlanRequiredError] when the workspace's plan leaves X out
     def request(method, path, params: {}, body: {})
+      # X bills every call, so nothing reaches it for a plan without X.
+      ::Social::XAccess.check!(@integration.workspace)
       ensure_valid_token!
 
       send_refreshing_once(method, path, params: params, body: body)

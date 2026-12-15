@@ -7,6 +7,8 @@ export interface SocialAccountsResponse {
   configured: Record<SocialPlatform, boolean>
   /** Networks with several company pages connected and none chosen yet. */
   companyPagesNeeded: SocialPlatform[]
+  /** Each network's text limit, from the publishing service's rules. */
+  textLimits?: Partial<Record<SocialPlatform, number>>
 }
 
 export interface EngagementInput {
@@ -25,9 +27,13 @@ export interface CreateSocialPostInput {
   /** ISO 8601 with offset. Leave out to publish now. */
   scheduled_for?: string
   media_asset_id?: string
+  /** Every file, in order; wins over media_asset_id. */
+  media_items?: import('@/lib/composer').MediaItem[]
   campaign_id?: string
   /** What one network gets instead of content and media_asset_id. */
   versions?: Partial<Record<SocialPlatform, import('@/lib/composer').SentVersion>>
+  /** Short links for the post; shorten left out follows the workspace. */
+  link_settings?: import('@/lib/shortLinks').LinkChoice
 }
 
 export const socialAccountsApi = {
@@ -41,6 +47,7 @@ export const socialAccountsApi = {
       accounts: response.data.data,
       configured: response.data.meta.configured,
       companyPagesNeeded: response.data.meta.company_pages_needed ?? [],
+      textLimits: response.data.meta.text_limits ?? undefined,
     }
   },
 
@@ -75,8 +82,9 @@ export const socialAccountsApi = {
     await apiClient.post(`/workspaces/${workspaceId}/social_connections/${integrationId}/refresh`)
   },
 
-  async createPost(workspaceId: string, input: CreateSocialPostInput): Promise<CalendarEvent[]> {
+  /** The new events, and any outside-posting-window warning (spec 8.5). */
+  async createPost(workspaceId: string, input: CreateSocialPostInput): Promise<{ events: CalendarEvent[]; warnings: { code: string; message: string }[] }> {
     const response = await apiClient.post(`/workspaces/${workspaceId}/social_posts`, input)
-    return unwrapResources<Omit<CalendarEvent, 'id'>>(response.data.data)
+    return { events: unwrapResources<Omit<CalendarEvent, 'id'>>(response.data.data), warnings: response.data.meta?.warnings ?? [] }
   },
 }

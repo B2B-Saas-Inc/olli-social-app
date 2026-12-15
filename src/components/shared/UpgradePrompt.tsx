@@ -31,6 +31,8 @@ const PLAN_FEATURES: Record<string, string[]> = {
     '5,000 AI requests per month',
     'Avatar chat assistant',
     'LinkedIn messaging',
+    'Posting to X',
+    'No “Posted via Olli Social” line',
     'Advanced analytics',
     'Priority support',
     '5 active campaigns',
@@ -51,6 +53,11 @@ function featureLabel(feature: string): string {
     avatar_chat: 'Avatar Chat Assistant',
     pixel_tracking: 'Pixel Tracking',
     linkedin_messaging: 'LinkedIn Messaging',
+    x_publishing: 'Posting to X',
+    branded_short_links: 'Your Own Short-Link Domain',
+    studio: 'Studio templates',
+    remove_olli_signoff: 'No “Posted via Olli Social” line',
+    bio_scheduling: 'Scheduled Link in bio links',
     advanced_analytics: 'Advanced Analytics',
     bulk_operations: 'Bulk Operations',
     custom_integrations: 'Custom Integrations',
@@ -95,7 +102,7 @@ function PlanComparisonCard({
         <ul className="space-y-2 mb-4">
           {features.map((f) => (
             <li key={f} className="flex items-start gap-2 text-sm">
-              <Check className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
+              <Check className="h-4 w-4 text-status-positive-text mt-0.5 flex-shrink-0" />
               <span>{f}</span>
             </li>
           ))}

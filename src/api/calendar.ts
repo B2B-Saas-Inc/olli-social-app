@@ -1,4 +1,5 @@
 import { apiClient, unwrapResource, unwrapResources } from './client'
+import { allPages } from '@/utils/allPages'
 import type { CalendarEvent, CreateCalendarEventInput, UpdateCalendarEventInput, CalendarEventFilters, PaginationMeta } from '@/types'
 
 export const calendarApi = {
@@ -8,6 +9,15 @@ return {
 events: unwrapResources(response.data.data),
 meta: response.data.meta,
 }
+},
+
+/** Every event matching the filters, across all pages (the API caps a page at 100). */
+async listAll(workspaceId: string, filters: Omit<CalendarEventFilters, 'page' | 'per_page'> = {}): Promise<{ events: CalendarEvent[] }> {
+const events = await allPages(async (page, perPage) => {
+const { events: items, meta } = await calendarApi.list(workspaceId, { ...filters, page, per_page: perPage })
+return { items, meta }
+})
+return { events }
 },
 
 async get(workspaceId: string, eventId: string): Promise<CalendarEvent> {

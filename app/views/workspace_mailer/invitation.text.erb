@@ -1,12 +1,10 @@
-You're invited to join <%= @workspace.name %>
-<%= @inviter&.full_name || "A team member" %> has invited you to join <%= @workspace.name %> on olli.
+Join <%= @workspace.name %> on Olli Social
 
-olli helps teams manage their social media presence, collaborate on content, and grow their brand together.
+<%= @inviter&.full_name || "A teammate" %> invited you to join <%= @workspace.name %>. Olli Social helps teams plan and publish social posts together.
 
 Accept the invitation:
 <%= @accept_url %>
+<% if @invitation.expires_at %>
 
-This invitation expires on <%= @invitation.expires_at&.strftime("%B %d, %Y") %>.
-
---
-olli - Social Media Management for Teams
+This invitation expires on <%= mail_date(@invitation.expires_at) %>.
+<% end %>

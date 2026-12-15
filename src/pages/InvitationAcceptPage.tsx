@@ -102,7 +102,7 @@ export default function InvitationAcceptPage() {
       <div className="flex min-h-screen items-center justify-center bg-background">
         <Card className="w-full max-w-md">
           <CardContent className="flex flex-col items-center gap-4 pt-8 pb-8">
-            <CheckCircle className="h-12 w-12 text-green-500" />
+            <CheckCircle className="h-12 w-12 text-status-positive-text" />
             <p className="text-muted-foreground">Redirecting...</p>
           </CardContent>
         </Card>

@@ -50,6 +50,10 @@ RSpec.describe "A workspace's company page" do
       expect(body.dig("meta", "company_pages_needed")).to eq(["linkedin"])
     end
 
+    it "sends each network's text limit, which Compose shows as the text changes" do
+      expect(listed.dig("meta", "text_limits")).to include("linkedin" => 3000, "twitter" => 280, "bluesky" => 300)
+    end
+
     it "uses the only page there is" do
       other.update!(status: :inactive)
 
@@ -116,6 +120,18 @@ RSpec.describe "A workspace's company page" do
 
       expect(linkedin.reload.platform_settings).to include("selected_organization_id" => brand.external_id,
                                                            "selected_organization_name" => "Brand")
+      expect(teammate.reload.platform_settings).to eq("display_name" => "T")
+    end
+
+    it "stops LinkedIn analytics and the post sync reading the old page when no page is chosen" do
+      teammate = create(:integration, workspace: workspace, user: member, platform: "linkedin",
+                                      platform_settings: { "selected_organization_id" => "old", "display_name" => "T" })
+      choose(brand)
+
+      choose(nil)
+
+      expect(response).to have_http_status(:ok)
+      expect(linkedin.reload.platform_settings).not_to include("selected_organization_id", "selected_organization_name")
       expect(teammate.reload.platform_settings).to eq("display_name" => "T")
     end
 
