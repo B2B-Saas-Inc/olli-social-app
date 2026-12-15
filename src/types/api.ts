@@ -162,6 +162,7 @@ export interface CampaignAssignment {
 }
 
 export interface Draft {
+  newsletter_account_id?: string | null
   id: string
   content: string
   platform: string | null
@@ -895,6 +896,7 @@ export interface RssFeedItem {
 
 export interface ApiKey {
   id: string
+  newsletter_workspace_id?: string | null
   name: string
   token_prefix: string
   last_used_at: string | null

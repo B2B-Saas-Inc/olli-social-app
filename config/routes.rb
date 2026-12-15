@@ -54,6 +54,7 @@ Rails.application.routes.draw do
     # This keeps the JWT out of URLs entirely (HIGH-3 security fix).
     post "auth/exchange", to: "auth/omniauth_callbacks#exchange"
 
+    resource :newsletter_destination, only: :show
     # -- Current User Profile --
     resource :profile, controller: "users", only: %i[show update destroy] do
       resources :api_keys, only: %i[index create destroy]
@@ -142,6 +143,7 @@ Rails.application.routes.draw do
       end
 
       # Content
+      resources :mentions, only: %i[index create]
       resources :drafts, only: %i[index show create update destroy] do
         member do
           post :publish_now, controller: "draft_publishing"

@@ -27,7 +27,12 @@ module Api
         authorize current_user, :update?, policy_class: UserPolicy
         permitted = params.permit(:name, api_key: [:name])
         name = permitted.dig(:api_key, :name) || permitted[:name]
-        result = ApiKey.generate_for(current_user, name: name)
+        if params.key?(:newsletter_workspace_id)
+          return forbidden if api_key_request? || !current_membership&.role_admin? ||
+                              params[:newsletter_workspace_id] != current_workspace.id
+          scope = current_workspace.id
+        end
+        result = ApiKey.generate_for(current_user, name: name, newsletter_workspace_id: scope)
         render json: {
           data: ApiKeySerializer.new(result.fetch(:api_key)).serializable_hash[:data],
           token: result.fetch(:token)
@@ -50,6 +55,10 @@ module Api
       private
 
       # Evaluate plan and role against the same active membership.
+      def workspace_identifier
+        params[:newsletter_workspace_id] || super
+      end
+
       def set_profile_workspace
         memberships = current_user.workspace_memberships.active_members
         memberships = memberships.where(workspace: current_workspace) if workspace_scoped?

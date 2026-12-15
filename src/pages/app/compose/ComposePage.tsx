@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { displayText, mentionIds } from '@/lib/mentions'
 import { useQuery } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -44,6 +45,7 @@ export default function ComposePage() {
   const [isAIPanelOpen, setIsAIPanelOpen] = useState(false)
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null)
   const [activeCampaignId, setActiveCampaignId] = useState<string | null>(null)
+  const [reviewId, setReviewId] = useState<string | null>(null)
   const [draftStatus, setDraftStatus] = useState<DraftStatus>('unsaved')
 
   const [searchParams] = useSearchParams()
@@ -81,6 +83,7 @@ export default function ComposePage() {
         }
       }))
       if (stale) return
+      setReviewId(draft.newsletter_account_id ? draft.id : null)
       setState(fromDraftFields(draft, new Map(files.filter((file) => file !== null))))
       setTab('original')
       setActiveDraftId(draft.id)
@@ -165,7 +168,7 @@ export default function ComposePage() {
   )
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(currentContent)
+    navigator.clipboard.writeText(displayText(currentContent))
     toast.success('Copied to clipboard')
     track('compose_copied', { platform: tab, length: currentContent.length })
   }
@@ -250,6 +253,8 @@ export default function ComposePage() {
                 onCopy={handleCopy}
                 onClear={handleClear}
               />
+              {(reviewId && reviewId === activeDraftId) || mentionIds(state.text, ...Object.values(state.versions).flatMap(v => [v.text ?? '', ...v.replies ?? []])).length ?
+                <p role="status">Review only. Publishing and scheduling are disabled for this draft.</p> :
               <PublishPanel key={workspace.id}
                 workspaceId={workspace.id}
                 state={state}
@@ -259,7 +264,7 @@ export default function ComposePage() {
                   track(scheduled ? 'post_scheduled' : 'post_published', { platforms: published, method: scheduled ? 'schedule' : 'post_now' })
                   handleClear()
                 }}
-              />
+              />}
             </>
           )}
 
@@ -290,7 +295,7 @@ export default function ComposePage() {
         <AIAssistPanel
           isOpen={isAIPanelOpen}
           onClose={() => setIsAIPanelOpen(false)}
-          currentContent={currentContent}
+          currentContent={displayText(currentContent)}
           platform={platform}
           onInsertContent={handleInsertContent}
           onAppendContent={handleAppendContent}

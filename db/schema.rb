@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_100200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -137,6 +137,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_100200) do
     t.string "token_prefix", null: false
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
+    t.uuid "newsletter_workspace_id"
+    t.index ["newsletter_workspace_id"], name: "index_api_keys_on_newsletter_workspace_id"
     t.index ["token_prefix"], name: "index_api_keys_on_token_prefix"
     t.index ["user_id", "token_prefix"], name: "index_api_keys_on_user_id_and_token_prefix"
     t.index ["user_id"], name: "index_api_keys_on_user_id"
@@ -340,6 +342,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_100200) do
     t.index ["campaign_id"], name: "index_drafts_on_campaign_id"
     t.index ["media_asset_id"], name: "index_drafts_on_media_asset_id"
     t.index ["scheduled_for"], name: "index_drafts_on_scheduled_for", where: "(scheduled_for IS NOT NULL)"
+    t.uuid "newsletter_key_id"
+    t.uuid "newsletter_account_id"
     t.index ["user_id"], name: "index_drafts_on_user_id"
     t.index ["workspace_id", "user_id"], name: "index_drafts_on_workspace_id_and_user_id"
     t.index ["workspace_id"], name: "index_drafts_on_workspace_id"
@@ -455,6 +459,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_100200) do
     t.datetime "exp", null: false
     t.string "jti", null: false
     t.index ["jti"], name: "index_jwt_denylists_on_jti", unique: true
+  end
+
+  create_table "mention_profiles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.uuid "created_by_id"
+    t.string "source_key", null: false
+    t.string "name", null: false
+    t.string "kind", default: "person", null: false
+    t.string "avatar_url"
+    t.string "linkedin_urn"
+    t.string "linkedin_name"
+    t.string "twitter_handle"
+    t.string "bluesky_handle"
+    t.string "bluesky_did"
+    t.string "threads_username"
+    t.string "instagram_username"
+    t.datetime "last_used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workspace_id", "last_used_at"], name: "index_mention_profiles_on_workspace_id_and_last_used_at"
+    t.index ["workspace_id", "source_key"], name: "index_mention_profiles_on_workspace_id_and_source_key", unique: true
   end
 
   create_table "notification_preferences", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1338,6 +1363,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_100200) do
   add_foreign_key "amplification_participants", "users"
   add_foreign_key "amplification_posts", "users", column: "submitted_by_id"
   add_foreign_key "amplification_posts", "workspaces"
+  add_foreign_key "api_keys", "workspaces", column: "newsletter_workspace_id", on_delete: :cascade
   add_foreign_key "api_keys", "users"
   add_foreign_key "assets", "users", column: "uploaded_by_id"
   add_foreign_key "assets", "workspaces"
@@ -1386,6 +1412,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_100200) do
   add_foreign_key "integrations", "users"
   add_foreign_key "integrations", "workspaces"
   add_foreign_key "invoices", "workspaces"
+  add_foreign_key "mention_profiles", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "mention_profiles", "workspaces"
   add_foreign_key "notification_preferences", "users"
   add_foreign_key "notification_preferences", "workspaces"
   add_foreign_key "notifications", "users"

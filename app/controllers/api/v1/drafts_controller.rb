@@ -35,6 +35,13 @@ module Api
         draft = current_workspace.drafts.build(draft_params)
         draft.user = current_user
         authorize draft
+        if @newsletter_key
+          page = newsletter_accounts.find { |account| account.id == params[:newsletter_account_id] }
+          return forbidden unless page && draft.platform == "linkedin"
+
+          draft.newsletter_key_id = @newsletter_key.id
+          draft.newsletter_account_id = page.id
+        end
 
         if draft.save
           # PostHog tracking
@@ -86,10 +93,15 @@ module Api
       private
 
       def set_draft
-        @draft = current_workspace.drafts.find(params[:id])
+        drafts = current_workspace.drafts
+        drafts = drafts.where(newsletter_key_id: @newsletter_key.id) if @newsletter_key
+        @draft = drafts.find(params[:id])
       end
 
       def draft_params
+        return params.require(:draft).permit(:platform, :content) if @newsletter_key
+        return params.require(:draft).permit(:content, :title, :notes, variants: { linkedin: [:content] }) if @draft&.newsletter_key_id
+
         params.require(:draft).permit(
           :title, :content, :platform, :campaign_id, :status, :notes, :media_url, :media_asset_id,
           variants: SocialAccount::PLATFORMS.index_with { [:content, :alt_text, :media_asset_id, :title, :visibility, :made_for_kids, :thumbnail_asset_id, { replies: [] }] }

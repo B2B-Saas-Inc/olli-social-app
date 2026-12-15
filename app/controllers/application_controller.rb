@@ -37,6 +37,14 @@ class ApplicationController < ActionController::API
           error: { code: "account_suspended", message: "Account suspended" }
         }, status: :unauthorized
       end
+      if api_key.newsletter_workspace_id
+        @newsletter_key = api_key
+        scope = api_key.newsletter_workspace_id
+        discovery = controller_path == "api/v1/newsletter_destinations" && action_name == "show"
+        allowed = { "api/v1/mentions" => %w[create], "api/v1/drafts" => %w[create show] }
+        scoped = request.path_parameters[:workspace_id] == scope && allowed.fetch(controller_path, []).include?(action_name)
+        return forbidden unless (discovery || scoped) && api_key.user.workspace_memberships.active_members.admins.exists?(workspace_id: scope)
+      end
       api_key.update_column(:last_used_at, Time.current)
       warden.set_user(api_key.user, scope: :user, store: false)
       return

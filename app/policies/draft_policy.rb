@@ -14,6 +14,8 @@ class DraftPolicy < ApplicationPolicy
   end
 
   def update?
+    return current_membership&.role_admin? || current_membership&.role_member? if record.newsletter_key_id
+
     admin? || record.user_id == user.id
   end
 
@@ -24,11 +26,11 @@ class DraftPolicy < ApplicationPolicy
   # Non-CRUD actions used by DraftPublishingController
 
   def publish_now?
-    member_or_above?
+    !record.newsletter_key_id && member_or_above?
   end
 
   def schedule?
-    member_or_above?
+    !record.newsletter_key_id && member_or_above?
   end
 
   class Scope < Scope
