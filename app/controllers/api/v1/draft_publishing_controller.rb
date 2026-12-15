@@ -48,7 +48,10 @@ module Api
       end
 
       def render_schedule(event)
-        render json: { data: { calendar_event_id: event.id, scheduled_for: event.scheduled_for }, meta: { warnings: @composer&.warnings || [] } }, status: :created
+        render json: {
+          data: { calendar_event_id: event.id, scheduled_for: event.scheduled_for },
+          meta: { warnings: @composer&.warnings || [] }
+        }, status: :created
       end
 
       # nil when the header is absent. A header that is present must be 1 to 255

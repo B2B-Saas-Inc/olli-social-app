@@ -30,6 +30,7 @@ module Api
         if params.key?(:newsletter_workspace_id)
           return forbidden if api_key_request? || !current_membership&.role_admin? ||
                               params[:newsletter_workspace_id] != current_workspace.id
+
           scope = current_workspace.id
         end
         result = ApiKey.generate_for(current_user, name: name, newsletter_workspace_id: scope)

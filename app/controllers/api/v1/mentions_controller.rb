@@ -6,6 +6,7 @@ module Api
     # names. A post's text holds "@[Name](mention:<id>)" tokens for them.
     class MentionsController < BaseController
       MAX_IDS = 100
+      PROFILE = %r{\Ahttps://www\.linkedin\.com/(?:in|company)/[a-zA-Z0-9_-]{1,150}/?\z}
 
       before_action :authorize_mentions
 
@@ -41,8 +42,6 @@ module Api
 
       private
 
-      PROFILE = %r{\Ahttps://www\.linkedin\.com/(?:in|company)/[a-zA-Z0-9_-]{1,150}/?\z}
-
       def create_newsletter_profile
         input = params.permit(:key, :profile, :name)
         name = input[:name].to_s.squish
@@ -52,16 +51,12 @@ module Api
 
         target = Mentions::LinkedinTarget.new(current_workspace, current_user).resolve(input[:profile])
         kind = input[:profile].include?("/company/") ? "organization" : "person"
-        unless target.kind == kind && target.urn.match?(/\Aurn:li:#{kind}:[A-Za-z0-9_-]+\z/)
-          return render_error("Unexpected LinkedIn identity.")
-        end
-        if target.name.present? && !target.name.squish.casecmp?(name)
-          return render_error("The tracked LinkedIn name differs.")
-        end
+        return render_error("Unexpected LinkedIn identity.") unless target.kind == kind && target.urn.match?(/\Aurn:li:#{kind}:[A-Za-z0-9_-]+\z/)
+        return render_error("The tracked LinkedIn name differs.") if target.name.present? && !target.name.squish.casecmp?(name)
 
         profile = current_workspace.mention_profiles.find_or_create_by!(source_key: "linkedin:#{target.urn}") do |entry|
           entry.assign_attributes(created_by: current_user, name: name, linkedin_name: name, linkedin_urn: target.urn,
-                                   kind: kind, last_used_at: Time.current)
+                                  kind: kind, last_used_at: Time.current)
         end
         unless profile.kind == kind && profile.linkedin_urn == target.urn && profile.name.casecmp?(name) &&
                profile.linkedin_display_name.casecmp?(name)
