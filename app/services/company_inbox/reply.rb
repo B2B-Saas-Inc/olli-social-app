@@ -9,6 +9,8 @@ module CompanyInbox
       box = thread.company_mailbox
       raise Refused, "Enter a nonblank reply of at most 1,000 characters." unless text.is_a?(String) && text.present? && text.size <= 1000
 
+      raise Refused, "Threads replies are limited to 500 characters." if box.platform == "threads" && text.size > 500
+
       unless request_id.is_a?(String) && request_id.match?(/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i)
         raise Refused, "A valid request ID is required."
       end
@@ -45,7 +47,7 @@ module CompanyInbox
     rescue Pundit::NotAuthorizedError, Refused
       attempt&.update!(outcome: "rejected")
       raise
-    rescue Faraday::Error, JSON::ParserError, KeyError, Social::ReconnectRequiredError => e
+    rescue Faraday::Error, JSON::ParserError, KeyError, Social::PublishError => e
       definite = e.respond_to?(:response_status) && [400, 401, 403, 404, 422, 429].include?(e.response_status)
       attempt.update!(outcome: definite ? "rejected" : "uncertain")
       if e.respond_to?(:response_status)

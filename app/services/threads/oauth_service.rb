@@ -6,9 +6,9 @@ module Threads
     API = "#{GRAPH}/v1.0".freeze
     SCOPES = %w[threads_basic threads_content_publish threads_manage_insights].freeze
 
-    def self.authorization_url(state)
+    def self.authorization_url(state, extra: [])
       params = { client_id: ENV.fetch("THREADS_APP_ID"), redirect_uri: ENV.fetch("THREADS_REDIRECT_URI"),
-                 response_type: "code", scope: SCOPES.join(","), state: state }
+                 response_type: "code", scope: (SCOPES | extra).join(","), state: state }
       "https://threads.com/oauth/authorize?#{params.to_query}"
     end
 

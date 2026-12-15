@@ -8,7 +8,7 @@ class SocialAccount < ApplicationRecord
   PLATFORMS = %w[linkedin twitter facebook instagram threads bluesky youtube].freeze
   ACCOUNT_TYPES = %w[personal organization].freeze
   # Platforms where the API cannot tell a person from a brand, so the owner says.
-  OWNER_TYPED_PLATFORMS = %w[twitter instagram threads bluesky].freeze
+  OWNER_TYPED_PLATFORMS = %w[twitter instagram threads bluesky youtube].freeze
 
   belongs_to :user
   belongs_to :integration

@@ -12,7 +12,7 @@ class CompanyConversation < ApplicationRecord
     if box.platform == "twitter" && !company_messages.exists?(direction: "outbound", outcome: "confirmed")
       return "Review only: this X conversation has no confirmed company reply in the available history."
     end
-    return "The 24-hour reply window has closed." if box.platform != "twitter" && last_inbound_at <= 24.hours.ago
+    return "The 24-hour reply window has closed." if %w[facebook instagram].include?(box.platform) && last_inbound_at <= 24.hours.ago
 
     if company_messages.where.not(id: except_attempt).exists?(outcome: %w[sending uncertain])
       return "Check conversation: an earlier reply has not been confirmed."

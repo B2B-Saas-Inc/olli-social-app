@@ -5,7 +5,20 @@ class CompanyMailbox < ApplicationRecord
   belongs_to :social_account
   has_many :company_conversations, dependent: :delete_all
   PLATFORMS = %w[facebook instagram twitter linkedin bluesky threads youtube].freeze
-  SCOPES = { "facebook" => "pages_messaging", "instagram" => "instagram_manage_messages", "twitter" => "dm.read" }.freeze
+  READ = {
+    "facebook" => %w[pages_messaging], "instagram" => %w[instagram_manage_messages], "twitter" => %w[dm.read],
+    "bluesky" => %w[transition:chat.bsky], "threads" => %w[threads_read_replies threads_manage_mentions],
+    "youtube" => %w[https://www.googleapis.com/auth/youtube.readonly]
+  }.freeze
+  WRITE = {
+    "twitter" => %w[dm.write], "threads" => %w[threads_manage_replies threads_content_publish],
+    "youtube" => %w[https://www.googleapis.com/auth/youtube.force-ssl]
+  }.freeze
+  ID_KEYS = { "twitter" => "user_id", "threads" => "user_id", "youtube" => "channel_id", "bluesky" => "did" }.freeze
+
+  def self.requested(account)
+    READ.fetch(account.platform) | (approved?(account, "write") ? WRITE.fetch(account.platform, []) : [])
+  end
 
   # Operator attests the exact account's approved API access, app review,
   # token flow and subscriptions. Publishing grants cannot opt in a mailbox.
@@ -14,14 +27,15 @@ class CompanyMailbox < ApplicationRecord
   end
 
   def self.eligible?(account)
-    scope = SCOPES[account.platform]
+    scope = READ[account.platform]
+    key = ID_KEYS[account.platform]
     scope && approved?(account, "read") && account.account_type == "organization" &&
       account.connected? && account.user.disabled_at.nil? && account.integration.workspace_id == account.workspace_id &&
       account.integration.platform == account.platform && account.integration.user_id == account.user_id &&
-      account.integration.scopes.to_a.include?(scope) &&
+      (scope - account.integration.scopes.to_a).empty? &&
       Social::CompanyPages.new(account.workspace).chosen[account.platform] == account.external_id &&
       (account.platform != "facebook" || account.access_token.present?) &&
-      (account.platform != "twitter" || account.integration.platform_settings.to_h["user_id"].to_s == account.external_id)
+      (!key || account.integration.platform_settings.to_h[key].to_s == account.external_id)
   end
 
   def enabled?
@@ -34,10 +48,17 @@ class CompanyMailbox < ApplicationRecord
 
   def writable?
     self.class.approved?(social_account, "write") &&
-      (platform != "twitter" || social_account.integration.scopes.to_a.include?("dm.write"))
+      (WRITE.fetch(platform, []) - social_account.integration.scopes.to_a).empty?
   end
 
   def adapter
-    platform == "twitter" ? CompanyInbox::X.new(self) : CompanyInbox::MetaGraph.new(self)
+    case platform
+    when "twitter" then CompanyInbox::X.new(self)
+    when "facebook", "instagram" then CompanyInbox::MetaGraph.new(self)
+    when "bluesky" then CompanyInbox::Bluesky.new(self)
+    when "threads" then CompanyInbox::Threads.new(self)
+    when "youtube" then CompanyInbox::Youtube.new(self)
+    else raise ArgumentError, "Unsupported mailbox"
+    end
   end
 end
