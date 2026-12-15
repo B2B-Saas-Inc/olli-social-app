@@ -4,9 +4,9 @@ import { apiClient } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/shared/PageHeader'
 
-interface Box { platform: string; id?: string; account_id?: string; name?: string; status: string; last_sync_at?: string; configurable?: boolean; x_reconnect?: boolean; readers?: string[]; responders?: string[] }
+interface Box { page_url?: string; platform: string; id?: string; account_id?: string; name?: string; status: string; last_sync_at?: string; configurable?: boolean; x_reconnect?: boolean; reconnect?: boolean; readers?: string[]; responders?: string[] }
 interface Member { id: string; name: string }
-interface Thread { id: string; peer: string; mailbox_id: string; unread: boolean; at: string; last_inbound_at?: string; reply_block?: string }
+interface Thread { public_reply?: boolean; id: string; peer: string; mailbox_id: string; unread: boolean; at: string; last_inbound_at?: string; reply_block?: string }
 interface Message { id: string; text: string; direction: string; outcome: string; at: string }
 interface Page<T> { data: T[]; next_cursor?: string; conversation?: Thread }
 
@@ -16,7 +16,7 @@ function usePrivateGet<T>(url: string) {
 }
 
 const when = (at: string) => new Date(at).toLocaleString()
-const platform = (value: string) => value === 'twitter' ? 'X' : value.charAt(0).toUpperCase() + value.slice(1)
+const platform = (value: string) => value === 'twitter' ? 'X' : value === 'youtube' ? 'YouTube' : value === 'linkedin' ? 'LinkedIn' : value.charAt(0).toUpperCase() + value.slice(1)
 const label = (b: Box) => [b.name, platform(b.platform)].filter(Boolean).join(' · ')
 const outcome: Record<string, string> = { confirmed: 'Sent', sending: 'Sending — check conversation', uncertain: 'Check conversation', rejected: 'Rejected' }
 
@@ -30,9 +30,9 @@ function Grants({ box, base, members, refresh }: { box: Box; base: string; membe
   async function reconnect() {
     setBusy(true)
     try {
-      const result = await apiClient.get(base.replace(/\/inbox$/, '/integrations/twitter/authorize'), { params: { mailbox_account_id: box.account_id } })
+      const result = await apiClient.get(base.replace(/\/inbox$/, `/integrations/${box.platform}/authorize`), { params: { mailbox_account_id: box.account_id } })
       window.location.assign(result.data.data.authorize_url)
-    } catch { setError('Could not start company X authorization.'); setBusy(false) }
+    } catch { setError('Could not start account authorization.'); setBusy(false) }
   }
   async function save(remove = false) {
     setBusy(true); setError('')
@@ -45,7 +45,7 @@ function Grants({ box, base, members, refresh }: { box: Box; base: string; membe
   }
   return <details className="mt-2"><summary>Manage mailbox access</summary>
     <fieldset disabled={busy} className="space-y-2 py-2">
-      {box.x_reconnect && <Button onClick={reconnect}>Authorize company X messaging</Button>}
+      {(box.x_reconnect || box.reconnect) && <Button onClick={reconnect}>Authorize {platform(box.platform)} inbox access</Button>}
       {members.map(m => <div className="flex flex-wrap gap-3" key={m.id}><strong>{m.name}</strong>
         <label><input type="checkbox" checked={read.includes(m.id)} onChange={e => {
           setRead(e.target.checked ? [...read, m.id] : read.filter(i => i !== m.id))
@@ -69,10 +69,11 @@ export function CompanyInbox({ workspaceId }: { workspaceId: string }) {
   const { admin, members } = boxes.data
   const active = boxes.data.data.filter(b => b.id && ['Receiving', 'Initial sync pending', 'Sync delayed'].includes(b.status))
   return <section className="ph-no-capture ph-ignore space-y-4" data-ph-no-capture data-private-inbox>
-    <PageHeader title="Company inbox" description="Review private messages and reply as the company account that received them." />
+    <PageHeader title="Company inbox" description="Review private messages, public comments and mentions. Reply as the company account that received them." />
     <details><summary>Accounts and sync status</summary><ul className="divide-y">{boxes.data.data.map(b =>
       <li className="py-2" key={b.account_id ?? b.platform}><strong>{label(b)}</strong> — {b.status}{b.last_sync_at && ' · Last synced ' + when(b.last_sync_at)}
-        {(b.configurable || b.x_reconnect || (b.id && admin)) && <Grants key={JSON.stringify([b.readers,b.responders])} box={b} base={base} members={members} refresh={() => boxes.refetch()} />}
+        {b.page_url && <p><a href={b.page_url} target="_blank" rel="noopener noreferrer" className="underline">Open LinkedIn Page</a> and select Inbox in admin view.</p>}
+        {(b.configurable || b.reconnect || b.x_reconnect || (b.id && admin)) && <Grants key={JSON.stringify([b.readers,b.responders])} box={b} base={base} members={members} refresh={() => boxes.refetch()} />}
       </li>)}</ul></details>
     <div className="flex flex-wrap items-center gap-4"><label>Mailbox <select value={filter} onChange={e => setFilter(e.target.value)}>
       <option value="">All company accounts</option>{active.map(b => <option key={b.id} value={b.id}>{label(b)}</option>)}</select></label>
@@ -91,7 +92,7 @@ function Threads({ boxes, base, filter, unread }: { boxes: Box[]; base: string; 
   return <div className="grid gap-4 md:grid-cols-[minmax(14rem,1fr)_2fr]">
     <div className="space-y-2"><h2 className="font-semibold">Conversations</h2>
       {result.data.data.map(t => <button className="block rounded border p-2 text-left w-full" key={t.id} onClick={() => setSelected(t)}>
-        {t.unread && <b>Unread · </b>}{t.peer}<small className="block">{boxes.find(b => b.id === t.mailbox_id)?.name} · {when(t.at)}</small></button>)}
+        {t.unread && <b>Unread · </b>}{t.public_reply ? 'Public · ' : 'Private · '}{t.peer}<small className="block">{boxes.find(b => b.id === t.mailbox_id)?.name} · {when(t.at)}</small></button>)}
       {!result.data.data.length && <p>{unread ? 'No unread conversations.' : boxes.filter(b => !filter || b.id === filter).every(b => b.status === 'Receiving') ? 'No messages in this period.' : 'No messages available. Check the account sync status.'}</p>}
       {result.data.next_cursor && <Button variant="outline" onClick={() => setCursor(result.data!.next_cursor!)}>Older conversations</Button>}
       {cursor && <Button variant="outline" onClick={() => setCursor('')}>Newest conversations</Button>}
@@ -131,15 +132,15 @@ function History({ url, box, markRead }: { url: string; box: Box; markRead: () =
   }
   if (!thread || !result.data) return <p role="status">{result.isError ? 'Message history unavailable.' : 'Loading history…'}</p>
   return <section className="space-y-3"><h2 className="font-semibold">Conversation with {thread.peer}</h2>
-    <p>{label(box)}</p>
+    <p>{label(box)} · <strong>{thread.public_reply ? 'Public conversation' : 'Private message'}</strong></p>
     {result.data.next_cursor && <Button variant="outline" onClick={() => setCursor(result.data!.next_cursor!)}>Older messages</Button>}
     {[...result.data.data].reverse().map(m => <div key={m.id} className="border-l-2 pl-3">
       <small>{m.direction === 'inbound' ? thread.peer : box.name} · {when(m.at)} {m.direction === 'outbound' && outcome[m.outcome]}</small>
       <p className="whitespace-pre-wrap break-words">{m.text}</p></div>)}
     {cursor ? <Button onClick={() => setCursor('')}>Return to latest messages</Button> : thread.reply_block ? <p>{thread.reply_block}</p> : <>
       <label className="block">Reply as {label(box)} to {thread.peer}
-        <textarea className="block w-full border rounded p-2" maxLength={1000} value={draft} disabled={busy} onChange={e => { setDraft(e.target.value); key.current = ''; setNotice('') }} /></label>
-      <Button disabled={!draft.trim() || busy} onClick={send}>Send reply</Button>
+        <textarea className="block w-full border rounded p-2" maxLength={box.platform === 'threads' ? 500 : 1000} value={draft} disabled={busy} onChange={e => { setDraft(e.target.value); key.current = ''; setNotice('') }} /></label>
+      <Button disabled={!draft.trim() || busy} onClick={send}>{thread.public_reply ? 'Post public reply' : 'Send private reply'}</Button>
     </>}
     <p role="status">{notice}</p>
   </section>

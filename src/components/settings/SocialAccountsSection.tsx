@@ -248,7 +248,7 @@ export function SocialAccountsSection({ workspaceId }: { workspaceId: string }) 
                             </p>
                           </div>
                           {account.needs_reconnect && <Badge variant="destructive">Reconnect needed</Badge>}
-                          {account.mine && (platform.key === 'twitter' || platform.key === 'instagram' || platform.key === 'threads' || platform.key === 'bluesky') ? (
+                          {account.mine && (platform.key === 'twitter' || platform.key === 'instagram' || platform.key === 'threads' || platform.key === 'bluesky' || platform.key === 'youtube') ? (
                             <Select
                               value={account.account_type}
                               onValueChange={(value) =>

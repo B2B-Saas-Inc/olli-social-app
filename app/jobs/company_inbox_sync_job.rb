@@ -25,9 +25,10 @@ class CompanyInboxSyncJob < ApplicationJob
     end
   rescue ActiveRecord::RecordNotFound
     nil # Opt-out raced the fetch. Never recreate it.
-  rescue Faraday::Error, JSON::ParserError, KeyError, ArgumentError, Social::ReconnectRequiredError => e
+  rescue Faraday::Error, JSON::ParserError, KeyError, ArgumentError, Social::PublishError => e
     # Exception bodies may include private text. Do not log or re-raise them.
-    if e.respond_to?(:response_status) && [401, 403].include?(e.response_status)
+    if e.respond_to?(:response_status) && [401, 403].include?(e.response_status) &&
+       !(box.platform == "youtube" && e.response_status == 403)
       box.destroy!
     else
       seconds = e.respond_to?(:response_headers) && e.response_headers.to_h["retry-after"].to_i

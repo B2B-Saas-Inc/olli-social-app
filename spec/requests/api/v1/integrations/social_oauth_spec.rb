@@ -136,6 +136,25 @@ RSpec.describe "Social OAuth connections", :x_on_plan do
     expect(SocialAccount.last).to have_attributes(platform: "twitter", account_type: "organization", handle: "olli")
   end
 
+  it "limits YouTube reply consent to the approved owner and rejects a different channel" do
+    ENV.merge!("YOUTUBE_CLIENT_ID" => "client", "YOUTUBE_CLIENT_SECRET" => "fixture",
+               "YOUTUBE_REDIRECT_URI" => "https://api.test/v1/integrations/youtube/callback")
+    account = create(:social_account, workspace: workspace, user: workspace.owner, platform_name: "youtube", account_type: "organization")
+    allow(FeatureFlagService).to receive(:flags_for).and_return("social_inbox" => true, "company_social_inbox" => true)
+    ENV["COMPANY_DM_READ_ACCOUNTS"] = account.id
+    ENV["COMPANY_DM_WRITE_ACCOUNTS"] = account.id
+    get "#{base}/youtube/authorize", params: { mailbox_account_id: account.id }, headers: auth_headers_for(member)
+    expect(response).to have_http_status(:forbidden)
+    get "#{base}/youtube/authorize", params: { mailbox_account_id: account.id }, headers: auth_headers_for(workspace.owner)
+    query = Rack::Utils.parse_query(URI(response.parsed_body.dig("data", "authorize_url")).query)
+    expect(query.fetch("scope").split).to include("https://www.googleapis.com/auth/youtube.force-ssl")
+    tokens = { "scope" => query["scope"], "access_token" => "fixture" }
+    allow(Youtube::OAuthService).to receive_messages(tokens: tokens, channel: { "id" => "different" })
+    get "/v1/integrations/youtube/callback", params: { code: "c", state: query["state"] }
+    expect(response.location).to include("status=error")
+    expect(account.reload.account_type).to eq("organization")
+  end
+
   it "requests X messaging scopes only for the approved admin-owned mailbox and refuses a different identity" do
     owner = workspace.owner
     account = create(:social_account, workspace: workspace, user: owner, platform_name: "twitter", account_type: "organization")

@@ -13,8 +13,8 @@ module Youtube
       ActiveModel::Type::Boolean.new.cast(ENV.fetch("YOUTUBE_PUBLIC_UPLOADS_APPROVED", "false")) ? %w[private unlisted public] : ["private"]
     end
 
-    def self.authorize(state)
-      params = { client_id: ENV.fetch("YOUTUBE_CLIENT_ID"), redirect_uri: ENV.fetch("YOUTUBE_REDIRECT_URI"), scope: SCOPES.join(" "),
+    def self.authorize(state, extra: [])
+      params = { client_id: ENV.fetch("YOUTUBE_CLIENT_ID"), redirect_uri: ENV.fetch("YOUTUBE_REDIRECT_URI"), scope: (SCOPES | extra).join(" "),
                  response_type: "code", access_type: "offline", prompt: "consent", state: state }
       "https://accounts.google.com/o/oauth2/v2/auth?#{params.to_query}"
     end
