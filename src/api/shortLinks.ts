@@ -24,7 +24,7 @@ export interface ShortLinkSettingsInput {
   utm?: Partial<Record<UtmParameter, UtmSetting>>
 }
 
-export interface TestLinkInput {
+export interface PreviewLinkInput {
   url: string
   platform: SocialPlatform
   link_settings?: LinkChoice
@@ -32,9 +32,9 @@ export interface TestLinkInput {
   social_account_id?: string
 }
 
-// Short links: the workspace's settings, UTM values, own domains and test links.
+// Short links: the workspace's settings, UTM values, own domains and the links a post will use.
 export const shortLinksApi = {
-  async testLink(workspaceId: string, input: TestLinkInput): Promise<{ short_url: string; target_url: string }> {
+  async previewLink(workspaceId: string, input: PreviewLinkInput): Promise<{ short_url: string; target_url: string }> {
     const { data } = await apiClient.post(`/workspaces/${workspaceId}/short_links`, input)
     return data.data
   },

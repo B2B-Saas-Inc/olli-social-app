@@ -1,20 +1,24 @@
-import { apiClient, unwrapResource, unwrapResources } from './client'
+import { apiClient, unwrapResource } from './client'
 import type { Draft, CreateDraftInput, UpdateDraftInput, DraftFilters, PaginationMeta } from '@/types'
+
+// The campaign is a relationship; without its id, a post published from the draft would lose it.
+function withCampaign(resource: Parameters<typeof unwrapResource<Draft>>[0]): Draft {
+  const campaign = resource.relationships?.campaign as { data?: { id: string } | null } | undefined
+  return { ...unwrapResource<Draft>(resource), campaign_id: campaign?.data?.id ?? null }
+}
 
 export const draftsApi = {
 async list(workspaceId: string, filters?: DraftFilters): Promise<{ drafts: Draft[]; meta?: PaginationMeta }> {
 const response = await apiClient.get(`/workspaces/${workspaceId}/drafts`, { params: filters })
 return {
-drafts: unwrapResources(response.data.data),
+drafts: response.data.data.map(withCampaign),
 meta: response.data.meta,
 }
 },
 
 async get(workspaceId: string, draftId: string): Promise<Draft> {
 const response = await apiClient.get(`/workspaces/${workspaceId}/drafts/${draftId}`)
-// The campaign is a relationship; without its id, a post published from the draft would lose it.
-const resource = response.data.data
-return { ...unwrapResource<Draft>(resource), campaign_id: resource.relationships?.campaign?.data?.id ?? null }
+return withCampaign(response.data.data)
 },
 
 async create(workspaceId: string, data: CreateDraftInput): Promise<Draft> {

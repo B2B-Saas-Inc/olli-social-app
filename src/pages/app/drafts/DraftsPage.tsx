@@ -16,6 +16,9 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/utils'
 import { networkName } from '@/lib/social'
+import { socialAccountsApi } from '@/api/socialAccounts'
+import { useShortLinkSettings } from '@/hooks/useShortLinkSettings'
+import { DraftText } from '@/components/drafts/DraftText'
 import { displayText } from '@/lib/mentions'
 import type { Draft } from '@/types'
 
@@ -55,6 +58,14 @@ export default function DraftsPage() {
       toast.success(warnings[0]?.message ?? 'Approved and scheduled.')
     },
     onError: (error) => toast.error(apiErrorMessage(error, 'That did not work. Try again.')),
+  })
+
+  // A draft written for every network shows the short link of the first one, as Compose's preview does.
+  const settings = useShortLinkSettings(workspaceId)
+  const accountsQuery = useQuery({
+    queryKey: ['social-accounts', workspaceId],
+    queryFn: () => socialAccountsApi.list(workspaceId),
+    enabled: !!workspaceId,
   })
 
   const drafts = query.data?.drafts || []
@@ -100,7 +111,11 @@ export default function DraftsPage() {
                 return (
                   <tr key={draft.id} className="flex flex-col gap-2 border-b border-border-subtle py-3 md:table-row md:py-0">
                     <td className="md:max-w-0 md:py-3 md:pr-6">
-                      <p className="line-clamp-2 text-text-primary">{text || <span className="text-text-tertiary">No text yet</span>}</p>
+                      <p className="line-clamp-2 break-words text-text-primary">
+                        {text
+                          ? <DraftText workspaceId={workspaceId} draft={draft} text={text} settings={settings} accounts={accountsQuery.data?.accounts ?? []} />
+                          : <span className="text-text-tertiary">No text yet</span>}
+                      </p>
                       {draft.approval_state === 'waiting' && (
                         <p className="mt-1 flex items-center gap-1.5 text-text-secondary">
                           <span className="h-2 w-2 rounded-full bg-status-warning-icon" aria-hidden />

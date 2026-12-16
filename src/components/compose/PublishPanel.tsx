@@ -127,6 +127,8 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
       if (warnings[0]) toast(warnings[0].message)
       queryClient.invalidateQueries({ queryKey: ['calendar_events', workspaceId] })
       queryClient.invalidateQueries({ queryKey: ['drafts'] })
+      // The post took the links shown for it; the next one gets its own.
+      queryClient.removeQueries({ queryKey: ['short-link', workspaceId] })
       onPublished(scheduled, chosen.map((a) => a.platform))
       setMode(null)
       setSelected([])

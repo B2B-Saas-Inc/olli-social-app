@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useShortLinks } from '@/hooks/useShortLinks'
 import { useQuery } from '@tanstack/react-query'
 import { feedApi } from '@/api/feed'
 import { NetworkLogo } from '@/components/social/NetworkLogo'
@@ -7,7 +8,7 @@ import { firstUrl } from '@/components/social/previewText'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { resolvePost, signText, type ComposerState } from '@/lib/composer'
 import { renderMentions } from '@/lib/mentions'
-import { knownShortLinkSettings, linkPlan, shortenedText } from '@/lib/shortLinks'
+import { knownShortLinkSettings, linkPlan, linksIn, previewAccount, shortenedText, type PreviewContext } from '@/lib/shortLinks'
 import { networkName } from '@/lib/social'
 import { cn } from '@/lib/utils'
 import type { SocialAccount, SocialPlatform } from '@/types'
@@ -46,7 +47,9 @@ export function ComposePreview({
   platforms,
   accounts,
   signoff = false,
+  linkContext,
 }: {
+  linkContext: PreviewContext
   workspaceId: string
   state: ComposerState
   tab: 'original' | 'advanced' | SocialPlatform
@@ -60,7 +63,7 @@ export function ComposePreview({
   const platform: SocialPlatform | null = following ? tab : picked && platforms.includes(picked) ? picked : platforms[0] ?? null
 
   const own = accounts.filter((a) => a.platform === platform)
-  const account = own.find((a) => a.id === accountId) ?? own.find((a) => a.account_type === 'organization') ?? own[0] ?? null
+  const account = own.find((a) => a.id === accountId) ?? (platform ? previewAccount(accounts, platform) : null)
   const preview = platform ? previewFor(state, platform, account, signoff) : null
 
   // A link card, as the network draws one, when the post has a link and no media.
@@ -73,12 +76,18 @@ export function ComposePreview({
     staleTime: 10 * 60_000,
   })
 
-  // The text shows short links as they will go out; the link card stays the destination's.
-  const plan = linkPlan(knownShortLinkSettings(), state.links)
+  // The text shows the short links the post will use; the link card stays the destination's.
+  const settings = knownShortLinkSettings()
+  const plan = linkPlan(settings, state.links)
+  const found = preview ? linksIn([preview.content, ...(preview.thread_replies ?? [])], plan).filter((link) => link.reason === null) : []
+  const short = useShortLinks(workspaceId, settings, found.map((link) => link.url), {
+    platform: platform ?? 'linkedin',
+    campaign_id: linkContext.campaign?.id,
+    social_account_id: account?.id,
+  }, state.links)
   const shown = preview
-    ? { ...preview, content: shortenedText(preview.content, plan), thread_replies: preview.thread_replies?.map((reply) => shortenedText(reply, plan)) }
+    ? { ...preview, content: shortenedText(preview.content, plan, short), thread_replies: preview.thread_replies?.map((reply) => shortenedText(reply, plan, short)) }
     : preview
-  const shortened = !!shown && shown.content !== preview?.content
 
   if (!platform || !shown) {
     return (
@@ -124,12 +133,13 @@ export function ComposePreview({
         </div>
       )}
       <PostPreview
+        openable={Object.values(short)}
         preview={{ ...shown, link_preview: url ? { url, title: card.data?.title, description: card.data?.description, image_url: card.data?.image_url, site_name: card.data?.site_name } : null }}
         timeLabel="Now"
       />
       <p className="text-xs text-text-tertiary">
         {following ? 'Shows this tab’s text and media.' : 'Shows the original as this network gets it. Edit a network’s tab to change just that one.'}
-        {shortened && ' Short links get their code when the post is sent.'}
+        {found.length > 0 && ' Short links are the ones this post will use; open one to check it.'}
       </p>
     </section>
   )

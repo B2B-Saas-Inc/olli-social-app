@@ -1,9 +1,9 @@
 import { Link2 } from 'lucide-react'
-import { TestLink } from '@/components/compose/TestLink'
 import { Switch } from '@/components/ui/switch'
-import { effectiveUtm, emptyLinkChoice, LONG_REASONS, linkPlan, linksIn, previewValues, taggedUrl, type LinkChoice, type PreviewContext, type ShortLinkSettings } from '@/lib/shortLinks'
+import { effectiveUtm, emptyLinkChoice, LONG_REASONS, linkPlan, linksIn, previewAccount, previewValues, taggedUrl, type LinkChoice, type PreviewContext, type ShortLinkSettings } from '@/lib/shortLinks'
 import { COMPOSER_PLATFORMS } from '@/lib/composer'
 import { PLATFORM_NAMES } from '@/lib/social'
+import { useShortLinks } from '@/hooks/useShortLinks'
 import type { SocialPlatform } from '@/types'
 
 interface Props {
@@ -18,24 +18,20 @@ interface Props {
 
 /** The post's links: which become short links, where each goes, and a switch to leave one long. */
 export function LinksRow({ platform, posts, settings, links = emptyLinkChoice(), onChange, context }: Props) {
-  if (!settings?.enabled) return null
   const plan = linkPlan(settings, links)
   const found = linksIn(posts, plan)
-  if (found.length === 0) return null
+  // The original goes to several networks, so its short link stands for the first, as the preview does.
+  const linkPlatform = platform ?? COMPOSER_PLATFORMS.find((p) => context.accounts.some((account) => account.platform === p)) ?? 'linkedin'
+  const short = useShortLinks(context.workspaceId, settings, found.map((link) => link.url), {
+    platform: linkPlatform,
+    campaign_id: context.campaign?.id,
+    social_account_id: previewAccount(context.accounts, linkPlatform)?.id,
+  }, links)
+  if (!settings?.enabled || found.length === 0) return null
 
   const postOff = links.shorten === false || (links.shorten === undefined && !settings.shorten_by_default)
   const values = previewValues(context, platform)
   const utm = effectiveUtm(settings, links)
-  // The original goes to several networks, so its test link stands for the first, as the preview does.
-  const testPlatform = platform ?? COMPOSER_PLATFORMS.find((p) => context.accounts.some((account) => account.platform === p)) ?? 'linkedin'
-  const accounts = context.accounts.filter((account) => account.platform === testPlatform)
-  const testInput = (url: string) => ({
-    url,
-    platform: testPlatform,
-    link_settings: links,
-    campaign_id: context.campaign?.id,
-    social_account_id: accounts.length === 1 ? accounts[0]?.id : undefined,
-  })
   const toggle = (url: string, on: boolean) =>
     onChange({ ...links, skip: on ? links.skip.filter((skipped) => skipped !== url) : [...links.skip, url] })
 
@@ -64,12 +60,19 @@ export function LinksRow({ platform, posts, settings, links = emptyLinkChoice(),
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-mono" title={url}>{url}</span>
+                  {reason === null && (
+                    <span className="block">
+                      Short link{platform ? '' : ` on ${PLATFORM_NAMES[linkPlatform]}`}:{' '}
+                      {short[url]
+                        ? <a href={short[url]} target="_blank" rel="noreferrer" className="break-all font-mono text-text-link underline">{short[url]}</a>
+                        : <span className="text-muted-foreground">being made…</span>}
+                    </span>
+                  )}
                   <span className="block break-all text-muted-foreground">
                     {reason === null
                       ? `Goes to ${taggedUrl(url, utm, values)}`
                       : LONG_REASONS[reason]}
                   </span>
-                  {reason === null && <TestLink key={JSON.stringify(testInput(url))} workspaceId={context.workspaceId} input={testInput(url)} />}
                 </span>
               </li>
             )

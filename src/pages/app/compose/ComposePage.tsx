@@ -290,6 +290,7 @@ export default function ComposePage() {
         {workspace && (
           <aside className="olli-split-side lg:sticky lg:top-6" aria-label="Preview">
             <ComposePreview
+              linkContext={linkContext}
               workspaceId={workspace.id}
               state={state}
               tab={tab}

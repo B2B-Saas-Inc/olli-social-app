@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { Bookmark, ChevronLeft, ChevronRight, Heart, MessageCircle, Repeat2, Send, Share, ThumbsUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { accountKind, networkName } from '@/lib/social'
@@ -50,7 +50,11 @@ export interface PostPreviewData {
  * cuts it, images in the network's layout, a video player, a carousel or a link card.
  * It is a close likeness, not a pixel copy of each network.
  */
-export function PostPreview({
+export function PostPreview({ openable = [], ...card }: Parameters<typeof PostCard>[0] & { openable?: readonly string[] }) {
+  return <Openable.Provider value={openable}><PostCard {...card} /></Openable.Provider>
+}
+
+function PostCard({
   preview,
   timeLabel,
   className,
@@ -111,6 +115,16 @@ function Header({ preview, platform, timeLabel }: { preview: PostPreviewData; pl
   )
 }
 
+/** The addresses a preview's reader can open: the post's own short links. */
+const Openable = createContext<readonly string[]>([])
+
+function LinkWord({ text }: { text: string }) {
+  const openable = useContext(Openable)
+  return openable.includes(text)
+    ? <a href={text} target="_blank" rel="noreferrer" className="text-text-link hover:underline">{text}</a>
+    : <span className="text-text-link">{text}</span>
+}
+
 function PostText({ text: stored, platform }: { text: string; platform: string | null }) {
   const [open, setOpen] = useState(false)
   const text = displayText(stored)
@@ -123,7 +137,7 @@ function PostText({ text: stored, platform }: { text: string; platform: string |
         segment.kind === 'text' ? (
           <span key={index}>{segment.text}</span>
         ) : (
-          <span key={index} className="text-text-link">{segment.text}</span>
+          <LinkWord key={index} text={segment.text} />
         ),
       )}
       {cut != null && (
@@ -347,7 +361,7 @@ function PostTextInline({ text: stored }: { text: string }) {
   return (
     <span className="whitespace-pre-wrap break-words">
       {previewSegments(shown).map((segment, index) =>
-        segment.kind === 'text' ? <span key={index}>{segment.text}</span> : <span key={index} className="text-text-link">{segment.text}</span>,
+        segment.kind === 'text' ? <span key={index}>{segment.text}</span> : <LinkWord key={index} text={segment.text} />,
       )}
       {cut != null && (
         <>

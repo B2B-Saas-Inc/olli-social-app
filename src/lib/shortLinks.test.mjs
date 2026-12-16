@@ -111,9 +111,11 @@ test('fills a preview with what Compose knows, and marks what only publishing se
   assert.equal(original.get('utm_source'), 'per-network')
 })
 
-test('shows links in the short link’s shape in the post preview', () => {
+test('shows each short link in the post preview, or its shape while it is being made', () => {
   const text = 'See https://example.com/a/long/path and https://example.com/kept'
   const plan = linkPlan(settings, { skip: ['https://example.com/kept'] })
   assert.equal(shortenedText(text, plan), `See https://${settings.host}/••••••• and https://example.com/kept`)
   assert.equal(shortenedText(text, linkPlan(settings, { shorten: false, skip: [] })), text)
+  const known = { 'https://example.com/a/long/path': `https://${settings.host}/abc1234`, 'https://example.com/kept': 'https://unused' }
+  assert.equal(shortenedText(text, plan, known), `See https://${settings.host}/abc1234 and https://example.com/kept`)
 })
