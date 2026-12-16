@@ -14,7 +14,7 @@ module ShortLinks
     def initialize(event)
       @event = event
       @platform = event.social_account&.platform || event.platform
-      @plan = Plan.new(workspace: event.workspace, platform: @platform, link_settings: event.link_settings)
+      @plan = Plan.new(workspace: event.workspace, link_settings: event.link_settings)
     end
 
     def call

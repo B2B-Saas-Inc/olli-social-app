@@ -279,7 +279,7 @@ Rails.application.routes.draw do
       end
 
       resource :short_link_settings, only: %i[show update]
-      resources :short_links, only: :index
+      resources :short_links, only: %i[index create]
       resource :bio_page, only: %i[show create update] do
         get :handle_check
         get :analytics

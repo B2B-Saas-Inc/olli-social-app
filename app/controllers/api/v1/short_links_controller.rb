@@ -25,6 +25,25 @@ module Api
                                                            network: params[:network], limit: params.fetch(:limit, 50))
         render json: { data: stats.as_json }
       end
+
+      # POST /api/v1/workspaces/:workspace_id/short_links
+      # A test link for one link in a post being written: url, platform, and
+      # optionally link_settings, campaign_id and social_account_id. Anyone who
+      # may write a post may make one.
+      def create
+        authorize CalendarEvent.new(workspace: current_workspace), :create?, policy_class: CalendarEventPolicy
+
+        link = ::ShortLinks::TestLink.new(
+          workspace: current_workspace, user: current_user, platform: params[:platform],
+          account: params[:social_account_id].presence && current_workspace.social_accounts.find(params[:social_account_id]),
+          campaign: params[:campaign_id].presence && current_workspace.campaigns.find(params[:campaign_id]),
+          link_settings: params.permit(link_settings: ::ShortLinks::Plan::PERMITTED)[:link_settings]
+        ).call(params[:url].to_s)
+
+        render json: { data: { short_url: link.url, target_url: link.target_url } }, status: :created
+      rescue ::ShortLinks::TestLink::Refused => e
+        render_error(e.message, code: "invalid_link")
+      end
     end
   end
 end

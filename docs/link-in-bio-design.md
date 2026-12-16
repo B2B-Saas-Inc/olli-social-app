@@ -37,7 +37,7 @@ Appendix: what I found in the code
 | Featured posts | The latest posts Olli published, as cards that open the post on its network | `calendar_events` with `status: published` and an `external_post_url`, from the accounts the admin chooses |
 | Instagram post grid | A grid of recent Instagram posts. Each tile opens the link that post mentioned | See below. This is the reason people put a link in their bio at all |
 
-**The Instagram grid** is the part worth building well. Instagram captions don't link, which is why PR 252 leaves Instagram links long (`ShortLinks::Plan::LONG_ON`). An Olli user who writes "link in bio" in a caption today has to swap their bio link by hand. With the grid, each Instagram post Olli publishes that contains a URL adds a tile to the page: the post's image, linked through a short link to that URL. The tile appears when the post is published and stays until the user hides it. Compose can then offer "Add this post's link to my Link in bio" on the Instagram tab.
+**The Instagram grid** is the part worth building well. Instagram captions don't link: Olli shortens them there too, but readers still have to type or copy them. An Olli user who writes "link in bio" in a caption today has to swap their bio link by hand. With the grid, each Instagram post Olli publishes that contains a URL adds a tile to the page: the post's image, linked through a short link to that URL. The tile appears when the post is published and stays until the user hides it. Compose can then offer "Add this post's link to my Link in bio" on the Instagram tab.
 
 ### Ordering, scheduling and expiry
 

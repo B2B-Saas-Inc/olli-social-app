@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { countedText, findLinks, linkPlan, linksIn, refusal, rememberShortLinkSettings, taggedUrl } from './shortLinks.ts'
+import { countedText, findLinks, linkPlan, linksIn, refusal, previewValues, rememberShortLinkSettings, shortenedText, taggedUrl } from './shortLinks.ts'
 import { fromDraftFields, problemsFor, requirementsFor, toDraftFields } from './composer.ts'
 
 // The same cases spec/services/short_links/links_spec.rb runs.
@@ -34,21 +34,21 @@ test('leaves links long that cannot be shortened', () => {
 })
 
 test('counts a shortened link at the short length, as the server does', () => {
-  const plan = linkPlan(settings, 'linkedin')
+  const plan = linkPlan(settings)
   assert.equal(countedText('See https://example.com/a/very/long/path and http://localhost/x', plan),
     'See https://olli.link/xxxxxxx and http://localhost/x')
 })
 
 test('follows the post: off, or a link left long', () => {
-  assert.equal(linkPlan(settings, 'linkedin', { shorten: false, skip: [] }).active, false)
-  const plan = linkPlan(settings, 'threads', { skip: ['https://example.com/a'] })
+  assert.equal(linkPlan(settings, { shorten: false, skip: [] }).active, false)
+  const plan = linkPlan(settings, { skip: ['https://example.com/a'] })
   assert.deepEqual(linksIn(['https://example.com/a https://example.com/b'], plan),
     [{ url: 'https://example.com/a', reason: 'skipped' }, { url: 'https://example.com/b', reason: null }])
 })
 
-test('leaves Instagram long, and everything when no short domain is set', () => {
-  assert.equal(linkPlan(settings, 'instagram').active, false)
-  assert.equal(linkPlan({ ...settings, enabled: false, host: null }, 'linkedin').active, false)
+test('shortens on every network, Instagram included, and nothing without a short domain', () => {
+  assert.equal(linkPlan(settings).active, true)
+  assert.equal(linkPlan({ ...settings, enabled: false, host: null }).active, false)
 })
 
 test('tags the destination, keeping UTM values already in it', () => {
@@ -93,4 +93,27 @@ test('a draft keeps the post\'s own UTM values', () => {
   const links = { skip: [], utm: { utm_campaign: { value: 'launch', override: true } } }
   const fields = toDraftFields({ text: 'x', media: null, versions: {}, links })
   assert.deepEqual(fromDraftFields(fields, new Map()).links, links)
+})
+
+test('fills a preview with what Compose knows, and marks what only publishing sets', () => {
+  const context = { workspace: 'acme', author: 'Jane Doe', campaign: { id: 'c1', title: 'Spring Launch' }, accounts: [{ platform: 'linkedin', name: 'Acme Inc' }] }
+  const utm = Object.fromEntries(Object.entries({
+    utm_source: '{network_company}', utm_campaign: '{campaign}', utm_content: '{post_id}', utm_term: '{account}', utm_id: '{link_id}',
+  }).map(([name, value]) => [name, { value, override: false }]))
+  const params = new URL(taggedUrl('https://example.com/', utm, previewValues(context, 'linkedin'))).searchParams
+  assert.deepEqual(Object.fromEntries(params), {
+    utm_source: 'linkedin', utm_campaign: 'spring-launch', utm_content: 'set-when-published', utm_term: 'acme-inc', utm_id: 'set-when-published',
+  })
+
+  // No campaign: left out, as the server leaves it out. The original goes to several networks.
+  const original = new URL(taggedUrl('https://example.com/', utm, previewValues({ ...context, campaign: undefined }, null))).searchParams
+  assert.equal(original.has('utm_campaign'), false)
+  assert.equal(original.get('utm_source'), 'per-network')
+})
+
+test('shows links in the short link’s shape in the post preview', () => {
+  const text = 'See https://example.com/a/long/path and https://example.com/kept'
+  const plan = linkPlan(settings, { skip: ['https://example.com/kept'] })
+  assert.equal(shortenedText(text, plan), `See https://${settings.host}/••••••• and https://example.com/kept`)
+  assert.equal(shortenedText(text, linkPlan(settings, { shorten: false, skip: [] })), text)
 })

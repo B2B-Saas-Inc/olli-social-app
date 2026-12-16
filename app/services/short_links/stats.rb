@@ -33,7 +33,7 @@ module ShortLinks
     private
 
     def scope
-      links = @workspace.short_links
+      links = @workspace.short_links.where.not(network: TestLink::NETWORK)
       links = links.where(calendar_event_id: @calendar_event_id) if @calendar_event_id
       links = links.where(network: @network) if @network
       links

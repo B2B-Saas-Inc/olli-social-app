@@ -5,8 +5,8 @@ require "rails_helper"
 RSpec.describe ShortLinks::Plan, :short_links do
   let(:workspace) { create(:workspace) }
 
-  def plan(platform: "linkedin", **)
-    described_class.new(workspace: workspace, platform: platform, **)
+  def plan(**)
+    described_class.new(workspace: workspace, **)
   end
 
   it "shortens public web links" do
@@ -39,10 +39,6 @@ RSpec.describe ShortLinks::Plan, :short_links do
     workspace.update!(settings: { "short_links" => { "shorten_by_default" => false } })
 
     expect(plan.active?).to be(false)
-  end
-
-  it "leaves Instagram's links long, since captions don't link" do
-    expect(plan(platform: "instagram").active?).to be(false)
   end
 
   it "is off when Olli's short domain isn't set" do

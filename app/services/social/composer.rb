@@ -105,7 +105,7 @@ module Social
     # Olli won't put its name on a link Google lists as unsafe.
     def check_links(events)
       urls = events.flat_map do |event|
-        ShortLinks::Plan.new(workspace: @workspace, platform: event.social_account.platform, link_settings: event.link_settings)
+        ShortLinks::Plan.new(workspace: @workspace, link_settings: event.link_settings)
                         .shortened([event.content, *Array(event.thread_replies)])
       end
       unsafe = ShortLinks::WebRisk.unsafe(urls)

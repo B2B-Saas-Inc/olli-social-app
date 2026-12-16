@@ -27,7 +27,7 @@ module Social
     # link_settings: the post's own choice, or nil for the workspace default.
     def self.errors(platform, content, media, replies: [], workspace: nil, link_settings: nil)
       media = Array(media).compact
-      links = ::ShortLinks::Plan.new(workspace: workspace, platform: platform, link_settings: link_settings)
+      links = ::ShortLinks::Plan.new(workspace: workspace, link_settings: link_settings)
       text = ::Mentions::Renderer.text(workspace, links.counted_text(content), platform)
       replies = Array(replies).map { |reply| ::Mentions::Renderer.text(workspace, links.counted_text(reply), platform) }
       problems = errors_for_text(platform, text, media, replies)

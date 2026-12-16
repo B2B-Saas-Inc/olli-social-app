@@ -7,6 +7,7 @@ import { firstUrl } from '@/components/social/previewText'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { resolvePost, signText, type ComposerState } from '@/lib/composer'
 import { renderMentions } from '@/lib/mentions'
+import { knownShortLinkSettings, linkPlan, shortenedText } from '@/lib/shortLinks'
 import { networkName } from '@/lib/social'
 import { cn } from '@/lib/utils'
 import type { SocialAccount, SocialPlatform } from '@/types'
@@ -72,7 +73,14 @@ export function ComposePreview({
     staleTime: 10 * 60_000,
   })
 
-  if (!platform || !preview) {
+  // The text shows short links as they will go out; the link card stays the destination's.
+  const plan = linkPlan(knownShortLinkSettings(), state.links)
+  const shown = preview
+    ? { ...preview, content: shortenedText(preview.content, plan), thread_replies: preview.thread_replies?.map((reply) => shortenedText(reply, plan)) }
+    : preview
+  const shortened = !!shown && shown.content !== preview?.content
+
+  if (!platform || !shown) {
     return (
       <section aria-labelledby="compose-preview" className="space-y-2">
         <h2 id="compose-preview" className="text-sm font-semibold text-text-primary">Preview</h2>
@@ -116,11 +124,12 @@ export function ComposePreview({
         </div>
       )}
       <PostPreview
-        preview={{ ...preview, link_preview: url ? { url, title: card.data?.title, description: card.data?.description, image_url: card.data?.image_url, site_name: card.data?.site_name } : null }}
+        preview={{ ...shown, link_preview: url ? { url, title: card.data?.title, description: card.data?.description, image_url: card.data?.image_url, site_name: card.data?.site_name } : null }}
         timeLabel="Now"
       />
       <p className="text-xs text-text-tertiary">
         {following ? 'Shows this tab’s text and media.' : 'Shows the original as this network gets it. Edit a network’s tab to change just that one.'}
+        {shortened && ' Short links get their code when the post is sent.'}
       </p>
     </section>
   )

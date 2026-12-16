@@ -24,6 +24,17 @@ RSpec.describe ShortLinks::Rewriter, :short_links do
     expect(link.target_url).to include("utm_source=linkedin", "utm_medium=organic", "utm_content=#{post.id}", "utm_id=#{link.id}")
   end
 
+  it "shortens an Instagram caption's links too, though they don't link there", :aggregate_failures do
+    instagram = create(:social_account, workspace: workspace, user: user, platform_name: "instagram")
+    post = build(:calendar_event, workspace: workspace, user: user, social_account: instagram, content: "https://example.com/a")
+    post.save!(validate: false)
+
+    result = described_class.new(post).call
+
+    expect(result.content).to eq(ShortLink.sole.url)
+    expect(ShortLink.sole).to have_attributes(network: "instagram", destination_url: "https://example.com/a")
+  end
+
   it "gives each link its own utm_id" do
     described_class.new(event(content: "https://example.com/a https://example.com/b")).call
 
