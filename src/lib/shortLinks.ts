@@ -136,17 +136,23 @@ export function linkPlan(settings: ShortLinkSettings | null | undefined, choice:
   }
 }
 
-function withShortLinks(text: string, plan: LinkPlan, code: string): string {
+function withShortLinks(text: string, plan: LinkPlan, code: string, known: Record<string, string> = {}): string {
   if (!plan.active || !plan.host) return text
   const placeholder = `https://${plan.host}/${code}`
-  return replaceLinks(text, (url) => (plan.reason(url) ? null : placeholder))
+  return replaceLinks(text, (url) => (plan.reason(url) ? null : known[url] ?? placeholder))
 }
 
 /** text as the network will count it: each shortened link at a short link's length. */
 export const countedText = (text: string, plan: LinkPlan): string => withShortLinks(text, plan, 'x'.repeat(CODE_LENGTH))
 
-/** text as a preview shows it: the short link's shape, since its code is chosen when the post is sent. */
-export const shortenedText = (text: string, plan: LinkPlan): string => withShortLinks(text, plan, '•'.repeat(CODE_LENGTH))
+/** text as a preview shows it: each short link by its address in known, or its shape while it is being made. */
+export const shortenedText = (text: string, plan: LinkPlan, known?: Record<string, string>): string => withShortLinks(text, plan, '•'.repeat(CODE_LENGTH), known)
+
+/** The account a network's preview and links stand for: its company page, or else the first. */
+export function previewAccount<T extends { platform: SocialPlatform; account_type?: string | null }>(accounts: T[], platform: SocialPlatform): T | null {
+  const own = accounts.filter((account) => account.platform === platform)
+  return own.find((account) => account.account_type === 'organization') ?? own[0] ?? null
+}
 
 /** The links in posts, each once, with why it stays long (null when it is shortened). */
 export function linksIn(posts: string[], plan: LinkPlan): { url: string; reason: LongReason | null }[] {
@@ -173,7 +179,7 @@ export interface PreviewContext {
   author: string
   /** The chosen campaign, its title null until it loads; unset when there is none. */
   campaign?: { id: string; title: string | null }
-  accounts: { id: string; platform: SocialPlatform; name: string }[]
+  accounts: { id: string; platform: SocialPlatform; name: string; account_type?: string | null }[]
   workspaceId: string
 }
 

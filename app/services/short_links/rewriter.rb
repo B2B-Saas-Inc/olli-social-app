@@ -3,7 +3,7 @@
 module ShortLinks
   # Turns the links in a post into short links just before it is sent. A post
   # sent again (a retry, a half-sent X thread) reuses the links it already has,
-  # so the same codes go out.
+  # so the same codes go out, and a new post takes the links its previews showed.
   class Rewriter
     Result = Struct.new(:content, :replies, keyword_init: true)
 
@@ -33,6 +33,16 @@ module ShortLinks
                  replies: replies.map { |reply| Links.replace(reply) { |url| links[url] } })
     end
 
+    # Keeps the links the previews showed for this post, so that another post
+    # sent before it does not take them.
+    def hold
+      return unless @event.id && @plan.active?
+
+      @plan.shortened([@event.content.to_s, *Array(@event.thread_replies)]).each do |url|
+        preview_links.claim(url, @event.id) unless existing[url]
+      end
+    end
+
     private
 
     def existing
@@ -44,7 +54,26 @@ module ShortLinks
     end
 
     def link_for(url)
-      existing[url] || create(url)
+      link = existing[url] || (@event.id && preview_links.claim(url, @event.id))
+      return create(url) unless link
+
+      link.network == PreviewLink::NETWORK ? send_on(link) : link
+    end
+
+    def preview_links
+      PreviewLink.new(workspace: @event.workspace, user: @event.user, platform: @platform, account: @event.social_account,
+                      campaign: @event.campaign, link_settings: @event.link_settings)
+    end
+
+    # Makes a previewed link the post's own: tagged with the post's values as they
+    # are now, and without the clicks of whoever tried it before it was sent.
+    def send_on(link)
+      target = Utm.tag(link.destination_url, utm, Utm.values_for(@event).merge("link_id" => link.id))
+      link.transaction do
+        link.clicks.delete_all
+        link.update!(network: Utm::NETWORKS.fetch(@platform), target_url: target)
+      end
+      link
     end
 
     def create(url)

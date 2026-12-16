@@ -52,6 +52,7 @@ module Social
         events.each do |event|
           event.slack_amplification = request if request
           event.save!
+          ShortLinks::Rewriter.new(event).hold
         end
       end
       events.each { |event| ActiveRecord.after_all_transactions_commit { Dispatcher.publish_now(event) } } unless scheduled_for
