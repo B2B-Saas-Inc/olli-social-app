@@ -8,9 +8,17 @@ module Api
         # How long the web app has to trade a sign-in code for its JWT.
         EXCHANGE_CODE_TTL = 60.seconds
 
+        # Where a sign-in that began in the mobile app goes back to: the app
+        # passes it as ?origin= when it opens /auth/google_oauth2. Only these
+        # exact addresses, so the code is never sent anywhere else; any other
+        # origin (the web app's own pages arrive as the referer) ends on the
+        # web app.
+        APP_RETURN_URLS = %w[ollisocial://auth/callback].freeze
+
         # POST /auth/google_oauth2/callback
         # Processes the Google OAuth2 callback, creates or finds the user, and
-        # redirects to the web app with a single-use code for POST /auth/exchange.
+        # redirects to the web app, or to the mobile app when it began there,
+        # with a single-use code for POST /auth/exchange.
         # The JWT is never part of a URL, where proxies, browser history and
         # analytics would keep it.
         def google_oauth2
@@ -26,24 +34,17 @@ module Api
           user.confirm unless user.confirmed?
 
           if user.persisted?
-            frontend_url = ENV.fetch("FRONTEND_URL", "http://localhost:3001")
-
             # MEDIUM-9: Reject disabled/suspended accounts at the OAuth level.
             # A disabled user should not be able to authenticate and receive a
             # fresh JWT token, even if their Google account is still valid.
-            if user.disabled_at.present?
-              return redirect_to(
-                "#{frontend_url}/auth/callback?error=account_suspended",
-                allow_other_host: true
-              )
-            end
+            return redirect_to("#{return_url}?error=account_suspended", allow_other_host: true) if user.disabled_at.present?
 
             # Store OAuth tokens for future use
             store_oauth_token(user, auth_data)
 
             code = issue_exchange_code(user)
 
-            redirect_to "#{frontend_url}/auth/callback?code=#{code}", allow_other_host: true
+            redirect_to "#{return_url}?code=#{code}", allow_other_host: true
           else
             render json: {
               error: {
@@ -97,6 +98,17 @@ module Api
         end
 
         private
+
+        # The mobile app's callback when the sign-in began there, otherwise the
+        # web app's.
+        #
+        # @return [String]
+        def return_url
+          origin = request.env["omniauth.origin"].to_s
+          return origin if APP_RETURN_URLS.include?(origin)
+
+          "#{ENV.fetch("FRONTEND_URL", "http://localhost:3001")}/auth/callback"
+        end
 
         # @param user [User]
         # @return [String] a random code that redeems to this user once
