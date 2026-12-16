@@ -474,7 +474,7 @@ function fileRequirements(platform: SocialPlatform, media: ComposerMedia | null)
  * and, when signoff (the plan signs posts), OLLI_SIGNOFF at the end.
  */
 export function requirementsFor(platform: SocialPlatform, posts: string[], media: ComposerMedia | ComposerMedia[] | null, links?: LinkChoice, signoff = false): Requirement[] {
-  const plan = linkPlan(knownShortLinkSettings(), platform, links)
+  const plan = linkPlan(knownShortLinkSettings(), links)
   const sent = posts.map((post) => renderMentions(platform, countedText(post, plan)))
   const first = Array.isArray(media) ? media[0] ?? null : media
   return [...textRequirements(platform, sent, first, signoff), ...tagRequirements(platform, posts), ...linkRequirements(posts, plan), ...mediaRequirements(platform, media)]
@@ -482,7 +482,7 @@ export function requirementsFor(platform: SocialPlatform, posts: string[], media
 
 /** The length a network counts one post at. */
 export function sentLength(platform: SocialPlatform, post: string, links?: LinkChoice, signoff = false): number {
-  const sent = renderMentions(platform, countedText(post, linkPlan(knownShortLinkSettings(), platform, links)))
+  const sent = renderMentions(platform, countedText(post, linkPlan(knownShortLinkSettings(), links)))
   return postLength(platform, signoff ? signText(sent) : sent)
 }
 

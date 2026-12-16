@@ -12,7 +12,9 @@ meta: response.data.meta,
 
 async get(workspaceId: string, draftId: string): Promise<Draft> {
 const response = await apiClient.get(`/workspaces/${workspaceId}/drafts/${draftId}`)
-return unwrapResource(response.data.data)
+// The campaign is a relationship; without its id, a post published from the draft would lose it.
+const resource = response.data.data
+return { ...unwrapResource<Draft>(resource), campaign_id: resource.relationships?.campaign?.data?.id ?? null }
 },
 
 async create(workspaceId: string, data: CreateDraftInput): Promise<Draft> {

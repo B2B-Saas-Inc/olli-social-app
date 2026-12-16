@@ -47,7 +47,6 @@ const PATTERN = /https?:\/\/[^\s<>"]+/gi
 const TRAILING = /[.,;:!?'’”»]+$/
 export const MAX_LINK_LENGTH = 2048
 export const CODE_LENGTH = 7
-const LONG_ON: SocialPlatform[] = ['instagram']
 const PRIVATE_SUFFIXES = ['.local', '.localhost', '.internal', '.lan', '.home', '.corp', '.test', '.invalid', '.example']
 
 export const UTM_NETWORKS: Record<SocialPlatform, string> = {
@@ -120,11 +119,11 @@ export interface LinkPlan {
   reason: (url: string) => LongReason | null
 }
 
-/** What one network's version does with its links. */
-export function linkPlan(settings: ShortLinkSettings | null | undefined, platform: SocialPlatform, choice: LinkChoice = emptyLinkChoice()): LinkPlan {
+/** What one version of a post does with its links. */
+export function linkPlan(settings: ShortLinkSettings | null | undefined, choice: LinkChoice = emptyLinkChoice()): LinkPlan {
   const host = settings?.enabled ? settings.host : null
   const shorten = choice.shorten ?? settings?.shorten_by_default ?? true
-  const active = !!host && shorten && !LONG_ON.includes(platform)
+  const active = !!host && shorten
   const shortHosts = [settings?.default_host, settings?.host].filter((h): h is string => !!h)
   return {
     active,
@@ -137,12 +136,17 @@ export function linkPlan(settings: ShortLinkSettings | null | undefined, platfor
   }
 }
 
-/** text as the network will count it: each shortened link at a short link's length. */
-export function countedText(text: string, plan: LinkPlan): string {
+function withShortLinks(text: string, plan: LinkPlan, code: string): string {
   if (!plan.active || !plan.host) return text
-  const placeholder = `https://${plan.host}/${'x'.repeat(CODE_LENGTH)}`
+  const placeholder = `https://${plan.host}/${code}`
   return replaceLinks(text, (url) => (plan.reason(url) ? null : placeholder))
 }
+
+/** text as the network will count it: each shortened link at a short link's length. */
+export const countedText = (text: string, plan: LinkPlan): string => withShortLinks(text, plan, 'x'.repeat(CODE_LENGTH))
+
+/** text as a preview shows it: the short link's shape, since its code is chosen when the post is sent. */
+export const shortenedText = (text: string, plan: LinkPlan): string => withShortLinks(text, plan, '•'.repeat(CODE_LENGTH))
 
 /** The links in posts, each once, with why it stays long (null when it is shortened). */
 export function linksIn(posts: string[], plan: LinkPlan): { url: string; reason: LongReason | null }[] {
@@ -163,10 +167,40 @@ export function unknownFields(value: string, fields: Record<string, string>): st
 const TOKEN = /\{([a-z_]+)\}/g
 const clean = (value: string) => value.trim().toLowerCase().replace(/\s+/g, '-').slice(0, 100)
 
+/** What Compose knows about a post before it is sent. */
+export interface PreviewContext {
+  workspace: string
+  author: string
+  /** The chosen campaign, its title null until it loads; unset when there is none. */
+  campaign?: { id: string; title: string | null }
+  accounts: { id: string; platform: SocialPlatform; name: string }[]
+  workspaceId: string
+}
+
+/** Stands in a preview for a value that only exists once the post is sent. */
+export const SET_ON_PUBLISH = 'set-when-published'
+
+/** The values for a preview's fields. platform: null for the original, which goes to several. */
+export function previewValues(context: PreviewContext, platform: SocialPlatform | null): Record<string, string> {
+  const accounts = context.accounts.filter((account) => account.platform === platform)
+  const perNetwork = 'per-network'
+  return {
+    network: platform ? UTM_NETWORKS[platform] : perNetwork,
+    network_company: platform ? UTM_COMPANIES[platform] : perNetwork,
+    account: !platform ? perNetwork : (accounts.length === 1 && accounts[0]?.name) || SET_ON_PUBLISH,
+    campaign: context.campaign ? context.campaign.title ?? SET_ON_PUBLISH : '',
+    campaign_id: context.campaign?.id ?? '',
+    workspace: context.workspace,
+    author: context.author,
+    post_id: SET_ON_PUBLISH,
+    publish_date: SET_ON_PUBLISH,
+    link_id: SET_ON_PUBLISH,
+  }
+}
+
 /**
- * Where a short link sends people. Fields without a value yet (the post's id
- * before it exists) are shown as {field}; the server leaves out a parameter
- * whose value comes out empty.
+ * Where a short link sends people. A field not in values is left as written; a
+ * parameter whose value comes out empty is left out, as the server does.
  */
 export function taggedUrl(destination: string, utm: Partial<Record<UtmParameter, UtmSetting>>, values: Record<string, string | null | undefined>): string {
   let parsed: URL

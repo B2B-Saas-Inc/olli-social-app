@@ -1,5 +1,6 @@
 import { apiClient } from './client'
-import type { ShortLinkSettings, UtmParameter, UtmSetting } from '@/lib/shortLinks'
+import type { LinkChoice, ShortLinkSettings, UtmParameter, UtmSetting } from '@/lib/shortLinks'
+import type { SocialPlatform } from '@/types'
 
 /** What a domain is for: short links, or the root of the Link in bio page. Each has its own list. */
 export type DomainPurpose = 'short_links' | 'bio_page'
@@ -23,8 +24,21 @@ export interface ShortLinkSettingsInput {
   utm?: Partial<Record<UtmParameter, UtmSetting>>
 }
 
-// Short links: the workspace's settings, UTM values and own domains.
+export interface TestLinkInput {
+  url: string
+  platform: SocialPlatform
+  link_settings?: LinkChoice
+  campaign_id?: string
+  social_account_id?: string
+}
+
+// Short links: the workspace's settings, UTM values, own domains and test links.
 export const shortLinksApi = {
+  async testLink(workspaceId: string, input: TestLinkInput): Promise<{ short_url: string; target_url: string }> {
+    const { data } = await apiClient.post(`/workspaces/${workspaceId}/short_links`, input)
+    return data.data
+  },
+
   async settings(workspaceId: string): Promise<ShortLinkSettings> {
     const { data } = await apiClient.get(`/workspaces/${workspaceId}/short_link_settings`)
     return data.data

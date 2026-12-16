@@ -169,6 +169,8 @@ export interface CampaignAssignment {
 
 export interface Draft {
   newsletter_account_id?: string | null
+  /** Filled in when one draft is loaded. */
+  campaign_id?: string | null
   id: string
   content: string
   platform: string | null

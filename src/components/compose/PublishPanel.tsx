@@ -226,12 +226,12 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
             <Checkbox
               className="mt-0.5"
               checked={state.links?.shorten ?? shortLinks.shorten_by_default}
-              onCheckedChange={(on) => onLinksChange({ skip: state.links?.skip ?? [], shorten: on === true })}
+              onCheckedChange={(on) => onLinksChange({ ...state.links, skip: state.links?.skip ?? [], shorten: on === true })}
             />
             <span>
               Shorten links
               <span className="block text-xs font-normal text-text-secondary">
-                As {shortLinks.host} links that add your UTM values. Instagram keeps links as written.
+                As {shortLinks.host} links that add your UTM values. Instagram captions don’t link.
               </span>
             </span>
           </label>

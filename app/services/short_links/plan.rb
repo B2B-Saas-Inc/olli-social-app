@@ -4,17 +4,14 @@ module ShortLinks
   # Which links in one network's version of a post become short links, and
   # what the post then counts as. Nothing is created here.
   class Plan
-    # Captions on Instagram do not link, so its links are left as they are.
-    LONG_ON = %w[instagram].freeze
     PRIVATE_SUFFIXES = %w[.local .localhost .internal .lan .home .corp .test .invalid .example].freeze
 
     attr_reader :host
 
     # host: nil works out the workspace's host. link_settings: the post's
     # { "shorten" => bool, "skip" => [url] }, or nil for the workspace default.
-    def initialize(workspace:, platform:, link_settings: nil, host: :workspace)
+    def initialize(workspace:, link_settings: nil, host: :workspace)
       @workspace = workspace
-      @platform = platform.to_s
       @link_settings = self.class.normalize(link_settings)
       settings = Settings.new(workspace) if workspace
       @shorten = @link_settings.fetch("shorten") { settings ? settings.shorten_by_default? : true }
@@ -39,7 +36,7 @@ module ShortLinks
     end
 
     def active?
-      @host.present? && @shorten && LONG_ON.exclude?(@platform)
+      @host.present? && @shorten
     end
 
     def shorten?(url)

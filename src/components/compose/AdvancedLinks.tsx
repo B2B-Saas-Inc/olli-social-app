@@ -5,8 +5,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import {
-  effectiveUtm, emptyLinkChoice, findLinks, taggedUrl, unknownFields, UTM_COMPANIES, UTM_HINTS, UTM_NETWORKS, UTM_PARAMETERS,
-  type LinkChoice, type ShortLinkSettings, type UtmParameter, type UtmSetting,
+  effectiveUtm, emptyLinkChoice, findLinks, previewValues, SET_ON_PUBLISH, taggedUrl, unknownFields, UTM_HINTS, UTM_PARAMETERS,
+  type LinkChoice, type PreviewContext, type ShortLinkSettings, type UtmParameter, type UtmSetting,
 } from '@/lib/shortLinks'
 import { PLATFORM_NAMES } from '@/lib/social'
 import { cn } from '@/lib/utils'
@@ -19,13 +19,14 @@ interface Props {
   /** The first network the post can go to, for the example link. */
   platform: SocialPlatform
   onChange: (links: LinkChoice) => void
+  context: PreviewContext
 }
 
 /**
  * The Advanced tab: the workspace's UTM values for review, and this post's own
  * value for any parameter. Changes here apply to this post only.
  */
-export function AdvancedLinks({ settings, links = emptyLinkChoice(), text, platform, onChange }: Props) {
+export function AdvancedLinks({ settings, links = emptyLinkChoice(), text, platform, onChange, context }: Props) {
   if (!settings?.enabled) {
     return <p className="text-sm text-muted-foreground">Short links aren’t switched on for Olli yet, so links go out as written with no UTM values.</p>
   }
@@ -40,14 +41,16 @@ export function AdvancedLinks({ settings, links = emptyLinkChoice(), text, platf
     onChange(Object.keys(next).length > 0 ? { ...rest, utm: next } : rest)
   }
   const example = findLinks(text)[0]?.url ?? 'https://example.com/page'
-  const values = { network: UTM_NETWORKS[platform], network_company: UTM_COMPANIES[platform], link_id: '0b5d6f5e-1c1a-4a59-9b1e-2f6c3f0f9a11' }
+  const values = previewValues(context, platform)
+  const utm = effectiveUtm(settings, links)
+  const noCampaign = !context.campaign && Object.values(utm).some((setting) => setting.value.includes('{campaign'))
 
   return (
     <div className="space-y-4">
       <label className="flex items-center justify-between gap-4 text-sm">
         <span>
           Shorten links in this post
-          <span className="block text-xs text-muted-foreground">As {settings.host} links that add the UTM values below. Instagram keeps links as written.</span>
+          <span className="block text-xs text-muted-foreground">As {settings.host} links that add the UTM values below. Instagram captions don’t link.</span>
         </span>
         <Switch checked={shorten} onCheckedChange={(on) => onChange({ ...links, shorten: on })} aria-label="Shorten links in this post" />
       </label>
@@ -119,8 +122,11 @@ export function AdvancedLinks({ settings, links = emptyLinkChoice(), text, platf
         </ul>
         <div className="rounded-md bg-muted/40 p-2.5 text-xs">
           <span className="font-medium">On {PLATFORM_NAMES[platform]}, {example} would go to:</span>
-          <code className="mt-1 block break-all text-muted-foreground">{taggedUrl(example, effectiveUtm(settings, links), values)}</code>
-          <span className="mt-1 block text-[11px] text-muted-foreground">Fields shown in braces are filled in when the post is sent.</span>
+          <code className="mt-1 block break-all text-muted-foreground">{taggedUrl(example, utm, values)}</code>
+          <span className="mt-1 block text-[11px] text-muted-foreground">
+            “{SET_ON_PUBLISH}” is replaced with the real value when the post is sent.
+            {noCampaign && ' No campaign is chosen, so the campaign is left out.'}
+          </span>
         </div>
       </div>
     </div>

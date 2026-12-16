@@ -15,7 +15,7 @@ import {
   sentLength, filesOf, ownFiles, setPlatformFiles, setPlatformPosts, withFiles, type ComposerState, type Requirement,
 } from '@/lib/composer'
 import { displayText } from '@/lib/mentions'
-import { knownShortLinkSettings, type LinkChoice } from '@/lib/shortLinks'
+import { knownShortLinkSettings, type LinkChoice, type PreviewContext } from '@/lib/shortLinks'
 import { PLATFORM_NAMES, PLATFORM_TEXT_LIMITS } from '@/lib/social'
 import { cn } from '@/lib/utils'
 import { BILLING_PATH } from '@/utils/subscription'
@@ -41,11 +41,13 @@ interface Props {
   onClear: () => void
   /** The plan adds OLLI_SIGNOFF to every post. */
   signoff?: boolean
+  /** Fills the fields in the link previews. */
+  linkContext: PreviewContext
 }
 
 export function PostEditor({
   workspaceId, state, onChange, platforms, youtubeVisibilities, accountsLoaded, tab, onTabChange,
-  draftStatus, onSaveDraft, onCopy, onClear, signoff = false,
+  draftStatus, onSaveDraft, onCopy, onClear, signoff = false, linkContext,
 }: Props) {
   const started = hasText(state) || filesOf(state).length > 0
   const empty = !started && Object.keys(state.versions).length === 0
@@ -92,7 +94,7 @@ export function PostEditor({
               className="min-h-[220px]"
             />
             <p className="text-xs text-text-secondary">{[...displayText(state.text)].length.toLocaleString()} characters</p>
-            <LinksRow platform={null} posts={[state.text]} settings={knownShortLinkSettings()} links={state.links} onChange={(links) => onChange(setLinks(links))} />
+            <LinksRow context={linkContext} platform={null} posts={[state.text]} settings={knownShortLinkSettings()} links={state.links} onChange={(links) => onChange(setLinks(links))} />
             {signoff && (
               <p className="text-xs text-text-secondary">
                 Posts on the Free plan end with “{OLLI_SIGNOFF}”.{' '}
@@ -126,13 +128,13 @@ export function PostEditor({
           </TabsContent>
 
           <TabsContent value="advanced" className="mt-3">
-            <AdvancedLinks settings={knownShortLinkSettings()} links={state.links} text={state.text} platform={platforms[0] ?? 'linkedin'}
+            <AdvancedLinks context={linkContext} settings={knownShortLinkSettings()} links={state.links} text={state.text} platform={platforms[0] ?? 'linkedin'}
               onChange={(links) => onChange(setLinks(links))} />
           </TabsContent>
 
           {platforms.map((platform) => (
             <TabsContent key={platform} value={platform} className="mt-3 space-y-3">
-              <PlatformEditor youtubeVisibilities={youtubeVisibilities} workspaceId={workspaceId} platform={platform} state={state} onChange={onChange} signoff={signoff} />
+              <PlatformEditor youtubeVisibilities={youtubeVisibilities} workspaceId={workspaceId} platform={platform} state={state} onChange={onChange} signoff={signoff} linkContext={linkContext} />
             </TabsContent>
           ))}
         </Tabs>
@@ -179,7 +181,8 @@ function PlatformSummary({ platform, state, signoff, onOpen }: { platform: Socia
   )
 }
 
-function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibilities, signoff }: {
+function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibilities, signoff, linkContext }: {
+  linkContext: PreviewContext
   youtubeVisibilities: string[]
   signoff: boolean
   workspaceId: string
@@ -234,7 +237,7 @@ function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibil
           <TagPreview platform={platform} text={text} />
         </>
       )}
-      <LinksRow platform={platform} posts={posts} settings={knownShortLinkSettings()} links={state.links} onChange={(links) => onChange(setLinks(links))} />
+      <LinksRow context={linkContext} platform={platform} posts={posts} settings={knownShortLinkSettings()} links={state.links} onChange={(links) => onChange(setLinks(links))} />
 
       <MediaList
         workspaceId={workspaceId}

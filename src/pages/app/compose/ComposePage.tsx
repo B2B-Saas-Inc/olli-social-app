@@ -22,6 +22,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { aiUsageLine, composeSentence } from '@/utils/tabSentences'
 import { assetsApi } from '@/api/assets'
 import { draftsApi } from '@/api/drafts'
+import { campaignsApi } from '@/api/campaigns'
+import { useAuthStore } from '@/stores/authStore'
 import { socialAccountsApi } from '@/api/socialAccounts'
 import {
   COMPOSER_PLATFORMS, emptyComposer, fileIdsIn, fromDraftFields, hasText, resolvePost,
@@ -66,6 +68,20 @@ export default function ComposePage() {
   // Tags read as names in the original, and as each network shows them in its tab.
   const currentContent = textTab === 'original' ? displayText(state.text) : renderMentions(textTab, resolvePost(state, textTab).posts.join('\n\n'))
   useShortLinkSettings(workspace?.id)
+  const user = useAuthStore((store) => store.user)
+  const campaignQuery = useQuery({
+    queryKey: ['campaign', workspace?.id, activeCampaignId],
+    queryFn: () => campaignsApi.get(workspace!.id, activeCampaignId!),
+    enabled: !!workspace?.id && !!activeCampaignId,
+  })
+  // What the link previews can already fill in (the server fills the rest on publish).
+  const linkContext = {
+    workspaceId: workspace?.id ?? '',
+    workspace: workspace?.slug ?? '',
+    author: user?.full_name || user?.email.split('@')[0] || '',
+    campaign: activeCampaignId ? { id: activeCampaignId, title: campaignQuery.data?.title ?? null } : undefined,
+    accounts: working.filter((a) => a.destination !== false),
+  }
   useMentionDirectory(workspace?.id, [state.text, ...Object.values(state.versions).flatMap((own) => [own?.text ?? '', ...(own?.replies ?? [])])])
 
   // Load draft from query param (?draft=<id>) when navigating from Drafts page
@@ -93,7 +109,7 @@ export default function ComposePage() {
       setTab('original')
       setActiveDraftId(draft.id)
       setDraftStatus('saved')
-      setActiveCampaignId(draft.campaign?.id ?? (draft as { campaign_id?: string }).campaign_id ?? null)
+      setActiveCampaignId(draft.campaign_id ?? null)
     }
     load().catch(() => {
       if (!stale) toast.error('Failed to load draft')
@@ -247,6 +263,7 @@ export default function ComposePage() {
                 <DraftLinkImage key={workspace.id + (draftParam ?? '')} workspaceId={workspace.id} state={state} onChange={setState} />
               )}
               <PostEditor
+                linkContext={linkContext}
                 workspaceId={workspace.id}
                 state={state}
                 onChange={setState}
