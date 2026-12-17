@@ -750,8 +750,8 @@ module Ai
               enum: %w[linkedin twitter facebook instagram]
             ),
             tone: ::RubyPi::Schema.string(
-              "Writing tone (default: professional)",
-              enum: %w[professional casual friendly authoritative humorous]
+              "Writing tone (default: natural)",
+              enum: %w[natural professional casual friendly authoritative humorous]
             ),
             length: ::RubyPi::Schema.string(
               "Post length (default: medium)",
@@ -763,7 +763,7 @@ module Ai
           result = service.generate_post(
             platform: args[:platform] || "linkedin",
             topic: args[:topic],
-            tone: args[:tone] || "professional",
+            tone: args[:tone] || Ai::ContentGenerationService::DEFAULT_TONE,
             length: args[:length] || "medium",
             workspace: @workspace,
             user: @user

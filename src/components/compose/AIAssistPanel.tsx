@@ -124,7 +124,7 @@ function GenerateTab({
 }) {
   const { workspaceId } = useWorkspace()
   const [topic, setTopic] = useState('')
-  const [tone, setTone] = useState('professional')
+  const [tone, setTone] = useState('natural')
   const [length, setLength] = useState('medium')
   const generateMutation = useGeneratePost()
 
@@ -170,6 +170,7 @@ function GenerateTab({
             onChange={(e) => setTone(e.target.value)}
             className="w-full rounded-md border border-border-default px-3 py-2 text-sm focus:border-fill-brand focus:ring-1 focus:ring-focus-ring"
           >
+            <option value="natural">Natural</option>
             <option value="professional">Professional</option>
             <option value="casual">Casual</option>
             <option value="witty">Witty</option>

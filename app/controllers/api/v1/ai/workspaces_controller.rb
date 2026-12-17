@@ -36,7 +36,8 @@ module Api
 
           result = content_service.generate_post(
             platform: ai_params[:platform], topic: ai_params[:topic],
-            tone: ai_params[:tone] || "professional", length: ai_params[:length] || "medium",
+            tone: ai_params[:tone].presence || ::Ai::ContentGenerationService::DEFAULT_TONE,
+            length: ai_params[:length] || "medium",
             workspace: current_workspace, user: current_user
           )
           render json: { content: result[:content], tokens_used: result[:tokens_used] }
@@ -143,10 +144,16 @@ module Api
           end
 
           result = content_service.generate_from_prompt(
-            prompt_body: prompt.body, context: context, article_url: article_url,
+            prompt_body: compose_prompt_text(prompt), context: context, article_url: article_url,
             platform: ai_params[:platform], workspace: current_workspace, user: current_user
           )
           render json: { content: result[:content], tokens_used: result[:tokens_used] }
+        end
+
+        # The prompt's body followed by its instructions, as the web composer
+        # sends them.
+        def compose_prompt_text(prompt)
+          [prompt.body, prompt.instructions.to_s.strip.presence].compact.join("\n\n")
         end
 
         # The structured context as a plain hash; renders 422 when it is not an

@@ -49,6 +49,7 @@ class User < ApplicationRecord
   has_many :checklist_items, dependent: :destroy
   has_many :ai_usage_logs, dependent: :destroy
   has_many :ai_conversations, dependent: :destroy
+  has_many :agent_runs, dependent: :nullify
   has_many :support_tickets, dependent: :destroy
 
   has_many :team_memberships, dependent: :destroy

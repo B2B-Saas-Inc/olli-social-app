@@ -31,6 +31,7 @@ module Ai
     }.freeze
 
     TONE_DESCRIPTIONS = {
+      "natural" => "plain and conversational, the way the author would say it to a colleague",
       "professional" => "formal, authoritative, and credible",
       "casual" => "relaxed, friendly, and approachable",
       "witty" => "clever, humorous, and engaging with wordplay",
@@ -38,6 +39,17 @@ module Ai
       "educational" => "informative, clear, and structured",
       "storytelling" => "narrative-driven, personal, and relatable"
     }.freeze
+
+    # The tone when none is chosen.
+    DEFAULT_TONE = "natural"
+
+    # Tones other callers name (the Olli assistant, the MCP server) for the ones above.
+    TONE_ALIASES = { "friendly" => "casual", "authoritative" => "professional", "humorous" => "witty" }.freeze
+
+    def self.tone_description(tone)
+      key = TONE_ALIASES.fetch(tone.to_s, tone.to_s)
+      TONE_DESCRIPTIONS.fetch(key, TONE_DESCRIPTIONS.fetch(DEFAULT_TONE))
+    end
 
     PROMPT_MAX_TOKENS = 1024
 
@@ -53,7 +65,7 @@ module Ai
       Ai::Observability.start_trace(user: user, workspace: workspace, feature: feature)
 
       platform_config = PLATFORM_GUIDELINES.fetch(platform, PLATFORM_GUIDELINES["linkedin"])
-      tone_desc = TONE_DESCRIPTIONS.fetch(tone, TONE_DESCRIPTIONS["professional"])
+      tone_desc = self.class.tone_description(tone)
       max_tokens = LENGTH_TOKENS.fetch(length, LENGTH_TOKENS["medium"])
       custom_instructions = build_custom_instructions(workspace, user)
 
@@ -292,8 +304,10 @@ module Ai
         items: { type: "object", properties: { content: { type: "string" } } }
       }
 
+      # The system prompt carries the workspace's instructions and blocked
+      # words, so variations follow them like every other post.
       result = with_fallback do |service|
-        service.generate_json(prompt: prompt, schema: schema)
+        service.generate_json(prompt: prompt, schema: schema, system_prompt: system_prompt)
       end
 
       input_tokens = estimate_tokens(system_prompt + prompt)

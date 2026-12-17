@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -56,6 +56,32 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_160000) do
     t.index ["admin_id"], name: "index_admin_audit_logs_on_admin_id"
     t.index ["created_at"], name: "index_admin_audit_logs_on_created_at"
     t.index ["resource_type", "resource_id"], name: "index_admin_audit_logs_on_resource_type_and_resource_id"
+  end
+
+  create_table "agent_runs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "agent", null: false
+    t.decimal "cost_usd", precision: 12, scale: 6, default: "0.0", null: false
+    t.datetime "created_at", null: false
+    t.text "error"
+    t.datetime "finished_at"
+    t.jsonb "input", default: {}, null: false
+    t.integer "input_tokens", default: 0, null: false
+    t.jsonb "output", default: {}, null: false
+    t.integer "output_tokens", default: 0, null: false
+    t.uuid "parent_run_id"
+    t.string "span_id", null: false
+    t.datetime "started_at"
+    t.string "status", default: "running", null: false
+    t.string "trace_id", null: false
+    t.string "trigger", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id"
+    t.uuid "workspace_id", null: false
+    t.index ["agent", "status"], name: "index_agent_runs_on_agent_and_status"
+    t.index ["created_at"], name: "index_agent_runs_on_created_at"
+    t.index ["parent_run_id"], name: "index_agent_runs_on_parent_run_id"
+    t.index ["trace_id"], name: "index_agent_runs_on_trace_id"
+    t.index ["workspace_id", "created_at"], name: "index_agent_runs_on_workspace_id_and_created_at"
   end
 
   create_table "ai_conversations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1723,6 +1749,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_160000) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "admin_audit_logs", "users", column: "admin_id"
+  add_foreign_key "agent_runs", "agent_runs", column: "parent_run_id"
+  add_foreign_key "agent_runs", "users"
+  add_foreign_key "agent_runs", "workspaces"
   add_foreign_key "ai_conversations", "users"
   add_foreign_key "ai_conversations", "workspaces"
   add_foreign_key "ai_messages", "ai_conversations"

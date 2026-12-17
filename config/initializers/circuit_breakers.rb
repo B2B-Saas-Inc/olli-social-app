@@ -15,6 +15,7 @@
 # - PostHog:      5 failures / 60s cooldown (non-critical analytics)
 # - Slack:        3 failures / 60s cooldown
 # - ElevenLabs:   3 failures / 30s cooldown
+# - TypeSafe Jev: 3 failures / 30s cooldown (evals are skipped while open)
 #
 # See MEDIUM-10 in the task list / MEDIUM-7 in the audit report.
 Rails.application.config.after_initialize do
@@ -25,6 +26,7 @@ Rails.application.config.after_initialize do
     openai: CircuitBreaker.new(service: "OpenAI", threshold: 3, cooldown: 30),
     posthog: CircuitBreaker.new(service: "PostHog", threshold: 5, cooldown: 60),
     slack: CircuitBreaker.new(service: "Slack API", threshold: 3, cooldown: 60),
-    elevenlabs: CircuitBreaker.new(service: "ElevenLabs", threshold: 3, cooldown: 30)
+    elevenlabs: CircuitBreaker.new(service: "ElevenLabs", threshold: 3, cooldown: 30),
+    typesafe: CircuitBreaker.new(service: "TypeSafe Jev", threshold: 3, cooldown: 30)
   }.freeze
 end

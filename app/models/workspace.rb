@@ -66,6 +66,7 @@ class Workspace < ApplicationRecord
   has_many :visitor_sessions, dependent: :destroy
   has_many :ai_usage_logs, dependent: :destroy
   has_many :ai_conversations, dependent: :destroy
+  has_many :agent_runs, dependent: :delete_all
 
   has_many :incentive_rewards, dependent: :destroy
   has_many :point_redemptions, dependent: :destroy

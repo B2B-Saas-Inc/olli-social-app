@@ -38,6 +38,16 @@ RSpec.describe "POST /ai/generate with a compose prompt", type: :request do
     expect(service).not_to have_received(:generate_post)
   end
 
+  it "follows the prompt body with its instructions" do
+    prompt.update!(instructions: "Keep it under 100 words.")
+
+    generate(compose_prompt_id: prompt.id, context: context)
+
+    expect(service).to have_received(:generate_from_prompt).with(
+      hash_including(prompt_body: "Announce the deal.\n\nKeep it under 100 words.")
+    )
+  end
+
   it "needs no topic, tone or length" do
     generate(compose_prompt_id: prompt.id)
 
@@ -100,7 +110,7 @@ RSpec.describe "POST /ai/generate with a compose prompt", type: :request do
 
     expect(response.parsed_body).to eq("content" => "Plain", "tokens_used" => 1)
     expect(service).to have_received(:generate_post).with(
-      platform: "linkedin", topic: "AI", tone: "professional", length: "medium", workspace: workspace, user: owner
+      platform: "linkedin", topic: "AI", tone: "natural", length: "medium", workspace: workspace, user: owner
     )
   end
 end

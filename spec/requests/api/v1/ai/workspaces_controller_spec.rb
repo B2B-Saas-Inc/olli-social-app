@@ -47,10 +47,10 @@ RSpec.describe "Api::V1::Ai::Workspaces", type: :request do
       )
     end
 
-    it "defaults tone to professional and length to medium" do
+    it "defaults tone to natural and length to medium" do
       post url, params: { platform: "linkedin", topic: "AI trends" }, headers: headers
       expect(content_service).to have_received(:generate_post).with(
-        hash_including(tone: "professional", length: "medium")
+        hash_including(tone: "natural", length: "medium")
       )
     end
 

@@ -370,7 +370,7 @@ module Ai
       result = service.generate_post(
         platform: input["platform"] || "linkedin",
         topic: input["topic"],
-        tone: input["tone"] || "professional",
+        tone: input["tone"] || Ai::ContentGenerationService::DEFAULT_TONE,
         length: input["length"] || "medium",
         workspace: @workspace,
         user: @user
@@ -846,8 +846,8 @@ module Ai
           properties: {
             topic: { type: "string", description: "Topic or subject for the post (required)" },
             platform: { type: "string", enum: %w[linkedin twitter facebook instagram], description: "Target platform (default: linkedin)" },
-            tone: { type: "string", enum: %w[professional casual friendly authoritative humorous],
-                    description: "Writing tone (default: professional)" },
+            tone: { type: "string", enum: %w[natural professional casual friendly authoritative humorous],
+                    description: "Writing tone (default: natural)" },
             length: { type: "string", enum: %w[short medium long], description: "Post length (default: medium)" }
           },
           required: ["topic"]
