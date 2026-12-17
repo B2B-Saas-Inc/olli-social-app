@@ -132,7 +132,9 @@ module Agents
       finish("halted", error: e.message)
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { agent: agent_name, agent_run_id: run_record&.id })
-      finish("failed", error: "#{e.class.name}: #{e.message}".truncate(2000))
+      # Errors of our own are written for the person; others keep their class.
+      message = e.is_a?(Error) ? e.message : "#{e.class.name}: #{e.message}"
+      finish("failed", error: message.truncate(2000))
     ensure
       trace_run(monotonic - started) if run_record
       Ai::Observability::Current.trace = previous

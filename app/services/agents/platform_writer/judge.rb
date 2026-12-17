@@ -20,7 +20,8 @@ module Agents
       WEIGHTS = { voice: 1.0, specific: 1.0, opening: 1.0, angle: 1.0 }.freeze
       LEVELS = 2.0
       REASONS = {
-        invented: "states a fact, number, name or quote that is not in the sources or the notes",
+        invented: "states a fact, number, name or quote that is not in the brief, the sources, the notes or the " \
+                  "author's own posts",
         bait: "asks for comments, likes or shares to game reach",
         internal: "reveals something the company would keep internal",
         shape: "doesn't have the shape of a good post on this network"
@@ -47,7 +48,8 @@ module Agents
         c = "`candidates[#{index}]`"
         [
           Ai::Jev::Question.noul("invented_#{index}", "Does #{c} state a fact, number, name, date or quote that is not " \
-                                                      "in `sources`, `notes` or `goal`?"),
+                                                      "in `goal`, `direction`, `sources`, `notes` or the author's own " \
+                                                      "`author_posts`? The author's and the company's names don't count."),
           Ai::Jev::Question.noul("bait_#{index}", "Does #{c} ask readers to comment, like, share, tag someone or type a " \
                                                   "word mainly to game reach, rather than asking something the author " \
                                                   "wants answered?"),

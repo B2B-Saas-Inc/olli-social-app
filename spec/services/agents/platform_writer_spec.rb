@@ -55,7 +55,7 @@ RSpec.describe Agents::PlatformWriter, :truncation do
     expect(run.output["candidates"].pluck("text")).to eq(["We open in Lisbon on 3 March."])
     expect(run.output).to include("rejected" => 2, "submissions" => 3)
     feedback = provider.calls[1].last[:content]
-    expect(feedback).to include("blocked words: synergy").and include("not in the sources or the notes")
+    expect(feedback).to include("blocked words: synergy").and include("not in the brief, the sources, the notes")
     expect(provider.calls[3].last[:content]).to include("used your 2 submissions")
   end
 
@@ -74,8 +74,18 @@ RSpec.describe Agents::PlatformWriter, :truncation do
     expect(run.output).to include("needs_detail" => "How many people work in Lisbon?", "candidates" => [])
   end
 
-  it "fails when no candidate passes" do
-    run = write(submit("Synergy."), FakeAgentProvider.text("Done."))
-    expect(run).to have_attributes(status: "failed", error: /No candidate passed/)
+  it "fails when no candidate passes, saying what most of them got wrong" do
+    run = write(submit("Read https://made-up.example/x", "See https://made-up.example/y"), FakeAgentProvider.text("Done."))
+    expect(run).to have_attributes(
+      status: "failed", error: "No LinkedIn draft passed its checks. Most failed because: Links you weren't given."
+    )
+  end
+
+  it "shows Jev the whole brief, the author and the company" do
+    jev = FakeJev.new
+    allow(Ai::Jev::Client).to receive(:new).and_return(jev)
+    write(submit("We open in Lisbon on 3 March."), FakeAgentProvider.text("Done."))
+    expect(jev.requests.first[:state]).to include("direction" => "", "author" => author.full_name,
+                                                  "company" => workspace.name)
   end
 end

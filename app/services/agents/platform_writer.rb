@@ -88,7 +88,7 @@ module Agents
 
     def parse_output(content)
       best = (@kept || []).first(KEEP)
-      raise Error, "No candidate passed its checks." if best.empty? && @needs_detail.nil?
+      raise Error, failure_message if best.empty? && @needs_detail.nil?
 
       {
         "platform" => spec.platform, "author_id" => author.id, "summary" => content.to_s.strip,
@@ -165,13 +165,21 @@ module Agents
     end
 
     def judge_brief
-      { "goal" => input["goal"].to_s, "angle" => input["angle"].to_s,
+      { "goal" => input["goal"].to_s, "angle" => input["angle"].to_s, "direction" => input["direction"].to_s,
+        "author" => author.full_name, "company" => workspace.name,
         "sources" => sources.map { |source| [source["url"], source["text"]].compact.join("\n") },
         "notes" => input["notes"].to_s }
     end
 
+    # Why nothing passed, in the person's terms: the problem most candidates had.
+    def failure_message
+      common = Array(@problems).tally.max_by { |_, count| count }&.first
+      ["No #{spec.name} draft passed its checks.", ("Most failed because: #{common}" if common)].compact.join(" ")
+    end
+
     # The passing candidates of every submission, best first.
     def keep(reviews)
+      @problems = Array(@problems) + reviews.flat_map { |review| Array(review["problems"]).map { |p| p.sub(/:.*\z/m, ".") } }
       @ranked_by = reviews.first&.dig("ranked_by")
       passing = reviews.select { |review| review["passed"] }
       @rejected = @rejected.to_i + (reviews.size - passing.size)

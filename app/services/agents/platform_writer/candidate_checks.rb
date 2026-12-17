@@ -3,8 +3,11 @@
 module Agents
   class PlatformWriter
     # The checks code can make on a candidate post: its length, the company's
-    # blocked words, placeholders, hashtags, links not given in the sources,
-    # and markdown where the network shows it as symbols. Returns one
+    # blocked words, placeholders, hashtags, links the writer wasn't given,
+    # and markdown where the network shows it as symbols. A link counts as
+    # given when it appears in a source (its address or its text) or in
+    # +given+: the goal, angle, direction and notes. Links are compared without
+    # scheme, "www.", query, fragment or trailing slash. Returns one
     # Ai::Evals::Check per rule, and the problems as sentences for the writer.
     class CandidateChecks
       Report = Data.define(:checks, :problems) do
@@ -16,10 +19,11 @@ module Agents
       URL = %r{https?://[^\s)]+}
       MARKDOWN = /\*\*|__|^\s*#+\s/
 
-      def initialize(spec:, workspace:, sources:)
+      def initialize(spec:, workspace:, sources:, given: "")
         @spec = spec
         @blocked = Array(workspace.settings.to_h["brand_block_list"]).map(&:to_s).map(&:strip).compact_blank
-        @source_urls = sources.filter_map { |source| normalize(source["url"]) }
+        texts = sources.flat_map { |source| [source["url"], source["text"]] } << given
+        @given_urls = texts.compact.flat_map { |text| text.to_s.scan(URL) }.filter_map { |url| normalize(url) }.uniq
       end
 
       def call(text)
@@ -58,16 +62,23 @@ module Agents
         return nil if urls.empty?
         return "#{@spec.name} posts here carry no links." if @spec.links == :none
 
-        invented = urls - @source_urls
-        "Links not in the sources: #{invented.join(", ")}." if invented.any?
+        invented = urls - @given_urls
+        "Links you weren't given: #{invented.join(", ")}. Use only links from the brief." if invented.any?
       end
 
       def markdown?(text)
         @spec.platform == "linkedin" && text.match?(MARKDOWN)
       end
 
+      # host/path, lowercased host, for comparing links.
       def normalize(url)
-        url.to_s.strip.sub(/[.,;:!?]+\z/, "").delete_suffix("/").presence
+        url = url.to_s.strip.sub(/[.,;:!?'"]+\z/, "")
+        uri = URI.parse(url)
+        return nil if uri.host.blank?
+
+        "#{uri.host.downcase.delete_prefix("www.")}#{uri.path.to_s.delete_suffix("/")}"
+      rescue URI::InvalidURIError
+        url.sub(%r{\Ahttps?://(www\.)?}i, "").split(/[?#]/).first.to_s.delete_suffix("/").presence
       end
     end
   end
