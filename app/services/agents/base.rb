@@ -41,7 +41,10 @@ module Agents
       new(**).run
     end
 
-    def initialize(workspace:, input:, trigger:, user: nil, parent: nil)
+    # +record+: a queued AgentRun to run, made when the run was asked for
+    # (see Api::V1::AgentRunsController).
+    def initialize(workspace:, input:, trigger:, user: nil, parent: nil, record: nil)
+      @record = record
       @workspace = workspace
       @user = user
       @input = input.respond_to?(:to_h) ? input.to_h.deep_stringify_keys : { "text" => input.to_s }
@@ -50,10 +53,7 @@ module Agents
     end
 
     def run
-      Control.ensure_allowed!(agent_name, workspace)
-      UsageEnforcementService.new(workspace).check_ai_request_quota!
-      limit = [max_cost_usd.to_d, Budget.remaining_usd!(workspace)].min
-      @meter = Meter.new(limit_usd: limit)
+      @meter = Meter.new(limit_usd: allowance!)
       start_record
       perform
       run_record
@@ -83,6 +83,17 @@ module Agents
 
     # --- Helpers for subclasses -----------------------------------------------
 
+    # Asks Jev and counts what it cost against this run's limit.
+    def ask_jev(state:, questions:, span_name:)
+      result = jev_client.ask(state: state, questions: questions, trace: trace, span_name: span_name)
+      @meter.charge_usd!(result.cost_usd.to_d)
+      result
+    end
+
+    def jev_client
+      @jev_client ||= Ai::Jev::Client.new
+    end
+
     # A tool that hands work to another agent as a child run and returns its
     # output, or its error.
     def delegate_tool(agent_class, name:, description:, parameters: ::RubyPi::Schema.object)
@@ -96,6 +107,17 @@ module Agents
     end
 
     private
+
+    # What this run may spend. Raises when agents are off for the workspace or
+    # its allowance is gone; a queued run is marked halted first.
+    def allowance!
+      Control.ensure_allowed!(agent_name, workspace)
+      UsageEnforcementService.new(workspace).check_ai_request_quota!
+      [max_cost_usd.to_d, Budget.remaining_usd!(workspace)].min
+    rescue Halted, BudgetExceeded, UsageEnforcementService::QuotaExceededError => e
+      @record&.update!(status: "halted", error: e.message, finished_at: Time.current)
+      raise
+    end
 
     def perform
       started = monotonic
@@ -118,10 +140,11 @@ module Agents
 
     def start_record
       span_id = SecureRandom.uuid
-      @run_record = AgentRun.create!(
+      attributes = { status: "running", started_at: Time.current, span_id: span_id,
+                     trace_id: parent&.trace&.trace_id || SecureRandom.uuid }
+      @run_record = @record&.tap { |record| record.update!(attributes) } || AgentRun.create!(
         workspace: workspace, user: user, parent_run: parent&.run_record, agent: agent_name,
-        trigger: trigger, status: "running", input: input, started_at: Time.current,
-        trace_id: parent&.trace&.trace_id || SecureRandom.uuid, span_id: span_id
+        trigger: trigger, input: input, **attributes
       )
       @trace = Ai::Observability::Trace.new(
         distinct_id: user&.id&.to_s, workspace_id: workspace.id.to_s, feature: "agent:#{agent_name}",

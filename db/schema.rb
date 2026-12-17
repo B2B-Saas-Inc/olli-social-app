@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -674,12 +674,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_140000) do
     t.jsonb "media_items", default: [], null: false
     t.string "approval_state", default: "none", null: false
     t.uuid "automation_run_id"
+    t.index ["agent_run_id"], name: "index_drafts_on_agent_run_id"
     t.index ["automation_run_id"], name: "index_drafts_on_automation_run_id"
     t.index ["campaign_id"], name: "index_drafts_on_campaign_id"
     t.index ["media_asset_id"], name: "index_drafts_on_media_asset_id"
     t.index ["scheduled_for"], name: "index_drafts_on_scheduled_for", where: "(scheduled_for IS NOT NULL)"
     t.uuid "newsletter_key_id"
     t.uuid "newsletter_account_id"
+    t.uuid "agent_run_id"
     t.index ["user_id"], name: "index_drafts_on_user_id"
     t.index ["workspace_id", "user_id"], name: "index_drafts_on_workspace_id_and_user_id"
     t.index ["workspace_id"], name: "index_drafts_on_workspace_id"
@@ -1884,6 +1886,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_140000) do
   add_foreign_key "context_entry_events", "context_entries", on_delete: :cascade
   add_foreign_key "context_entry_events", "workspaces"
   add_foreign_key "domain_verifications", "workspaces"
+  add_foreign_key "drafts", "agent_runs", on_delete: :nullify
   add_foreign_key "drafts", "assets", column: "media_asset_id", on_delete: :nullify
   add_foreign_key "drafts", "automation_runs", on_delete: :nullify
   add_foreign_key "drafts", "campaigns"
