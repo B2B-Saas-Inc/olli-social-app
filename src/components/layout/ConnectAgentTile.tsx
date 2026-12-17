@@ -228,13 +228,12 @@ function DirectConnection({ onNavigate }: { onNavigate: () => void }) {
               <p className="text-muted-foreground">Ask it to “list my Olli workspaces”.</p>
             </li>
           </ol>
+          <p className="text-xs text-muted-foreground">
+            On your computer the server sends usage analytics to Olli's PostHog project. Add{' '}
+            <code>OLLI_MCP_ANALYTICS=false</code> to its environment variables to turn that off.
+          </p>
         </TabsContent>
       </Tabs>
-
-      <p className="text-xs text-muted-foreground">
-        The server sends usage analytics to Olli's PostHog project. When you run it on your computer, add{' '}
-        <code>OLLI_MCP_ANALYTICS=false</code> to its environment variables to turn that off.
-      </p>
     </>
   )
 }

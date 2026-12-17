@@ -131,7 +131,8 @@ RSpec.describe "Api::V1::WorkspaceInvitations", type: :request do
     it "refuses a team from another workspace" do
       foreign = create(:workspace).then { |other| other.teams.create!(name: "Theirs", creator: other.owner) }
       expect { invite([team.id, foreign.id]) }.not_to change(WorkspaceInvitation, :count)
-      expect(response).to have_http_status(:not_found)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.dig("error", "code")).to eq("UNKNOWN_TEAM")
     end
 
     it "skips a team deleted before the invitation is accepted" do

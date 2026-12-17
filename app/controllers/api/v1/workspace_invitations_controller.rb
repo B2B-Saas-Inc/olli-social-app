@@ -23,10 +23,13 @@ module Api
       def create
         authorize current_workspace, :update?, policy_class: WorkspaceMemberPolicy
         attributes = invitation_params
+        team_ids = invitation_team_ids(attributes)
+        return render_error("team_ids names a team that is not in this workspace.", code: "unknown_team") unless team_ids
+
         invitation = current_workspace.workspace_invitations.build(
           email: attributes.require(:email),
           role: attributes.fetch(:role, "member"),
-          team_ids: invitation_team_ids(attributes),
+          team_ids: team_ids,
           inviter: current_user
         )
 
@@ -79,15 +82,14 @@ module Api
         params.expect(invitation: [:email, :role, { team_ids: [] }])
       end
 
-      # The teams the person joins on accepting. Only this workspace's teams count.
+      # The teams the person joins on accepting, or nil if any is not one of
+      # this workspace's teams.
       def invitation_team_ids(attributes)
         ids = Array(attributes[:team_ids]).map(&:to_s).uniq
         return [] if ids.empty?
 
         found = current_workspace.teams.where(id: ids.grep(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/)).pluck(:id)
-        raise ActiveRecord::RecordNotFound, "Couldn't find Team" unless found.size == ids.size
-
-        found
+        found if found.size == ids.size
       end
 
       def serialize_invitation(invitation)
