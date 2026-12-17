@@ -10,9 +10,12 @@ module CompanyInbox
     def page(cursor)
       result = @client.get("dm_events", params: {
         event_types: "MessageCreate", "dm_event.fields" => "id,dm_conversation_id,sender_id,text,created_at,event_type",
+        expansions: "sender_id", "user.fields" => "name,username,profile_image_url",
         max_results: 100, pagination_token: cursor["after"]
       }.compact)
       raise KeyError if result["errors"].present?
+
+      people = result.dig("includes", "users").to_a.index_by { |user| user["id"] }
 
       events = result.fetch("data", []).filter_map do |m|
         next unless m["event_type"] == "MessageCreate"
@@ -26,6 +29,8 @@ module CompanyInbox
         next unless peer && ids.include?(m["sender_id"])
 
         { external_id: m.fetch("id"), thread: thread, peer: peer,
+          name: people.dig(peer, "name").presence || people.dig(peer, "username")&.then { |handle| "@#{handle}" },
+          avatar: people.dig(m["sender_id"], "profile_image_url"),
           direction: m["sender_id"] == @owner ? "outbound" : "inbound",
           text: m["text"].presence || "[Unsupported attachment]", occurred_at: Time.iso8601(m.fetch("created_at")) }
       end

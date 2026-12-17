@@ -21,7 +21,8 @@ module CompanyInbox
         next unless peer
         next if convo.dig("lastMessage", "sentAt") && Time.iso8601(convo.dig("lastMessage", "sentAt")) < 7.days.ago
 
-        [convo.fetch("id"), peer]
+        person = convo.fetch("members").find { |member| member["did"] == peer }
+        [convo.fetch("id"), peer, person["displayName"].presence || person["handle"], person["avatar"]]
       end
       [[], checkpoint(targets, data["cursor"])]
     end
@@ -46,13 +47,14 @@ module CompanyInbox
     end
 
     def messages(cursor, queue)
-      id, peer = queue.first
+      id, peer, name, avatar = queue.first
       data = get("getMessages", convoId: id, cursor: cursor["after"], limit: 100)
       events = data.fetch("messages").filter_map do |msg|
         sender = msg.dig("sender", "did")
         next unless [peer, @owner].include?(sender)
 
-        { thread: id, peer: peer, external_id: msg.fetch("id"), direction: sender == @owner ? "outbound" : "inbound",
+        { thread: id, peer: peer, name: name, avatar: avatar,
+          external_id: msg.fetch("id"), direction: sender == @owner ? "outbound" : "inbound",
           occurred_at: Time.iso8601(msg.fetch("sentAt")), text: msg["text"].presence || "[Attachment or deleted message]" }
       end
       after = data["cursor"] unless events.any? { |event| event[:occurred_at] < 7.days.ago }

@@ -13,62 +13,59 @@ module Api
         render_error("This request ID has already been used.", status: :conflict)
       end
 
+      # scope=mine lists the member's own profiles; otherwise the company accounts.
       def mailboxes
-        admin = current_membership.role_admin?
-        raise Pundit::NotAuthorizedError unless admin || granted.exists?
+        mine = params[:scope] == "mine"
+        admin = !mine && current_membership.role_admin?
+        raise Pundit::NotAuthorizedError unless mine || admin || granted.exists?
 
-        selected = Social::CompanyPages.new(current_workspace).chosen
-        rows = CompanyMailbox::PLATFORMS.flat_map do |platform|
-          accounts = current_workspace.social_accounts.where(platform: platform, account_type: "organization", external_id: selected[platform])
-          accounts = accounts.where(id: granted.select(:social_account_id)) unless admin
-          cards = accounts.map { |account| card(account, admin) }
-          cards.empty? ? [{ platform: platform, status: unavailable(platform) }] : cards
-        end
-        members = admin ? active_members : []
-        render json: { data: rows, admin: admin, members: members }
+        render json: { data: mine ? own_cards : company_cards(admin), admin: admin, members: admin ? active_members : [] }
       end
 
       def configure
-        raise Pundit::NotAuthorizedError unless current_membership.role_admin?
-
         account = current_workspace.social_accounts.find(params[:id])
+        personal = account.account_type != "organization"
+        raise Pundit::NotAuthorizedError unless personal ? account.user_id == current_user.id : current_membership.role_admin?
+
         if request.delete?
           boxes.where(social_account_id: account.id).delete_all
           return head :no_content
         end
-        raise Pundit::NotAuthorizedError unless params[:confirm_company] == true && CompanyMailbox.eligible?(account)
+        raise Pundit::NotAuthorizedError unless CompanyMailbox.eligible?(account) && (personal || params[:confirm_company] == true)
 
-        readers, responders = params.values_at(:readers, :responders)
+        readers, responders = personal ? [[current_membership.id]] * 2 : params.values_at(:readers, :responders)
         return render_error("Invalid grants.") unless [readers, responders].all? { |a| a.is_a?(Array) && a.all?(String) }
 
         ids = current_workspace.workspace_memberships.active_members.where(id: readers).pluck(:id)
-        unless readers.is_a?(Array) && responders.is_a?(Array) && readers.present? &&
-               (readers - ids).empty? && (responders - readers).empty?
+        unless readers.present? && (readers - ids).empty? && (responders - readers).empty?
           return render_error("Select active reviewers and give reply access only to reviewers.")
         end
 
         box = boxes.find_or_initialize_by(social_account: account)
         box.update!(external_id: account.external_id, platform: account.platform, readers: readers.uniq, responders: responders.uniq)
+        CompanyInboxSyncJob.perform_later(box.id)
         head :no_content
       rescue ActiveRecord::RecordNotUnique
-        render_error("This company account is already assigned to a mailbox.", status: :conflict)
+        render_error("This account is already assigned to a mailbox.", status: :conflict)
       end
 
       def conversations
-        permitted = readable_boxes
+        permitted = readable_boxes.select { |box| box.personal? == (params[:scope] == "mine") }
         permitted = permitted.select { |box| box.id == params[:mailbox_id] } if params[:mailbox_id].present?
         list = CompanyConversation.where(company_mailbox_id: permitted.map(&:id), last_activity_at: 7.days.ago..).includes(:company_mailbox)
         list = list.joins(:company_mailbox).where(company_mailboxes: { platform: params[:platform] }) if params[:platform].present?
+        list = list.where(kind: params[:kind]) if CompanyMailbox::CHANNELS.key?(params[:kind])
         if params[:unread] == "true"
           list = list.where("last_inbound_at > COALESCE((read_through ->> ?)::timestamp, '-infinity'::timestamp)", current_membership.id)
         end
-        page(list, :last_activity_at) { |row| summary(row) }
+        page(list, :last_activity_at) { |row| row.summary(current_membership, preview: true) }
       end
 
       def messages
         row = conversation
-        page(row.company_messages.where(occurred_at: 7.days.ago..), :occurred_at, conversation: summary(row)) do |msg|
-          { id: msg.id, text: msg.body, direction: msg.direction, at: msg.occurred_at, outcome: msg.outcome }
+        page(row.company_messages.where(occurred_at: 7.days.ago..), :occurred_at, conversation: row.summary(current_membership)) do |msg|
+          { id: msg.id, text: msg.body, direction: msg.direction, at: msg.occurred_at, outcome: msg.outcome, sender: msg.sender,
+            avatar: msg.avatar }
         end
       end
 
@@ -128,47 +125,102 @@ module Api
         CompanyConversation.where(company_mailbox_id: readable_boxes.map(&:id), last_activity_at: 7.days.ago..).find(params[:id])
       end
 
-      def unavailable(platform)
-        return "Public replies and mentions · Setup required" if platform == "threads"
-        return "Public video comments · Setup required" if platform == "youtube"
-        return "Page DMs require LinkedIn partner access" if platform == "linkedin"
-
-        "Setup required"
+      def company_cards(admin)
+        selected = Social::CompanyPages.new(current_workspace).chosen
+        CompanyMailbox::PLATFORMS.flat_map do |platform|
+          accounts = current_workspace.social_accounts.where(platform: platform, account_type: "organization", external_id: selected[platform])
+          accounts = accounts.where(id: granted.select(:social_account_id)) unless admin
+          cards = accounts.map { |account| card(account, admin) }
+          cards.empty? ? [{ platform: platform, state: "missing", status: unavailable(platform), notes: [] }] : cards
+        end
       end
 
-      def card(account, admin)
+      # A member's own profiles, on the networks that have an API for one.
+      def own_cards
+        current_workspace.social_accounts.status_active
+                         .where(user: current_user, account_type: "personal", platform: CompanyMailbox::PERSONAL)
+                         .order(:platform, :name).map { |account| card(account, true) }
+      end
+
+      def unavailable(platform)
+        return "No company Page chosen. LinkedIn shares comments on Page posts, not Page messages." if platform == "linkedin"
+
+        "No company account chosen. Connect it in Settings > Integrations and mark it as the company account."
+      end
+
+      # What the account is doing now, or the one thing that has to happen next.
+      def progress(account, box, manage)
+        return ["reconnect", "Reconnect this account in Settings > Integrations."] unless account.connected?
+
+        if box&.enabled?
+          return ["delayed", "Sync delayed"] if box.retry_at || (box.last_sync_at && box.last_sync_at < 30.minutes.ago)
+
+          return box.last_sync_at ? %w[on Receiving] : ["on", "Initial sync pending"]
+        end
+        if CompanyMailbox.eligible?(account)
+          return ["ready", "Ready. Turn it on to start syncing."] if account.account_type != "organization"
+
+          return ["ready", manage ? "Ready. Choose who can review it, then save." : "Waiting for an admin to choose reviewers."]
+        end
+
+        ["blocked", blocker(account)]
+      end
+
+      def blocker(account)
+        wanted = CompanyMailbox.requested(account)
+        return "Private messages are not switched on for this account yet. Ask Olli support to enable them." if wanted.empty?
+
+        if CompanyMailbox.channels(account).empty?
+          return "#{account.user.display_name.presence || "The account owner"} needs to authorize inbox access." if account.user_id != current_user.id
+          return "Needs your permission to read this inbox. Authorize it below." if reauthorizable?(account)
+
+          missing = wanted - account.integration.scopes.to_a
+          return "Needs inbox permission (#{missing.join(", ")}). Reconnect this account in Settings > Integrations."
+        end
+
+        "Reconnect this account in Settings > Integrations: the connection no longer matches it."
+      end
+
+      def notes(account, box)
+        list = []
+        channels = CompanyMailbox.channels(account)
+        if CompanyMailbox::CHANNELS.dig("messages", account.platform) && channels == ["comments"]
+          list << if CompanyMailbox.approved?(account, "read")
+                    "Private messages need one more permission."
+                  else
+                    "Comments only. Private messages are not switched on for this account yet."
+                  end
+        end
+        list << "Page messages stay on LinkedIn: it shares them only with approved partners." if account.platform == "linkedin"
+        list << "Review only. Replying needs one more permission." if box&.enabled? && channels.any? && channels.none? { |c| box.writable?(c) }
+        list
+      end
+
+      def reauthorizable?(account)
+        %w[threads youtube bluesky].include?(account.platform)
+      end
+
+      def card(account, manage)
         box = boxes.find_by(social_account: account)
-        status = if !account.connected? then "Reconnect"
-                 elsif !box&.enabled? then unavailable(account.platform)
-                 elsif box.retry_at || (box.last_sync_at && box.last_sync_at < 30.minutes.ago) then "Sync delayed"
-                 elsif box.last_sync_at then "Receiving"
-                 else "Initial sync pending"
-                 end
-        result = { id: box&.id, account_id: account.id, name: account.name, platform: account.platform,
-                   status: status, last_sync_at: box&.last_sync_at }
-        if admin
-          if account.platform == "linkedin" && account.external_id.match?(/\A\d+\z/)
+        state, status = progress(account, box, manage)
+        personal = account.account_type != "organization"
+        result = { id: box&.id, account_id: account.id, name: account.name, avatar: account.avatar_url,
+                   platform: account.platform, personal: personal,
+                   state: state, status: status, notes: notes(account, box), channels: CompanyMailbox.channels(account),
+                   last_sync_at: box&.last_sync_at }
+        if manage
+          if account.platform == "linkedin" && !personal && account.external_id.match?(/\A\d+\z/)
             result[:page_url] = "https://www.linkedin.com/company/#{account.external_id}/"
           end
-          if %w[threads youtube bluesky].include?(account.platform) && account.user_id == current_user.id && CompanyMailbox.approved?(account, "read")
-            result[:reconnect] = (CompanyMailbox.requested(account) - account.integration.scopes.to_a).any?
-          end
-          result[:x_reconnect] = account.platform == "twitter" && account.user_id == current_user.id &&
+          mine = account.user_id == current_user.id
+          result[:reconnect] = mine && reauthorizable?(account) && (CompanyMailbox.requested(account) - account.integration.scopes.to_a).any?
+          result[:x_reconnect] = account.platform == "twitter" && mine &&
                                  CompanyMailbox.approved?(account, "read") &&
                                  (account.integration.scopes.to_a.exclude?("dm.read") ||
                                   (CompanyMailbox.approved?(account, "write") && account.integration.scopes.to_a.exclude?("dm.write")))
           result.merge!(configurable: CompanyMailbox.eligible?(account).present?, readers: box&.readers || [], responders: box&.responders || [])
         end
         result
-      end
-
-      def summary(row)
-        read_at = row.read_through[current_membership.id]
-        { id: row.id, mailbox_id: row.company_mailbox_id, peer: row.peer, at: row.last_activity_at,
-          public_reply: %w[threads youtube].include?(row.company_mailbox.platform),
-          last_inbound_at: row.last_inbound_at&.iso8601(6),
-          unread: row.last_inbound_at.present? && (!read_at || Time.iso8601(read_at) < row.last_inbound_at),
-          reply_block: row.reply_block(current_membership) }
       end
 
       # (time, UUID) is a stable tie breaker even when a provider batches events.
