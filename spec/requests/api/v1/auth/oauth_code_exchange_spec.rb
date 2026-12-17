@@ -64,6 +64,52 @@ RSpec.describe "Google sign-in code exchange", type: :request do
     end
   end
 
+  describe "a sign-in that began in the mobile app" do
+    # The app opens the sign-in with its own callback as ?origin=; OmniAuth
+    # keeps it in the session through the trip to Google.
+    def sign_in_from(origin)
+      get "/v1/auth/google_oauth2", params: { origin: origin }
+      follow_redirect!
+      URI.parse(response.location)
+    end
+
+    it "goes back to the app with the code" do
+      location = sign_in_from("ollisocial://auth/callback")
+
+      expect(response).to have_http_status(:found)
+      expect(location.scheme).to eq("ollisocial")
+      expect("#{location.host}#{location.path}").to eq("auth/callback")
+      expect(Rack::Utils.parse_query(location.query).keys).to eq(["code"])
+    end
+
+    it "gives a code the exchange accepts" do
+      code = Rack::Utils.parse_query(sign_in_from("ollisocial://auth/callback").query)["code"]
+
+      exchange(code)
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "tells the app a disabled account was refused" do
+      create(:user, email: "grace@example.com", disabled_at: Time.current)
+
+      location = sign_in_from("ollisocial://auth/callback")
+
+      expect(location.scheme).to eq("ollisocial")
+      expect(Rack::Utils.parse_query(location.query)).to eq("error" => "account_suspended")
+    end
+
+    it "sends any other origin to the web app, never the code elsewhere" do
+      ["https://evil.example/steal", "ollisocial://auth/callback.evil", "ollisocial://elsewhere",
+       "https://app.ollisocial.com/login"].each do |origin|
+        location = sign_in_from(origin)
+
+        expect(location.host).to eq(URI.parse(ENV.fetch("FRONTEND_URL", "http://localhost:3001")).host)
+        expect(location.path).to eq("/auth/callback")
+      end
+    end
+  end
+
   describe "POST /v1/auth/exchange" do
     it "trades the code for a JWT that signs the user in" do
       exchange(redirect_params["code"])
