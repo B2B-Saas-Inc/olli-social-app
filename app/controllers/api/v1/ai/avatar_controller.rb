@@ -229,8 +229,15 @@ module Api
             content: message.content,
             tool_name: message.tool_name,
             outcome: (tool_outcome(message) if message.tool_message?),
+            agent_run_id: (agent_run_id(message) if message.tool_name == ::Ai::AvatarAgentTools::DELEGATE),
             created_at: message.created_at
           }.compact
+        end
+
+        # The writer agents run a write_posts_with_agents call started, for its
+        # progress card. Only the id is sent, like the outcome below.
+        def agent_run_id(message)
+          ::Ai::AvatarAgentTools.started_run_id(message.tool_result)
         end
 
         # A tool's recorded result, reduced to whether it worked. The raw result

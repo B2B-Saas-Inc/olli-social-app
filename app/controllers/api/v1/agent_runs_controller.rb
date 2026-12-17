@@ -34,22 +34,13 @@ module Api
         problem = ::Agents::Control.reason(::Agents::Orchestrator.agent_name, current_workspace)
         return render_error(problem, code: "agents_unavailable") if problem
 
-        run = queue(brief)
+        run = ::Agents::Orchestrator.queue(workspace: current_workspace, user: current_user, brief: brief)
         render_resource(run, AgentRunSerializer, status: :accepted)
       rescue ::Agents::Brief::Invalid => e
         render_error(e.message, code: "invalid_brief")
       end
 
       private
-
-      def queue(brief)
-        run = current_workspace.agent_runs.create!(
-          user: current_user, agent: ::Agents::Orchestrator.agent_name, trigger: "user", status: "queued",
-          input: brief.to_h, trace_id: SecureRandom.uuid, span_id: SecureRandom.uuid
-        )
-        ::Agents::OrchestratorJob.perform_later(run.id)
-        run
-      end
 
       def brief_params
         params.require(:brief).permit(:goal, :campaign_id, :angle, platforms: [], author_ids: [],

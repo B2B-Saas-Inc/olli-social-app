@@ -1,16 +1,23 @@
 import { apiClient } from './client'
 import type { AvatarChatResponse, AvatarConversation, AvatarMessage } from '@/types'
-import { readConversationList, readTranscript, recordingFilename, recordingType } from '@/utils/avatarResponses'
+import {
+  readAgentRunIds,
+  readConversationList,
+  readTranscript,
+  recordingFilename,
+  recordingType,
+} from '@/utils/avatarResponses'
 
 export const avatarApi = {
   async chat(
     workspaceId: string,
     data: { message: string; conversation_id?: string; client_turn_id?: string }
-  ): Promise<AvatarChatResponse & { message_id: string }> {
+  ): Promise<AvatarChatResponse & { message_id: string; agent_run_ids: string[] }> {
     const response = await apiClient.post(`/workspaces/${workspaceId}/ai/avatar/chat`, data)
-    const { message, conversation } = response.data.data
+    const { message, conversation, agent_run_ids } = response.data.data
     return {
       message_id: message.id,
+      agent_run_ids: readAgentRunIds(agent_run_ids),
       content: message.content,
       conversation_id: conversation.id,
       metadata: {

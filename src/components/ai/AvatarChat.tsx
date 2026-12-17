@@ -8,10 +8,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   Send, RefreshCw, ChevronDown, ChevronUp, AlertCircle,
-  MessageSquarePlus, Bot, User as UserIcon, Loader2,
+  MessageSquarePlus, Bot, User as UserIcon, Loader2, Sparkles,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { nextReplyToSpeak, toolOutcome } from '@/utils/avatarResponses'
+import { AgentRunProgress } from '@/components/agents/AgentRunProgress'
 import type { AvatarMessage } from '@/types'
 
 const OUTCOME_STYLES = {
@@ -76,7 +77,28 @@ interface MessageItemProps {
   message: AvatarMessage
 }
 
+/** A run the avatar handed to the writer agents, followed until its drafts are saved. */
+function AgentRunCard({ runId }: { runId: string }) {
+  return (
+    <section aria-label="Writer agents" className="rounded-lg border bg-surface-canvas px-3 py-3">
+      <h3 className="mb-2 flex items-center gap-2 text-xs font-medium text-text-primary">
+        <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+        Writer agents
+      </h3>
+      <AgentRunProgress runId={runId} detailHint="Answer Olli here and it will ask the agents again." />
+    </section>
+  )
+}
+
 function MessageItem({ message }: MessageItemProps) {
+  if (message.agent_run_id) {
+    return (
+      <div className="ml-11">
+        <AgentRunCard runId={message.agent_run_id} />
+      </div>
+    )
+  }
+
   if (message.role === 'tool') {
     return (
       <div className="ml-11">

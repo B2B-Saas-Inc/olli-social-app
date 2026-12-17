@@ -18,6 +18,8 @@ require "ruby_pi"
 #   :linkedin   — LinkedIn-specific actions (direct post, reply, amplification)
 #   :workspace  — industries, products, team members, assets, notifications, integrations, onboarding
 #   :mentions, :links, :studio — see AvatarFeatureTools (post numbers are under :analytics)
+#   agents      — write_posts_with_agents, get_agent_run, propose_context_note; only where
+#                 Olli's agents are on (see AvatarAgentTools)
 #
 # Usage:
 #   registry = AvatarToolRegistry.registry_for(user: user, workspace: workspace)
@@ -32,10 +34,11 @@ require "ruby_pi"
 module Ai
   class AvatarToolRegistry
     include AvatarFeatureTools
+    include AvatarAgentTools
 
     # Schema version: bump when tool definitions change. Served with the schemas
     # by GET /v1/ai/avatar_schemas.
-    SCHEMA_VERSION = "3.10.0"
+    SCHEMA_VERSION = "3.11.0"
 
     # Returns tool schemas in OpenAI function format, served by
     # GET /v1/ai/avatar_schemas. Does not require user/workspace context:
@@ -86,7 +89,8 @@ module Ai
         icp_tools +
         linkedin_tools +
         workspace_tools +
-        feature_tools
+        feature_tools +
+        agent_tools
     end
 
     private
@@ -759,9 +763,13 @@ module Ai
             )
           )
         ) do |args|
+          platform = args[:platform] || "linkedin"
+          refusal = "Olli's writer agents write #{platform} posts here: use #{DELEGATE}."
+          next { success: false, error: refusal } if agents_write?(platform)
+
           service = Ai::ContentGenerationService.new
           result = service.generate_post(
-            platform: args[:platform] || "linkedin",
+            platform: platform,
             topic: args[:topic],
             tone: args[:tone] || Ai::ContentGenerationService::DEFAULT_TONE,
             length: args[:length] || "medium",
