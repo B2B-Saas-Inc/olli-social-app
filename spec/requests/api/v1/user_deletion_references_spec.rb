@@ -2,6 +2,16 @@
 
 require "rails_helper"
 
+# The rows Olli's agents keep that name a user, kept apart so each list stays
+# readable. The lambdas run inside an example.
+module AgentReferenceRows
+  SHARED = {
+    "agent_runs.user_id" => lambda {
+      AgentRun.create!(workspace: workspace, user: user, agent: "writer", trigger: "user", trace_id: "t", span_id: "s")
+    }
+  }.freeze
+end
+
 # Every foreign key to users, and a row that uses it. The lambdas run inside an
 # example.
 module UserReferenceRows
@@ -59,9 +69,6 @@ module UserReferenceRows
   # Rows that belong to the workspace or to someone else. They stay, and forget
   # who the user was.
   SHARED = {
-    "agent_runs.user_id" => lambda {
-      AgentRun.create!(workspace: workspace, user: user, agent: "writer", trigger: "user", trace_id: "t", span_id: "s")
-    },
     "campaigns.created_by_id" => -> { campaign_by(user) },
     "assets.uploaded_by_id" => -> { workspace.assets.create!(name: "a", asset_type: :link, uploader: user) },
     "brand_fonts.uploaded_by_id" => -> { create(:brand_font, workspace: workspace, uploader: user) },
@@ -108,7 +115,7 @@ module UserReferenceRows
         created_by: user, asset: workspace.assets.create!(name: "r", asset_type: :image, uploader: owner)
       )
     }
-  }.freeze
+  }.merge(AgentReferenceRows::SHARED).freeze
 
   # Refuses the deletion, see below.
   BLOCKING = %w[admin_audit_logs.admin_id workspaces.owner_id].freeze
