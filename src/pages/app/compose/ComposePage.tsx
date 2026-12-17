@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { SparklesIcon } from '@olli-social/icons/react'
+import { PanelRightOpen } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { usePostHog } from '@/hooks/usePostHog'
@@ -11,11 +12,11 @@ import { AIAssistPanel } from '@/components/compose/AIAssistPanel'
 import { ArticleGallery } from '@/components/compose/ArticleGallery'
 import { CampaignPanel } from '@/components/compose/CampaignPanel'
 import { PromptsPanel } from '@/components/compose/PromptsPanel'
-import { FreeFormPanel } from '@/components/compose/FreeFormPanel'
 import { AgentsPanel } from '@/components/compose/AgentsPanel'
 import { PostEditor, type DraftStatus, type EditorTab } from '@/components/compose/PostEditor'
 import { DraftLinkImage } from '@/components/compose/DraftLinkImage'
 import { PublishPanel } from '@/components/compose/PublishPanel'
+import { AccountPicker, unusableAccount } from '@/components/compose/AccountPicker'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { ComposePreview } from '@/components/compose/ComposePreview'
 import { Button } from '@/components/ui/button'
@@ -37,6 +38,10 @@ import { useShortLinkSettings } from '@/hooks/useShortLinkSettings'
 import { apiErrorMessage } from '@/utils/apiError'
 import type { RssFeedItem, SocialPlatform } from '@/types'
 
+type Source = 'write' | 'campaigns' | 'prompts' | 'articles' | 'agents'
+
+const PREVIEW_KEY = 'olli.compose.preview'
+
 export default function ComposePage() {
   const { workspace } = useWorkspace()
   const { track } = usePostHog()
@@ -51,6 +56,15 @@ export default function ComposePage() {
   const [activeCampaignId, setActiveCampaignId] = useState<string | null>(null)
   const [reviewId, setReviewId] = useState<string | null>(null)
   const [draftStatus, setDraftStatus] = useState<DraftStatus>('unsaved')
+  // Write first, then the places to start from (owner feedback, 2026-12-17).
+  const [selectedSource, setSource] = useState<Source>('write')
+  const [previewOpen, setPreviewOpen] = useState(() => localStorage.getItem(PREVIEW_KEY) !== 'closed')
+  const togglePreview = (open: boolean) => {
+    setPreviewOpen(open)
+    localStorage.setItem(PREVIEW_KEY, open ? 'open' : 'closed')
+  }
+  // The accounts chosen in Publish to; their networks get the editor's tabs.
+  const [selectedAccounts, setSelectedAccounts] = useState<string[]>([])
 
   const [searchParams] = useSearchParams()
 
@@ -59,9 +73,13 @@ export default function ComposePage() {
     queryFn: () => socialAccountsApi.list(workspace!.id),
     enabled: !!workspace?.id,
   })
-  // Only networks with a connection that works get a tab.
   const working = (accountsQuery.data?.accounts ?? []).filter((a) => !a.needs_reconnect)
-  const platforms = COMPOSER_PLATFORMS.filter((p) => working.some((a) => a.platform === p))
+  const xLocked = plan.workspaceData?.features.x_publishing === false
+  // Only the networks of the chosen accounts get a tab, a preview and a "Needs changes" line.
+  const chosen = (accountsQuery.data?.accounts ?? []).filter((a) => selectedAccounts.includes(a.id) && !unusableAccount(a, xLocked))
+  const platforms = COMPOSER_PLATFORMS.filter((p) => chosen.some((a) => a.platform === p))
+  const source: Source = selectedSource === 'agents' && !agentsOn ? 'write' : selectedSource
+  useEffect(() => setSelectedAccounts([]), [workspace?.id])
   const tab: EditorTab = selectedTab === 'advanced' || (selectedTab !== 'original' && platforms.includes(selectedTab)) ? selectedTab : 'original'
   // The text AI tools read and write: the Advanced tab has none of its own.
   const textTab: 'original' | SocialPlatform = tab === 'advanced' ? 'original' : tab
@@ -192,6 +210,7 @@ export default function ComposePage() {
         setDraftStatus('saved')
       }
       if (campaignId) setActiveCampaignId(campaignId)
+      setSource('write')
       track('ai_feature_used', { feature: 'generate_post', platform })
     },
     [writeToTab, textTab, track, platform]
@@ -228,9 +247,10 @@ export default function ComposePage() {
       state={state}
       accountsQuery={accountsQuery}
       slot={slot}
-      preselect={searchParams.get('accounts') === 'company' ? 'company' : null}
       campaignId={activeCampaignId}
-      xLocked={plan.workspaceData?.features.x_publishing === false}
+      selected={selectedAccounts}
+      onSelectedChange={setSelectedAccounts}
+      xLocked={xLocked}
       onLinksChange={(links) => setState((current) => ({ ...current, links }))}
       signoff={plan.workspaceData?.features.remove_olli_signoff === false}
       onPublished={(scheduled, published) => {
@@ -255,41 +275,84 @@ export default function ComposePage() {
         }
       />
 
-      {/* The text and Publish to first, a live preview of the network being edited beside them
-          (owner feedback, 2026-12-11). Below 960px the preview follows the editor. */}
-      <div className="olli-split">
-        <div className="olli-split-main space-y-12">
-          {workspace && (
-            <div className="space-y-4">
-              {(!draftParam || activeDraftId === draftParam) && (
-                <DraftLinkImage key={workspace.id + (draftParam ?? '')} workspaceId={workspace.id} state={state} onChange={setState} />
+      {/* Write and the places to start from on top; Publish to, the text, then the network
+          tabs (owner feedback, 2026-12-17). The preview folds away to the right. Below 960px
+          the preview follows the editor. */}
+      <div className="olli-split" data-side-collapsed={previewOpen ? undefined : ''}>
+        <div className="olli-split-main space-y-8">
+          <Tabs value={source} onValueChange={(value) => setSource(value as Source)} className="w-full min-w-0">
+            <TabsList className="h-auto w-full justify-start gap-4 overflow-x-auto rounded-none sm:gap-6 border-b border-border-subtle bg-transparent p-0">
+              <TabsTrigger value="write" className={TAB}>Write</TabsTrigger>
+              <TabsTrigger value="campaigns" className={TAB}>Campaigns</TabsTrigger>
+              <TabsTrigger value="prompts" className={TAB}>Prompts</TabsTrigger>
+              <TabsTrigger value="articles" className={TAB}>Latest articles</TabsTrigger>
+              {agentsOn && <TabsTrigger value="agents" className={TAB}>Agents</TabsTrigger>}
+            </TabsList>
+            {/* Kept mounted while hidden, like the article page, so nothing reloads on a tab switch. */}
+            <TabsContent value="write" forceMount className="mt-6 space-y-6 data-[state=inactive]:hidden">
+              {workspace && (
+                <>
+                  <AccountPicker key={workspace.id}
+                    state={state}
+                    accountsQuery={accountsQuery}
+                    selected={selectedAccounts}
+                    onChange={setSelectedAccounts}
+                    xLocked={xLocked}
+                    slot={slot}
+                    preselect={searchParams.get('accounts') === 'company' ? 'company' : null}
+                  />
+                  {(!draftParam || activeDraftId === draftParam) && (
+                    <DraftLinkImage key={workspace.id + (draftParam ?? '')} workspaceId={workspace.id} state={state} onChange={setState} />
+                  )}
+                  <PostEditor
+                    linkContext={linkContext}
+                    workspaceId={workspace.id}
+                    state={state}
+                    onChange={setState}
+                    platforms={platforms}
+                    youtubeVisibilities={[...new Set(['private', ...working.filter(a => a.platform === 'youtube').flatMap(a => a.youtube_visibilities ?? [])])]}
+                    tab={tab}
+                    onTabChange={setTab}
+                    draftStatus={draftStatus}
+                    onSaveDraft={saveDraft}
+                    onCopy={handleCopy}
+                    onClear={handleClear}
+                    signoff={plan.workspaceData?.features.remove_olli_signoff === false}
+                  />
+                  {draftParam && activeDraftId !== draftParam ? null : reviewId && reviewId === activeDraftId ?
+                    <p role="status">Review only. Publishing and scheduling are disabled for this draft.</p> : publish}
+                </>
               )}
-              <PostEditor
-                linkContext={linkContext}
-                workspaceId={workspace.id}
-                state={state}
-                onChange={setState}
-                platforms={platforms}
-                youtubeVisibilities={[...new Set(['private', ...working.filter(a => a.platform === 'youtube').flatMap(a => a.youtube_visibilities ?? [])])]}
-                accountsLoaded={accountsQuery.isSuccess}
-                tab={tab}
-                onTabChange={setTab}
-                draftStatus={draftStatus}
-                onSaveDraft={saveDraft}
-                onCopy={handleCopy}
-                onClear={handleClear}
-                signoff={plan.workspaceData?.features.remove_olli_signoff === false}
+            </TabsContent>
+            <TabsContent value="campaigns" className="mt-6">
+              <CampaignPanel platform={platform} onInsert={handleInsertContent} />
+            </TabsContent>
+            <TabsContent value="prompts" className="mt-6">
+              <PromptsPanel platform={platform} onInsert={(content, draftId) => handleInsertContent(content, draftId)} />
+            </TabsContent>
+            {agentsOn && (
+              <TabsContent value="agents" className="mt-6">
+                <AgentsPanel onInsert={handleInsertContent} />
+              </TabsContent>
+            )}
+            {/* Kept mounted while hidden so the article page survives a tab switch. */}
+            <TabsContent value="articles" forceMount className="mt-6 data-[state=inactive]:hidden">
+              <ArticleGallery
+                activeCampaignId={activeCampaignId}
+                onArticleSelect={(item: RssFeedItem) => {
+                  writeToTab((current) => (current ? `${current}\n\n${item.url}` : item.url))
+                  setSource('write')
+                  track('compose_article_selected', { feed_item_id: item.id })
+                }}
               />
-              {draftParam && activeDraftId !== draftParam ? null : reviewId && reviewId === activeDraftId ?
-                <p role="status">Review only. Publishing and scheduling are disabled for this draft.</p> : publish}
-            </div>
-          )}
+            </TabsContent>
+          </Tabs>
 
           <p className="text-sm text-text-secondary">
             {usageLine ?? (plan.isLoading ? 'Loading AI usage…' : 'AI usage is unavailable.')}
           </p>
         </div>
-        {workspace && (
+        {workspace && (previewOpen ? (
           <aside className="olli-split-side lg:sticky lg:top-6" aria-label="Preview">
             <ComposePreview
               linkContext={linkContext}
@@ -297,50 +360,21 @@ export default function ComposePage() {
               state={state}
               tab={tab}
               platforms={platforms}
-              accounts={working.filter((a) => a.destination !== false)}
+              accounts={chosen.filter((a) => a.destination !== false)}
               signoff={plan.workspaceData?.features.remove_olli_signoff === false}
+              onCollapse={() => togglePreview(false)}
             />
           </aside>
-        )}
+        ) : (
+          <aside className="olli-split-side" aria-label="Preview">
+            <Button type="button" variant="outline" size="sm" onClick={() => togglePreview(true)} aria-expanded={false}
+              className="h-auto gap-2 py-2 min-[960px]:flex-col min-[960px]:px-2 min-[960px]:py-3">
+              <PanelRightOpen className="h-4 w-4" aria-hidden />
+              <span className="min-[960px]:[writing-mode:vertical-rl]">Show preview</span>
+            </Button>
+          </aside>
+        ))}
       </div>
-
-      {/* Full width below the editor and preview (owner feedback, 2026-12-12). */}
-      <section aria-labelledby="start-from" className="mt-12 min-w-0 space-y-3">
-        <h2 id="start-from" className="text-lg font-semibold text-text-primary">Start from</h2>
-        <Tabs defaultValue="campaigns" className="w-full">
-          <TabsList className="h-auto w-full justify-start gap-4 overflow-x-auto rounded-none sm:gap-6 border-b border-border-subtle bg-transparent p-0">
-            <TabsTrigger value="campaigns" className={TAB}>Campaigns</TabsTrigger>
-            <TabsTrigger value="prompts" className={TAB}>Prompts</TabsTrigger>
-            <TabsTrigger value="freeform" className={TAB}>Free form</TabsTrigger>
-            <TabsTrigger value="articles" className={TAB}>Latest articles</TabsTrigger>
-            {agentsOn && <TabsTrigger value="agents" className={TAB}>Agents</TabsTrigger>}
-          </TabsList>
-          <TabsContent value="campaigns" className="mt-4">
-            <CampaignPanel platform={platform} onInsert={handleInsertContent} />
-          </TabsContent>
-          <TabsContent value="prompts" className="mt-4">
-            <PromptsPanel platform={platform} onInsert={(content, draftId) => handleInsertContent(content, draftId)} />
-          </TabsContent>
-          <TabsContent value="freeform" className="mt-4">
-            <FreeFormPanel />
-          </TabsContent>
-          {agentsOn && (
-            <TabsContent value="agents" className="mt-4">
-              <AgentsPanel onInsert={handleInsertContent} />
-            </TabsContent>
-          )}
-          {/* Kept mounted while hidden so the article page survives a tab switch. */}
-          <TabsContent value="articles" forceMount className="mt-4 data-[state=inactive]:hidden">
-            <ArticleGallery
-              activeCampaignId={activeCampaignId}
-              onArticleSelect={(item: RssFeedItem) => {
-                writeToTab((current) => (current ? `${current}\n\n${item.url}` : item.url))
-                track('compose_article_selected', { feed_item_id: item.id })
-              }}
-            />
-          </TabsContent>
-        </Tabs>
-      </section>
 
       {/* AI Assist Panel (slide-out overlay) */}
       {isAIPanelOpen && (

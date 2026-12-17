@@ -29,10 +29,9 @@ interface Props {
   workspaceId: string
   state: ComposerState
   onChange: (update: (current: ComposerState) => ComposerState) => void
-  /** Networks this person has a working connection to. */
+  /** The networks of the accounts chosen in Publish to: each gets a tab. */
   platforms: SocialPlatform[]
   youtubeVisibilities: string[]
-  accountsLoaded: boolean
   tab: EditorTab
   onTabChange: (tab: EditorTab) => void
   draftStatus: DraftStatus
@@ -46,7 +45,7 @@ interface Props {
 }
 
 export function PostEditor({
-  workspaceId, state, onChange, platforms, youtubeVisibilities, accountsLoaded, tab, onTabChange,
+  workspaceId, state, onChange, platforms, youtubeVisibilities, tab, onTabChange,
   draftStatus, onSaveDraft, onCopy, onClear, signoff = false, linkContext,
 }: Props) {
   const started = hasText(state) || filesOf(state).length > 0
@@ -59,8 +58,27 @@ export function PostEditor({
 
   return (
     <section aria-label="Post" className="space-y-3">
+        {/* The text box first and the network tabs under it; a network gets a tab once an
+            account on it is chosen in Publish to (owner feedback, 2026-12-17). */}
         <Tabs value={tab} onValueChange={(value) => onTabChange(value as EditorTab)}>
-          <TabsList className="h-auto w-full flex-wrap justify-start gap-x-6 gap-y-1 rounded-none border-b border-border-subtle bg-transparent p-0">
+          {tab === 'original' || tab === 'advanced' ? (
+            <div className="space-y-3">
+              <MentionTextarea
+                value={state.text}
+                aria-label="Original post"
+                onChange={(text) => onChange((current) => ({ ...current, text }))}
+                placeholder="Write your post..."
+                className="min-h-[220px]"
+              />
+              <p className="text-xs text-text-secondary">
+                {[...displayText(state.text)].length.toLocaleString()} characters · Type @ to tag a person or company.
+              </p>
+            </div>
+          ) : (
+            <PlatformText platform={tab} state={state} onChange={onChange} signoff={signoff} />
+          )}
+
+          <TabsList className="mt-4 h-auto w-full flex-wrap justify-start gap-x-6 gap-y-1 rounded-none border-b border-border-subtle bg-transparent p-0">
             <TabsTrigger value="original" className={TAB}>Original</TabsTrigger>
             {platforms.map((platform) => {
               const { posts, files } = resolvePost(state, platform)
@@ -75,25 +93,20 @@ export function PostEditor({
                 </TabsTrigger>
               )
             })}
-            <TabsTrigger value="advanced" className={cn(TAB, 'gap-1.5')}>
-              Advanced
-              {state.links?.utm && <span className="text-xs font-normal text-text-secondary">Edited</span>}
-            </TabsTrigger>
+            {platforms.length > 0 && (
+              <TabsTrigger value="advanced" className={cn(TAB, 'gap-1.5')}>
+                Advanced
+                {state.links?.utm && <span className="text-xs font-normal text-text-secondary">Edited</span>}
+              </TabsTrigger>
+            )}
           </TabsList>
 
           <TabsContent value="original" className="mt-3 space-y-3">
             <p className="text-xs text-text-secondary">
-              What you write here goes to every network. Editing a network's tab changes only that network.
-              Type @ to tag a person or company.
+              {platforms.length === 0
+                ? 'What you write here goes to every network. Choose accounts in Publish to and their networks appear here as tabs.'
+                : 'What you write here goes to every network. Editing a network’s tab changes only that network.'}
             </p>
-            <MentionTextarea
-              value={state.text}
-              aria-label="Original post"
-              onChange={(text) => onChange((current) => ({ ...current, text }))}
-              placeholder="Write your post..."
-              className="min-h-[220px]"
-            />
-            <p className="text-xs text-text-secondary">{[...displayText(state.text)].length.toLocaleString()} characters</p>
             <LinksRow context={linkContext} platform={null} posts={[state.text]} settings={knownShortLinkSettings()} links={state.links} onChange={(links) => onChange(setLinks(links))} />
             {signoff && (
               <p className="text-xs text-text-secondary">
@@ -109,12 +122,6 @@ export function PostEditor({
             />
             <MediaSizeChoice state={state} onChange={onChange} />
 
-            {accountsLoaded && platforms.length === 0 && (
-              <p className="text-sm text-text-secondary">
-                Connect an account to see how your post fits each network.{' '}
-                <Link to="/settings?tab=integrations" className="text-text-link underline">Connect one in Settings.</Link>
-              </p>
-            )}
             {needsChanges.length > 0 && started && (
               <div className="space-y-1 border-t border-border-subtle pt-3">
                 <h3 className="text-sm font-medium text-text-primary">Needs changes</h3>
@@ -127,14 +134,16 @@ export function PostEditor({
             )}
           </TabsContent>
 
-          <TabsContent value="advanced" className="mt-3">
-            <AdvancedLinks context={linkContext} settings={knownShortLinkSettings()} links={state.links} text={state.text} platform={platforms[0] ?? 'linkedin'}
-              onChange={(links) => onChange(setLinks(links))} />
-          </TabsContent>
+          {platforms.length > 0 && (
+            <TabsContent value="advanced" className="mt-3">
+              <AdvancedLinks context={linkContext} settings={knownShortLinkSettings()} links={state.links} text={state.text} platform={platforms[0]!}
+                onChange={(links) => onChange(setLinks(links))} />
+            </TabsContent>
+          )}
 
           {platforms.map((platform) => (
             <TabsContent key={platform} value={platform} className="mt-3 space-y-3">
-              <PlatformEditor youtubeVisibilities={youtubeVisibilities} workspaceId={workspaceId} platform={platform} state={state} onChange={onChange} signoff={signoff} linkContext={linkContext} />
+              <PlatformDetails youtubeVisibilities={youtubeVisibilities} workspaceId={workspaceId} platform={platform} state={state} onChange={onChange} signoff={signoff} linkContext={linkContext} />
             </TabsContent>
           ))}
         </Tabs>
@@ -181,17 +190,15 @@ function PlatformSummary({ platform, state, signoff, onOpen }: { platform: Socia
   )
 }
 
-function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibilities, signoff, linkContext }: {
-  linkContext: PreviewContext
-  youtubeVisibilities: string[]
-  signoff: boolean
-  workspaceId: string
+/** One network's own text, above the tabs: a thread on X, a title and description on YouTube. */
+function PlatformText({ platform, state, onChange, signoff }: {
   platform: SocialPlatform
   state: ComposerState
   onChange: Props['onChange']
+  signoff: boolean
 }) {
   const name = PLATFORM_NAMES[platform]
-  const { posts, files, customText, customMedia } = resolvePost(state, platform)
+  const { posts, customText, customMedia } = resolvePost(state, platform)
   const text = posts[0] ?? ''
   const limit = PLATFORM_TEXT_LIMITS[platform]
   const length = sentLength(platform, text, state.links, signoff)
@@ -199,7 +206,7 @@ function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibil
   const changeYoutube = (patch: Partial<Version>) => onChange(current => ({ ...current, versions: { ...current.versions, youtube: { ...current.versions.youtube, ...patch } } }))
 
   return (
-    <>
+    <div className="space-y-3">
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-text-secondary">
           {edited
@@ -237,6 +244,26 @@ function PlatformEditor({ workspaceId, platform, state, onChange, youtubeVisibil
           <TagPreview platform={platform} text={text} />
         </>
       )}
+    </div>
+  )
+}
+
+/** One network's links, media, options and requirements, below the tabs. */
+function PlatformDetails({ workspaceId, platform, state, onChange, youtubeVisibilities, signoff, linkContext }: {
+  linkContext: PreviewContext
+  youtubeVisibilities: string[]
+  signoff: boolean
+  workspaceId: string
+  platform: SocialPlatform
+  state: ComposerState
+  onChange: Props['onChange']
+}) {
+  const name = PLATFORM_NAMES[platform]
+  const { posts, files } = resolvePost(state, platform)
+  const changeYoutube = (patch: Partial<Version>) => onChange(current => ({ ...current, versions: { ...current.versions, youtube: { ...current.versions.youtube, ...patch } } }))
+
+  return (
+    <>
       <LinksRow context={linkContext} platform={platform} posts={posts} settings={knownShortLinkSettings()} links={state.links} onChange={(links) => onChange(setLinks(links))} />
 
       <MediaList

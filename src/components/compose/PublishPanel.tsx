@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { CalendarClockIcon, SendIcon } from '@olli-social/icons/react'
 import toast from 'react-hot-toast'
@@ -14,14 +14,12 @@ import { Label } from '@/components/ui/label'
 import { filesOf, youtubeProblems, problemsFor, resolvePost, toMediaItems, toSentVersions, type ComposerState } from '@/lib/composer'
 import { renderMentions } from '@/lib/mentions'
 import { knownShortLinkSettings, unknownFields, type LinkChoice } from '@/lib/shortLinks'
-import { PLATFORM_NAMES, PLATFORM_TEXT_LIMITS, accountKind, fromLocalInput, selectionProblem, toLocalInput } from '@/lib/social'
-import type { SocialAccount, SocialPlatform } from '@/types'
-import { mediaNeed, textFit } from '@/utils/composeFit'
+import { PLATFORM_NAMES, fromLocalInput, selectionProblem, toLocalInput } from '@/lib/social'
+import type { SocialAccount } from '@/types'
 import { counted } from '@/utils/tabSentences'
-import { cn } from '@/lib/utils'
 import { apiErrorMessage } from '@/utils/apiError'
-import { BILLING_PATH } from '@/utils/subscription'
 import { NextSlotField, WindowNotice } from '@/components/posting/NextSlotField'
+import { unusableAccount } from '@/components/compose/AccountPicker'
 import { useWindowNotice } from '@/hooks/usePostingWindows'
 
 interface Props {
@@ -29,16 +27,17 @@ interface Props {
   state: ComposerState
   accountsQuery: UseQueryResult<SocialAccountsResponse>
   campaignId: string | null
-  /** The plan leaves X out: X accounts show but cannot be chosen. */
+  /** The accounts chosen in Publish to (AccountPicker). */
+  selected: string[]
+  onSelectedChange: (ids: string[]) => void
+  /** The plan leaves X out: X accounts cannot be chosen. */
   xLocked?: boolean
   /** The plan adds a closing line to every post. */
   signoff?: boolean
   onPublished: (scheduled: boolean, platforms: string[]) => void
   onLinksChange?: (links: LinkChoice) => void
-  /** An open slot picked on the Calendar (spec 8.2): its time and its window's networks. */
+  /** An open slot picked on the Calendar (spec 8.2): its time is the schedule's. */
   slot?: { at: string; networks: string[] } | null
-  /** "company" from a next action (spec 9.3): the organization accounts are picked. */
-  preselect?: 'company' | null
 }
 
 /** How one account's post will go out: a single post or a thread. */
@@ -47,34 +46,18 @@ function shape(state: ComposerState, account: SocialAccount): string {
   return count > 1 ? `thread of ${count}` : '1 post'
 }
 
-export function PublishPanel({ workspaceId, state, accountsQuery: query, campaignId, xLocked = false, signoff = false, onPublished, onLinksChange, slot = null, preselect = null }: Props) {
+/** How the post goes out to the accounts chosen in Publish to: now or on a schedule. */
+export function PublishPanel({ workspaceId, state, accountsQuery: query, selected, onSelectedChange: setSelected, campaignId, xLocked = false, signoff = false, onPublished, onLinksChange, slot = null }: Props) {
   const queryClient = useQueryClient()
   // Drafts are scheduled here, opened with ?draft= (spec 5.4).
   const fromDraft = useSearchParams()[0].has('draft')
-  const [selected, setSelected] = useState<string[]>([])
   const [mode, setMode] = useState<'now' | 'later' | null>(null)
   const [scheduledAt, setScheduledAt] = useState(slot ? toLocalInput(slot.at) : '')
 
   const [engagements, setEngagements] = useState<EngagementInput[]>([])
   const shortLinks = knownShortLinkSettings()
   const accounts = query.data?.accounts ?? []
-  const planLocked = (account: SocialAccount) => xLocked && account.platform === 'twitter'
-  const unusable = (account: SocialAccount) => account.needs_reconnect || planLocked(account)
-  const eligible = accounts.filter(account => !unusable(account))
-  // A slot from the Calendar picks the accounts on its window's networks, once they load.
-  const [slotApplied, setSlotApplied] = useState(false)
-  useEffect(() => {
-    if (!slot || slotApplied || !query.data) return
-    setSelected(eligible.filter((a) => slot.networks.includes(a.platform)).map((a) => a.id))
-    setSlotApplied(true)
-  }, [slot, slotApplied, query.data]) // eslint-disable-line react-hooks/exhaustive-deps
-  // "Write a company post" picks the company pages, once they load.
-  const [preselectApplied, setPreselectApplied] = useState(false)
-  useEffect(() => {
-    if (preselect !== 'company' || slot || preselectApplied || !query.data) return
-    setSelected(eligible.filter((a) => a.account_type === 'organization').map((a) => a.id))
-    setPreselectApplied(true)
-  }, [preselect, slot, preselectApplied, query.data]) // eslint-disable-line react-hooks/exhaustive-deps
+  const unusable = (account: SocialAccount) => unusableAccount(account, xLocked)
   const slack = query.data?.slackAmplification
   const [amplify, setAmplify] = useState(false)
   const [channelId, setChannelId] = useState('')
@@ -87,7 +70,6 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
   const options = channels.data ?? []
   const channel = options.find(option => option.id === channelId) ?? (!channelId && options.length === 1 ? options[0] : undefined)
   const message = customMessage ?? slack?.default_message ?? ''
-  const needed = (query.data?.companyPagesNeeded ?? []).map((platform) => PLATFORM_NAMES[platform])
   // An account that has stopped working cannot stay chosen.
   const chosen = accounts.filter((a) => !unusable(a) && selected.includes(a.id))
   const started = !!state.text.trim() || filesOf(state).length > 0 || Object.keys(state.versions).length > 0
@@ -140,89 +122,9 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
     onError: (error) => toast.error(apiErrorMessage(error, 'The post was not accepted.')),
   })
 
-  const toggle = (id: string, on: boolean) =>
-    setSelected((current) => (on ? [...current, id] : current.filter((x) => x !== id)))
-
-  // Accounts grouped by network, each with whether its version fits (spec 5.3).
-  const networks = [...new Set(accounts.map((a) => a.platform))] as SocialPlatform[]
-  const fitFor = (platform: SocialPlatform) => {
-    const { posts, files } = resolvePost(state, platform)
-    const limit = query.data?.textLimits?.[platform] ?? PLATFORM_TEXT_LIMITS[platform]
-    return { need: mediaNeed(platform, files.length), ...textFit(platform, posts.map((post) => renderMentions(platform, post)), limit) }
-  }
-  const linkClass = 'text-text-link underline'
-
   return (
-    <section aria-labelledby="publish-to" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="publish-to" className="text-lg font-semibold text-text-primary">Publish to</h2>
-        {eligible.length > 0 && (
-          <div className="flex items-center gap-1">
-            <Button type="button" variant="ghost" size="sm" className="text-text-link" disabled={chosen.length === eligible.length}
-              onClick={() => setSelected(eligible.map(account => account.id))}>Select all</Button>
-            <Button type="button" variant="ghost" size="sm" className="text-text-link" disabled={!chosen.length}
-              onClick={() => setSelected([])}>Select none</Button>
-          </div>
-        )}
-      </div>
+    <section aria-label="Publish" className="space-y-4">
       <div className="space-y-4">
-        {query.isLoading ? (
-          <p className="text-sm text-text-tertiary">Loading accounts…</p>
-        ) : query.isError ? (
-          <div className="flex items-center gap-3">
-            <p className="text-sm text-status-negative-text">Your accounts did not load.</p>
-            <Button variant="outline" size="sm" onClick={() => query.refetch()}>Retry</Button>
-          </div>
-        ) : accounts.length === 0 && needed.length === 0 ? (
-          <p className="text-sm text-text-secondary">
-            No accounts connected yet.{' '}
-            <Link to="/settings?tab=integrations" className={linkClass}>Connect one in Settings.</Link>
-          </p>
-        ) : (
-          <div className="divide-y divide-border-subtle border-t border-border-default">
-            {networks.map((platform) => {
-              const fit = fitFor(platform)
-              const name = PLATFORM_NAMES[platform] ?? platform
-              return (
-                <fieldset key={platform} className="py-3">
-                  <legend className="sr-only">{name}</legend>
-                  <div className="flex items-baseline justify-between gap-3 text-sm" aria-hidden>
-                    <span className="font-semibold text-text-primary">{name}</span>
-                    {fit.need
-                      ? <span className="text-status-warning-text">{fit.need}</span>
-                      : <span className={fit.over ? 'font-medium text-status-negative-text' : 'text-text-secondary'}>{fit.label}</span>}
-                  </div>
-                  <p className="sr-only" aria-live="polite">
-                    {fit.need ? `${name}: ${fit.need.toLowerCase()}.` : `${name}: ${fit.label} characters${fit.over ? ', too long' : ''}.`}
-                  </p>
-                  {!fit.need && (
-                    <div className="mt-1.5 h-1 rounded-full bg-surface-muted" aria-hidden>
-                      <div className={cn('h-full rounded-full', fit.over ? 'bg-status-negative-fill' : 'bg-fill-brand')} style={{ width: `${Math.round(fit.ratio * 100)}%` }} />
-                    </div>
-                  )}
-                  <ul className="mt-2">
-                    {accounts.filter((a) => a.platform === platform).map((account) => (
-                      <li key={account.id}>
-                        <label className={cn('flex min-h-9 items-center gap-3 py-1 text-sm', unusable(account) ? 'opacity-60' : 'cursor-pointer')}>
-                          <Checkbox
-                            disabled={unusable(account)}
-                            checked={!unusable(account) && selected.includes(account.id)}
-                            onCheckedChange={(on) => toggle(account.id, on === true)}
-                          />
-                          <span className="min-w-0 flex-1 truncate text-text-primary">{account.name}</span>
-                          <span className="shrink-0 text-text-secondary">
-                            {account.needs_reconnect ? 'Reconnect needed' : planLocked(account) ? 'Team plan' : accountKind(account)}
-                          </span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                </fieldset>
-              )
-            })}
-          </div>
-        )}
-
         {shortLinks?.enabled && onLinksChange && (
           <label className="flex cursor-pointer items-start gap-2 text-sm font-medium">
             <Checkbox
@@ -273,27 +175,6 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
           </div>
         )}
 
-        {needed.length > 0 && (
-          <p className="text-sm text-text-secondary">
-            No {needed.join(' or ')} company page is chosen for this workspace.{' '}
-            <Link to="/settings?tab=integrations" className={linkClass}>Choose one in Settings.</Link>
-          </p>
-        )}
-
-        {accounts.some(planLocked) && (
-          <p className="text-sm text-text-secondary">
-            Posting to X is part of the Team plan.{' '}
-            <Link to={BILLING_PATH} className={linkClass}>Upgrade to post to X.</Link>
-          </p>
-        )}
-
-        {accounts.some((a) => a.needs_reconnect) && (
-          <p className="text-sm text-text-secondary">
-            Some accounts need to be reconnected before you can post to them.{' '}
-            <Link to="/settings?tab=integrations" className={linkClass}>Reconnect in Settings.</Link>
-          </p>
-        )}
-
         {problems.length > 0 && started && (
           <ul className="space-y-1 text-sm text-status-negative-text" role="alert">
             {problems.map((problem) => <li key={problem}>{problem}</li>)}
@@ -312,7 +193,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, campaig
           {accounts.length > 0 && (
             <p className="text-sm text-text-secondary">
               {chosen.length === 0
-                ? 'Choose at least one account.'
+                ? 'Choose at least one account in Publish to.'
                 : `${counted(chosen.length, 'account').replace(/^./, (c) => c.toUpperCase())} selected. Each account receives its network's version.`}
             </p>
           )}
