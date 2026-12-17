@@ -15,7 +15,8 @@ module Agents
         @brief = brief
         @own_posts = own_posts
         @checks = CandidateChecks.new(spec: spec, workspace: writer.workspace,
-                                      sources: Array(writer.input["sources"]))
+                                      sources: Array(writer.input["sources"]),
+                                      given: writer.input.values_at("goal", "angle", "direction", "notes").join("\n"))
       end
 
       def call(candidates)
