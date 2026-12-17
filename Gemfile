@@ -77,6 +77,8 @@ gem "multi_json", ">= 1.15"
 # multi-provider LLM abstraction, tool DSL/registry, context compaction, and
 # extension hooks used by the avatar streaming pipeline.
 gem "ruby-pi", "~> 0.1.6", require: "ruby_pi"
+# Public holidays, for the scheduling agent (Posting::Holidays).
+gem "holidays", "~> 8.8"
 
 # Boot optimization
 gem "bootsnap", require: false

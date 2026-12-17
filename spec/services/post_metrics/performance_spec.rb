@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe PostMetrics::Performance do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:workspace) { create(:workspace) }
 
   def finding(result, id) = result["findings"].find { |f| f["id"] == id }
@@ -33,6 +35,22 @@ RSpec.describe PostMetrics::Performance do
     result = described_class.new(workspace).call
     expect(result["findings"]).to be_empty
     expect(result["networks"].sole["enough_for_findings"]).to be(false)
+  end
+
+  it "groups posts by the workspace's own clock" do
+    workspace.update!(time_zone: "America/Chicago")
+    [Time.utc(2026, 12, 15, 3), Time.utc(2026, 12, 15, 15)].each_with_index do |base, i|
+      6.times do |n|
+        at = base - (n * 7).days
+        create(:calendar_event, workspace: workspace, user: workspace.owner, status: :published, published_at: at,
+                                scheduled_for: at, content: "Post #{i}-#{n}.",
+                                linkedin_metrics: { "likes" => i.zero? ? 30 : 10, "comments" => 0, "shares" => 0 })
+      end
+    end
+    travel_to(Time.utc(2026, 12, 16)) do
+      expect(described_class.new(workspace).call["findings"].pluck("id"))
+        .to include("linkedin.weekday.monday", "linkedin.time_of_day.evening", "linkedin.time_of_day.morning")
+    end
   end
 
   it "names an author's group", :aggregate_failures do

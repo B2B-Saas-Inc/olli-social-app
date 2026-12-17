@@ -35,6 +35,11 @@ async destroy(workspaceId: string, draftId: string): Promise<void> {
 await apiClient.delete(`/workspaces/${workspaceId}/drafts/${draftId}`)
 },
 
+/** Asks the scheduling agent for a time; it shows on the draft a minute or so later. */
+async suggestTime(workspaceId: string, draftId: string): Promise<void> {
+  await apiClient.post(`/workspaces/${workspaceId}/drafts/${draftId}/suggest_time`)
+},
+
 async publishNow(
   workspaceId: string,
   draftId: string,

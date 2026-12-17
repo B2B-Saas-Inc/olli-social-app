@@ -187,6 +187,8 @@ export interface Draft {
   automation_run_id?: string | null
   /** The writer agent's run when agents wrote it; it keeps the other candidates. */
   agent_run_id?: string | null
+  /** The time the scheduling agent suggests, with its reason. Nothing is scheduled from it. */
+  schedule_suggestion?: import('@/utils/scheduleSuggestion').ScheduleSuggestion
   user?: User
   campaign?: Campaign
   created_at: string

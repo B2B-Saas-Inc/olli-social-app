@@ -24,6 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { aiUsageLine, composeSentence } from '@/utils/tabSentences'
 import { assetsApi } from '@/api/assets'
 import { draftsApi } from '@/api/drafts'
+import { liveSuggestion, type ScheduleSuggestion } from '@/utils/scheduleSuggestion'
 import { campaignsApi } from '@/api/campaigns'
 import { useAuthStore } from '@/stores/authStore'
 import { socialAccountsApi } from '@/api/socialAccounts'
@@ -54,6 +55,8 @@ export default function ComposePage() {
   const [isAIPanelOpen, setIsAIPanelOpen] = useState(false)
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null)
   const [activeCampaignId, setActiveCampaignId] = useState<string | null>(null)
+  // The scheduling agent's time for the draft opened from Drafts.
+  const [suggestion, setSuggestion] = useState<ScheduleSuggestion | null>(null)
   const [reviewId, setReviewId] = useState<string | null>(null)
   const [draftStatus, setDraftStatus] = useState<DraftStatus>('unsaved')
   // Write first, then the places to start from (owner feedback, 2026-12-17).
@@ -130,6 +133,7 @@ export default function ComposePage() {
       setActiveDraftId(draft.id)
       setDraftStatus('saved')
       setActiveCampaignId(draft.campaign_id ?? null)
+      setSuggestion(liveSuggestion(draft.schedule_suggestion))
     }
     load().catch(() => {
       if (!stale) toast.error('Failed to load draft')
@@ -247,6 +251,7 @@ export default function ComposePage() {
       state={state}
       accountsQuery={accountsQuery}
       slot={slot}
+      suggestion={draftParam && activeDraftId === draftParam ? suggestion : null}
       campaignId={activeCampaignId}
       selected={selectedAccounts}
       onSelectedChange={setSelectedAccounts}

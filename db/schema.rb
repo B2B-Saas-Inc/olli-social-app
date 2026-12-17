@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_201000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -727,6 +727,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_201000) do
     t.jsonb "media_items", default: [], null: false
     t.string "approval_state", default: "none", null: false
     t.uuid "automation_run_id"
+    t.jsonb "schedule_suggestion", default: {}, null: false
     t.index ["agent_run_id"], name: "index_drafts_on_agent_run_id"
     t.index ["automation_run_id"], name: "index_drafts_on_automation_run_id"
     t.index ["campaign_id"], name: "index_drafts_on_campaign_id"

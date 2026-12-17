@@ -8,6 +8,8 @@ import { usePagination } from '@/hooks/usePagination'
 import { draftsApi } from '@/api/drafts'
 import { automationsApi } from '@/api/automations'
 import { useRole } from '@/hooks/useRole'
+import { useModuleFlag } from '@/hooks/usePlanFeatures'
+import { liveSuggestion, suggestionLine } from '@/utils/scheduleSuggestion'
 import { apiErrorMessage } from '@/utils/apiError'
 import { draftsSentence } from '@/utils/tabSentences'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -32,6 +34,7 @@ export default function DraftsPage() {
   const { page, goToPage, paginationParams } = usePagination()
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const { isAdmin } = useRole()
+  const agentsOn = useModuleFlag('ai-agents')
 
   const query = useQuery({
     queryKey: ['drafts', workspaceId, paginationParams],
@@ -56,6 +59,16 @@ export default function DraftsPage() {
       queryClient.invalidateQueries({ queryKey: ['drafts', workspaceId] })
       queryClient.invalidateQueries({ queryKey: ['automations', workspaceId] })
       toast.success(warnings[0]?.message ?? 'Approved and scheduled.')
+    },
+    onError: (error) => toast.error(apiErrorMessage(error, 'That did not work. Try again.')),
+  })
+
+  // The scheduling agent's time shows on the draft once its run finishes.
+  const suggestMutation = useMutation({
+    mutationFn: (id: string) => draftsApi.suggestTime(workspaceId, id),
+    onSuccess: () => {
+      toast.success('Olli is finding a time. It shows here in a minute or so.')
+      setTimeout(() => queryClient.invalidateQueries({ queryKey: ['drafts', workspaceId] }), 45_000)
     },
     onError: (error) => toast.error(apiErrorMessage(error, 'That did not work. Try again.')),
   })
@@ -108,6 +121,7 @@ export default function DraftsPage() {
               {drafts.map((draft) => {
                 const text = draftText(draft)
                 const label = text ? text.slice(0, 60) : 'empty draft'
+                const suggestion = liveSuggestion(draft.schedule_suggestion)
                 return (
                   <tr key={draft.id} className="flex flex-col gap-2 border-b border-border-subtle py-3 md:table-row md:py-0">
                     <td className="md:max-w-0 md:py-3 md:pr-6">
@@ -125,6 +139,11 @@ export default function DraftsPage() {
                       {draft.agent_run_id && (
                         <p className="mt-1 text-text-secondary">Written by agents. Read it before you schedule it.</p>
                       )}
+                      {suggestion && (
+                        <p className="mt-1 text-text-secondary">
+                          <span className="text-text-primary">{suggestionLine(suggestion)}</span> {suggestion.reason}
+                        </p>
+                      )}
                     </td>
                     <td className="align-top text-text-primary md:py-3 md:pr-6">
                       <span className="md:hidden text-text-secondary">Network: </span>{networkName(draft.platform)}
@@ -141,6 +160,12 @@ export default function DraftsPage() {
                         {draft.approval_state === 'waiting' && isAdmin && (
                           <Button size="sm" variant="outline" onClick={() => approveMutation.mutate(draft.id)} disabled={approveMutation.isPending}>
                             Approve
+                          </Button>
+                        )}
+                        {agentsOn && draft.platform && !suggestion && draft.approval_state !== 'waiting' && !draft.newsletter_account_id && (
+                          <Button size="sm" variant="ghost" onClick={() => suggestMutation.mutate(draft.id)}
+                            disabled={suggestMutation.isPending} aria-label={`Suggest a time: ${label}`}>
+                            Suggest a time
                           </Button>
                         )}
                         <Button size="sm" variant="outline" onClick={() => navigate(`/compose?draft=${draft.id}`)} aria-label={`Edit draft: ${label}`}>
