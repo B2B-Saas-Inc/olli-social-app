@@ -121,4 +121,30 @@ RSpec.describe Ai::Observability do
     expect(answered).to include("$ai_provider" => "anthropic", "$ai_input_tokens" => 7, "$ai_output_tokens" => 3,
                                 "$ai_session_id" => "conv-1", "$ai_trace_id" => trace.trace_id)
   end
+
+  it "nests what is recorded under a child trace inside its span, and names the agent run" do
+    trace = described_class.build_trace(user: user, workspace: workspace, feature: "agent:writer")
+                           .child(span_id: "run-span", agent: "writer", agent_run_id: "run-1")
+
+    described_class.generation(trace: trace, provider: "typesafe", model: "jev-1.16.0", latency: 0.2,
+                               input_tokens: 10, output_tokens: 0, input_cost_usd: 0.25, output_cost_usd: 0)
+    described_class.span(trace: trace, name: "tool:ping", latency: 0.1)
+    described_class.span(trace: trace, name: "agent:writer", latency: 1, span_id: "run-span", parent_id: "outer")
+
+    generation = properties("$ai_generation").first
+    expect(generation).to include("$ai_parent_id" => "run-span", "agent" => "writer", "agent_run_id" => "run-1",
+                                  "$ai_input_cost_usd" => 0.25, "$ai_total_cost_usd" => 0.25)
+    tool, run = properties("$ai_span")
+    expect(tool).to include("$ai_parent_id" => "run-span")
+    expect(run).to include("$ai_span_id" => "run-span", "$ai_parent_id" => "outer")
+  end
+
+  it "leaves generations outside an agent run at the top of their trace, priced by PostHog" do
+    trace = described_class.start_trace(user: user, workspace: workspace, feature: "generate_post")
+
+    described_class.generation(trace: trace, provider: "openai", model: "gpt", latency: 0.1)
+
+    expect(properties("$ai_generation").first.keys)
+      .not_to include("$ai_parent_id", "$ai_input_cost_usd", "agent", "agent_run_id")
+  end
 end

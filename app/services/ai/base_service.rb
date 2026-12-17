@@ -46,7 +46,7 @@ module Ai
       raise NotImplementedError, "Subclasses must implement #generate_text"
     end
 
-    def generate_json(prompt:, schema:)
+    def generate_json(prompt:, schema:, system_prompt: nil)
       raise NotImplementedError, "Subclasses must implement #generate_json"
     end
 

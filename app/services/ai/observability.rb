@@ -7,15 +7,6 @@ module Ai
   #
   # Set POSTHOG_AI_CAPTURE_CONTENT=false to keep prompts and replies out.
   module Observability
-    # One user interaction. +served+ is the provider and model that last
-    # answered, which differs from the configured one after a fallback.
-    Trace = Struct.new(:distinct_id, :workspace_id, :feature, :trace_id, :session_id, :prompt, :served,
-                       keyword_init: true)
-
-    class Current < ActiveSupport::CurrentAttributes
-      attribute :trace
-    end
-
     # Leaves room under PostHog's 1 MB event limit for both input and output.
     MAX_CONTENT_BYTES = 350_000
 
@@ -34,17 +25,20 @@ module Ai
       Current.trace
     end
 
-    # Every field is optional detail about one call, passed by name.
+    # Every field is optional detail about one call, passed by name. Costs
+    # are for models PostHog cannot price itself (Jev); PostHog uses them as
+    # given.
     # rubocop:disable Metrics/ParameterLists
     def generation(provider:, model:, latency:, trace: current, input: nil, output: nil, input_tokens: nil,
                    output_tokens: nil, cache_read_tokens: nil, cache_creation_tokens: nil, stop_reason: nil,
                    max_tokens: nil, temperature: nil, tools: nil, stream: nil, time_to_first_token: nil,
-                   span_name: nil, error: nil, http_status: nil)
+                   span_name: nil, error: nil, http_status: nil, input_cost_usd: nil, output_cost_usd: nil)
       trace&.served = { provider: provider.to_s, model: model.to_s }
 
       emit("$ai_generation", trace, {
         "$ai_span_id" => SecureRandom.uuid,
         "$ai_span_name" => span_name || trace&.feature,
+        "$ai_parent_id" => trace&.parent_span_id,
         "$ai_provider" => provider.to_s,
         "$ai_model" => model.to_s,
         "$ai_input" => content(input),
@@ -62,19 +56,21 @@ module Ai
         "$ai_tools" => tools.presence,
         "$ai_prompt_name" => trace&.prompt&.dig(:name),
         "$ai_prompt_version" => trace&.prompt&.dig(:version)
-      }.merge(error_properties(error, http_status)))
+      }.merge(Properties.cost(input_cost_usd, output_cost_usd), Properties.error(error, http_status)))
     end
     # rubocop:enable Metrics/ParameterLists
 
-    def span(name:, latency:, trace: current, input: nil, output: nil, error: nil)
+    # A step inside a trace: a tool call, an eval, or a whole agent run. It
+    # nests under +parent_id+, else the trace's current span, else the trace.
+    def span(name:, latency:, trace: current, input: nil, output: nil, error: nil, span_id: nil, parent_id: nil)
       emit("$ai_span", trace, {
-        "$ai_span_id" => SecureRandom.uuid,
+        "$ai_span_id" => span_id || SecureRandom.uuid,
         "$ai_span_name" => name.to_s,
-        "$ai_parent_id" => trace&.trace_id,
+        "$ai_parent_id" => parent_id || trace&.parent_span_id || trace&.trace_id,
         "$ai_input_state" => content(input),
         "$ai_output_state" => content(output),
         "$ai_latency" => latency&.round(3)
-      }.merge(error_properties(error, nil)))
+      }.merge(Properties.error(error, nil)))
     end
 
     def trace_event(latency:, trace: current, input: nil, output: nil, error: nil)
@@ -83,7 +79,13 @@ module Ai
         "$ai_input_state" => content(input),
         "$ai_output_state" => content(output),
         "$ai_latency" => latency&.round(3)
-      }.merge(error_properties(error, nil)))
+      }.merge(Properties.error(error, nil)))
+    end
+
+    # A product event tied to a trace, such as an eval result. Not an $ai_
+    # event: PostHog keeps that prefix for its own events.
+    def capture(event, trace: current, properties: {})
+      emit(event, trace, properties.transform_keys(&:to_s))
     end
 
     # Tracing must never change the outcome of the call being traced.
@@ -94,7 +96,9 @@ module Ai
         "$ai_trace_id" => trace&.trace_id || SecureRandom.uuid,
         "$ai_session_id" => trace&.session_id,
         "feature" => trace&.feature,
-        "workspace_id" => trace&.workspace_id
+        "workspace_id" => trace&.workspace_id,
+        "agent" => trace&.agent,
+        "agent_run_id" => trace&.agent_run_id
       )
       properties["$groups"] = { "workspace" => trace.workspace_id } if trace&.workspace_id
       properties["$process_person_profile"] = false unless trace&.distinct_id
@@ -107,16 +111,6 @@ module Ai
       )
     rescue StandardError => e
       Rails.logger.warn("[AI] Failed to record #{event}: #{e.message}")
-    end
-
-    def error_properties(error, http_status)
-      return { "$ai_is_error" => false, "$ai_http_status" => http_status }.compact unless error
-
-      {
-        "$ai_is_error" => true,
-        "$ai_error" => "#{error.class.name}: #{error.message}".truncate(2000),
-        "$ai_http_status" => http_status || error.message[/\((\d{3})\)/, 1]&.to_i
-      }.compact
     end
 
     # JSON-safe copy of prompt or reply content, or nil when content capture is

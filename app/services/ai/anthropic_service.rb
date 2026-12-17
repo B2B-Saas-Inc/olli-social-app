@@ -100,7 +100,7 @@ module Ai
       result
     end
 
-    def generate_json(prompt:, schema:)
+    def generate_json(prompt:, schema:, system_prompt: nil)
       json_prompt = <<~PROMPT
         #{prompt}
 
@@ -110,7 +110,7 @@ module Ai
         CRITICAL: Your entire response must be ONLY valid JSON. No text before or after. No markdown fences.
       PROMPT
 
-      result = generate_text(prompt: json_prompt, temperature: 0.3, max_tokens: 4096)
+      result = generate_text(prompt: json_prompt, system_prompt: system_prompt, temperature: 0.3, max_tokens: 4096)
       text = result[:content]
       parse_json_response(text)
     rescue JSON::ParserError => e

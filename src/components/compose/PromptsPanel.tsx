@@ -107,7 +107,7 @@ function PromptFillDialog({
     generateMutation.mutate({
       platform,
       topic: instructions.trim() ? `${resolvedBody}\n\n${instructions.trim()}` : resolvedBody,
-      tone: 'professional',
+      tone: 'natural',
       length: 'medium',
     })
   }

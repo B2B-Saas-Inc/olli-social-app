@@ -45,7 +45,7 @@ module Ai
       }
     end
 
-    def generate_json(prompt:, schema:)
+    def generate_json(prompt:, schema:, system_prompt: nil)
       json_prompt = <<~PROMPT
         #{prompt}
 
@@ -55,7 +55,7 @@ module Ai
         CRITICAL: Your entire response must be ONLY valid JSON. No text before or after. No markdown fences.
       PROMPT
 
-      text = generate_text(prompt: json_prompt, max_tokens: 4096)[:content]
+      text = generate_text(prompt: json_prompt, system_prompt: system_prompt, max_tokens: 4096)[:content]
       parse_json_response(text)
     rescue JSON::ParserError => e
       Rails.logger.warn("[OpenaiService] JSON parse failed, retrying: #{e.message}")
