@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -599,6 +599,52 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_120000) do
     t.index ["created_by_id"], name: "index_compose_prompts_on_created_by_id"
     t.index ["is_system", "position"], name: "index_compose_prompts_on_is_system_and_position"
     t.index ["workspace_id"], name: "index_compose_prompts_on_workspace_id"
+  end
+
+  create_table "context_entries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "agent_run_id"
+    t.datetime "approved_at"
+    t.uuid "approved_by_id"
+    t.uuid "author_id"
+    t.text "body", null: false
+    t.decimal "confidence", precision: 4, scale: 3
+    t.datetime "created_at", null: false
+    t.string "created_by_agent"
+    t.uuid "created_by_id"
+    t.datetime "expires_at"
+    t.string "fingerprint", null: false
+    t.string "kind", null: false
+    t.datetime "retired_at"
+    t.string "retired_reason"
+    t.string "source_ref"
+    t.string "source_type", null: false
+    t.string "status", default: "active", null: false
+    t.uuid "supersedes_id"
+    t.string "title"
+    t.datetime "updated_at", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["agent_run_id"], name: "index_context_entries_on_agent_run_id"
+    t.index ["approved_by_id"], name: "index_context_entries_on_approved_by_id"
+    t.index ["author_id"], name: "index_context_entries_on_author_id"
+    t.index ["created_by_id"], name: "index_context_entries_on_created_by_id"
+    t.index ["workspace_id", "source_type", "source_ref"], name: "index_context_entries_on_source"
+    t.index ["supersedes_id"], name: "index_context_entries_on_supersedes_id"
+    t.index ["workspace_id", "fingerprint"], name: "index_context_entries_on_workspace_id_and_fingerprint"
+    t.index ["workspace_id", "status", "kind"], name: "index_context_entries_on_workspace_id_and_status_and_kind"
+  end
+
+  create_table "context_entry_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "action", null: false
+    t.string "actor_id"
+    t.string "actor_type", null: false
+    t.uuid "agent_run_id"
+    t.uuid "context_entry_id", null: false
+    t.datetime "created_at", null: false
+    t.text "note"
+    t.uuid "workspace_id", null: false
+    t.index ["agent_run_id"], name: "index_context_entry_events_on_agent_run_id"
+    t.index ["context_entry_id"], name: "index_context_entry_events_on_context_entry_id"
+    t.index ["workspace_id", "created_at"], name: "index_context_entry_events_on_workspace_id_and_created_at"
   end
 
   create_table "domain_verifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1828,6 +1874,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_120000) do
   add_foreign_key "compose_prompts", "campaigns"
   add_foreign_key "compose_prompts", "users", column: "created_by_id"
   add_foreign_key "compose_prompts", "workspaces"
+  add_foreign_key "context_entries", "agent_runs", on_delete: :nullify
+  add_foreign_key "context_entries", "context_entries", column: "supersedes_id", on_delete: :nullify
+  add_foreign_key "context_entries", "users", column: "approved_by_id"
+  add_foreign_key "context_entries", "users", column: "author_id"
+  add_foreign_key "context_entries", "users", column: "created_by_id"
+  add_foreign_key "context_entries", "workspaces"
+  add_foreign_key "context_entry_events", "agent_runs", on_delete: :nullify
+  add_foreign_key "context_entry_events", "context_entries", on_delete: :cascade
+  add_foreign_key "context_entry_events", "workspaces"
   add_foreign_key "domain_verifications", "workspaces"
   add_foreign_key "drafts", "assets", column: "media_asset_id", on_delete: :nullify
   add_foreign_key "drafts", "automation_runs", on_delete: :nullify

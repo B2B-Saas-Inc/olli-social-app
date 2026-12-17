@@ -5,9 +5,22 @@ require "rails_helper"
 # The rows Olli's agents keep that name a user, kept apart so each list stays
 # readable. The lambdas run inside an example.
 module AgentReferenceRows
+  # A person's voice card and own rules go with them.
+  PERSONAL = {
+    "context_entries.author_id" => lambda {
+      ContextEntry.create!(workspace: workspace, author: user, kind: "voice", body: "Short lines.", source_type: "agent")
+    }
+  }.freeze
+
   SHARED = {
     "agent_runs.user_id" => lambda {
       AgentRun.create!(workspace: workspace, user: user, agent: "writer", trigger: "user", trace_id: "t", span_id: "s")
+    },
+    "context_entries.created_by_id" => lambda {
+      ContextEntry.create!(workspace: workspace, created_by: user, kind: "rule", body: "No emojis.", source_type: "user")
+    },
+    "context_entries.approved_by_id" => lambda {
+      ContextEntry.create!(workspace: workspace, approved_by: user, kind: "fact", body: "400 teams.", source_type: "agent")
     }
   }.freeze
 end
@@ -64,7 +77,7 @@ module UserReferenceRows
     },
     "referrals.referrer_id" => -> { Referral.create!(referrer: user, referred_user: owner) },
     "referrals.referred_user_id" => -> { Referral.create!(referrer: owner, referred_user: user) }
-  }.freeze
+  }.merge(AgentReferenceRows::PERSONAL).freeze
 
   # Rows that belong to the workspace or to someone else. They stay, and forget
   # who the user was.

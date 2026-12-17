@@ -50,6 +50,14 @@ class User < ApplicationRecord
   has_many :ai_usage_logs, dependent: :destroy
   has_many :ai_conversations, dependent: :destroy
   has_many :agent_runs, dependent: :nullify
+  # Voice cards and rules about this person go with them; entries they wrote
+  # or approved stay with the workspace.
+  has_many :authored_context_entries, class_name: "ContextEntry", foreign_key: :author_id,
+                                      inverse_of: :author, dependent: :delete_all
+  has_many :created_context_entries, class_name: "ContextEntry", foreign_key: :created_by_id,
+                                     inverse_of: :created_by, dependent: :nullify
+  has_many :approved_context_entries, class_name: "ContextEntry", foreign_key: :approved_by_id,
+                                      inverse_of: :approved_by, dependent: :nullify
   has_many :support_tickets, dependent: :destroy
 
   has_many :team_memberships, dependent: :destroy
@@ -96,6 +104,8 @@ class User < ApplicationRecord
 
   # Ahead of the associations above, while the user's rows can still be found.
   before_destroy :fail_posts_waiting_on_my_accounts, :reject_my_pending_redemptions, prepend: true
+  # Agents read a member's instructions from each workspace's context store.
+  after_update_commit :sync_agent_context, if: :saved_change_to_ai_instructions?
 
   belongs_to :referrer, class_name: "User", foreign_key: :referred_by_id, optional: true, inverse_of: :referrals_made
 
@@ -157,6 +167,10 @@ class User < ApplicationRecord
   end
 
   private
+
+  def sync_agent_context
+    workspace_memberships.active_members.pluck(:workspace_id).each { |id| ContextStore::SyncJob.perform_later(id) }
+  end
 
   # Other people's posts scheduled to an account that goes with this user. Without
   # the account they would stay "scheduled" and never go out.
