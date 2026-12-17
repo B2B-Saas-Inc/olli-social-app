@@ -166,11 +166,18 @@ module Api
         ["blocked", blocker(account)]
       end
 
+      # Why an account can't be turned on. Permission gaps come first only when
+      # they are the reason: a Bluesky account reads comments with no extra
+      # permission, so its blocker is the connection itself.
       def blocker(account)
         wanted = CompanyMailbox.requested(account)
-        return "Private messages are not switched on for this account yet. Ask Olli support to enable them." if wanted.empty?
+        readable = CompanyMailbox.channels(account)
+        # Private messages open network by network, once the network approves Olli for them.
+        name = network(account)
+        return "Olli can't read #{name} private messages yet. They open up once #{name} approves Olli for them." if wanted.empty? && readable.empty?
+        return "The member who connected this account no longer has access. Connect it again from an active member." if account.user.disabled_at
 
-        if CompanyMailbox.channels(account).empty?
+        if readable.empty?
           return "#{account.user.display_name.presence || "The account owner"} needs to authorize inbox access." if account.user_id != current_user.id
           return "Needs your permission to read this inbox. Authorize it below." if reauthorizable?(account)
 
@@ -188,12 +195,16 @@ module Api
           list << if CompanyMailbox.approved?(account, "read")
                     "Private messages need one more permission."
                   else
-                    "Comments only. Private messages are not switched on for this account yet."
+                    "Comments only. Olli can't read #{network(account)} private messages yet."
                   end
         end
         list << "Page messages stay on LinkedIn: it shares them only with approved partners." if account.platform == "linkedin"
         list << "Review only. Replying needs one more permission." if box&.enabled? && channels.any? && channels.none? { |c| box.writable?(c) }
         list
+      end
+
+      def network(account)
+        Social::PostRules::NAMES.fetch(account.platform, account.platform.to_s.titleize)
       end
 
       def reauthorizable?(account)
