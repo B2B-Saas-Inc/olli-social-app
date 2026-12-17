@@ -61,7 +61,7 @@ module CompanyInbox
       rows.filter_map do |row|
         next if row.fetch("username") == @account.handle
 
-        { thread: row.fetch("id"), external_id: row.fetch("id"), peer: row.fetch("username"),
+        { thread: row.fetch("id"), external_id: row.fetch("id"), peer: row.fetch("username"), sender: row.fetch("username"),
           direction: "inbound", occurred_at: Time.iso8601(row.fetch("timestamp")), text: row["text"].presence || "[Media]" }
       end
     end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -547,6 +547,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_180000) do
     t.datetime "last_activity_at", null: false
     t.datetime "last_inbound_at"
     t.jsonb "read_through", default: {}, null: false
+    t.string "kind", default: "messages", null: false
+    t.string "title"
+    t.string "url"
+    t.string "name"
+    t.string "avatar"
     t.index ["company_mailbox_id", "external_id"], name: "idx_on_company_mailbox_id_external_id_d6b92fed5c", unique: true
     t.index ["company_mailbox_id"], name: "index_company_conversations_on_company_mailbox_id"
   end
@@ -578,6 +583,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_180000) do
     t.text "encrypted_body"
     t.string "encrypted_body_iv"
     t.datetime "occurred_at", null: false
+    t.string "sender"
+    t.string "avatar"
     t.index ["company_conversation_id", "external_id"], name: "idx_on_company_conversation_id_external_id_95c70a7922", unique: true
     t.index ["company_conversation_id", "request_id"], name: "idx_on_company_conversation_id_request_id_08c5390f86", unique: true
     t.index ["company_conversation_id"], name: "index_company_messages_on_company_conversation_id"

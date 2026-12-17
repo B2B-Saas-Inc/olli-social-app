@@ -15,7 +15,8 @@ module CompanyInbox
       return unless message["id"].is_a?(String) && !message["id"].empty?
 
       outgoing = sender == owner
-      { external_id: message["id"], peer: outgoing ? recipient : sender,
+      other = outgoing ? to.first : message["from"]
+      { external_id: message["id"], peer: outgoing ? recipient : sender, name: other["name"].presence || other["username"].presence,
         direction: outgoing ? "outbound" : "inbound", occurred_at: Time.iso8601(message.fetch("created_time")),
         text: message["message"].to_s.empty? ? "[Unsupported attachment or removed message]" : message["message"] }
     end

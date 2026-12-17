@@ -26,21 +26,23 @@ module Api
 
         private
 
-        # Only an owning admin can request extra permissions, for this exact company identity.
+        # Only the owner can request inbox permissions, for this exact identity:
+        # an admin for the chosen company account, any member for their own profile.
         def mailbox_access(workspace, user, account_id, identity = nil)
           return {} unless account_id
 
           account = workspace.social_accounts.find(account_id)
           flags = FeatureFlagService.flags_for(workspace: workspace, user: user)
-          unless workspace.workspace_memberships.active_members.find_by(user: user)&.role_admin? &&
-                 flags["social_inbox"] == true && flags["company_social_inbox"] == true &&
-                 account.platform == controller_platform && account.user_id == user.id && account.account_type == "organization" &&
-                 CompanyMailbox.approved?(account, "read") && (!identity || account.external_id == identity) &&
-                 ::Social::CompanyPages.new(workspace).chosen[controller_platform] == account.external_id
-            raise ::Social::PublishError, "Reconnect the approved company account."
+          member = workspace.workspace_memberships.active_members.find_by(user: user)
+          scopes = CompanyMailbox.requested(account)
+          unless member && flags["social_inbox"] == true && flags["company_social_inbox"] == true &&
+                 account.platform == controller_platform && account.user_id == user.id &&
+                 (!identity || account.external_id == identity) && scopes.any? && CompanyMailbox.owned?(account) &&
+                 (account.account_type != "organization" || member.role_admin?)
+            raise ::Social::PublishError, "Reconnect the account this inbox belongs to."
           end
 
-          { mailbox_account_id: account.id, mailbox_scopes: CompanyMailbox.requested(account) }
+          { mailbox_account_id: account.id, mailbox_scopes: scopes }
         end
 
         def verify_mailbox!(state, workspace, user, identity)

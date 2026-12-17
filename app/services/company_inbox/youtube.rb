@@ -55,10 +55,12 @@ module CompanyInbox
     def event(item, parent)
       snippet = item.fetch("snippet")
       own = snippet.dig("authorChannelId", "value") == @owner
-      text = snippet.fetch("textDisplay")
-      { thread: parent, peer: "Comment #{parent}", external_id: item.fetch("id"),
+      name = snippet["authorDisplayName"].presence || "Someone"
+      root = item.fetch("id") == parent && !own
+      { thread: parent, peer: root ? name : "Comment", root: root, external_id: item.fetch("id"),
+        sender: own ? nil : name, avatar: snippet["authorProfileImageUrl"],
         direction: own ? "outbound" : "inbound", occurred_at: Time.iso8601(snippet.fetch("publishedAt")),
-        text: own ? text : "#{snippet["authorDisplayName"]}: #{text}" }
+        text: snippet.fetch("textDisplay") }
     end
   end
 end

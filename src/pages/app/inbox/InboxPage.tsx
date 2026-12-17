@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useConversations, useConversation, useReplyToConversation } from '@/hooks/useInbox'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { useActionCable } from '@/hooks/useActionCable'
@@ -149,20 +150,39 @@ function formatTime(dateString: string): string {
 export default function InboxPage() {
   const enabled = useModuleFlag('company_social_inbox')
   const { workspaceId } = useWorkspace()
-  const [company, setCompany] = useState(false)
+  const [company, setCompany] = useState(true)
+  if (!enabled) return <PersonalInbox key={workspaceId} />
   return <>
-    {enabled && <nav aria-label="Inbox views" className="flex gap-2 mb-4">
-      <Button variant={!company ? 'default' : 'outline'} aria-pressed={!company} onClick={() => setCompany(false)}>My LinkedIn messages</Button>
-      <Button variant={company ? 'default' : 'outline'} aria-pressed={company} onClick={() => setCompany(true)}>Company</Button>
-    </nav>}
-    {enabled && company ? <CompanyInbox key={workspaceId} workspaceId={workspaceId} /> : <PersonalInbox key={workspaceId} />}
+    <Tabs value={company ? 'company' : 'mine'} onValueChange={value => setCompany(value === 'company')} className="mb-6">
+      <TabsList aria-label="Inbox views"><TabsTrigger value="company">Company</TabsTrigger><TabsTrigger value="mine">Mine</TabsTrigger></TabsList>
+    </Tabs>
+    {company ? <CompanyInbox key={workspaceId} workspaceId={workspaceId} /> : <>
+      <CompanyInbox key={workspaceId} workspaceId={workspaceId} scope="mine" />
+      <LinkedInMessages key={'linkedin' + workspaceId} />
+    </>}
   </>
+}
+
+// LinkedIn member messages appear only where LinkedIn has opened them to this
+// app. Where it has not, the list request fails and nothing is shown: the
+// note under "My inbox" already says why.
+function LinkedInMessages() {
+  const { data, isError } = useConversations()
+  if (isError || !data) return null
+  return <div className="mt-8"><PersonalInbox /></div>
+}
+
+// LinkedIn answers a connected account with an upstream error (502) when it
+// has not granted this app its messaging product. Anything else means the
+// account is not connected.
+function linkedInClosed(error: unknown) {
+  return (error as { response?: { status?: number } } | null)?.response?.status === 502
 }
 
 function PersonalInbox() {
   const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
-  const { data: conversationsData, isLoading: conversationsLoading, isError: conversationsError } = useConversations()
+  const { data: conversationsData, isLoading: conversationsLoading, isError: conversationsError, error: conversationsFailure } = useConversations()
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
   const { data: conversationData, isLoading: messagesLoading } = useConversation(selectedConversationId)
   const replyMutation = useReplyToConversation()
@@ -221,13 +241,21 @@ function PersonalInbox() {
     return (
       <div className="flex flex-col h-full">
         <PageHeader title="Inbox" description="Manage your LinkedIn messages" />
-        <EmptyState
-          icon={LinkIcon}
-          title="Connect LinkedIn to access your inbox"
-          description="Link your LinkedIn account to view and respond to your messages directly from Olli."
-          actionLabel="Connect LinkedIn"
-          onAction={() => window.location.href = '/settings?tab=integrations'}
-        />
+        {linkedInClosed(conversationsFailure) ? (
+          <EmptyState
+            icon={Inbox}
+            title="LinkedIn messages are not available"
+            description="Your LinkedIn account is connected and posting works. LinkedIn opens member messages only to approved partner apps, so read and answer them on LinkedIn."
+          />
+        ) : (
+          <EmptyState
+            icon={LinkIcon}
+            title="Connect LinkedIn to access your inbox"
+            description="Link your LinkedIn account to view and respond to your messages directly from Olli."
+            actionLabel="Connect LinkedIn"
+            onAction={() => window.location.href = '/settings?tab=integrations'}
+          />
+        )}
       </div>
     )
   }
