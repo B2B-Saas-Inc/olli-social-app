@@ -159,7 +159,16 @@ module Agents
       list = tools
       return nil if list.empty?
 
-      ::RubyPi::Tools::Registry.new.tap { |registry| list.each { |tool| registry.register(tool) } }
+      ::RubyPi::Tools::Registry.new.tap { |registry| list.each { |tool| registry.register(in_executor(tool)) } }
+    end
+
+    # RubyPi runs each tool in a thread of its own. The Rails executor gives
+    # that thread a database connection and hands it back when the tool ends.
+    def in_executor(tool)
+      ::RubyPi::Tool.define(name: tool.name, description: tool.description, category: tool.category,
+                            parameters: tool.parameters) do |args|
+        Rails.application.executor.wrap { tool.call(args) }
+      end
     end
 
     def model

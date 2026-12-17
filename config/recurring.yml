@@ -96,3 +96,8 @@ production:
     queue: default
     schedule: at 3am every day
     description: "Delete expired denylist rows, old expired invitations and page views older than 90 days"
+  agent_context_upkeep:
+    class: Recurring::AgentContextUpkeepJob
+    queue: low_priority
+    schedule: at 5:30am every monday
+    description: "Where agents are on: expire old insights, re-sync AI settings into the context store, refresh voice cards"

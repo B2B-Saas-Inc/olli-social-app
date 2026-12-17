@@ -67,6 +67,7 @@ class Workspace < ApplicationRecord
   has_many :ai_usage_logs, dependent: :destroy
   has_many :ai_conversations, dependent: :destroy
   has_many :agent_runs, dependent: :delete_all
+  has_many :context_entries, dependent: :delete_all
 
   has_many :incentive_rewards, dependent: :destroy
   has_many :point_redemptions, dependent: :destroy
@@ -104,6 +105,8 @@ class Workspace < ApplicationRecord
   before_validation :generate_slug, on: :create
   before_validation :normalize_domain
   before_save :reset_domain_verification_if_domain_changed
+  # Agents read the AI settings from the context store (see ContextStore::Sync).
+  after_update_commit -> { ContextStore::SyncJob.perform_later(id) }, if: :saved_change_to_settings?
 
   # Scopes
   scope :active, -> { where(suspended_at: nil) }

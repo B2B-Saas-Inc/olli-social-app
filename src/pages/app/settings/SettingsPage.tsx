@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { User, Bell, CreditCard, Users, Link2, Building2, Package, Target, Rss, Scissors, Palette } from 'lucide-react'
+import { User, Bell, CreditCard, Users, Link2, Building2, Package, Target, Rss, Scissors, Palette, BookOpen } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { NotificationPreferencesTab } from './NotificationPreferencesTab'
@@ -14,13 +14,16 @@ import { ProfileTab } from './ProfileTab'
 import { TargetingTab } from './TargetingTab'
 import { RssFeedsTab } from './RssFeedsTab'
 import { LinksTab } from './LinksTab'
+import { AgentContextTab } from './AgentContextTab'
 import { ExtensionTokenCard } from '@/components/settings/ExtensionTokenCard'
 import { useIsSubscriptionBlocked } from '@/hooks/useSubscriptionBlock'
+import { useModuleFlag } from '@/hooks/usePlanFeatures'
 
-const TABS = [
+const TABS: { value: string; label: string; icon: typeof User; flag?: string }[] = [
   { value: 'profile', label: 'Profile', icon: User },
   { value: 'company', label: 'Company', icon: Building2 },
   { value: 'brand', label: 'Brand', icon: Palette },
+  { value: 'olli-knows', label: 'What Olli knows', icon: BookOpen, flag: 'ai-agents' },
   { value: 'team', label: 'Team', icon: Users },
   { value: 'products', label: 'Products', icon: Package },
   { value: 'integrations', label: 'Integrations', icon: Link2 },
@@ -47,7 +50,9 @@ export default function SettingsPage() {
   }, [searchParams, tab])
 
   const isBlocked = useIsSubscriptionBlocked()
-  const tabs = isBlocked ? TABS.filter((t) => TABS_OPEN_WHEN_BLOCKED.includes(t.value)) : TABS
+  const agentsOn = useModuleFlag('ai-agents')
+  const flagged = TABS.filter((t) => !t.flag || agentsOn)
+  const tabs = isBlocked ? flagged.filter((t) => TABS_OPEN_WHEN_BLOCKED.includes(t.value)) : flagged
   const shownTab = tabs.some((t) => t.value === tab) || !isBlocked ? tab : 'profile'
 
   const handleTabChange = (value: string) => {
@@ -84,6 +89,11 @@ export default function SettingsPage() {
         <TabsContent value="brand" className="mt-6">
           <BrandTab />
         </TabsContent>
+        {agentsOn && (
+          <TabsContent value="olli-knows" className="mt-6">
+            <AgentContextTab />
+          </TabsContent>
+        )}
         <TabsContent value="team" className="mt-6">
           <TeamTab />
         </TabsContent>

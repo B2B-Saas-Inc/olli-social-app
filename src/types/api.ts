@@ -604,6 +604,7 @@ export type ModuleFlags = {
   posting_windows: boolean
   automations: boolean
   goals: boolean
+  'ai-agents'?: boolean
 }
 
 export interface PlanFeaturesResponse {

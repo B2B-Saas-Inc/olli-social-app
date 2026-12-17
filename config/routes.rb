@@ -341,6 +341,15 @@ Rails.application.routes.draw do
       # Compose Prompts & Writing Samples
       resources :compose_prompts, only: %i[index create update destroy]
       resources :writing_samples, only: %i[index create destroy]
+      # The agents' shared context (ai-agents flag)
+      resources :context_entries, only: %i[index create update destroy] do
+        member do
+          post :approve
+          post :reject
+          get :history
+        end
+        post :refresh_voice, on: :collection
+      end
 
       # Incentives & Rewards
       resources :incentive_rewards, only: %i[index show create update destroy]
