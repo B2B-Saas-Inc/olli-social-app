@@ -3,8 +3,12 @@ Rails.application.config.filter_parameters += %i[
   access_token refresh_token encrypted api_key stripe
   text hub.verify_token entry
   authorization credit_card card_number cvv cvc
-  widget_session_id identity_hash
+  widget_session_id identity_hash code_verifier
 ]
+
+# The one-time code of agent sign-in (POST /oauth/token). Matched whole, so
+# that names such as country_code stay readable.
+Rails.application.config.filter_parameters << /\Acode\z/
 
 # Support requests pass through the /ingest proxy. What a customer wrote, and who
 # they are, stays out of the logs. widget_session_id marks them, or, with identity

@@ -164,6 +164,15 @@ class Rack::Attack
     Digest::SHA256.hexdigest(token) if token.present? && post_to?(req, "/v1/extension/clips")
   end
 
+  # Agent sign-in (see AgentOAuth). Registration is open to anyone and each one
+  # writes a row; token requests guess at codes and refresh tokens.
+  throttle("agent_oauth_register/ip", limit: 20, period: 1.hour) do |req|
+    client_ip(req) if post_to?(req, "/oauth/register")
+  end
+  throttle("agent_oauth_token/ip", limit: 120, period: 1.minute) do |req|
+    client_ip(req) if post_to?(req, "/oauth/token") || post_to?(req, "/oauth/revoke")
+  end
+
   # Limit invitation lookups (10 a minute per visitor). They need no sign-in and
   # answer to whoever holds a token.
   throttle("invitations/ip", limit: 10, period: 1.minute) do |req|

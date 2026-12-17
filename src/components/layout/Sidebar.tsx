@@ -33,7 +33,7 @@ import {
 } from '@olli-social/icons/react'
 import { cn, getInitials } from '@/lib/utils'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
-import { McpSetupTile } from './McpSetupTile'
+import { ConnectAgentTile } from './ConnectAgentTile'
 import { NotificationBell } from './NotificationBell'
 import { useModuleFlag } from '@/hooks/usePlanFeatures'
 import { useRole } from '@/hooks/useRole'
@@ -303,7 +303,7 @@ export function Sidebar({
                 </RailTooltip>
               </li>
             )}
-            <McpSetupTile collapsed={collapsed} />
+            <ConnectAgentTile collapsed={collapsed} />
             {FOOT_ITEMS.map((item) => (
               <NavItemLink key={item.path} item={item} collapsed={collapsed} />
             ))}

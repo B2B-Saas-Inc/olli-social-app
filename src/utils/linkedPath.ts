@@ -12,3 +12,9 @@ export function takeLinkedPath(): string | null {
   sessionStorage.removeItem(KEY)
   return path
 }
+
+// A page that must be returned to after signing in whatever its parameters,
+// such as an agent's request for access.
+export function rememberPath(path: string): void {
+  sessionStorage.setItem(KEY, path)
+}

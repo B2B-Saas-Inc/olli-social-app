@@ -31,6 +31,8 @@ class User < ApplicationRecord
 
   has_many :oauth_tokens, dependent: :destroy
   has_many :api_keys, dependent: :destroy
+  has_many :agent_oauth_tokens, dependent: :delete_all
+  has_many :agent_oauth_codes, dependent: :delete_all
   has_many :email_confirmation_tokens, dependent: :destroy
 
   has_many :campaigns_created, class_name: "Campaign", foreign_key: :created_by_id, dependent: :nullify, inverse_of: :creator

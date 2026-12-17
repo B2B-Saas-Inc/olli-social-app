@@ -14,3 +14,29 @@ export const MCP_JSON_CONFIG = JSON.stringify(
   null,
   2
 )
+
+// The hosted server: nothing to install and no key, the person signs in to
+// Olli when the assistant first connects.
+export const MCP_REMOTE_URL = 'https://mcp.ollisocial.com/mcp'
+
+export const MCP_REMOTE_CLAUDE_CODE_COMMAND = `claude mcp add --transport http olli ${MCP_REMOTE_URL}`
+
+export const MCP_REMOTE_JSON_CONFIG = JSON.stringify({ mcpServers: { olli: { type: 'http', url: MCP_REMOTE_URL } } }, null, 2)
+
+// Olli's plugin (the connector plus its commands) in each assistant's gallery.
+// A listing address can be set at build time once the gallery has published it;
+// until then the link opens the gallery itself.
+export const AGENT_GALLERIES = [
+  {
+    id: 'claude',
+    name: 'Claude',
+    description: 'Adds Olli to Claude with commands for posts, scheduling, campaigns and teams.',
+    url: import.meta.env?.VITE_CLAUDE_PLUGIN_URL || 'https://claude.ai/directory',
+  },
+  {
+    id: 'chatgpt',
+    name: 'ChatGPT',
+    description: 'Adds Olli to ChatGPT, with the same commands.',
+    url: import.meta.env?.VITE_CHATGPT_PLUGIN_URL || 'https://chatgpt.com/plugins',
+  },
+] as const

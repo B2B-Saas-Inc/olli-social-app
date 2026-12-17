@@ -64,11 +64,19 @@ class WorkspaceInvitation < ApplicationRecord
         invited_by_id: invited_by_id,
         joined_at: Time.current
       )
+      join_teams(user)
       true
     end
   end
 
   private
+
+  # Teams deleted since the invitation was sent are skipped.
+  def join_teams(user)
+    workspace.teams.where(id: team_ids).find_each do |team|
+      TeamMembership.find_or_create_by!(team: team, user: user)
+    end
+  end
 
   def generate_token
     self.token ||= SecureRandom.urlsafe_base64(32)

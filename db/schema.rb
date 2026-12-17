@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_201000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -56,6 +56,51 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_190000) do
     t.index ["admin_id"], name: "index_admin_audit_logs_on_admin_id"
     t.index ["created_at"], name: "index_admin_audit_logs_on_created_at"
     t.index ["resource_type", "resource_id"], name: "index_admin_audit_logs_on_resource_type_and_resource_id"
+  end
+
+  create_table "agent_oauth_clients", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "client_uri"
+    t.datetime "created_at", null: false
+    t.string "logo_uri"
+    t.string "name", null: false
+    t.text "redirect_uris", default: [], null: false, array: true
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "agent_oauth_codes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "agent_oauth_client_id", null: false
+    t.string "code_challenge", null: false
+    t.string "code_digest", null: false
+    t.datetime "created_at", null: false
+    t.datetime "expires_at", null: false
+    t.string "redirect_uri", null: false
+    t.string "resource"
+    t.datetime "updated_at", null: false
+    t.datetime "used_at"
+    t.uuid "user_id", null: false
+    t.index ["agent_oauth_client_id"], name: "index_agent_oauth_codes_on_agent_oauth_client_id"
+    t.index ["code_digest"], name: "index_agent_oauth_codes_on_code_digest", unique: true
+    t.index ["user_id"], name: "index_agent_oauth_codes_on_user_id"
+  end
+
+  create_table "agent_oauth_tokens", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "access_token_digest", null: false
+    t.uuid "agent_oauth_client_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "expires_at", null: false
+    t.uuid "grant_id", null: false
+    t.datetime "last_used_at"
+    t.datetime "refresh_expires_at", null: false
+    t.string "refresh_token_digest", null: false
+    t.string "resource"
+    t.datetime "revoked_at"
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.index ["access_token_digest"], name: "index_agent_oauth_tokens_on_access_token_digest", unique: true
+    t.index ["agent_oauth_client_id"], name: "index_agent_oauth_tokens_on_agent_oauth_client_id"
+    t.index ["grant_id"], name: "index_agent_oauth_tokens_on_grant_id"
+    t.index ["refresh_token_digest"], name: "index_agent_oauth_tokens_on_refresh_token_digest", unique: true
+    t.index ["user_id", "revoked_at"], name: "index_agent_oauth_tokens_on_user_id_and_revoked_at"
   end
 
   create_table "agent_runs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1712,6 +1757,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_190000) do
     t.datetime "expires_at", null: false
     t.uuid "invited_by_id"
     t.integer "role", default: 0, null: false
+    t.uuid "team_ids", default: [], null: false, array: true
     t.string "token", null: false
     t.datetime "updated_at", null: false
     t.uuid "workspace_id", null: false
@@ -1805,6 +1851,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_190000) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "admin_audit_logs", "users", column: "admin_id"
+  add_foreign_key "agent_oauth_codes", "agent_oauth_clients", on_delete: :cascade
+  add_foreign_key "agent_oauth_codes", "users", on_delete: :cascade
+  add_foreign_key "agent_oauth_tokens", "agent_oauth_clients", on_delete: :cascade
+  add_foreign_key "agent_oauth_tokens", "users", on_delete: :cascade
   add_foreign_key "agent_runs", "agent_runs", column: "parent_run_id"
   add_foreign_key "agent_runs", "users"
   add_foreign_key "agent_runs", "workspaces"

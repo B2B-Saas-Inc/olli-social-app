@@ -26,6 +26,7 @@ module Api
         invitation = current_workspace.workspace_invitations.build(
           email: attributes.require(:email),
           role: attributes.fetch(:role, "member"),
+          team_ids: invitation_team_ids(attributes),
           inviter: current_user
         )
 
@@ -73,9 +74,20 @@ module Api
       # The web app and MCP server nest the attributes under :invitation; flat
       # parameters are still accepted for other API callers.
       def invitation_params
-        return params.slice(:email, :role) unless params.key?(:invitation)
+        return params.permit(:email, :role, team_ids: []) unless params.key?(:invitation)
 
-        params.expect(invitation: %i[email role])
+        params.expect(invitation: [:email, :role, { team_ids: [] }])
+      end
+
+      # The teams the person joins on accepting. Only this workspace's teams count.
+      def invitation_team_ids(attributes)
+        ids = Array(attributes[:team_ids]).map(&:to_s).uniq
+        return [] if ids.empty?
+
+        found = current_workspace.teams.where(id: ids.grep(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/)).pluck(:id)
+        raise ActiveRecord::RecordNotFound, "Couldn't find Team" unless found.size == ids.size
+
+        found
       end
 
       def serialize_invitation(invitation)
@@ -83,6 +95,7 @@ module Api
           id: invitation.id, type: "workspace_invitation",
           attributes: {
             email: invitation.email, role: invitation.role, status: invitation.status,
+            team_ids: invitation.team_ids,
             inviter_name: invitation.inviter&.display_name,
             created_at: invitation.created_at, expires_at: invitation.expires_at
           }
