@@ -9,7 +9,13 @@ RSpec.describe "Google sign-in code exchange", type: :request do
   include ActiveSupport::Testing::TimeHelpers
 
   # The test environment's cache stores nothing; production uses Solid Cache.
-  let(:cache) { SolidCache::Store.new(namespace: "test") }
+  #
+  # Expiry is queued as a job rather than run on Solid Cache's own thread.
+  # After each request Rails hands this example's connection, open transaction
+  # and all, back to the pool. An expiry thread that took it then left the
+  # next request on a fresh connection, which could not see the code the
+  # callback had just stored, and the exchange answered 401.
+  let(:cache) { SolidCache::Store.new(namespace: "test", expiry_method: :job) }
 
   let(:google) do
     OmniAuth::AuthHash.new(provider: "google_oauth2", uid: "google-1",
@@ -17,7 +23,12 @@ RSpec.describe "Google sign-in code exchange", type: :request do
                            credentials: { token: "google-access-token" })
   end
 
-  before { allow(Rails).to receive(:cache).and_return(cache) }
+  before do
+    # Rack::Attack keeps whatever Rails.cache is the first time it is used.
+    # Make that happen before the stub, so it never keeps this example's store.
+    Rack::Attack.cache
+    allow(Rails).to receive(:cache).and_return(cache)
+  end
 
   around do |example|
     OmniAuth.config.mock_auth[:google_oauth2] = google
