@@ -77,7 +77,7 @@ module Api
       # The web app and MCP server nest the attributes under :invitation; flat
       # parameters are still accepted for other API callers.
       def invitation_params
-        return params.permit(:email, :role, team_ids: []) unless params.key?(:invitation)
+        return params.slice(:email, :role, :team_ids) unless params.key?(:invitation)
 
         params.expect(invitation: [:email, :role, { team_ids: [] }])
       end
