@@ -9,6 +9,8 @@ class Automation < ApplicationRecord
   TRIGGER_TYPES = %w[rss_item webhook].freeze
   PROMPT_MODES = %w[rotate first].freeze
   SCHEDULE_MODES = %w[next_open_slot next_weekday_9am immediately].freeze
+  # Who writes the post: the campaign's prompts, or the platform writer agent.
+  WRITERS = %w[campaign agents].freeze
   FIELDS = %w[title url summary image_url].freeze
   # Three failed runs in a row turn an automation off (spec 7.4).
   FAILURE_LIMIT = 3
@@ -30,6 +32,7 @@ class Automation < ApplicationRecord
   validates :trigger_type, inclusion: { in: TRIGGER_TYPES }
   validates :prompt_mode, inclusion: { in: PROMPT_MODES }
   validates :schedule_mode, inclusion: { in: SCHEDULE_MODES }
+  validates :writer, inclusion: { in: WRITERS }
   validate :parts_in_workspace
 
   before_validation :tidy
@@ -40,6 +43,15 @@ class Automation < ApplicationRecord
 
   def webhook? = trigger_type == "webhook"
   def rss? = trigger_type == "rss_item"
+  def agents_write? = writer == "agents"
+
+  # A post agents wrote always waits for an admin: agents never publish.
+  def holds_for_approval? = hold_for_approval || agents_write?
+
+  # The network agents write for: the first chosen account they can write for.
+  def agent_platform
+    social_accounts.map(&:platform).sort.find { |platform| Platforms.supported.include?(platform) }
+  end
 
   # A new signing secret, returned once and kept encrypted.
   def rotate_secret!
@@ -73,6 +85,7 @@ class Automation < ApplicationRecord
     problems << "That Studio template is not ready yet." if studio_template && !studio_template.ready?
     problems << "Choose a campaign." if campaign.nil?
     problems << "Choose at least one connected account." if social_accounts.none?
+    problems.concat(agent_problems) if agents_write?
     problems
   end
 
@@ -85,7 +98,8 @@ class Automation < ApplicationRecord
   def summary
     [
       "When #{trigger_phrase}, make an image from the #{studio_template&.name || "chosen"} template",
-      "write a post from #{campaign&.title || "the chosen campaign"}#{prompt_phrase}",
+      "#{agents_write? ? "have agents write" : "write"} a post from #{campaign&.title || "the chosen campaign"}" \
+      "#{prompt_phrase unless agents_write?}",
       "attach the image, and #{schedule_phrase}."
     ].join(", ")
   end
@@ -112,13 +126,22 @@ class Automation < ApplicationRecord
   end
 
   def schedule_phrase
-    return "hold it for approval before it goes to #{networks_phrase}" if hold_for_approval
+    return "hold it for approval before it goes to #{networks_phrase}" if holds_for_approval?
 
     case schedule_mode
     when "immediately" then "post it on #{networks_phrase} straight away"
     when "next_weekday_9am" then "schedule it on #{networks_phrase} at 9:00 AM the next weekday"
     else "schedule it on #{networks_phrase} at the next open slot on the calendar"
     end
+  end
+
+  def agent_problems
+    problem = ::Agents::Control.reason(::Agents::PlatformWriter.agent_name, workspace)
+    return [problem] if problem
+    return [] if agent_platform || social_accounts.none?
+
+    ["Agents write for #{Platforms.supported.map { |p| Platforms.spec(p).name }.to_sentence(two_words_connector: " and ")} " \
+     "only. Choose one of those accounts."]
   end
 
   def tidy

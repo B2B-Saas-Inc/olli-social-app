@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { ArrowLeft, Trash2, Pencil, BarChart3, Eye, Heart, DollarSign, Users, Plus, FileText } from 'lucide-react'
+import { ArrowLeft, Trash2, Pencil, BarChart3, Eye, Heart, DollarSign, Users, Plus, FileText, Sparkles } from 'lucide-react'
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
   ResponsiveContainer,
@@ -46,6 +46,8 @@ import { formatDate, formatNumber, getInitials, platformColor, cn } from '@/lib/
 import { CampaignForm } from './CampaignForm'
 import type { MessagingSnippet, UpdateCampaignInput } from '@/types'
 import { RequireAdmin } from '@/components/shared/RequireAdmin'
+import { AgentDraftsDialog } from '@/components/agents/AgentDraftsDialog'
+import { useModuleFlag } from '@/hooks/usePlanFeatures'
 import { displayText } from '@/lib/mentions'
 
 // -- Helpers (shared with CampaignForm) --
@@ -413,6 +415,8 @@ export default function CampaignDetailPage() {
   const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
   const [editOpen, setEditOpen] = useState(false)
+  const [agentsOpen, setAgentsOpen] = useState(false)
+  const agentsOn = useModuleFlag('ai-agents')
   const [activeTab, setActiveTab] = useState('details')
 
   const campaignQuery = useQuery({
@@ -468,6 +472,12 @@ export default function CampaignDetailPage() {
         action={
           <div className="flex items-center gap-2">
             <StatusBadge status={campaign.status} />
+            {agentsOn && (
+              <Button variant="outline" size="sm" onClick={() => setAgentsOpen(true)}>
+                <Sparkles className="h-4 w-4 mr-2" />
+                Draft with agents
+              </Button>
+            )}
             <RequireAdmin>
               <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
                 <Pencil className="h-4 w-4 mr-2" />
@@ -477,6 +487,15 @@ export default function CampaignDetailPage() {
           </div>
         }
       />
+
+      {agentsOn && (
+        <AgentDraftsDialog
+          open={agentsOpen}
+          onOpenChange={setAgentsOpen}
+          campaignId={campaign.id}
+          defaultGoal={[campaign.title, campaign.description].filter(Boolean).join('. ')}
+        />
+      )}
 
       {/* Tabs: Details | Performance | Prompts */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">

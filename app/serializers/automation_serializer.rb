@@ -7,7 +7,7 @@ class AutomationSerializer
 
   set_type :automation
   attributes :name, :enabled, :trigger_type, :rss_feed_id, :field_map, :studio_template_id, :campaign_id,
-             :prompt_mode, :social_account_ids, :schedule_mode, :hold_for_approval, :consecutive_failures,
+             :prompt_mode, :social_account_ids, :schedule_mode, :hold_for_approval, :writer, :consecutive_failures,
              :last_run_at, :created_by_id, :created_at, :updated_at
 
   attribute :summary, &:summary

@@ -122,6 +122,9 @@ export default function DraftsPage() {
                           Waiting for an admin's approval
                         </p>
                       )}
+                      {draft.agent_run_id && (
+                        <p className="mt-1 text-text-secondary">Written by agents. Read it before you schedule it.</p>
+                      )}
                     </td>
                     <td className="align-top text-text-primary md:py-3 md:pr-6">
                       <span className="md:hidden text-text-secondary">Network: </span>{networkName(draft.platform)}

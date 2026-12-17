@@ -185,6 +185,8 @@ export interface Draft {
   /** 'waiting' when a held automation wrote it and an admin has not approved it (spec 11.5). */
   approval_state?: 'none' | 'waiting' | 'approved'
   automation_run_id?: string | null
+  /** The writer agent's run when agents wrote it; it keeps the other candidates. */
+  agent_run_id?: string | null
   user?: User
   campaign?: Campaign
   created_at: string

@@ -35,6 +35,9 @@ test('the sentence matches the server\'s, step by step', () => {
   assert.match(sentenceFor({ ...blog, prompt_mode: 'first' }), /using its first prompt only/)
   assert.match(sentenceFor({ ...blog, schedule_mode: 'next_weekday_9am' }), /at 9:00 AM the next weekday\.$/)
   assert.match(sentenceFor({ ...blog, schedule_mode: 'immediately' }), /post it on LinkedIn and X straight away\.$/)
+  // Agents never publish: their posts always wait for an admin.
+  assert.match(sentenceFor({ ...blog, writer: 'agents', schedule_mode: 'immediately' }),
+    /have agents write a post from Find the Growth Constraint First, attach the image, and hold it for approval before it goes to LinkedIn and X\.$/)
 })
 
 test('a list row says when it last ran, or that it has not', () => {

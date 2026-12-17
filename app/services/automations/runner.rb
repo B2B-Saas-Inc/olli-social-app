@@ -22,7 +22,7 @@ module Automations
 
       source = step(1) { start }
       render = step(2) { make_image(source) }
-      content, = step(3) { Writer.new(@automation).call(source, advance: !@run.test) }
+      content, = step(3) { writer.call(source, advance: !@run.test) }
       media = step(4) { [{ "asset_id" => render.asset_id }] }
       step(5) { finish(content, media) }
       succeeded
@@ -39,6 +39,10 @@ module Automations
     rescue StandardError => e
       fail_at(number, e)
       raise StepFailed
+    end
+
+    def writer
+      @writer ||= @automation.agents_write? ? AgentWriter.new(@automation) : Writer.new(@automation)
     end
 
     def start
@@ -81,7 +85,7 @@ module Automations
 
     def finish(content, media)
       return save_draft(content, media, status: "drafted") if @run.test
-      return hold(content, media) if @automation.hold_for_approval
+      return hold(content, media) if @automation.holds_for_approval?
 
       # A next-open-slot post finds and takes its slot under the workspace's
       # slot lock. Other modes publish now or at a fixed time, outside it, so
@@ -111,7 +115,8 @@ module Automations
 
     def save_draft(content, media, status:, approval: "none", at: nil, reason: nil)
       draft = @workspace.drafts.create!(user: @automation.created_by, content: content, campaign_id: @automation.campaign_id,
-                                        media_items: media, automation_run: @run, approval_state: approval)
+                                        media_items: media, automation_run: @run, approval_state: approval,
+                                        agent_run: writer.agent_run)
       @run.update!(draft: draft, status: status, scheduled_for: at, error: reason)
       draft
     end

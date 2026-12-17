@@ -11,6 +11,9 @@ module Automations
       @automation = automation
     end
 
+    # The agent run that wrote the post; none here (see AgentWriter).
+    def agent_run = nil
+
     # The prompt the next run uses, or nil when the campaign has none.
     def next_prompt
       prompts = @automation.prompts.to_a
