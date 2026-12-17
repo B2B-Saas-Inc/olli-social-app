@@ -20,6 +20,17 @@ export function useAgentRun(id: string | null) {
   })
 }
 
+/** The runs this person started, newest first, checked while any is still writing. */
+export function useAgentRunList() {
+  const { workspaceId } = useWorkspace()
+  return useQuery({
+    queryKey: [...key(workspaceId), 'list'],
+    queryFn: () => agentRunsApi.list(workspaceId),
+    enabled: !!workspaceId,
+    refetchInterval: (query) => (query.state.data?.some((run) => !isFinished(run)) ? 5000 : false),
+  })
+}
+
 export function useStartAgentRun() {
   const { workspaceId } = useWorkspace()
   const client = useQueryClient()

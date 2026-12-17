@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useShortLinks } from '@/hooks/useShortLinks'
 import { useQuery } from '@tanstack/react-query'
 import { feedApi } from '@/api/feed'
+import { PanelRightClose } from 'lucide-react'
 import { NetworkLogo } from '@/components/social/NetworkLogo'
+import { Button } from '@/components/ui/button'
 import { PostPreview, type PostPreviewData } from '@/components/social/PostPreview'
 import { firstUrl } from '@/components/social/previewText'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -48,6 +50,7 @@ export function ComposePreview({
   accounts,
   signoff = false,
   linkContext,
+  onCollapse,
 }: {
   linkContext: PreviewContext
   workspaceId: string
@@ -56,6 +59,8 @@ export function ComposePreview({
   platforms: SocialPlatform[]
   accounts: SocialAccount[]
   signoff?: boolean
+  /** Folds the preview away to the right (owner feedback, 2026-12-17). */
+  onCollapse?: () => void
 }) {
   const [picked, setPicked] = useState<SocialPlatform | null>(null)
   const [accountId, setAccountId] = useState<string | null>(null)
@@ -89,11 +94,20 @@ export function ComposePreview({
     ? { ...preview, content: shortenedText(preview.content, plan, short), thread_replies: preview.thread_replies?.map((reply) => shortenedText(reply, plan, short)) }
     : preview
 
+  const collapse = onCollapse && (
+    <Button type="button" variant="ghost" size="sm" className="h-8 w-8 shrink-0 p-0" onClick={onCollapse} aria-label="Hide preview" title="Hide preview">
+      <PanelRightClose className="h-4 w-4" aria-hidden />
+    </Button>
+  )
+
   if (!platform || !shown) {
     return (
       <section aria-labelledby="compose-preview" className="space-y-2">
-        <h2 id="compose-preview" className="text-sm font-semibold text-text-primary">Preview</h2>
-        <p className="text-sm text-text-secondary">Connect a network to see how the post will look there.</p>
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="compose-preview" className="text-sm font-semibold text-text-primary">Preview</h2>
+          {collapse}
+        </div>
+        <p className="text-sm text-text-secondary">Choose accounts in Publish to and the post shows here as each network will show it.</p>
       </section>
     )
   }
@@ -101,7 +115,7 @@ export function ComposePreview({
   return (
     <section aria-labelledby="compose-preview" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="compose-preview" className="text-sm font-semibold text-text-primary">Preview on {networkName(platform)}</h2>
+        <h2 id="compose-preview" className="mr-auto text-sm font-semibold text-text-primary">Preview on {networkName(platform)}</h2>
         {own.length > 1 && (
           <Select value={account?.id} onValueChange={setAccountId}>
             <SelectTrigger className="h-8 w-auto max-w-[11rem] text-xs" aria-label="Preview as"><SelectValue /></SelectTrigger>
@@ -110,6 +124,7 @@ export function ComposePreview({
             </SelectContent>
           </Select>
         )}
+        {collapse}
       </div>
       {!following && platforms.length > 1 && (
         <div role="radiogroup" aria-label="Network to preview" className="flex flex-wrap gap-1.5">

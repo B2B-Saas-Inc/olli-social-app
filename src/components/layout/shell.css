@@ -111,6 +111,11 @@
 .olli-split[data-side-hidden] {
   grid-template-columns: minmax(0, 1fr);
 }
+/* The side column folded to a narrow rail on the right (Compose's preview). */
+.olli-split[data-side-collapsed] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px;
+}
 .olli-split-main,
 .olli-split-side {
   display: flex;
@@ -119,7 +124,8 @@
   min-inline-size: 0;
 }
 @media (max-width: 959.98px) {
-  .olli-split {
+  .olli-split,
+  .olli-split[data-side-collapsed] {
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;
   }
