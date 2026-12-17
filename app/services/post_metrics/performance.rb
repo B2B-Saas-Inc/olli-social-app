@@ -29,10 +29,15 @@ module PostMetrics
     DEFAULT_LENGTH_BAND = [400, 1200].freeze
     POST_CHARS = 280
 
+    # The part of the day an hour (0-23, workspace time) falls in.
+    def self.daypart(hour)
+      DAYPARTS.find { |_, first, last| hour.between?(first.to_i, last.to_i) }&.first || "night"
+    end
+
     def initialize(workspace, days: 90)
       @workspace = workspace
       @days = days.to_i.clamp(7, 365)
-      @zone = workspace.respond_to?(:zone) ? workspace.zone : ActiveSupport::TimeZone["UTC"]
+      @zone = workspace.tz
     end
 
     def call
@@ -107,9 +112,7 @@ module PostMetrics
         split.call("author") { |r| r[:author_id] }
     end
 
-    def daypart(hour)
-      DAYPARTS.find { |_, first, last| hour.between?(first.to_i, last.to_i) }&.first || "night"
-    end
+    def daypart(hour) = self.class.daypart(hour)
 
     def length_band(network, text)
       short, long = LENGTH_BANDS.fetch(network, DEFAULT_LENGTH_BAND)

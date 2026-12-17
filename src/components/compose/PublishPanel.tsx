@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { CalendarClockIcon, SendIcon } from '@olli-social/icons/react'
@@ -21,6 +21,7 @@ import { apiErrorMessage } from '@/utils/apiError'
 import { NextSlotField, WindowNotice } from '@/components/posting/NextSlotField'
 import { unusableAccount } from '@/components/compose/AccountPicker'
 import { useWindowNotice } from '@/hooks/usePostingWindows'
+import { suggestionLine, type ScheduleSuggestion } from '@/utils/scheduleSuggestion'
 
 interface Props {
   workspaceId: string
@@ -38,6 +39,8 @@ interface Props {
   onLinksChange?: (links: LinkChoice) => void
   /** An open slot picked on the Calendar (spec 8.2): its time is the schedule's. */
   slot?: { at: string; networks: string[] } | null
+  /** The time the scheduling agent suggested for the draft being scheduled. */
+  suggestion?: ScheduleSuggestion | null
 }
 
 /** How one account's post will go out: a single post or a thread. */
@@ -47,12 +50,17 @@ function shape(state: ComposerState, account: SocialAccount): string {
 }
 
 /** How the post goes out to the accounts chosen in Publish to: now or on a schedule. */
-export function PublishPanel({ workspaceId, state, accountsQuery: query, selected, onSelectedChange: setSelected, campaignId, xLocked = false, signoff = false, onPublished, onLinksChange, slot = null }: Props) {
+export function PublishPanel({ workspaceId, state, accountsQuery: query, selected, onSelectedChange: setSelected, campaignId, xLocked = false, signoff = false, onPublished, onLinksChange, slot = null, suggestion = null }: Props) {
   const queryClient = useQueryClient()
   // Drafts are scheduled here, opened with ?draft= (spec 5.4).
   const fromDraft = useSearchParams()[0].has('draft')
   const [mode, setMode] = useState<'now' | 'later' | null>(null)
   const [scheduledAt, setScheduledAt] = useState(slot ? toLocalInput(slot.at) : '')
+  // A draft's suggested time fills an empty schedule once the draft has loaded.
+  const suggestedAt = suggestion?.at ? toLocalInput(suggestion.at) : ''
+  useEffect(() => {
+    if (suggestedAt && !slot) setScheduledAt((current) => current || suggestedAt)
+  }, [suggestedAt, slot])
 
   const [engagements, setEngagements] = useState<EngagementInput[]>([])
   const shortLinks = knownShortLinkSettings()
@@ -223,6 +231,11 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, selecte
           </p>}
           {mode === 'later' && (
             <div className="space-y-1.5">
+              {suggestion && scheduledAt === suggestedAt && (
+                <p className="text-sm text-text-secondary">
+                  <span className="text-text-primary">{suggestionLine(suggestion)}</span> {suggestion.reason}
+                </p>
+              )}
               <NextSlotField
                 workspaceId={workspaceId}
                 accountIds={chosen.map((a) => a.id)}

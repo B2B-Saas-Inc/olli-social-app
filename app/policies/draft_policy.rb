@@ -34,6 +34,9 @@ class DraftPolicy < ApplicationPolicy
     !record.newsletter_key_id && member_or_above? && (record.approval_state != "waiting" || admin?)
   end
 
+  # Asking the scheduling agent for a time: whoever may schedule it.
+  def suggest_time? = schedule?
+
   # Approving a draft a held automation wrote.
   def approve?
     !record.newsletter_key_id && admin?

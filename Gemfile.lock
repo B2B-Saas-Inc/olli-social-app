@@ -197,6 +197,7 @@ GEM
     hashdiff (1.2.1)
     hashie (5.1.0)
       logger
+    holidays (8.8.0)
     i18n (1.14.8)
       concurrent-ruby (~> 1.0)
     image_processing (2.2.2)
@@ -542,6 +543,7 @@ DEPENDENCIES
   faraday (>= 2.12)
   faraday-retry (>= 2.2)
   feedjira (~> 3.2)
+  holidays (~> 8.8)
   image_processing (>= 1.13)
   jsonapi-serializer (>= 2.2)
   lograge (~> 0.14)
