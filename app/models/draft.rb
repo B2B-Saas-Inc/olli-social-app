@@ -12,6 +12,9 @@ class Draft < ApplicationRecord
   belongs_to :media_asset, class_name: "Asset", optional: true
   # The automation run that wrote it, if any (spec 11.5).
   belongs_to :automation_run, optional: true
+  # The writer run that wrote it (Agents::PlatformWriter), with its other
+  # candidates and their scores.
+  belongs_to :agent_run, optional: true
 
   APPROVAL_STATES = %w[none waiting approved].freeze
 
@@ -161,7 +164,11 @@ class Draft < ApplicationRecord
   end
 
   # Points::Reconcile credits anything this misses, so a failure here only delays it.
+  # Points are for writing a draft; one an agent wrote earns none until it is
+  # published.
   def credit_points
+    return if agent_run_id
+
     Points::Ledger.new.draft_created(self)
   rescue ActiveRecord::ActiveRecordError => e
     Rails.error.report(e, handled: true, context: { draft_id: id })
