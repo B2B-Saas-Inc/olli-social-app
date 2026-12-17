@@ -60,6 +60,19 @@ RSpec.describe "Avatar conversation history", type: :request do
       expect(messages.to_s).not_to include("secret")
     end
 
+    it "sends the run a write_posts_with_agents call started, for its progress card" do
+      conversation = conversation_in(workspace)
+      create(:ai_message, :tool, ai_conversation: conversation, tool_name: "write_posts_with_agents",
+                                 tool_result: { "success" => true,
+                                                "value" => { "agent_run_id" => "run-1", "message" => "secret" } })
+
+      get "#{base}/conversations/#{conversation.id}", headers: headers
+
+      tool = response.parsed_body.dig("data", "messages").last
+      expect(tool).to include("agent_run_id" => "run-1", "outcome" => "succeeded")
+      expect(tool.to_s).not_to include("secret")
+    end
+
     it "refuses the user's own conversation from another workspace and keeps it intact" do
       other_workspace = create(:workspace)
       create(:workspace_membership, workspace: other_workspace, user: user)

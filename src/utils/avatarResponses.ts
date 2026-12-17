@@ -21,6 +21,32 @@ export function readConversationList(body: unknown): ConversationSummary[] {
   )
 }
 
+/** The chat endpoint's agent_run_ids: the writer agents runs a turn started. */
+export function readAgentRunIds(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string' && id.length > 0) : []
+}
+
+interface ChatMessage {
+  id: string
+  role: 'user' | 'assistant' | 'tool'
+  content: string
+  created_at: string
+  agent_run_id?: string
+}
+
+/**
+ * The thread with a reply added once, after a progress card for each run the
+ * turn started, as history shows them.
+ */
+export function addReply<M extends ChatMessage>(messages: M[], reply: M, runIds: string[]): M[] {
+  if (messages.some((message) => message.id === reply.id)) return messages
+  const shown = new Set(messages.map((message) => message.agent_run_id).filter(Boolean))
+  const cards = runIds
+    .filter((id) => !shown.has(id))
+    .map((id) => ({ id: `agent-run-${id}`, role: 'tool', content: '', created_at: reply.created_at, agent_run_id: id }) as M)
+  return [...messages, ...cards, reply]
+}
+
 /** The transcribe endpoint answers `{ data: { text, language } }`. Blank text is "". */
 export function readTranscript(body: unknown): string {
   const text = (body as { data?: { text?: unknown } } | null)?.data?.text

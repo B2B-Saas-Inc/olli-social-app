@@ -8,6 +8,8 @@ import {
   recordingType,
   nextReplyToSpeak,
   toolOutcome,
+  addReply,
+  readAgentRunIds,
 } from './avatarResponses.ts'
 
 test('reads the conversation array the list endpoint returns', () => {
@@ -51,4 +53,21 @@ test('a tool card without a recorded outcome is unknown, not completed', () => {
   assert.equal(toolOutcome({ tool_result: { success: false } }), 'failed')
   assert.equal(toolOutcome({}), 'unknown')
   assert.equal(toolOutcome({ outcome: 'unknown', tool_result: undefined }), 'unknown')
+})
+
+test('addReply puts a card for each run the turn started before the reply, once', () => {
+  const user = { id: 'u1', role: 'user', content: 'Write a post', created_at: 't0' }
+  const reply = { id: 'a1', role: 'assistant', content: 'On it', created_at: 't1' }
+  const thread = addReply([user], reply, ['run-1'])
+  assert.deepEqual(
+    thread.map((m) => [m.id, m.agent_run_id ?? null]),
+    [['u1', null], ['agent-run-run-1', 'run-1'], ['a1', null]]
+  )
+  assert.equal(addReply(thread, reply, ['run-1']), thread)
+  assert.deepEqual(addReply([user], reply, []).map((m) => m.id), ['u1', 'a1'])
+})
+
+test('readAgentRunIds keeps only ids', () => {
+  assert.deepEqual(readAgentRunIds(['r1', null, 3, '']), ['r1'])
+  assert.deepEqual(readAgentRunIds(undefined), [])
 })

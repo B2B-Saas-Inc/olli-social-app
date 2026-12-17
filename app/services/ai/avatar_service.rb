@@ -58,6 +58,26 @@ module Ai
       Provide specific, data-driven insights when discussing analytics or performance.
     PROMPT
 
+    # Added to the system prompt where Olli's agents are on (phase 4): the
+    # avatar interviews, then hands LinkedIn and X posts to the orchestrator.
+    AGENT_GUIDANCE = <<~PROMPT
+      Writing posts: this workspace has Olli's writer agents. When the user wants a LinkedIn or X post, don't
+      write it yourself: hand it to them with write_posts_with_agents.
+      - First make sure you know what the post is about and which networks. If the user gave only a topic, ask
+        one question for a concrete detail: something that happened, a number, an example, or their own view.
+        Ask one question at a time, and put every detail they give into the goal.
+      - If write_posts_with_agents answers needs_detail, ask the user for that detail in your own words. If they
+        have nothing to add, call it again with no_more_detail: true.
+      - Once it starts, say the agents are drafting: their progress shows in this chat, and the drafts land in
+        Drafts, where the user reviews and schedules them. Never write, paste or guess the post text yourself.
+      - If a writer asks for a detail, the user may answer here: call write_posts_with_agents again for that
+        network with the answer in the goal.
+      - get_agent_run says how a run went, with the drafts' text.
+      - When the user states a lasting fact about the company (what it sells, who it serves, something it never
+        says), offer to note it for the agents; with their yes, call propose_context_note. An admin approves it.
+      - For other networks, generate_content still writes the post.
+    PROMPT
+
     # Maximum tool-call iterations the agent will perform per request before
     # returning a final answer. Prevents runaway loops.
     MAX_TOOL_ITERATIONS = 10
@@ -157,7 +177,8 @@ module Ai
     def chat(conversation_id:, message:, client_turn_id: nil)
       previous = find_turn(client_turn_id)
       if previous && (reply = recorded_reply(previous))
-        return { message: reply, conversation: previous.ai_conversation }
+        return { message: reply, conversation: previous.ai_conversation,
+                 agent_run_ids: agent_run_ids(previous, reply) }
       end
 
       check_quota!
@@ -191,7 +212,8 @@ module Ai
 
       {
         message: assistant_message,
-        conversation: conversation
+        conversation: conversation,
+        agent_run_ids: agent_run_ids(@turn, assistant_message)
       }
     rescue StandardError => e
       Rails.logger.error("[AvatarService] Chat error: #{e.class}: #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}")
@@ -492,10 +514,23 @@ module Ai
     #
     # @return [String]
     def build_system_prompt
-      resolved_system_prompt
+      [resolved_system_prompt, (AGENT_GUIDANCE if agents_on?)].compact.join("\n\n")
     rescue StandardError => e
       Rails.logger.error("[AvatarService] Failed to build system prompt: #{e.message}")
       DEFAULT_SYSTEM_PROMPT
+    end
+
+    def agents_on?
+      ::Agents::Control.reason(::Agents::Orchestrator.agent_name, @workspace).nil?
+    end
+
+    # The writer agents runs the avatar started between +turn+ and +reply+, so
+    # the chat can show their progress with the reply.
+    def agent_run_ids(turn, reply)
+      turn.ai_conversation.ai_messages
+          .where(role: "tool", tool_name: Ai::AvatarAgentTools::DELEGATE, created_at: turn.created_at..reply.created_at)
+          .order(:created_at)
+          .filter_map { |message| Ai::AvatarAgentTools.started_run_id(message.tool_result) }
     end
 
     # Resolves the system prompt using the PostHog remote prompt service,

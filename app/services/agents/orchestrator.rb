@@ -16,6 +16,17 @@ module Agents
     self.max_iterations = 10
     self.max_cost_usd = BigDecimal("2.50")
     self.tool_timeout = 240
+    # Queues a run for +brief+, which OrchestratorJob starts. Used by the
+    # agent runs endpoint and by the avatar when it hands a request on.
+    def self.queue(workspace:, user:, brief:)
+      run = workspace.agent_runs.create!(
+        user: user, agent: agent_name, trigger: "user", status: "queued",
+        input: brief.to_h, trace_id: SecureRandom.uuid, span_id: SecureRandom.uuid
+      )
+      OrchestratorJob.perform_later(run.id)
+      run
+    end
+
     self.default_prompt = <<~PROMPT
       You plan social posts for a team and hand each one to a writer. You never write posts yourself.
 

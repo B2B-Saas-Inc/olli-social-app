@@ -535,6 +535,8 @@ export interface AvatarMessage {
   tool_result?: unknown
   /** Recorded tool outcome; history sends this instead of the raw result. */
   outcome?: 'succeeded' | 'failed' | 'unknown'
+  /** The writer agents run this tool call started; the chat shows its progress. */
+  agent_run_id?: string
   created_at: string
 }
 

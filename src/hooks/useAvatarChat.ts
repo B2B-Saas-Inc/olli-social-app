@@ -4,6 +4,7 @@ import { avatarApi } from '@/api/avatar'
 import { useWorkspace } from './useWorkspace'
 import toast from 'react-hot-toast'
 import type { AvatarMessage } from '@/types'
+import { addReply } from '@/utils/avatarResponses'
 
 /** One user turn, tied to the thread that was open when it was sent. */
 interface Turn {
@@ -73,17 +74,16 @@ export function useAvatarChat() {
         conversationIdRef.current = response.conversation_id
         setConversationId(response.conversation_id)
         setMessages((prev) =>
-          prev.some((m) => m.id === response.message_id)
-            ? prev
-            : [
-                ...prev,
-                {
-                  id: response.message_id,
-                  role: 'assistant',
-                  content: response.content,
-                  created_at: response.metadata?.timestamp || new Date().toISOString(),
-                },
-              ]
+          addReply(
+            prev,
+            {
+              id: response.message_id,
+              role: 'assistant',
+              content: response.content,
+              created_at: response.metadata?.timestamp || new Date().toISOString(),
+            },
+            response.agent_run_ids
+          )
         )
         setLiveReplyId(response.message_id)
       } catch {

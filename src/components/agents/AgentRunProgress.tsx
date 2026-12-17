@@ -18,10 +18,17 @@ interface Props {
   /** Opens a draft in place; without it, drafts link to Compose. */
   onOpenDraft?: (draftId: string) => void
   onReset?: () => void
+  /** What to do with a writer's question; the brief form's wording by default. */
+  detailHint?: string
 }
 
 /** Where an agent run is, and what it left: drafts, and questions only a person can answer. */
-export function AgentRunProgress({ runId, onOpenDraft, onReset }: Props) {
+export function AgentRunProgress({
+  runId,
+  onOpenDraft,
+  onReset,
+  detailHint = 'Add it to the brief and try again.',
+}: Props) {
   const { data: run, isError } = useAgentRun(runId)
 
   if (isError) return <p className="text-sm text-destructive">This run couldn't be loaded.</p>
@@ -78,8 +85,7 @@ export function AgentRunProgress({ runId, onOpenDraft, onReset }: Props) {
 
       {(output.needs_detail ?? []).map((ask) => (
         <p key={`${ask.author_id}-${ask.platform}`} className="rounded-lg border border-dashed p-3 text-sm">
-          <span className="font-medium">{name(ask.platform)} needs a detail:</span> {ask.question} Add it to the
-          brief and try again.
+          <span className="font-medium">{name(ask.platform)} needs a detail:</span> {ask.question} {detailHint}
         </p>
       ))}
 
