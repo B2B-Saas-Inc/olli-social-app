@@ -343,9 +343,9 @@ export function TargetingTab() {
     <div className="space-y-6">
       {/* ── Industries ── */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <CardTitle>Industries</CardTitle>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => downloadTemplate('industries-template.csv')}>
               <Download className="mr-2 h-4 w-4" /> Template
             </Button>
@@ -432,9 +432,9 @@ export function TargetingTab() {
 
       {/* ── ICPs ── */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <CardTitle>Ideal Customer Profiles</CardTitle>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => downloadTemplate('icps-template.csv')}>
               <Download className="mr-2 h-4 w-4" /> Template
             </Button>

@@ -92,7 +92,7 @@ export function NotificationPreferencesTab({ slackConnected = false }: { slackCo
         <CardContent>
           <TooltipProvider>
             {/* Table header */}
-            <div className="grid grid-cols-[1fr_80px_80px_80px] gap-4 items-center pb-3 border-b mb-1">
+            <div className="grid grid-cols-[minmax(0,1fr)_repeat(3,48px)] gap-2 sm:grid-cols-[minmax(0,1fr)_repeat(3,80px)] sm:gap-4 items-center pb-3 border-b mb-1">
               <div className="text-sm font-medium text-muted-foreground">
                 Notification Type
               </div>
@@ -112,13 +112,13 @@ export function NotificationPreferencesTab({ slackConnected = false }: { slackCo
               return (
                 <div
                   key={row.key}
-                  className="grid grid-cols-[1fr_80px_80px_80px] gap-4 items-center py-3 border-b last:border-0"
+                  className="grid grid-cols-[minmax(0,1fr)_repeat(3,48px)] gap-2 sm:grid-cols-[minmax(0,1fr)_repeat(3,80px)] sm:gap-4 items-center py-3 border-b last:border-0"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-md bg-muted">
+                  <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                    <div className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted sm:flex">
                       <Icon className="h-4 w-4 text-muted-foreground" />
                     </div>
-                    <span className="text-sm font-medium">{row.label}</span>
+                    <span className="min-w-0 text-sm font-medium">{row.label}</span>
                   </div>
                   {CHANNELS.map((ch) => {
                     const isSlack = ch.key === 'slack'

@@ -124,3 +124,33 @@
     gap: 32px;
   }
 }
+
+/* Sectioned pages (Settings): a list of sections beside the content when the page
+   itself is at least 800px wide, a select above the content when it is not. The
+   page is measured, not the window, so collapsing the sidebar counts. */
+.olli-sections {
+  container-type: inline-size;
+}
+.olli-sections-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.olli-sections .olli-sections-list {
+  display: none;
+}
+@container (min-width: 800px) {
+  .olli-sections-body {
+    grid-template-columns: 192px minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+  }
+  .olli-sections .olli-sections-select {
+    display: none;
+  }
+  .olli-sections .olli-sections-list {
+    display: flex;
+    position: sticky;
+    inset-block-start: 24px;
+  }
+}
