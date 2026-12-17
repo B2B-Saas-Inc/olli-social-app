@@ -108,4 +108,39 @@ RSpec.describe "Api::V1::WorkspaceInvitations", type: :request do
         .to eq([{ "email" => "pending@example.com", "status" => "pending" }])
     end
   end
+
+  describe "team assignment" do
+    let(:team) { workspace.teams.create!(name: "Marketing", creator: workspace.owner) }
+    let(:invitee) { create(:user, email: "newhire@example.com") }
+
+    def invite(team_ids)
+      post "/v1/workspaces/#{workspace.slug}/invitations",
+           params: { invitation: { email: invitee.email, team_ids: team_ids } }, headers: headers, as: :json
+    end
+
+    it "puts the person in the invitation's teams when they accept" do
+      invite([team.id])
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body.dig("data", "attributes", "team_ids")).to eq([team.id])
+
+      post "/v1/invitations/#{workspace.workspace_invitations.last.token}/accept", headers: auth_headers_for(invitee)
+      expect(response).to have_http_status(:ok)
+      expect(team.members).to include(invitee)
+    end
+
+    it "refuses a team from another workspace" do
+      foreign = create(:workspace).then { |other| other.teams.create!(name: "Theirs", creator: other.owner) }
+      expect { invite([team.id, foreign.id]) }.not_to change(WorkspaceInvitation, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.dig("error", "code")).to eq("UNKNOWN_TEAM")
+    end
+
+    it "skips a team deleted before the invitation is accepted" do
+      invite([team.id])
+      team.destroy!
+      post "/v1/invitations/#{workspace.workspace_invitations.last.token}/accept", headers: auth_headers_for(invitee)
+      expect(response).to have_http_status(:ok)
+      expect(invitee.membership_for(workspace)).to be_present
+    end
+  end
 end

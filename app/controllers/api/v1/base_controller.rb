@@ -167,10 +167,12 @@ module Api
         require_api_access!
       end
 
-      # Returns true if the request uses an API key (not JWT).
+      # Returns true if the request uses an API key or an agent's OAuth token
+      # (not the web app's JWT). Both are held by software acting for the person,
+      # so what is closed to one is closed to the other.
       def api_key_request?
         auth_header = request.headers["Authorization"]
-        auth_header&.start_with?("Bearer olli_sk_") || request.headers["X-API-Key"].present?
+        auth_header&.start_with?("Bearer olli_sk_") || agent_token_request? || request.headers["X-API-Key"].present?
       end
 
       # Pagination helper: paginates a collection using Pagy.

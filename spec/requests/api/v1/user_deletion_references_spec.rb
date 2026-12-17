@@ -9,6 +9,16 @@ module AgentReferenceRows
   PERSONAL = {
     "context_entries.author_id" => lambda {
       ContextEntry.create!(workspace: workspace, author: user, kind: "voice", body: "Short lines.", source_type: "agent")
+    },
+    # Assistants the person signed in to Olli.
+    "agent_oauth_codes.user_id" => lambda {
+      agent_client.agent_oauth_codes.create!(user: user, code_digest: "c", redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+                                             code_challenge: "x", expires_at: 5.minutes.from_now)
+    },
+    "agent_oauth_tokens.user_id" => lambda {
+      agent_client.agent_oauth_tokens.create!(user: user, grant_id: SecureRandom.uuid, access_token_digest: "a",
+                                              refresh_token_digest: "r", expires_at: 1.hour.from_now,
+                                              refresh_expires_at: 60.days.from_now)
     }
   }.freeze
 
@@ -180,6 +190,10 @@ RSpec.describe "Deleting a user with rows in other tables", type: :request do
 
   def studio_template_by(author)
     workspace.studio_templates.create!(created_by: author, name: "T", status: "failed")
+  end
+
+  def agent_client
+    AgentOAuthClient.create!(name: "Claude", redirect_uris: ["https://claude.ai/api/mcp/auth_callback"])
   end
 
   def extension_snapshot_by(author)

@@ -27,6 +27,8 @@ class ApplicationController < ActionController::API
   # MEDIUM-9 fix: Reject disabled users at the API key authentication
   # level, before they can access any protected resources.
   def authenticate_user!
+    return authenticate_agent_token! if agent_token_request?
+
     if (raw_token = extract_api_key_token)
       api_key = ApiKey.authenticate(raw_token)
       return render_unauthorized unless api_key
@@ -51,6 +53,25 @@ class ApplicationController < ActionController::API
 
     end
     super
+  end
+
+  # An access token an AI agent got through OAuth (see AgentOAuth). It acts as
+  # the person who consented, under the rules for API keys.
+  def agent_token_request?
+    request.headers["Authorization"].to_s.start_with?("Bearer #{AgentOAuthToken::ACCESS_PREFIX}")
+  end
+
+  def authenticate_agent_token!
+    token = AgentOAuthToken.authenticate(request.headers["Authorization"].delete_prefix("Bearer "))
+    return render_unauthorized unless token
+
+    if token.user.disabled_at.present?
+      return render json: {
+        error: { code: "account_suspended", message: "Account suspended" }
+      }, status: :unauthorized
+    end
+    token.touch_last_used
+    warden.set_user(token.user, scope: :user, store: false)
   end
 
   # After authentication (JWT or API key), check whether the user's

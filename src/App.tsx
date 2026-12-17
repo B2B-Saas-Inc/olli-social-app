@@ -50,6 +50,7 @@ const AIConfigPage = lazy(() => import('@/pages/superadmin/AIConfigPage'))
 const FeatureFlagsPage = lazy(() => import('@/pages/superadmin/FeatureFlagsPage'))
 const PlansAdminPage = lazy(() => import('@/pages/superadmin/PlansAdminPage'))
 const InvitationAcceptPage = lazy(() => import('@/pages/InvitationAcceptPage'))
+const AuthorizeAgentPage = lazy(() => import('@/pages/oauth/AuthorizeAgentPage'))
 
 // Phase 5: New lazy-loaded pages
 const InboxPage = lazy(() => import('@/pages/app/inbox/InboxPage'))
@@ -90,6 +91,8 @@ export default function App() {
 
           {/* Invitation acceptance */}
           <Route path="/invitations/:token/accept" element={<AppSuspense><InvitationAcceptPage /></AppSuspense>} />
+          {/* An AI assistant asking for access; signs the person in itself, keeping the request */}
+          <Route path="/oauth/authorize" element={<AppSuspense><AuthorizeAgentPage /></AppSuspense>} />
 
           {/* Onboarding */}
           <Route path="/onboarding" element={

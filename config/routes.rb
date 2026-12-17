@@ -48,6 +48,14 @@ Rails.application.routes.draw do
     get  "api-docs/openapi.yaml", to: "swagger_ui#spec"
   end
 
+  # -- OAuth for AI agents (Claude, ChatGPT, other MCP clients). See AgentOAuth. --
+  get ".well-known/oauth-authorization-server", to: "oauth/metadata#show", format: false
+  scope path: "oauth", module: "oauth", format: false do
+    post "register", to: "registrations#create", as: :agent_oauth_register
+    post "token", to: "tokens#create", as: :agent_oauth_token
+    post "revoke", to: "tokens#revoke", as: :agent_oauth_revoke
+  end
+
   # [Phase 6] PostHog reverse proxy for ad-blocker bypass
   match "ingest/*path", to: "posthog_proxy#proxy", via: :all, format: false
 
@@ -89,7 +97,11 @@ Rails.application.routes.draw do
     resource :profile, controller: "users", only: %i[show update destroy] do
       resources :api_keys, only: %i[index create destroy]
       resource :support_identity, only: :show
+      resources :agent_connections, only: %i[index destroy]
     end
+
+    # The consent step of agent sign-in, for the web app's /oauth/authorize page
+    resource :agent_authorization, path: "oauth/authorization", only: %i[show create]
 
     # -- Token-based Invitation Acceptance (no workspace_id needed) --
     get  "invitations/:token",        to: "invitation_acceptances#show"

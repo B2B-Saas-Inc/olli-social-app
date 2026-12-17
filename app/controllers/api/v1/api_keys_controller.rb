@@ -6,6 +6,7 @@
 module Api
   module V1
     class ApiKeysController < BaseController
+      before_action :refuse_agent_token, only: %i[create destroy]
       before_action :set_profile_workspace, only: %i[create destroy]
       before_action :enforce_active_subscription, :require_api_access!, only: :create
       before_action :require_workspace_admin!, only: %i[create destroy]
@@ -54,6 +55,15 @@ module Api
       end
 
       private
+
+      # An agent's access ends when the person disconnects it. A key it made
+      # for itself would outlast that.
+      def refuse_agent_token
+        return unless agent_token_request?
+
+        render_error("An AI agent cannot create or revoke API keys. Do this in the Olli web app.",
+                     status: :forbidden, code: "agent_token_not_allowed")
+      end
 
       # Evaluate plan and role against the same active membership.
       def workspace_identifier
