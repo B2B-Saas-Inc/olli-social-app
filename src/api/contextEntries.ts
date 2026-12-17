@@ -79,4 +79,9 @@ export const contextEntriesApi = {
   async refreshVoice(workspaceId: string): Promise<void> {
     await apiClient.post(`${base(workspaceId)}/refresh_voice`)
   },
+
+  /** Asks the analytics agent to update the insights from the post numbers. */
+  async refreshInsights(workspaceId: string): Promise<void> {
+    await apiClient.post(`${base(workspaceId)}/refresh_insights`)
+  },
 }

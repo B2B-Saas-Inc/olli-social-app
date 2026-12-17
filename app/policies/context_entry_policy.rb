@@ -7,6 +7,7 @@ class ContextEntryPolicy < ApplicationPolicy
   def index? = member_or_above?
   def history? = member_or_above?
   def refresh_voice? = member_or_above?
+  def refresh_insights? = admin?
   def create? = own? ? member_or_above? : admin?
   def update? = create?
   def destroy? = create?

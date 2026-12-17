@@ -35,6 +35,11 @@ export const useRetireContextEntry = () => useEntryMutation((ws, id: string) => 
 export const useApproveContextEntry = () => useEntryMutation((ws, id: string) => contextEntriesApi.approve(ws, id))
 export const useRejectContextEntry = () => useEntryMutation((ws, id: string) => contextEntriesApi.reject(ws, id))
 
+export function useRefreshInsights() {
+  const { workspaceId } = useWorkspace()
+  return useMutation({ mutationFn: () => contextEntriesApi.refreshInsights(workspaceId) })
+}
+
 export function useRefreshVoiceCard() {
   const { workspaceId } = useWorkspace()
   return useMutation({ mutationFn: () => contextEntriesApi.refreshVoice(workspaceId) })

@@ -32,6 +32,12 @@ RSpec.describe Recurring::AgentContextUpkeepJob do
     expect { described_class.perform_now }.not_to have_enqueued_job(Agents::ContextStewardJob)
   end
 
+  it "asks the analytics agent once a network has enough posts with numbers", :aggregate_failures do
+    expect { described_class.perform_now }.not_to have_enqueued_job(Agents::AnalyticsJob)
+    published_with_numbers(workspace, count: 10)
+    expect { described_class.perform_now }.to have_enqueued_job(Agents::AnalyticsJob).with(workspace.id)
+  end
+
   it "does nothing where agents are off" do
     allow(FeatureFlagService).to receive(:enabled?).and_return(false)
     expect { described_class.perform_now }.not_to have_enqueued_job(Agents::ContextStewardJob)

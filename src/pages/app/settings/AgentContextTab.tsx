@@ -6,6 +6,7 @@ import {
   useAddContextEntry,
   useApproveContextEntry,
   useContextEntries,
+  useRefreshInsights,
   useRefreshVoiceCard,
   useRejectContextEntry,
   useRetireContextEntry,
@@ -201,6 +202,7 @@ export function AgentContextTab() {
   const approve = useApproveContextEntry()
   const reject = useRejectContextEntry()
   const refresh = useRefreshVoiceCard()
+  const findInsights = useRefreshInsights()
   const [dialog, setDialog] = useState<{ open: boolean; entry: ContextEntry | null }>({ open: false, entry: null })
 
   if (active.isLoading) return <LoadingSpinner />
@@ -301,17 +303,45 @@ export function AgentContextTab() {
 
       {SECTIONS.map(({ kind, title, hint }) => {
         const group = entries.filter((e) => e.kind === kind && e.id !== myCard?.id)
-        if (group.length === 0) return null
+        // Insights always show, so admins can ask for them (phase 5).
+        if (group.length === 0 && kind !== 'insight') return null
         return (
           <Card key={kind}>
             <CardHeader>
-              <CardTitle className="text-base">{title}</CardTitle>
-              <CardDescription>{hint}</CardDescription>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <CardTitle className="text-base">{title}</CardTitle>
+                  <CardDescription>{hint}</CardDescription>
+                </div>
+                {kind === 'insight' && isAdmin && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={findInsights.isPending}
+                    onClick={() =>
+                      findInsights.mutate(undefined, {
+                        onSuccess: () => toast.success('Olli is reading your post numbers. New findings show here in a few minutes.'),
+                        onError: (e) => toast.error(apiErrorMessage(e, 'Could not start')),
+                      })
+                    }
+                  >
+                    <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                    Update from post numbers
+                  </Button>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="space-y-3">
-              {group.map((entry) => (
-                <EntryRow key={entry.id} entry={entry} canChange={canChange(entry)} onEdit={edit} />
-              ))}
+              {group.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Nothing yet. Every Monday Olli reads your post numbers and notes what worked, once a network has
+                  10 posts with numbers in the last 90 days.
+                </p>
+              ) : (
+                group.map((entry) => (
+                  <EntryRow key={entry.id} entry={entry} canChange={canChange(entry)} onEdit={edit} />
+                ))
+              )}
             </CardContent>
           </Card>
         )

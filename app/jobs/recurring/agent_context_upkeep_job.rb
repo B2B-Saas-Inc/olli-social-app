@@ -2,9 +2,10 @@
 
 module Recurring
   # Weekly upkeep of each active workspace's context store, where agents are
-  # on: retires insights past their date, re-syncs settings, and asks the
-  # context steward to update the voice card of anyone who has posted since
-  # theirs was written.
+  # on: retires insights past their date, re-syncs settings, asks the context
+  # steward to update the voice card of anyone who has posted since theirs was
+  # written, and asks the analytics agent to update the insights once a
+  # network has enough posts with numbers.
   class AgentContextUpkeepJob < ApplicationJob
     queue_as :low_priority
 
@@ -14,15 +15,24 @@ module Recurring
       expire_insights
       active_workspace_ids.each do |workspace_id|
         workspace = Workspace.find_by(id: workspace_id)
-        next unless workspace && Agents::Control.allowed?(Agents::ContextSteward.agent_name, workspace)
+        next unless workspace
 
-        ContextStore::Sync.new(workspace).call
-        authors = authors_needing_cards(workspace)
-        Agents::ContextStewardJob.perform_later(workspace.id, authors) if authors.any?
+        steward(workspace) if Agents::Control.allowed?(Agents::ContextSteward.agent_name, workspace)
+        analytics(workspace) if Agents::Control.allowed?(Agents::Analytics.agent_name, workspace)
       end
     end
 
     private
+
+    def steward(workspace)
+      ContextStore::Sync.new(workspace).call
+      authors = authors_needing_cards(workspace)
+      Agents::ContextStewardJob.perform_later(workspace.id, authors) if authors.any?
+    end
+
+    def analytics(workspace)
+      Agents::AnalyticsJob.perform_later(workspace.id) if Agents::Analytics.enough_data?(workspace)
+    end
 
     def expire_insights
       ContextEntry.where(status: "active").where(expires_at: ..Time.current).find_each do |entry|

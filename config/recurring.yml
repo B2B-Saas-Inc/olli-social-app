@@ -100,4 +100,4 @@ production:
     class: Recurring::AgentContextUpkeepJob
     queue: low_priority
     schedule: at 5:30am every monday
-    description: "Where agents are on: expire old insights, re-sync AI settings into the context store, refresh voice cards"
+    description: "Where agents are on: expire old insights, re-sync AI settings into the context store, refresh voice cards, update insights from post numbers"
