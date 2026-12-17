@@ -38,7 +38,7 @@ RSpec.describe "Inbox comments and personal mailboxes", type: :request do
     it "names the next step instead of a bare setup notice" do
       card = cards.find { |row| row["platform"] == "facebook" }
       expect(card).to include("state" => "ready", "status" => "Ready. Choose who can review it, then save.", "channels" => ["comments"])
-      expect(card.fetch("notes")).to eq(["Comments only. Private messages are not switched on for this account yet."])
+      expect(card.fetch("notes")).to eq(["Comments only. Olli can't read Facebook private messages yet."])
       expect(cards.find { |row| row["platform"] == "youtube" }).to include("state" => "missing")
     end
 
@@ -47,7 +47,24 @@ RSpec.describe "Inbox comments and personal mailboxes", type: :request do
       x.integration.update!(platform_settings: { "user_id" => x.external_id }, scopes: %w[tweet.read tweet.write])
       card = cards.find { |row| row["platform"] == "twitter" }
       expect(card).to include("state" => "blocked", "configurable" => false, "notes" => [])
-      expect(card.fetch("status")).to start_with("Private messages are not switched on")
+      expect(card.fetch("status")).to eq("Olli can't read X private messages yet. They open up once X approves Olli for them.")
+    end
+
+    it "names the broken connection for a Bluesky account rather than a missing approval" do
+      sky = create(:social_account, workspace: workspace, user: workspace.owner, platform_name: "bluesky", account_type: "organization")
+      sky.integration.update!(platform_settings: { "did" => "did:plc:someone-else" })
+      card = cards.find { |row| row["platform"] == "bluesky" }
+      expect(card).to include("state" => "blocked", "channels" => ["comments"])
+      expect(card.fetch("status")).to eq("Reconnect this account in Settings > Integrations: the connection no longer matches it.")
+    end
+
+    it "says when the member who connected the account has lost access" do
+      gone = create(:workspace_membership, workspace: workspace).user
+      sky = create(:social_account, workspace: workspace, user: gone, platform_name: "bluesky", account_type: "organization")
+      sky.integration.update!(platform_settings: { "did" => sky.external_id })
+      gone.update!(disabled_at: Time.current)
+      card = cards.find { |row| row["platform"] == "bluesky" }
+      expect(card.fetch("status")).to start_with("The member who connected this account no longer has access.")
     end
 
     it "brings in comments on the Page's posts and posts a public reply once the Page may reply", :aggregate_failures do
