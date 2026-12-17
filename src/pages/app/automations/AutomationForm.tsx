@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useFeatureEnabled } from '@/hooks/usePlanFeatures'
+import { useFeatureEnabled, useModuleFlag } from '@/hooks/usePlanFeatures'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { cn } from '@/lib/utils'
 import { NETWORK_NAMES, sentenceFor, shortDate } from '@/utils/automations'
@@ -28,6 +28,7 @@ export const BLANK: AutomationInput = {
   social_account_ids: [],
   schedule_mode: 'next_open_slot',
   hold_for_approval: false,
+  writer: 'campaign',
 }
 
 export const inputOf = (a: Automation): AutomationInput => ({
@@ -41,6 +42,7 @@ export const inputOf = (a: Automation): AutomationInput => ({
   social_account_ids: a.social_account_ids ?? [],
   schedule_mode: a.schedule_mode,
   hold_for_approval: a.hold_for_approval,
+  writer: a.writer ?? 'campaign',
 })
 
 const selectClass = 'h-10 rounded-md border border-input bg-surface-raised px-3 text-sm text-text-primary'
@@ -79,6 +81,7 @@ interface Props {
 }
 
 export function AutomationForm({ workspaceId, automation, isAdmin, timeZone, saving, testing, secret, onSave, onTest, onRotate, onDelete }: Props) {
+  const agentsOn = useModuleFlag('ai-agents')
   const [draft, setDraft] = useState<AutomationInput>(() => (automation ? inputOf(automation) : BLANK))
   useEffect(() => setDraft(automation ? inputOf(automation) : BLANK), [automation])
   const set = <K extends keyof AutomationInput>(key: K, value: AutomationInput[K]) => setDraft((d) => ({ ...d, [key]: value }))
@@ -128,9 +131,13 @@ export function AutomationForm({ workspaceId, automation, isAdmin, timeZone, sav
     platforms: destinations.filter((a) => draft.social_account_ids.includes(a.id)).map((a) => a.platform),
     schedule_mode: draft.schedule_mode,
     hold_for_approval: draft.hold_for_approval,
+    writer: draft.writer,
   }), [dirty, draft, feed, template, campaign, promptCount, destinations, automation])
 
   const readOnly = !isAdmin
+  // Agents never publish: a post they write always waits for an admin.
+  const agentsWrite = agentsOn && draft.writer === 'agents'
+  const holds = draft.hold_for_approval || agentsWrite
   const toggleAccount = (id: string, on: boolean) =>
     set('social_account_ids', on ? [...draft.social_account_ids, id] : draft.social_account_ids.filter((x) => x !== id))
   const setField = (key: keyof FieldMap, value: string) => set('field_map', { ...draft.field_map, [key]: value })
@@ -224,7 +231,17 @@ export function AutomationForm({ workspaceId, automation, isAdmin, timeZone, sav
               <option value="">Choose a campaign</option>
               {campaigns.data?.campaigns.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
             </select>
-            {promptCount > 1 && (
+            {agentsOn && (
+              <>
+                <Label htmlFor="writer" className="font-normal text-text-secondary">written by</Label>
+                <select id="writer" className={selectClass} value={draft.writer}
+                  onChange={(e) => set('writer', e.target.value as AutomationInput['writer'])}>
+                  <option value="campaign">its prompts</option>
+                  <option value="agents">Olli's writer agents</option>
+                </select>
+              </>
+            )}
+            {promptCount > 1 && !agentsWrite && (
               <>
                 <Label htmlFor="prompt-mode" className="font-normal text-text-secondary">using</Label>
                 <select id="prompt-mode" className={selectClass} value={draft.prompt_mode}
@@ -235,12 +252,19 @@ export function AutomationForm({ workspaceId, automation, isAdmin, timeZone, sav
               </>
             )}
           </div>
+          {agentsWrite ? (
+            <p className="text-sm text-text-secondary">
+              The agents write for the first LinkedIn or X account in step 5, in your voice, from the item and the
+              campaign. Every post they write waits in Drafts for an admin's approval.
+            </p>
+          ) : (
           <p className="text-sm text-text-secondary">
             {draft.campaign_id && promptCount === 0 && !prompts.isLoading
               ? 'This campaign has no prompts, so the post is written from the campaign alone. '
               : ''}
             The prompt is given the item's title, link and summary.
           </p>
+          )}
         </Step>
 
         <Step n={4} title="Attach the image">
@@ -263,7 +287,7 @@ export function AutomationForm({ workspaceId, automation, isAdmin, timeZone, sav
           </fieldset>
           <div className="flex flex-wrap items-center gap-2">
             <Label htmlFor="schedule" className="font-normal text-text-secondary">at</Label>
-            <select id="schedule" className={selectClass} value={draft.schedule_mode} disabled={draft.hold_for_approval || readOnly}
+            <select id="schedule" className={selectClass} value={draft.schedule_mode} disabled={holds || readOnly}
               onChange={(e) => set('schedule_mode', e.target.value as AutomationInput['schedule_mode'])}>
               <option value="next_open_slot">the next open slot on the calendar</option>
               <option value="next_weekday_9am">9:00 AM the next weekday</option>
@@ -271,7 +295,7 @@ export function AutomationForm({ workspaceId, automation, isAdmin, timeZone, sav
             </select>
           </div>
           <label className="flex items-start gap-2 text-sm">
-            <Checkbox className="mt-0.5" checked={draft.hold_for_approval} onCheckedChange={(v) => set('hold_for_approval', v === true)} />
+            <Checkbox className="mt-0.5" checked={holds} disabled={agentsWrite} onCheckedChange={(v) => set('hold_for_approval', v === true)} />
             <span>
               <span className="text-text-primary">Hold for approval</span>
               <span className="block text-text-secondary">The post waits in Drafts until an admin approves it, then goes out at the planned time.</span>

@@ -5,13 +5,14 @@ import { SparklesIcon } from '@olli-social/icons/react'
 import toast from 'react-hot-toast'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { usePostHog } from '@/hooks/usePostHog'
-import { usePlanFeatures } from '@/hooks/usePlanFeatures'
+import { useModuleFlag, usePlanFeatures } from '@/hooks/usePlanFeatures'
 import { monthlyAiUsage } from '@/utils/monthlyAiUsage'
 import { AIAssistPanel } from '@/components/compose/AIAssistPanel'
 import { ArticleGallery } from '@/components/compose/ArticleGallery'
 import { CampaignPanel } from '@/components/compose/CampaignPanel'
 import { PromptsPanel } from '@/components/compose/PromptsPanel'
 import { FreeFormPanel } from '@/components/compose/FreeFormPanel'
+import { AgentsPanel } from '@/components/compose/AgentsPanel'
 import { PostEditor, type DraftStatus, type EditorTab } from '@/components/compose/PostEditor'
 import { DraftLinkImage } from '@/components/compose/DraftLinkImage'
 import { PublishPanel } from '@/components/compose/PublishPanel'
@@ -40,6 +41,7 @@ export default function ComposePage() {
   const { workspace } = useWorkspace()
   const { track } = usePostHog()
   const plan = usePlanFeatures(workspace?.slug ?? '')
+  const agentsOn = useModuleFlag('ai-agents')
   const usage = monthlyAiUsage(plan.workspaceData)
 
   const [state, setState] = useState<ComposerState>(emptyComposer)
@@ -311,6 +313,7 @@ export default function ComposePage() {
             <TabsTrigger value="prompts" className={TAB}>Prompts</TabsTrigger>
             <TabsTrigger value="freeform" className={TAB}>Free form</TabsTrigger>
             <TabsTrigger value="articles" className={TAB}>Latest articles</TabsTrigger>
+            {agentsOn && <TabsTrigger value="agents" className={TAB}>Agents</TabsTrigger>}
           </TabsList>
           <TabsContent value="campaigns" className="mt-4">
             <CampaignPanel platform={platform} onInsert={handleInsertContent} />
@@ -321,6 +324,11 @@ export default function ComposePage() {
           <TabsContent value="freeform" className="mt-4">
             <FreeFormPanel />
           </TabsContent>
+          {agentsOn && (
+            <TabsContent value="agents" className="mt-4">
+              <AgentsPanel onInsert={handleInsertContent} />
+            </TabsContent>
+          )}
           {/* Kept mounted while hidden so the article page survives a tab switch. */}
           <TabsContent value="articles" forceMount className="mt-4 data-[state=inactive]:hidden">
             <ArticleGallery

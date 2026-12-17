@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -269,6 +269,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_160000) do
     t.datetime "last_run_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "writer", default: "campaign", null: false
     t.index ["rss_feed_id"], name: "index_automations_on_rss_feed_id"
     t.index ["webhook_token"], name: "index_automations_on_webhook_token", unique: true, where: "(webhook_token IS NOT NULL)"
     t.index ["workspace_id"], name: "index_automations_on_workspace_id"

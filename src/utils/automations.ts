@@ -5,6 +5,8 @@
 export type TriggerType = 'rss_item' | 'webhook'
 export type PromptMode = 'rotate' | 'first'
 export type ScheduleMode = 'next_open_slot' | 'next_weekday_9am' | 'immediately'
+/** Who writes the post: the campaign's prompts, or Olli's writer agents. */
+export type Writer = 'campaign' | 'agents'
 export type RunStatus = 'running' | 'scheduled' | 'held' | 'drafted' | 'failed'
 
 export const NETWORK_NAMES: Record<string, string> = {
@@ -54,23 +56,25 @@ export interface SentenceParts {
   platforms: string[]
   schedule_mode: ScheduleMode
   hold_for_approval: boolean
+  writer?: Writer
 }
 
 /** Mirrors Automation#summary on the server. */
 export function sentenceFor(p: SentenceParts): string {
   const trigger = p.trigger_type === 'webhook' ? 'a webhook arrives' : `a new item appears in ${p.feedName || 'the chosen feed'}`
+  const agents = p.writer === 'agents'
   let prompt = ''
   if (p.promptCount === 1) prompt = ' using its prompt'
   else if (p.promptCount > 1) prompt = p.prompt_mode === 'rotate' ? ` using each of its ${p.promptCount} prompts in turn` : ' using its first prompt only'
   const networks = networksPhrase(p.platforms)
   let schedule: string
-  if (p.hold_for_approval) schedule = `hold it for approval before it goes to ${networks}`
+  if (p.hold_for_approval || agents) schedule = `hold it for approval before it goes to ${networks}`
   else if (p.schedule_mode === 'immediately') schedule = `post it on ${networks} straight away`
   else if (p.schedule_mode === 'next_weekday_9am') schedule = `schedule it on ${networks} at 9:00 AM the next weekday`
   else schedule = `schedule it on ${networks} at the next open slot on the calendar`
   return [
     `When ${trigger}, make an image from the ${p.templateName || 'chosen'} template`,
-    `write a post from ${p.campaignTitle || 'the chosen campaign'}${prompt}`,
+    `${agents ? 'have agents write' : 'write'} a post from ${p.campaignTitle || 'the chosen campaign'}${agents ? '' : prompt}`,
     `attach the image, and ${schedule}.`,
   ].join(', ')
 }

@@ -1,6 +1,6 @@
 import { apiClient, unwrapResource, unwrapResources } from './client'
 import type { PaginationMeta } from '@/types'
-import type { PromptMode, RunStatus, ScheduleMode, TriggerType } from '@/utils/automations'
+import type { PromptMode, RunStatus, ScheduleMode, TriggerType, Writer } from '@/utils/automations'
 
 export type FieldMap = Partial<Record<'title' | 'url' | 'summary' | 'image_url', string>>
 
@@ -15,6 +15,7 @@ export interface AutomationInput {
   social_account_ids: string[]
   schedule_mode: ScheduleMode
   hold_for_approval: boolean
+  writer: Writer
 }
 
 export interface Automation extends AutomationInput {

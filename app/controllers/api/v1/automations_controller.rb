@@ -10,7 +10,7 @@ module Api
       before_action :set_automation, except: %i[index create]
 
       PERMITTED = [:name, :trigger_type, :rss_feed_id, :studio_template_id, :campaign_id, :prompt_mode, :schedule_mode,
-                   :hold_for_approval, { social_account_ids: [], field_map: Automation::FIELDS }].freeze
+                   :hold_for_approval, :writer, { social_account_ids: [], field_map: Automation::FIELDS }].freeze
 
       # GET /v1/workspaces/:workspace_id/automations
       def index
