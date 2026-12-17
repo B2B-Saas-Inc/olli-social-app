@@ -87,6 +87,28 @@ RSpec.describe "Context entries" do
     expect(response.parsed_body.dig("error", "code")).to eq("CONTEXT_REFUSED")
   end
 
+  describe "refresh_insights" do
+    before { allow(FeatureFlagService).to receive(:enabled?) { |name, **| name == "ai-agents" } }
+
+    it "asks the analytics agent to update the insights" do
+      published_with_numbers(workspace, count: 10)
+      expect { post "#{base}/refresh_insights", headers: auth_headers_for(admin) }
+        .to have_enqueued_job(Agents::AnalyticsJob).with(workspace.id, admin.id)
+      expect(response).to have_http_status(:accepted)
+    end
+
+    it "says when there are too few posts with numbers", :aggregate_failures do
+      post "#{base}/refresh_insights", headers: auth_headers_for(admin)
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body.dig("error", "code")).to eq("NOT_ENOUGH_POSTS")
+    end
+
+    it "is for admins" do
+      post "#{base}/refresh_insights", headers: auth_headers_for(member)
+      expect(response).to have_http_status(:forbidden)
+    end
+  end
+
   it "asks the steward to rewrite the caller's voice card" do
     allow(FeatureFlagService).to receive(:enabled?) { |name, **| name == "ai-agents" }
     expect { post "#{base}/refresh_voice", headers: auth_headers_for(member) }

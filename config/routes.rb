@@ -363,6 +363,7 @@ Rails.application.routes.draw do
           get :history
         end
         post :refresh_voice, on: :collection
+        post :refresh_insights, on: :collection
       end
 
       # Incentives & Rewards

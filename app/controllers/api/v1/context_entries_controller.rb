@@ -92,6 +92,21 @@ module Api
         render json: { data: { queued: true } }, status: :accepted
       end
 
+      # POST .../refresh_insights — asks the analytics agent to update the
+      # workspace's insights from its post numbers.
+      def refresh_insights
+        authorize ContextEntry.new(workspace: current_workspace), :refresh_insights?
+        problem = Agents::Control.reason(Agents::Analytics.agent_name, current_workspace)
+        return render_error(problem, code: "agents_unavailable") if problem
+        unless Agents::Analytics.enough_data?(current_workspace)
+          return render_error("Olli needs #{PostMetrics::Performance::MIN_POSTS} posts with numbers on one network " \
+                              "in the last 90 days first.", code: "not_enough_posts")
+        end
+
+        Agents::AnalyticsJob.perform_later(current_workspace.id, current_user.id)
+        render json: { data: { queued: true } }, status: :accepted
+      end
+
       private
 
       def set_entry
