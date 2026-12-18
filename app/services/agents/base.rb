@@ -37,13 +37,21 @@ module Agents
 
     attr_reader :workspace, :user, :input, :trigger, :parent, :run_record, :trace
 
+    # A prompt version an offline eval replays with: { "template", "version" }
+    # (see Agents::OfflineEval).
+    attr_reader :prompt_override
+
     def self.run(**)
       new(**).run
     end
 
     # +record+: a queued AgentRun to run, made when the run was asked for
-    # (see Api::V1::AgentRunsController).
-    def initialize(workspace:, input:, trigger:, user: nil, parent: nil, record: nil)
+    # (see Api::V1::AgentRunsController). +prompt_override+: see above; only
+    # for trigger "eval".
+    def initialize(workspace:, input:, trigger:, user: nil, parent: nil, record: nil, prompt_override: nil)
+      raise ArgumentError, "A prompt override is only for evals." if prompt_override && trigger.to_s != "eval"
+
+      @prompt_override = prompt_override
       @record = record
       @workspace = workspace
       @user = user
@@ -112,8 +120,10 @@ module Agents
     # its allowance is gone; a queued run is marked halted first.
     def allowance!
       Control.ensure_allowed!(agent_name, workspace)
-      UsageEnforcementService.new(workspace).check_ai_request_quota!
-      [max_cost_usd.to_d, Budget.remaining_usd!(workspace)].min
+      # An eval replays a brief for Olli, not for the workspace's plan.
+      UsageEnforcementService.new(workspace).check_ai_request_quota! unless trigger == "eval"
+      left = trigger == "eval" ? Budget.global_remaining_usd! : Budget.remaining_usd!(workspace)
+      [max_cost_usd.to_d, left].min
     rescue Halted, BudgetExceeded, UsageEnforcementService::QuotaExceededError => e
       @record&.update!(status: "halted", error: e.message, finished_at: Time.current)
       raise
@@ -175,9 +185,16 @@ module Agents
     end
 
     def system_prompt
+      return overridden_prompt if prompt_override
       return default_prompt if prompt_name.blank?
 
       PosthogPromptsService.resolve(prompt_name, default: default_prompt, variables: prompt_variables)
+    end
+
+    # An eval's version, or the code's default when it has none.
+    def overridden_prompt
+      trace&.prompt = { name: prompt_name, version: prompt_override["version"] } if prompt_override["version"]
+      PosthogPromptsService.compile(prompt_override["template"].presence || default_prompt, prompt_variables)
     end
 
     def tool_registry

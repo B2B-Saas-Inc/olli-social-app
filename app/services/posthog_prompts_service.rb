@@ -29,11 +29,25 @@ class PosthogPromptsService
     #
     # @return [String, nil]
     def managed(name)
-      prompt = fetch(name)
+      prompt = Agents::PromptGate.serve(name, fetch(name)) { |version| fetch(name, version: version) }
       return unless prompt
 
       Ai::Observability.current&.prompt = { name: name, version: prompt["version"] }
       prompt["template"]
+    end
+
+    # The labelled version as PostHog has it, before Agents::PromptGate.
+    #
+    # @return [Hash, nil] { "template" => String, "version" => Integer }
+    def released(name)
+      fetch(name)
+    end
+
+    # One version by number.
+    #
+    # @return [Hash, nil] { "template" => String, "version" => Integer }
+    def version(name, number)
+      fetch(name, version: number)
     end
 
     # Substitutes {{variable}} placeholders.

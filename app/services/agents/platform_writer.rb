@@ -50,6 +50,7 @@ module Agents
              "link" => "Point to the source link." }.freeze
 
     def spec = @spec ||= Platforms.spec(input["platform"])
+    delegate :prompt_name, to: :spec
 
     def author
       return @author if defined?(@author)
@@ -98,10 +99,6 @@ module Agents
     end
 
     private
-
-    def system_prompt
-      PosthogPromptsService.resolve(spec.prompt_name, default: default_prompt, variables: prompt_variables)
-    end
 
     def sources
       Array(input["sources"])

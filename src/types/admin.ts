@@ -231,3 +231,43 @@ export interface AuditLogEntry {
   created_at: string
 }
 
+
+export type PromptEvalStatus = 'running' | 'passed' | 'failed' | 'accepted' | 'errored'
+
+export interface PromptEvalSide {
+  failed: number
+  asked: number
+  mean_rank: number | null
+}
+
+export interface PromptEvalSummary {
+  cases?: number
+  baseline?: PromptEvalSide
+  candidate?: PromptEvalSide
+  preference?: number | null
+  passed?: boolean
+  reasons?: string[]
+}
+
+export interface PromptEval {
+  id: string
+  prompt_name: string
+  version: number
+  baseline_version: number | null
+  status: PromptEvalStatus
+  summary: PromptEvalSummary
+  cases_count: number
+  cost_usd: number
+  error: string | null
+  started_by: string | null
+  accepted_by: string | null
+  accepted_at: string | null
+  finished_at: string | null
+  created_at: string
+}
+
+export interface GatedPrompt {
+  name: string
+  released_version: number | null
+  served_version: number | null
+}

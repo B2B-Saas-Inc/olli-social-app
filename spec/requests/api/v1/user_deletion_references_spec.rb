@@ -35,6 +35,14 @@ module AgentReferenceRows
     # Who approved or turned down a teammate's waiting draft.
     "drafts.approved_by_id" => lambda {
       create(:draft, workspace: workspace, user: owner, approved_by: user, approval_state: "rejected")
+    },
+    # An Olli admin who started a writer prompt eval, or let a failed one through.
+    "prompt_evals.started_by_id" => lambda {
+      PromptEval.create!(prompt_name: "agent_writer_linkedin", version: 2, started_by: user)
+    },
+    "prompt_evals.accepted_by_id" => lambda {
+      PromptEval.create!(prompt_name: "agent_writer_linkedin", version: 1, status: "accepted", accepted_by: user,
+                         accepted_at: Time.current)
     }
   }.freeze
 end

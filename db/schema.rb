@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1176,6 +1176,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_150000) do
     t.index ["workspace_id"], name: "index_products_on_workspace_id"
   end
 
+  create_table "prompt_evals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "prompt_name", null: false
+    t.integer "version", null: false
+    t.integer "baseline_version"
+    t.string "status", default: "running", null: false
+    t.jsonb "cases", default: [], null: false
+    t.jsonb "summary", default: {}, null: false
+    t.decimal "cost_usd", precision: 12, scale: 6, default: "0.0", null: false
+    t.text "error"
+    t.uuid "started_by_id"
+    t.uuid "accepted_by_id"
+    t.datetime "accepted_at"
+    t.datetime "finished_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["accepted_by_id"], name: "index_prompt_evals_on_accepted_by_id"
+    t.index ["prompt_name", "version"], name: "index_prompt_evals_on_prompt_name_and_version"
+    t.index ["started_by_id"], name: "index_prompt_evals_on_started_by_id"
+  end
+
   create_table "recurrence_series", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "end_type", null: false
@@ -2010,6 +2030,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_150000) do
   add_foreign_key "product_memberships", "users"
   add_foreign_key "products", "users", column: "created_by_id"
   add_foreign_key "products", "workspaces"
+  add_foreign_key "prompt_evals", "users", column: "accepted_by_id", on_delete: :nullify
+  add_foreign_key "prompt_evals", "users", column: "started_by_id", on_delete: :nullify
   add_foreign_key "recurrence_series", "workspaces"
   add_foreign_key "referrals", "users", column: "referred_user_id"
   add_foreign_key "referrals", "users", column: "referrer_id"
