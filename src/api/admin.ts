@@ -3,7 +3,7 @@ import type { User, Workspace, SubscriptionPlan, PaginationMeta } from '@/types'
 import type {
   WorkspaceDetail, UserDetail, AdminNotification,
   DeliveryStats, AIDashboardData, AIConfig, AITestResult,
-  FeatureFlagDetail, AuditLogEntry
+  FeatureFlagDetail, FeatureFlagSummary, AuditLogEntry
 } from '@/types/admin'
 
 export const adminApi = {
@@ -12,7 +12,7 @@ export const adminApi = {
   async listWorkspaces(params?: { page?: number; per_page?: number; search?: string; suspended?: string; active?: string }): Promise<{ workspaces: Workspace[]; meta?: PaginationMeta }> {
     const response = await apiClient.get('/admin/workspaces', { params: { ...params, q: params?.search } })
     return {
-      workspaces: (response.data.data || []).map((r: any) => ({ id: r.id, ...r.attributes })),
+      workspaces: unwrapResources<Omit<Workspace, 'id'>>(response.data.data || []),
       meta: response.data.meta,
     }
   },
@@ -147,7 +147,7 @@ export const adminApi = {
     await apiClient.post('/admin/notifications', data)
   },
 
-  async getNotificationStats(): Promise<any> {
+  async getNotificationStats(): Promise<Record<string, unknown>> {
     const response = await apiClient.get('/admin/notifications/stats')
     return response.data.data
   },
@@ -159,7 +159,7 @@ export const adminApi = {
     return response.data.data
   },
 
-  async getWorkspaceAIUsage(workspaceId: string): Promise<any> {
+  async getWorkspaceAIUsage(workspaceId: string): Promise<Record<string, unknown>> {
     const response = await apiClient.get('/admin/ai_dashboard/workspace_usage', { params: { workspace_id: workspaceId } })
     return response.data.data
   },
@@ -206,9 +206,9 @@ export const adminApi = {
 
   // ── Feature Flags ──
 
-  async listFeatureFlags(): Promise<any[]> {
+  async listFeatureFlags(): Promise<FeatureFlagSummary[]> {
     const response = await apiClient.get('/admin/feature_flags')
-    return (response.data.data || []).map((r: any) => ({ id: r.id, ...r.attributes }))
+    return unwrapResources<Omit<FeatureFlagSummary, 'id'>>(response.data.data || [])
   },
 
   async getFeatureFlag(id: string): Promise<FeatureFlagDetail> {
@@ -239,7 +239,7 @@ export const adminApi = {
   async listAuditLogs(params?: { page?: number; per_page?: number; admin_id?: string; action_type?: string }): Promise<{ logs: AuditLogEntry[]; meta?: PaginationMeta }> {
     const response = await apiClient.get('/admin/audit_logs', { params })
     return {
-      logs: (response.data.data || []).map((r: any) => ({ id: r.id, ...r.attributes })),
+      logs: unwrapResources<Omit<AuditLogEntry, 'id'>>(response.data.data || []),
       meta: response.data.meta,
     }
   },

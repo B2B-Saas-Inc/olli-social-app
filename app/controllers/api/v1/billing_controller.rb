@@ -136,8 +136,18 @@ module Api
           active: plan.active, free: plan.free?,
           stripe_price_id: plan.stripe_price_id,
           annual_stripe_price_id: plan.annual_stripe_price_id,
-          annual_price_cents: plan.annual_price_cents
+          annual_price_cents: plan.annual_price_cents,
+          seat_pricing: seat_pricing(plan)
         }
+      end
+
+      # What each price charges per seat, read from Stripe rather than kept
+      # here, so the page shows what Stripe will bill.
+      def seat_pricing(plan)
+        return if plan.free? || plan.stripe_price_id.blank?
+
+        { month: StripeIntegration::SeatPrice.for(plan.stripe_price_id),
+          year: StripeIntegration::SeatPrice.for(plan.annual_stripe_price_id) }
       end
 
       # The seat and AI request limits are the ones enforced, with -1 or nil

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { adminApi } from '@/api/admin'
+import { apiErrorMessage } from '@/utils/apiError'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
@@ -30,7 +31,7 @@ export default function AIDashboardPage() {
     return (
       <div className="flex items-center justify-center h-64 flex-col gap-2">
         <p className="text-muted-foreground">Failed to load AI dashboard.</p>
-        <p className="text-xs text-muted-foreground">{(error as any)?.response?.data?.error?.message || String(error)}</p>
+        <p className="text-xs text-muted-foreground">{apiErrorMessage(error, String(error))}</p>
       </div>
     )
   }

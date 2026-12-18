@@ -1,8 +1,32 @@
 import { apiClient } from './client'
 import type { Conversation, Message } from '@/types'
 
-function transformConversation(raw: any): Conversation {
-  const participant = raw.participants?.[0] || {}
+// The shapes the LinkedIn messaging endpoints send, which vary by source.
+interface RawParticipant {
+  display_name?: string
+  name?: string
+  avatar_url?: string
+  linkedin_id?: string
+}
+
+interface RawConversation {
+  id: string
+  participants?: RawParticipant[]
+  last_message?: { content?: string; sent_at?: string } | string
+  last_activity_at?: string
+  unread_count?: number
+}
+
+interface RawMessage {
+  id: string
+  sender?: string | { name?: string }
+  content?: string
+  sent_at?: string
+}
+
+function transformConversation(raw: RawConversation): Conversation {
+  const participant: RawParticipant = raw.participants?.[0] || {}
+  const last = typeof raw.last_message === 'object' ? raw.last_message : undefined
   return {
     id: raw.id,
     participants: [{
@@ -12,13 +36,13 @@ function transformConversation(raw: any): Conversation {
         ? `https://www.linkedin.com/in/${participant.linkedin_id}`
         : undefined,
     }],
-    last_message: raw.last_message?.content || raw.last_message || '',
-    last_message_at: raw.last_message?.sent_at || raw.last_activity_at || new Date().toISOString(),
+    last_message: last?.content || (typeof raw.last_message === 'string' ? raw.last_message : '') || '',
+    last_message_at: last?.sent_at || raw.last_activity_at || new Date().toISOString(),
     unread_count: raw.unread_count || 0,
   }
 }
 
-function transformMessage(raw: any): Message {
+function transformMessage(raw: RawMessage): Message {
   return {
     id: raw.id,
     sender: {

@@ -58,7 +58,7 @@ export default function SuperadminDashboard() {
     },
     {
       label: 'Active Plans',
-      value: plansQ.data?.filter((p: any) => p.active).length ?? '--',
+      value: plansQ.data?.filter((p) => p.active).length ?? '--',
       icon: CreditCard,
       color: 'text-status-info-text bg-status-info-subtle',
     },
@@ -125,7 +125,7 @@ export default function SuperadminDashboard() {
               <p className="text-sm text-muted-foreground">No recent activity.</p>
             ) : (
               <div className="space-y-3">
-                {auditQ.data?.logs?.map((log: any) => (
+                {auditQ.data?.logs?.map((log) => (
                   <div key={log.id} className="flex items-start justify-between border-b border-border pb-3 last:border-0">
                     <div>
                       <p className="text-sm font-medium">

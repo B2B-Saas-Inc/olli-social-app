@@ -17,7 +17,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle, DialogTrigger
 } from '@/components/ui/dialog'
-import type { FeatureFlagDetail } from '@/types/admin'
+import type { FeatureFlagDetail, FeatureFlagSummary } from '@/types/admin'
 
 const POSTHOG_PROJECT_URL = 'https://us.posthog.com/project/259156/feature_flags'
 
@@ -57,7 +57,7 @@ export default function FeatureFlagsPage() {
   })
 
   const updateMut = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: any }) => adminApi.updateFeatureFlag(id, data),
+    mutationFn: ({ id, data }: { id: string; data: Parameters<typeof adminApi.updateFeatureFlag>[1] }) => adminApi.updateFeatureFlag(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'feature_flags'] })
       queryClient.invalidateQueries({ queryKey: ['admin', 'feature_flag', selectedFlagId] })
@@ -77,7 +77,7 @@ export default function FeatureFlagsPage() {
   const flags = flagsQ.data || []
   const detail: FeatureFlagDetail | undefined = flagDetailQ.data
 
-  const getStatusBadge = (flag: any) => {
+  const getStatusBadge = (flag: FeatureFlagSummary) => {
     if (!flag.enabled) return <Badge variant="destructive">Disabled</Badge>
     if (flag.percentage && flag.percentage < 100) return <Badge className="bg-status-info-subtle text-status-info-text">Partial ({flag.percentage}%)</Badge>
     return <Badge variant="default">Enabled</Badge>
@@ -153,7 +153,7 @@ export default function FeatureFlagsPage() {
                 {flags.length === 0 ? (
                   <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">No feature flags configured.</TableCell></TableRow>
                 ) : (
-                  flags.map((flag: any) => (
+                  flags.map((flag) => (
                     <TableRow
                       key={flag.id || flag.name}
                       className={`cursor-pointer hover:bg-muted/50 ${selectedFlagId === (flag.id || flag.name) ? 'bg-muted' : ''}`}
@@ -184,8 +184,8 @@ export default function FeatureFlagsPage() {
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold font-mono">{detail.name}</h2>
             <div className="flex items-center gap-2">
-              {(detail as any).posthog_url && (
-                <a href={(detail as any).posthog_url} target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1">
+              {detail.posthog_url && (
+                <a href={detail.posthog_url} target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1">
                   <ExternalLink className="h-3 w-3" /> PostHog
                 </a>
               )}
@@ -242,7 +242,7 @@ export default function FeatureFlagsPage() {
               </Card>
               <p className="text-xs text-muted-foreground">
                 For advanced targeting (workspace-specific overrides, user segments, percentage by group), manage this flag directly in{' '}
-                <a href={(detail as any).posthog_url || POSTHOG_PROJECT_URL} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">PostHog</a>.
+                <a href={detail.posthog_url || POSTHOG_PROJECT_URL} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">PostHog</a>.
               </p>
             </TabsContent>
 

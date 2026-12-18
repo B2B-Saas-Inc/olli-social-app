@@ -18,6 +18,7 @@ class WorkspaceInvitation < ApplicationRecord
   # Callbacks
   before_validation :generate_token, on: :create
   before_validation :set_expiration, on: :create
+  after_commit :release_seat, on: :destroy, if: -> { accepted_at.nil? && expires_at&.future? }
 
   # Scopes
   scope :pending, -> { where(accepted_at: nil).where("expires_at > ?", Time.current) }
@@ -76,6 +77,11 @@ class WorkspaceInvitation < ApplicationRecord
     workspace.teams.where(id: team_ids).find_each do |team|
       TeamMembership.find_or_create_by!(team: team, user: user)
     end
+  end
+
+  # A revoked invitation no longer holds the seat it was keeping.
+  def release_seat
+    ReleaseSeatsJob.perform_later(workspace_id)
   end
 
   def generate_token

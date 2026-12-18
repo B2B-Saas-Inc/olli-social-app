@@ -27,7 +27,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
-import type { AITestResult } from '@/types/admin'
+import type { AIConfig, AITestResult } from '@/types/admin'
 import { apiErrorMessage } from '@/utils/apiError'
 
 const PROVIDERS = [
@@ -340,7 +340,7 @@ export default function AIConfigPage() {
   }, [promptsData])
 
   const updateMut = useMutation({
-    mutationFn: (data: Record<string, unknown>) => adminApi.updateAIConfig(data as any),
+    mutationFn: (data: Record<string, unknown>) => adminApi.updateAIConfig(data as Partial<AIConfig>),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'ai_config'] })
       toast.success('AI configuration saved')

@@ -74,7 +74,6 @@ export default function SupportPage() {
   useEffect(() => {
     if (!user?.id) return
     let closed = false
-    let timeout: ReturnType<typeof setTimeout> | undefined
 
     const start = async () => {
       // Settled before the first request, which goes by the identity set then
@@ -97,7 +96,8 @@ export default function SupportPage() {
       clearTimeout(timeout)
       start()
     }, 500)
-    timeout = setTimeout(() => { clearInterval(check); setLoading(false) }, 10000)
+    // The interval's first tick comes after this is set.
+    const timeout = setTimeout(() => { clearInterval(check); setLoading(false) }, 10000)
     return () => { closed = true; clearInterval(check); clearTimeout(timeout) }
   }, [user?.id, loadTickets])
 

@@ -24,6 +24,7 @@ class WorkspaceMembership < ApplicationRecord
 
   # Callbacks
   before_create :set_joined_at
+  after_commit :release_seat, on: %i[update destroy], if: :seat_freed?
 
   # Pages with a side column that a person can hide (spec 4.3).
   SIDE_COLUMN_PAGES = %w[dashboard compose analytics feed automations goals calendar].freeze
@@ -92,6 +93,18 @@ class WorkspaceMembership < ApplicationRecord
     return hour if hour && range.cover?(hour)
 
     raise InvalidPreference, "#{name} must be a whole number from #{range.min} to #{range.max}, or null for the automatic range."
+  end
+
+  # An active member who leaves or is deactivated frees a seat that Stripe may
+  # still bill for.
+  def seat_freed?
+    return status_active? if destroyed?
+
+    saved_change_to_status? && status_before_last_save == "active"
+  end
+
+  def release_seat
+    ReleaseSeatsJob.perform_later(workspace_id)
   end
 
   def set_joined_at

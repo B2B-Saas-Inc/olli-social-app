@@ -38,6 +38,11 @@ social_publishing: &social_publishing
     queue: integrations
     schedule: at 4:30am every day
     description: "Ask Web Risk again about every enabled Link in bio destination"
+  release_expired_invitation_seats:
+    class: Recurring::ReleaseExpiredInvitationSeatsJob
+    queue: low_priority
+    schedule: at 4:45am every day
+    description: "Stop billing for seats held by invitations that have expired"
 
 development:
   <<: *social_publishing

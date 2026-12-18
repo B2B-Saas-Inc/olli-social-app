@@ -197,12 +197,17 @@ export interface AITestResult {
   error?: string
 }
 
-export interface FeatureFlagDetail {
+// A flag as the admin list shows it.
+export interface FeatureFlagSummary {
   id: string
   name: string
   enabled: boolean
   description: string | null
   percentage: number | null
+}
+
+export interface FeatureFlagDetail extends FeatureFlagSummary {
+  posthog_url?: string | null
   gate_values: Record<string, unknown>
   workspace_overrides: {
     id: string

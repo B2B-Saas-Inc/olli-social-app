@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { UserPlus, Trash2, Plus, X, Users, RotateCw } from 'lucide-react'
+import { UserPlus, Trash2, Plus, X, Users, RotateCw, Download } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { workspacesApi } from '@/api/workspaces'
 import { teamsApi } from '@/api/teams'
@@ -25,6 +26,7 @@ import { formatDate, getInitials } from '@/lib/utils'
 import type { Team, CreateTeamInput } from '@/types'
 import { RequireAdmin } from '@/components/shared/RequireAdmin'
 import { apiErrorMessage } from '@/utils/apiError'
+import { ImportMembersDialog } from '@/components/settings/ImportMembersDialog'
 
 const inviteSchema = z.object({
   email: z.string().email('Please enter a valid email'),
@@ -51,6 +53,25 @@ export function TeamTab() {
 
   // Members state
   const [inviteOpen, setInviteOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const googleImportId = searchParams.get('import') === 'google' ? searchParams.get('import_id') : null
+  const importError = searchParams.get('import') === 'google' ? searchParams.get('import_error') : null
+
+  // Back from Google sign-in: open the import on the directory it read, or say
+  // why it could not be read.
+  useEffect(() => {
+    if (googleImportId) setImportOpen(true)
+    if (importError) {
+      toast.error(importError, { id: 'member-import-google' })
+      setSearchParams({ tab: 'team' }, { replace: true })
+    }
+  }, [googleImportId, importError, setSearchParams])
+
+  const closeImport = (open: boolean) => {
+    setImportOpen(open)
+    if (!open && googleImportId) setSearchParams({ tab: 'team' }, { replace: true })
+  }
   const [removeId, setRemoveId] = useState<string | null>(null)
 
   // Teams state
@@ -257,12 +278,17 @@ export function TeamTab() {
         {/* Members Tab */}
         <TabsContent value="members" className="space-y-6 mt-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
               <CardTitle>Team Members</CardTitle>
               <RequireAdmin>
-                <Button onClick={() => setInviteOpen(true)}>
-                  <UserPlus className="mr-2 h-4 w-4" /> Invite Member
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={() => setImportOpen(true)}>
+                    <Download className="mr-2 h-4 w-4" /> Import
+                  </Button>
+                  <Button onClick={() => setInviteOpen(true)}>
+                    <UserPlus className="mr-2 h-4 w-4" /> Invite Member
+                  </Button>
+                </div>
               </RequireAdmin>
             </CardHeader>
             <CardContent>
@@ -500,6 +526,15 @@ export function TeamTab() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <RequireAdmin>
+        <ImportMembersDialog
+          open={importOpen}
+          onOpenChange={closeImport}
+          workspaceId={workspaceId}
+          googleImportId={googleImportId}
+        />
+      </RequireAdmin>
 
       {/* Create/Edit Team Dialog */}
       <Dialog open={teamDialogOpen} onOpenChange={closeTeamDialog}>
