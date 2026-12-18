@@ -45,13 +45,19 @@ RSpec.describe Agents::Orchestrator, :truncation do
                       FakeAgentProvider.text("One draft; X needs the opening date."))
 
     draft = workspace.drafts.sole
-    expect(draft).to have_attributes(content: "Lisbon opens.", platform: "linkedin", user: author,
+    expect(draft).to have_attributes(content: "Lisbon opens.", platform: "linkedin", user: author, approval_state: "waiting",
                                      agent_run: run.child_runs.find_by("input->>'platform' = 'linkedin'"))
     expect(run.output["drafts"]).to contain_exactly(include("draft_id" => draft.id, "platform" => "linkedin"))
     expect(run.output["needs_detail"]).to eq([{ "author_id" => author.id, "platform" => "twitter",
                                                 "question" => "When does it open?" }])
     expect(run.output["missing"]).to be_empty
     expect(run.cost_usd).to be >= BigDecimal("0.02")
+  end
+
+  it "saves a plain draft, waiting for no one, where agents may only draft" do
+    workspace.update!(settings: workspace.settings.to_h.merge("agents" => { "autonomy" => "draft_only" }))
+    orchestrate(write("author_id" => author.id, "platform" => "linkedin", "angle" => "news"), FakeAgentProvider.text("Done."))
+    expect(workspace.drafts.sole.approval_state).to eq("none")
   end
 
   it "hands the writer the goal and the workspace's notes for that author", :aggregate_failures do

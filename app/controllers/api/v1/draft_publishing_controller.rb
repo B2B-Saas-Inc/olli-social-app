@@ -23,6 +23,7 @@ module Api
         event = compose(scheduled_for: nil)
         return unless event
 
+        ::Agents::Approval.mark_scheduled(@draft, user: current_user, scheduled_for: nil)
         render_publish_now(event, status: "publishing")
       end
 
@@ -36,6 +37,7 @@ module Api
         event = slot_booking(requested) { compose(scheduled_for: scheduled_time(requested, [@social_account_id])) }
         return unless event
 
+        ::Agents::Approval.mark_scheduled(@draft, user: current_user, scheduled_for: event.scheduled_for)
         render_schedule(event)
       rescue ::Social::Composer::Invalid => e
         render_error(e.message, code: "invalid_post", details: e.details)

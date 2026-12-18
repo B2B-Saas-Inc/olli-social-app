@@ -25,11 +25,18 @@ module Api
         drafts = drafts.by_platform(params[:platform]) if params[:platform].present?
         drafts = drafts.by_campaign(params[:campaign_id]) if params[:campaign_id].present?
         drafts = drafts.search_content(params[:q]) if params[:q].present?
+        # approval=waiting: the drafts waiting for this person's decision.
+        if params[:approval] == "waiting"
+          drafts = drafts.awaiting_decision_by(current_user, admin: current_membership&.role_admin? || current_user.superadmin?)
+                         .includes(:agent_run, :automation_run)
+        end
 
         drafts = drafts.order(updated_at: :desc)
 
         # The page's state sentence counts the whole list, not one page of it.
-        render_paginated(drafts, DraftSerializer, meta: { scheduled_count: drafts.scheduled.count })
+        # Approvals names each draft's author.
+        render_paginated(drafts, DraftSerializer, meta: { scheduled_count: drafts.scheduled.count },
+                                                  **(params[:approval] == "waiting" ? { include: [:user] } : {}))
       end
 
       # GET /api/v1/workspaces/:workspace_id/drafts/:id

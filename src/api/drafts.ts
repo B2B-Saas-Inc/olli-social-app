@@ -1,4 +1,4 @@
-import { apiClient, unwrapResource } from './client'
+import { apiClient, unwrapResource, unwrapResourcesWithIncluded } from './client'
 import type { Draft, CreateDraftInput, UpdateDraftInput, DraftFilters, PaginationMeta } from '@/types'
 
 // The campaign is a relationship; without its id, a post published from the draft would lose it.
@@ -33,6 +33,33 @@ return unwrapResource(response.data.data)
 
 async destroy(workspaceId: string, draftId: string): Promise<void> {
 await apiClient.delete(`/workspaces/${workspaceId}/drafts/${draftId}`)
+},
+
+/** Drafts waiting for the caller's decision, with their authors: Approvals. */
+async listWaiting(workspaceId: string, params?: { page?: number; per_page?: number }): Promise<{ drafts: Draft[]; meta?: PaginationMeta }> {
+  const response = await apiClient.get(`/workspaces/${workspaceId}/drafts`, { params: { ...params, approval: 'waiting' } })
+  return {
+    drafts: unwrapResourcesWithIncluded<Draft>(response.data.data, response.data.included),
+    meta: response.data.meta,
+  }
+},
+
+/**
+ * Approves a waiting draft. One the agents wrote is scheduled on the author's account:
+ * at `at` (an ISO time or "next_open_slot"), else the suggested time, else the next open slot.
+ */
+async approve(
+  workspaceId: string,
+  draftId: string,
+  data: { at?: string; social_account_id?: string } = {}
+): Promise<{ scheduledFor: string | null; warnings: { code?: string; message: string }[] }> {
+  const response = await apiClient.post(`/workspaces/${workspaceId}/drafts/${draftId}/approve`, data)
+  return { scheduledFor: response.data.data.scheduled_for ?? null, warnings: response.data.meta?.warnings ?? [] }
+},
+
+/** Turns a waiting draft down. It stays a draft its author can edit. */
+async reject(workspaceId: string, draftId: string, note?: string): Promise<void> {
+  await apiClient.post(`/workspaces/${workspaceId}/drafts/${draftId}/reject`, { note: note || undefined })
 },
 
 /** Asks the scheduling agent for a time; it shows on the draft a minute or so later. */

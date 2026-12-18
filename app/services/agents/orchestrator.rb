@@ -5,8 +5,9 @@ module Agents
   # PlatformWriter child run. Plans the angle, length and call to action for
   # each post, hands each writer the workspace's notes for it
   # (ContextStore::Pack), and saves the best candidate as a draft that records
-  # the writer run. Nothing is scheduled or published: a person does that from
-  # Drafts.
+  # the writer run. Nothing is scheduled or published. Where the workspace lets
+  # agents schedule (Autonomy), each draft waits in its author's Approvals, and
+  # approving it schedules it (Agents::Approval); otherwise it is a plain draft.
   #
   # Input: a Brief#to_h. Output: the drafts saved, the details writers asked
   # for, and the pairs left without a draft.
@@ -182,7 +183,8 @@ module Agents
 
     def save_draft(writer, author, platform, best)
       draft = workspace.drafts.create!(user: author, content: best["text"], platform: platform,
-                                       campaign_id: brief.campaign&.id, agent_run: writer)
+                                       campaign_id: brief.campaign&.id, agent_run: writer,
+                                       approval_state: Autonomy.may_schedule?(workspace) ? "waiting" : "none")
       drafts[[author.id, platform]] = { "draft_id" => draft.id, "author_id" => author.id, "platform" => platform,
                                         "writer_run_id" => writer.id, "rank" => best["rank"] }
       draft

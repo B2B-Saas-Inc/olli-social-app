@@ -50,7 +50,8 @@ module Ai
       ::RubyPi::Tool.define(
         name: DELEGATE,
         description: "Hand a request for LinkedIn or X posts to Olli's writer agents, who draft one post per " \
-                     "network in the user's voice and save it to Drafts for the user to review and schedule. " \
+                     "network in the user's voice. Each draft waits for its author to approve it before anything " \
+                     "is scheduled. " \
                      "Returns needs_detail with a question when the request lacks a concrete detail.",
         category: :content,
         parameters: ::RubyPi::Schema.object(

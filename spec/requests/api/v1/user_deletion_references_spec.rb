@@ -31,6 +31,10 @@ module AgentReferenceRows
     },
     "context_entries.approved_by_id" => lambda {
       ContextEntry.create!(workspace: workspace, approved_by: user, kind: "fact", body: "400 teams.", source_type: "agent")
+    },
+    # Who approved or turned down a teammate's waiting draft.
+    "drafts.approved_by_id" => lambda {
+      create(:draft, workspace: workspace, user: owner, approved_by: user, approval_state: "rejected")
     }
   }.freeze
 end

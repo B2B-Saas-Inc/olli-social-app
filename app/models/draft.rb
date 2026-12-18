@@ -15,8 +15,15 @@ class Draft < ApplicationRecord
   # The writer run that wrote it (Agents::PlatformWriter), with its other
   # candidates and their scores.
   belongs_to :agent_run, optional: true
+  # Who approved or rejected it, if it waited for approval.
+  belongs_to :approved_by, class_name: "User", optional: true
 
-  APPROVAL_STATES = %w[none waiting approved].freeze
+  # none: never needed approval. waiting: a held automation or the agents
+  # wrote it and a person must approve it before it is scheduled. approved:
+  # a person approved it. rejected: a person turned it down; it stays a draft
+  # its author can edit and schedule.
+  APPROVAL_STATES = %w[none waiting approved rejected].freeze
+  APPROVAL_NOTE_LIMIT = 1000
 
   before_validation { self.link_settings = ShortLinks::Plan.normalize(link_settings) }
   before_validation :keep_media_in_step
@@ -40,6 +47,7 @@ class Draft < ApplicationRecord
   validates :content, length: { maximum: MAX_LENGTH }
   validates :platform, inclusion: { in: PLATFORMS }, allow_blank: true
   validates :approval_state, inclusion: { in: APPROVAL_STATES }
+  validates :approval_note, length: { maximum: APPROVAL_NOTE_LIMIT }
   validate :variants_are_well_formed, if: :variants_changed?
   validate :files_are_in_workspace, if: -> { variants_changed? || setting_media_asset? || media_items_changed? }
   validate(if: :media_items_changed?) { (problem = Social::MediaList.problem(media_items)) && errors.add(:media_items, problem) }
@@ -52,7 +60,27 @@ class Draft < ApplicationRecord
   scope :upcoming, -> { where("scheduled_for > ?", Time.current).order(scheduled_for: :asc) }
   scope :by_campaign, ->(campaign_id) { where(campaign_id: campaign_id) }
   scope :waiting_for_approval, -> { where(approval_state: "waiting") }
+  # Drafts the agents wrote outside an automation.
+  scope :agent_written, -> { where.not(agent_run_id: nil).where(automation_run_id: nil) }
+
+  # Waiting drafts this person may decide on: their own agent drafts, and for
+  # an admin every waiting draft (others' agent drafts only to reject).
+  def self.awaiting_decision_by(user, admin:)
+    waiting = waiting_for_approval
+    admin ? waiting : waiting.agent_written.where(user_id: user.id)
+  end
   scope :search_content, ->(query) { where("content ILIKE ?", "%#{sanitize_sql_like(query)}%") }
+
+  # Written by the agents for its author, outside an automation: the author or
+  # an admin approves it. A held automation's draft is approved by an admin.
+  def agent_written?
+    agent_run_id.present? && automation_run_id.nil?
+  end
+
+  # The text the writer agent chose, before anyone edited it.
+  def agent_original_text
+    agent_run&.output.to_h.dig("candidates", 0, "text")
+  end
 
   # What this draft posts to one network. media_items are its files in order,
   # each at the size this network gets; media_asset_id is the first of them.

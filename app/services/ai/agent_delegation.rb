@@ -24,7 +24,7 @@ module Ai
       run = ::Agents::Orchestrator.queue(workspace: @workspace, user: @user, brief: brief)
       { success: true, status: "started", agent_run_id: run.id,
         message: "The writer agents are drafting #{brief.platforms.map { |p| network_name(p) }.to_sentence}. " \
-                 "Progress shows in this chat; the drafts land in Drafts for the user to review and schedule." }
+                 "Progress shows in this chat; #{where_drafts_go}" }
     rescue ::Agents::Brief::Invalid => e
       { success: false, error: e.message }
     end
@@ -59,6 +59,16 @@ module Ai
     end
 
     private
+
+    # Where the workspace lets agents schedule, each draft waits in its
+    # author's Approvals and approving it schedules it.
+    def where_drafts_go
+      if ::Agents::Autonomy.may_schedule?(@workspace)
+        "each draft waits in its author's Approvals, and approving it schedules it. Nothing is posted before that."
+      else
+        "the drafts land in Drafts for the user to review and schedule."
+      end
+    end
 
     # The drafts the run saved, as they are now: a person may have edited them.
     def run_drafts(saved)

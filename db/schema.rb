@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -736,7 +736,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_220000) do
     t.uuid "newsletter_key_id"
     t.uuid "newsletter_account_id"
     t.uuid "agent_run_id"
+    t.uuid "approved_by_id"
+    t.datetime "approval_decided_at"
+    t.text "approval_note"
+    t.index ["approved_by_id"], name: "index_drafts_on_approved_by_id"
     t.index ["user_id"], name: "index_drafts_on_user_id"
+    t.index ["workspace_id", "approval_state"], name: "index_drafts_waiting_for_approval", where: "((approval_state)::text = 'waiting'::text)"
     t.index ["workspace_id", "user_id"], name: "index_drafts_on_workspace_id_and_user_id"
     t.index ["workspace_id"], name: "index_drafts_on_workspace_id"
   end
@@ -1950,6 +1955,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_220000) do
   add_foreign_key "drafts", "automation_runs", on_delete: :nullify
   add_foreign_key "drafts", "campaigns"
   add_foreign_key "drafts", "users"
+  add_foreign_key "drafts", "users", column: "approved_by_id", on_delete: :nullify
   add_foreign_key "drafts", "workspaces"
   add_foreign_key "email_confirmation_tokens", "users"
   add_foreign_key "extension_analytics_snapshots", "extension_tokens"
