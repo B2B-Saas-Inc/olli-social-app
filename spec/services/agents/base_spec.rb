@@ -78,6 +78,28 @@ RSpec.describe Agents::Base do
       .to raise_error(Agents::BudgetExceeded)
   end
 
+  describe "an offline eval's replay" do
+    it "runs with the version it is given, on Olli's budget rather than the workspace's", :aggregate_failures do
+      agent_class.prompt_name = "agent_tester"
+      AgentRun.create!(workspace: workspace, agent: "tester", trigger: "user", trace_id: "t", span_id: "s",
+                       cost_usd: 5, status: "succeeded")
+      primary = FakeAgentProvider.new(FakeAgentProvider.text("done"))
+      models(primary, FakeAgentProvider.new(provider: :gemini))
+
+      run = agent_class.run(workspace: workspace, input: {}, trigger: "eval",
+                            prompt_override: { "template" => "Version 7 says hi.", "version" => 7 })
+
+      expect(run).to have_attributes(status: "succeeded", trigger: "eval")
+      expect(primary.calls.first.first[:content]).to eq("Version 7 says hi.")
+      expect(AgentRun.spent_usd(since: 1.hour.ago, workspace: workspace)).to eq(5)
+    end
+
+    it "is the only run that may take a prompt override" do
+      expect { agent_class.new(workspace: workspace, input: {}, trigger: "user", prompt_override: {}) }
+        .to raise_error(ArgumentError)
+    end
+  end
+
   it "stops a run that reaches its own spending limit before the next model call" do
     agent_class.max_cost_usd = BigDecimal("0.0001")
     primary = FakeAgentProvider.new(FakeAgentProvider.tool_call(:ping), FakeAgentProvider.text("never"))

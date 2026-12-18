@@ -101,6 +101,11 @@ production:
     queue: default
     schedule: at 3am every day
     description: "Delete expired denylist rows, old expired invitations and page views older than 90 days"
+  agent_prompt_eval_watch:
+    class: Recurring::PromptEvalWatchJob
+    queue: low_priority
+    schedule: every hour at minute 25
+    description: "Start an offline eval when a writer prompt's released version in PostHog hasn't had one"
   agent_weekly_plans:
     class: Recurring::WeeklyPlanJob
     queue: low_priority

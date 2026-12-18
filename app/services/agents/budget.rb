@@ -30,8 +30,17 @@ module Agents
     def remaining_usd!(workspace)
       today = Time.current.utc.beginning_of_day
       workspace_left = workspace_daily_usd(workspace) - AgentRun.spent_usd(since: today, workspace: workspace)
-      global_left = global_daily_usd - AgentRun.spent_usd(since: today)
-      left = [workspace_left, global_left].min
+      left = [workspace_left, global_remaining_usd!].min
+      raise BudgetExceeded, "Today's agent budget is used up." unless left.positive?
+
+      left
+    end
+
+    # What Olli's agents may still spend today, offline evals included. An
+    # eval's runs count here only, not against the workspace whose briefs it
+    # replays.
+    def global_remaining_usd!
+      left = global_daily_usd - AgentRun.spent_usd(since: Time.current.utc.beginning_of_day)
       raise BudgetExceeded, "Today's agent budget is used up." unless left.positive?
 
       left

@@ -29,6 +29,7 @@ import {
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import type { AIConfig, AITestResult } from '@/types/admin'
 import { apiErrorMessage } from '@/utils/apiError'
+import { PromptEvalsPanel } from './PromptEvalsPanel'
 
 const PROVIDERS = [
   { value: 'gemini', label: 'Google Gemini' },
@@ -411,6 +412,7 @@ export default function AIConfigPage() {
           <TabsTrigger value="providers">Providers & Models</TabsTrigger>
           <TabsTrigger value="prompts">Prompts</TabsTrigger>
           <TabsTrigger value="compose_prompts">Compose Prompts</TabsTrigger>
+          <TabsTrigger value="writer_evals">Writer evals</TabsTrigger>
           <TabsTrigger value="limits">Rate Limits</TabsTrigger>
         </TabsList>
 
@@ -531,6 +533,10 @@ export default function AIConfigPage() {
               {updateMut.isPending ? 'Saving...' : 'Save Changes'}
             </Button>
           </div>
+        </TabsContent>
+
+        <TabsContent value="writer_evals">
+          <PromptEvalsPanel />
         </TabsContent>
 
         <TabsContent value="prompts">

@@ -3,7 +3,7 @@ import type { User, Workspace, SubscriptionPlan, PaginationMeta } from '@/types'
 import type {
   WorkspaceDetail, UserDetail, AdminNotification,
   DeliveryStats, AIDashboardData, AIConfig, AITestResult,
-  FeatureFlagDetail, FeatureFlagSummary, AuditLogEntry
+  FeatureFlagDetail, FeatureFlagSummary, AuditLogEntry, PromptEval, GatedPrompt
 } from '@/types/admin'
 
 export const adminApi = {
@@ -202,6 +202,23 @@ export const adminApi = {
 
   async updateAIPrompts(data: Record<string, string>): Promise<void> {
     await apiClient.patch('/admin/ai_config/update_prompts', data)
+  },
+
+  // ── Writer prompt evals ──
+
+  async listPromptEvals(): Promise<{ evals: PromptEval[]; prompts: GatedPrompt[] }> {
+    const response = await apiClient.get('/admin/prompt_evals')
+    return { evals: response.data.data || [], prompts: response.data.prompts || [] }
+  },
+
+  async startPromptEval(promptName: string, version?: number): Promise<PromptEval> {
+    const response = await apiClient.post('/admin/prompt_evals', { prompt_name: promptName, version })
+    return response.data.data
+  },
+
+  async acceptPromptEval(id: string): Promise<PromptEval> {
+    const response = await apiClient.post(`/admin/prompt_evals/${id}/accept`)
+    return response.data.data
   },
 
   // ── Feature Flags ──

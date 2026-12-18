@@ -4,7 +4,8 @@
 # points at it through parent_run, and shares its PostHog trace.
 class AgentRun < ApplicationRecord
   STATUSES = %w[queued running succeeded failed halted].freeze
-  TRIGGERS = %w[user schedule event agent].freeze
+  # "eval": a past brief replayed by an offline eval (Agents::OfflineEval).
+  TRIGGERS = %w[user schedule event agent eval].freeze
 
   belongs_to :workspace
   belongs_to :user, optional: true
@@ -19,10 +20,11 @@ class AgentRun < ApplicationRecord
 
   scope :since, ->(time) { where(created_at: time..) }
 
-  # What every run in the workspace has cost since +time+.
+  # What every run, or every run in the workspace, has cost since +time+. A
+  # workspace isn't charged for offline evals that replay its briefs.
   def self.spent_usd(since:, workspace: nil)
     scope = since(since)
-    scope = scope.where(workspace: workspace) if workspace
+    scope = scope.where(workspace: workspace).where.not(trigger: "eval") if workspace
     scope.sum(:cost_usd).to_d
   end
 

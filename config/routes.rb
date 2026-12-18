@@ -591,6 +591,10 @@ Rails.application.routes.draw do
         patch :update_prompts, on: :collection
       end
 
+      resources :prompt_evals, only: %i[index show create] do
+        post :accept, on: :member
+      end
+
       resource :ai_dashboard, controller: "ai_dashboard", only: [:show] do
         get :workspace_usage, on: :collection
       end
