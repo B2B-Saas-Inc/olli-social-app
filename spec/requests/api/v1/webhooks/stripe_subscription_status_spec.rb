@@ -112,6 +112,14 @@ RSpec.describe "Stripe subscription status", type: :request do
 
         expect(subscription.reload.status).to eq("active")
       end
+
+      # Seats bought with a member import are charged with pending_if_incomplete:
+      # Stripe keeps the subscription active and drops the change.
+      it "leaves it alone when the invoice for a mid-period change fails (#{shape})" do
+        fail_payment(billing_reason: "subscription_update", **invoice_for("sub_linked", shape))
+
+        expect(subscription.reload.status).to eq("active")
+      end
     end
 
     {

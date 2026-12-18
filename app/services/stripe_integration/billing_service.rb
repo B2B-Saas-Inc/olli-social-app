@@ -3,6 +3,8 @@
 module StripeIntegration
   class BillingService
     class BillingError < StandardError; end
+    # The charge for added seats did not go through, so none were added.
+    class SeatPaymentFailed < BillingError; end
 
     # How long a trial lasts. The web app's trial button promises this.
     TRIAL_DAYS = 14
@@ -250,7 +252,136 @@ module StripeIntegration
       raise BillingError, "Stripe sync failed: #{e.message}"
     end
 
+    # What raising the subscription to +quantity+ seats costs, as Stripe works it
+    # out: one preview of the invoice the change would send now, with the unused
+    # part of the current amount credited and the new amount charged for the
+    # rest of the period, and one of the next regular invoice at the new
+    # quantity. Both read the same proration date, which #buy_seats! must be
+    # given so that the charge matches what was shown.
+    #
+    # Returns nil when Stripe already bills that many seats: the local count,
+    # which webhooks keep, was behind and is brought up to date.
+    # https://docs.stripe.com/billing/subscriptions/prorations#preview-proration
+    def preview_seats(quantity:, proration_date:)
+      stripe_sub = retrieve_subscription
+      item = stripe_sub.items.data.first
+      return record_billed_seats(item.quantity) if item.quantity >= quantity
+
+      change = { items: [{ id: item.id, quantity: quantity }] }
+
+      now = ::Stripe::Invoice.create_preview(
+        customer: stripe_sub.customer, subscription: stripe_sub.id,
+        subscription_details: change.merge(proration_behavior: "always_invoice", proration_date: proration_date)
+      )
+      renewal = ::Stripe::Invoice.create_preview(
+        customer: stripe_sub.customer, subscription: stripe_sub.id,
+        subscription_details: change.merge(proration_behavior: "none")
+      )
+      prorations = now.lines.data.select { |line| proration_line?(line) }
+
+      {
+        current_quantity: item.quantity,
+        currency: now.currency,
+        interval: item.price.recurring&.interval,
+        seat_price_cents: seat_price_cents(item.price.id, quantity),
+        credit_cents: prorations.sum { |line| [line.amount, 0].min }.abs,
+        charge_cents: prorations.sum { |line| [line.amount, 0].max },
+        due_today_cents: now.amount_due,
+        new_total_cents: renewal.total,
+        renews_at: (renewal.next_payment_attempt || renewal.period_end)&.then { |at| Time.zone.at(at) }
+      }
+    rescue ::Stripe::StripeError => e
+      raise BillingError, e.message
+    end
+
+    # Raises the subscription to +quantity+ seats and invoices the difference
+    # at once. With pending_if_incomplete Stripe keeps the change pending until
+    # that invoice is paid, so seats are never added without payment. A charge
+    # that does not go through leaves a pending update, whose invoice is voided
+    # here so it cannot be paid later. Like #preview_seats, does nothing when
+    # Stripe already bills that many.
+    # https://docs.stripe.com/billing/subscriptions/pending-updates
+    def buy_seats!(quantity:, proration_date:)
+      stripe_sub = retrieve_subscription
+      item = stripe_sub.items.data.first
+      return record_billed_seats(item.quantity) if item.quantity >= quantity
+
+      updated = ::Stripe::Subscription.update(
+        stripe_sub.id,
+        items: [{ id: item.id, quantity: quantity }],
+        proration_behavior: "always_invoice",
+        proration_date: proration_date,
+        payment_behavior: "pending_if_incomplete"
+      )
+
+      if updated.pending_update
+        void_invoice(updated.latest_invoice)
+        raise SeatPaymentFailed, "The card on file was not charged, so no seats or invitations were added. " \
+                                 "Update the payment method in Billing, then try again."
+      end
+
+      @workspace.workspace_subscription.update!(user_count: quantity)
+      log_billing_event(@workspace, "seats.purchased", { stripe_subscription_id: stripe_sub.id,
+                                                         from: item.quantity, to: quantity })
+    rescue ::Stripe::StripeError => e
+      raise BillingError, e.message
+    end
+
+    # Lowers the subscription to +quantity+ seats after people leave. Stripe
+    # credits the unused part of the dropped seats to the next invoice, so
+    # nothing is charged or refunded now. Does nothing when Stripe already
+    # bills that many or fewer.
+    # https://docs.stripe.com/billing/subscriptions/prorations
+    def release_seats!(quantity:)
+      stripe_sub = retrieve_subscription
+      item = stripe_sub.items.data.first
+      return if item.quantity <= quantity
+
+      ::Stripe::Subscription.update(stripe_sub.id, items: [{ id: item.id, quantity: quantity }],
+                                                   proration_behavior: "create_prorations")
+      @workspace.workspace_subscription.update!(user_count: quantity)
+      log_billing_event(@workspace, "seats.released", { stripe_subscription_id: stripe_sub.id,
+                                                        from: item.quantity, to: quantity })
+    rescue ::Stripe::StripeError => e
+      raise BillingError, e.message
+    end
+
     private
+
+    def record_billed_seats(quantity)
+      subscription = @workspace.workspace_subscription
+      subscription.update!(user_count: quantity) if quantity > subscription.user_count
+      nil
+    end
+
+    def retrieve_subscription
+      id = @workspace.workspace_subscription&.stripe_subscription_id
+      raise BillingError, "This workspace has no Stripe subscription" if id.blank?
+
+      ::Stripe::Subscription.retrieve(id)
+    end
+
+    # The invoice lines that a change of quantity adds. The flag sits on the
+    # line before 2025-03-31.basil and under +parent+ from then on.
+    # https://docs.stripe.com/changelog/basil/2025-03-31/adds-new-parent-field-to-invoicing-objects
+    def proration_line?(line)
+      data = line.to_hash
+      data[:proration] || data.dig(:parent, :subscription_item_details, :proration) || false
+    end
+
+    # What one seat beyond those already billed costs at +quantity+ seats: the
+    # Team price is tiered, so the tier that seat falls in decides.
+    def seat_price_cents(price_id, quantity)
+      seat_price = SeatPrice.for(price_id) or raise BillingError, "Stripe didn't return the seat price"
+      seat_price.seat_cents(quantity)
+    end
+
+    def void_invoice(invoice_id)
+      ::Stripe::Invoice.void_invoice(invoice_id) if invoice_id.present?
+    rescue ::Stripe::StripeError => e
+      Rails.logger.warn("[StripeBilling] Could not void seat invoice #{invoice_id}: #{e.message}")
+      Rails.error.report(e, handled: true, context: { workspace_id: @workspace.id, invoice_id: invoice_id })
+    end
 
     def linked_customer_id
       @workspace.workspace_subscription&.stripe_customer_id.presence

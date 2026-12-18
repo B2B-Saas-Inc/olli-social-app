@@ -88,7 +88,7 @@ module StripeIntegration
 
       invoice.save!
 
-      mark_past_due(workspace.workspace_subscription, invoice_subscription_id(data))
+      mark_past_due(workspace.workspace_subscription, invoice_subscription_id(data)) unless pending_update_invoice?(data)
 
       log_billing_event(workspace, "invoice.payment_failed", {
                           stripe_invoice_id: data["id"],
@@ -117,6 +117,16 @@ module StripeIntegration
 
       # Issue #36 — Only mark past_due if subscription is in a state that can transition
       subscription.update!(status: :past_due) if %w[active trialing].include?(subscription.status)
+    end
+
+    # An invoice for a mid-period change, such as seats bought with a member
+    # import, says nothing about the subscription when it goes unpaid. Seats
+    # are bought with payment_behavior pending_if_incomplete, which leaves the
+    # subscription active and discards the change. Any change that does make
+    # it past due is synced from its customer.subscription.updated event.
+    # https://docs.stripe.com/billing/subscriptions/pending-updates
+    def pending_update_invoice?(data)
+      data["billing_reason"] == "subscription_update"
     end
 
     # The payload follows the webhook endpoint's API version, not the one in

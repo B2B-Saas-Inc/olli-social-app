@@ -154,6 +154,14 @@ Rails.application.routes.draw do
         post :resend, on: :member
       end
 
+      # Importing members from Slack or Google Workspace, with seat billing
+      get "member_import/slack", to: "member_imports#slack", as: :member_import_slack
+      get "member_import/google/authorize", to: "integrations/google_directory#authorize",
+                                            as: :member_import_google_authorize
+      get "member_import/google/:import_id", to: "member_imports#google", as: :member_import_google
+      post "member_import/preview", to: "member_imports#preview", as: :member_import_preview
+      post "member_import", to: "member_imports#create", as: :member_import
+
       # Teams
       resources :teams, only: %i[index show create update destroy] do
         resources :memberships, controller: "team_memberships", only: %i[index create destroy]
@@ -487,6 +495,7 @@ Rails.application.routes.draw do
       get "twitter/callback", to: "twitter#callback"
       get "facebook/callback", to: "facebook#callback"
       get "youtube/callback", to: "youtube#callback"
+      get "google_directory/callback", to: "google_directory#callback"
       get "bluesky/client-metadata", to: "bluesky#metadata"
       get "bluesky/callback", to: "bluesky#callback"
       get "threads/callback", to: "threads#callback"
