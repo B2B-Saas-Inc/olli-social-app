@@ -119,6 +119,11 @@ RSpec.describe LinkedinSyncJob do
     expect(Rails.error).not_to have_received(:report)
   end
 
+  it "tells the agents it read new numbers" do
+    expect { job.perform(workspace.id) }
+      .to have_enqueued_job(Agents::EventJob).with("metrics_synced", workspace.id, nil)
+  end
+
   describe "company page posts" do
     let(:settings) { { "linkedin_user_id" => "abc123", "selected_organization_id" => "42" } }
     let(:statistics_url) { %r{\Ahttps://api\.linkedin\.com/rest/organizationalEntityShareStatistics\?} }

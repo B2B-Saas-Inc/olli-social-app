@@ -9,4 +9,7 @@ class WritingSample < ApplicationRecord
   validates :platform, inclusion: { in: %w[linkedin twitter x other] }, allow_blank: true
 
   scope :for_user_in_workspace, ->(user_id, ws_id) { where(user_id: user_id, workspace_id: ws_id) }
+
+  # A new sample can change the author's voice card (Agents::Events).
+  after_create_commit -> { Agents::Events.emit("writing_sample_added", workspace_id: workspace_id, user_id: user_id) }
 end

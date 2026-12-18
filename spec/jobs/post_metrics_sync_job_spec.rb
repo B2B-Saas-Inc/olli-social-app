@@ -34,6 +34,16 @@ RSpec.describe PostMetricsSyncJob do
     expect(workspace.calendar_events.sole.post_metrics).to include("likes" => 1)
   end
 
+  it "tells the agents when it read new numbers, and only then", :aggregate_failures do
+    published_post(account, "m0")
+    stub_request(:get, "#{graph}/ig-1/media").with(query: hash_including({})).to_return(body: { data: [] }.to_json)
+    stub_request(:get, "#{graph}/m0").with(query: hash_including({})).to_return(body: { like_count: 1, comments_count: 0 }.to_json)
+
+    expect { described_class.perform_now(workspace.id) }
+      .to have_enqueued_job(Agents::EventJob).with("metrics_synced", workspace.id, nil)
+    expect { described_class.perform_now(workspace.id) }.not_to have_enqueued_job(Agents::EventJob)
+  end
+
   it "imports nothing for a manual X sync" do
     stub_request(:get, /api\.x\.com|api\.twitter\.com/).to_return(body: { data: [] }.to_json)
 

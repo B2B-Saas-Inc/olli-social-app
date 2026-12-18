@@ -19,6 +19,7 @@ class PostMetricsSyncJob < ApplicationJob
     Rails.logger.info("[PostMetricsSyncJob] workspace #{workspace_id}: #{result.synced} synced, " \
                       "#{result.skipped} skipped, #{result.failed} failed")
     Amplification::Metrics.new(workspace).call
+    Agents::Events.emit("metrics_synced", workspace_id: workspace.id) if result.synced.positive?
   end
 
   private
