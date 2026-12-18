@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1774,6 +1774,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_010000) do
   end
 
   create_table "workspace_memberships", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.jsonb "agent_settings", default: {}, null: false
     t.datetime "created_at", null: false
     t.uuid "invited_by_id"
     t.datetime "joined_at"

@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 module Agents
-  # Runs a queued orchestrator run (see Api::V1::AgentRunsController).
+  # Runs a queued orchestrator run (see Api::V1::AgentRunsController and
+  # PlannerJob).
   class OrchestratorJob < ApplicationJob
     queue_as :default
 
@@ -12,9 +13,11 @@ module Agents
       run = Orchestrator.run(workspace: record.workspace, user: record.user, input: record.input,
                              trigger: record.trigger, record: record)
       suggest_times(run)
-      tell_authors(run)
+      tell_authors(run) unless record.parent_run_id
     rescue Halted, BudgetExceeded, UsageEnforcementService::QuotaExceededError => e
       Rails.logger.info("[Agents] Orchestrator run #{agent_run_id} not started: #{e.message}")
+    ensure
+      tell_plan_author(record.reload.parent_run) if record&.parent_run_id
     end
 
     private
@@ -39,6 +42,34 @@ module Agents
 
         notify(run.workspace, author, drafts.size)
       end
+    end
+
+    # A weekly plan's author hears once, when the last of its posts is done.
+    def tell_plan_author(plan)
+      return unless plan&.agent == Planner.agent_name && plan.user
+
+      plan.with_lock do
+        posts = plan.child_runs.where(agent: Orchestrator.agent_name)
+        next if plan.output.to_h["notified_at"] || !posts.all?(&:finished?)
+
+        notify_plan(plan, WeeklyPlanStatus.drafts(plan).to_a)
+        plan.update!(output: plan.output.to_h.merge("notified_at" => Time.current.iso8601))
+      end
+    end
+
+    def notify_plan(plan, drafts)
+      return if drafts.empty?
+
+      count = drafts.size
+      waiting = drafts.any? { |draft| draft.approval_state == "waiting" }
+      NotificationService.new(workspace: plan.workspace).notify(
+        user: plan.user, notification_type: "agent_drafts_waiting", link: waiting ? "/approvals" : "/drafts",
+        title: "Olli planned your week: #{count == 1 ? "one post" : "#{count} posts"}",
+        body: "#{count == 1 ? "It's" : "They're"} in #{waiting ? "Approvals" : "Drafts"}. " \
+              "Nothing goes out until you #{waiting ? "approve" : "schedule"} it."
+      )
+    rescue StandardError => e
+      Rails.logger.warn("[Agents] Could not tell #{plan.user_id} about their weekly plan: #{e.message}")
     end
 
     def notify(workspace, author, count)

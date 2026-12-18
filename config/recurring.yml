@@ -101,6 +101,11 @@ production:
     queue: default
     schedule: at 3am every day
     description: "Delete expired denylist rows, old expired invitations and page views older than 90 days"
+  agent_weekly_plans:
+    class: Recurring::WeeklyPlanJob
+    queue: low_priority
+    schedule: every hour at minute 10
+    description: "Plan the week's posts for each person who turned on their weekly plan, on Monday morning where their workspace is"
   agent_context_upkeep:
     class: Recurring::AgentContextUpkeepJob
     queue: low_priority
