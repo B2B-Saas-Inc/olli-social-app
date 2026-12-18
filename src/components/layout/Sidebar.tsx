@@ -28,6 +28,7 @@ import {
   WorkflowIcon,
   UserIcon,
   WandSparklesIcon,
+  XIcon,
   ZapIcon,
   type IconProps,
 } from '@olli-social/icons/react'
@@ -223,17 +224,24 @@ function AccountMenu({ collapsed }: { collapsed: boolean }) {
 /**
  * The app's sidebar (spec 4.1, 4.2): grouped navigation with counts, Ask Olli and
  * the account in the foot, and a button that collapses it to a rail of icons.
- * Below 960px wide it becomes a horizontal bar (see shell.css).
+ * The brand row, workspace switcher and account row stay put; only the links
+ * between them scroll when the window is too short for them all.
+ * Below 960px wide it opens from a menu button instead (MobileNav).
  */
 export function Sidebar({
   collapsed,
   onToggle,
+  onClose,
   onAskOlli,
+  className,
 }: {
   collapsed: boolean
-  onToggle: () => void
+  onToggle?: () => void
+  /** Shown in the menu panel on narrow screens: a close button takes the collapse button's place. */
+  onClose?: () => void
   /** Opens Ask Olli. Leave out when the workspace cannot use it. */
   onAskOlli?: () => void
+  className?: string
 }) {
   const { workspaceId } = useWorkspace()
   const { data: counts } = useQuery({
@@ -242,23 +250,23 @@ export function Sidebar({
     enabled: !!workspaceId,
     staleTime: 1000 * 60,
   })
-  const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar'
+  const toggleLabel = onClose ? 'Close menu' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'
 
   return (
     <TooltipProvider delayDuration={300}>
       <aside
         data-collapsed={collapsed || undefined}
-        className="olli-sidebar flex min-h-0 flex-col overflow-y-auto border-e border-border-subtle bg-surface-raised"
+        className={cn('olli-sidebar flex min-h-0 flex-col border-e border-border-subtle bg-surface-raised', className)}
       >
-        <div className={cn('olli-sidebar-brand flex items-center gap-2.5 px-5 pb-3 pt-[18px]', collapsed && 'flex-col gap-2 px-0 pb-2.5 pt-4')}>
+        <div className={cn('olli-sidebar-brand flex shrink-0 items-center gap-2.5 px-5 pb-3 pt-[18px]', collapsed && 'flex-col gap-2 px-0 pb-2.5 pt-4')}>
           <img src="/logo.png" alt="" className="h-7 w-7 shrink-0" />
           <span className={cn('olli-nav-label text-[17px] font-semibold tracking-tight text-text-primary', collapsed && 'sr-only')}>
             Olli Social
           </span>
           <button
             type="button"
-            onClick={onToggle}
-            aria-expanded={!collapsed}
+            onClick={onClose ?? onToggle}
+            aria-expanded={onClose ? undefined : !collapsed}
             aria-label={toggleLabel}
             title={toggleLabel}
             className={cn(
@@ -266,26 +274,26 @@ export function Sidebar({
               !collapsed && 'ms-auto',
             )}
           >
-            {collapsed ? <PanelLeftOpenIcon aria-hidden /> : <PanelLeftCloseIcon aria-hidden />}
+            {onClose ? <XIcon aria-hidden /> : collapsed ? <PanelLeftOpenIcon aria-hidden /> : <PanelLeftCloseIcon aria-hidden />}
           </button>
         </div>
 
-        <div className={cn('olli-sidebar-workspace px-3 pb-3', collapsed && 'px-2.5')}>
+        <div className={cn('olli-sidebar-workspace shrink-0 px-3 pb-3', collapsed && 'px-2.5')}>
           <WorkspaceSwitcher compact={collapsed} />
         </div>
 
-        <nav aria-label="Main" className={cn('olli-sidebar-nav px-3', collapsed && 'px-2.5')}>
-          {NAV_GROUPS.map((group, index) => (
-            <ul key={index} className={cn('space-y-0.5', index > 0 && 'mt-3.5')}>
-              {group.map((item) => (
-                <NavItemLink key={item.path} item={item} collapsed={collapsed} counts={counts} />
-              ))}
-            </ul>
-          ))}
-        </nav>
+        <div className="olli-sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain pb-3">
+          <nav aria-label="Main" className={cn('olli-sidebar-nav px-3', collapsed && 'px-2.5')}>
+            {NAV_GROUPS.map((group, index) => (
+              <ul key={index} className={cn('space-y-0.5', index > 0 && 'mt-3.5')}>
+                {group.map((item) => (
+                  <NavItemLink key={item.path} item={item} collapsed={collapsed} counts={counts} />
+                ))}
+              </ul>
+            ))}
+          </nav>
 
-        <div className="olli-sidebar-foot mt-auto pt-4">
-          <ul className={cn('olli-sidebar-foot-links space-y-0.5 px-3', collapsed && 'px-2.5')}>
+          <ul className={cn('olli-sidebar-foot-links mt-auto space-y-0.5 px-3 pt-4', collapsed && 'px-2.5')}>
             {onAskOlli && (
               <li>
                 <RailTooltip label="Ask Olli" collapsed={collapsed}>
@@ -310,15 +318,16 @@ export function Sidebar({
               <NavItemLink key={item.path} item={item} collapsed={collapsed} />
             ))}
           </ul>
-          <div
-            className={cn(
-              'olli-sidebar-me mt-3 flex items-center gap-1 border-t border-border-subtle py-3 pe-3 ps-4',
-              collapsed && 'flex-col px-0 py-2.5',
-            )}
-          >
-            <AccountMenu collapsed={collapsed} />
-            <NotificationBell />
-          </div>
+        </div>
+
+        <div
+          className={cn(
+            'olli-sidebar-me flex shrink-0 items-center gap-1 border-t border-border-subtle py-3 pe-3 ps-4',
+            collapsed && 'flex-col px-0 py-2.5',
+          )}
+        >
+          <AccountMenu collapsed={collapsed} />
+          <NotificationBell />
         </div>
       </aside>
     </TooltipProvider>
