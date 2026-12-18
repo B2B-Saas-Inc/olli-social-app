@@ -24,6 +24,9 @@ import { DraftText } from '@/components/drafts/DraftText'
 import { displayText } from '@/lib/mentions'
 import type { Draft } from '@/types'
 
+// Written by the agents outside an automation: its author approves it in Approvals.
+const agentDraft = (draft: Draft) => !!draft.agent_run_id && !draft.automation_run_id
+
 const draftText = (draft: Draft) =>
   displayText(draft.content || Object.values(draft.variants ?? {}).find((v) => v?.content)?.content || '')
 
@@ -133,10 +136,15 @@ export default function DraftsPage() {
                       {draft.approval_state === 'waiting' && (
                         <p className="mt-1 flex items-center gap-1.5 text-text-secondary">
                           <span className="h-2 w-2 rounded-full bg-status-warning-icon" aria-hidden />
-                          Waiting for an admin's approval
+                          {agentDraft(draft) ? 'Written by agents. Waiting for its author in Approvals' : "Waiting for an admin's approval"}
                         </p>
                       )}
-                      {draft.agent_run_id && (
+                      {draft.approval_state === 'rejected' && (
+                        <p className="mt-1 text-text-secondary">
+                          Turned down{draft.approval_note ? `: ${draft.approval_note}` : '.'}
+                        </p>
+                      )}
+                      {draft.agent_run_id && draft.approval_state !== 'waiting' && (
                         <p className="mt-1 text-text-secondary">Written by agents. Read it before you schedule it.</p>
                       )}
                       {suggestion && (
@@ -157,9 +165,14 @@ export default function DraftsPage() {
                     </td>
                     <td className="align-top md:py-2.5">
                       <div className="flex items-center gap-1 md:justify-end">
-                        {draft.approval_state === 'waiting' && isAdmin && (
+                        {draft.approval_state === 'waiting' && isAdmin && !agentDraft(draft) && (
                           <Button size="sm" variant="outline" onClick={() => approveMutation.mutate(draft.id)} disabled={approveMutation.isPending}>
                             Approve
+                          </Button>
+                        )}
+                        {draft.approval_state === 'waiting' && agentDraft(draft) && (
+                          <Button size="sm" variant="outline" onClick={() => navigate('/approvals')} aria-label={`Review in Approvals: ${label}`}>
+                            Review
                           </Button>
                         )}
                         {agentsOn && draft.platform && !suggestion && draft.approval_state !== 'waiting' && !draft.newsletter_account_id && (

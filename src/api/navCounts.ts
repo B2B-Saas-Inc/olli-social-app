@@ -5,6 +5,8 @@ export interface NavCounts {
   drafts_unscheduled: number
   /** Recent amplification requests from others that the caller has not joined. */
   amplification_open: number
+  /** Drafts waiting for the caller's decision: their own agent drafts, and for an admin every waiting draft. */
+  approvals_waiting?: number
 }
 
 export const navCountsApi = {

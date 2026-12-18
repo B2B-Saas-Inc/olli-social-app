@@ -245,6 +245,7 @@ Rails.application.routes.draw do
           post :publish_now, controller: "draft_publishing"
           post :schedule,    controller: "draft_publishing"
           post :approve,     controller: "draft_approvals"
+          post :reject,      controller: "draft_approvals"
           post :suggest_time, controller: "draft_suggestions", action: "create"
         end
       end

@@ -25,21 +25,35 @@ class DraftPolicy < ApplicationPolicy
 
   # Non-CRUD actions used by DraftPublishingController
 
-  # A draft waiting for approval (spec 11.5) goes out only through an admin.
+  # A draft waiting for approval goes out only through someone who may approve
+  # it; doing so approves it.
   def publish_now?
-    !record.newsletter_key_id && member_or_above? && (record.approval_state != "waiting" || admin?)
+    !record.newsletter_key_id && member_or_above? && (record.approval_state != "waiting" || approve?)
   end
 
   def schedule?
-    !record.newsletter_key_id && member_or_above? && (record.approval_state != "waiting" || admin?)
+    !record.newsletter_key_id && member_or_above? && (record.approval_state != "waiting" || approve?)
   end
 
   # Asking the scheduling agent for a time: whoever may schedule it.
   def suggest_time? = schedule?
 
-  # Approving a draft a held automation wrote.
+  # A held automation's draft is approved by an admin (spec 11.5). A draft the
+  # agents wrote goes out under its author's name on the author's own account,
+  # so only its author approves it.
   def approve?
-    !record.newsletter_key_id && admin?
+    return false if record.newsletter_key_id || !member_or_above?
+    return record.user_id == user.id if record.agent_written?
+
+    admin?
+  end
+
+  # Turning a draft down posts nothing, so an admin may also reject one the
+  # agents wrote for someone else.
+  def reject?
+    return false if record.newsletter_key_id || !member_or_above?
+
+    admin? || (record.agent_written? && record.user_id == user.id)
   end
 
   class Scope < Scope

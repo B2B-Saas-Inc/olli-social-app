@@ -13,7 +13,14 @@ module Navigation
     end
 
     def as_json(*)
-      { drafts_unscheduled: drafts_unscheduled, amplification_open: amplification_open }
+      { drafts_unscheduled: drafts_unscheduled, amplification_open: amplification_open, approvals_waiting: approvals_waiting }
+    end
+
+    # Drafts waiting for this person's decision: their own agent drafts, and
+    # for an admin every waiting draft.
+    def approvals_waiting
+      admin = @user.superadmin? || @user.workspace_memberships.find_by(workspace: @workspace, status: :active)&.role_admin?
+      @workspace.drafts.awaiting_decision_by(@user, admin: admin).count
     end
 
     # The person's own drafts that have no publish time.

@@ -5,6 +5,7 @@ import {
   BotIcon,
   CalendarIcon,
   ChartColumnIcon,
+  CircleCheckIcon,
   CircleQuestionMarkIcon,
   FileTextIcon,
   FolderOpenIcon,
@@ -68,6 +69,7 @@ export const NAV_GROUPS: NavItem[][] = [
     { label: 'Campaigns', icon: MegaphoneIcon, path: 'campaigns' },
     { label: 'Compose', icon: SquarePenIcon, path: 'compose' },
     { label: 'Drafts', icon: FileTextIcon, path: 'drafts', count: 'drafts_unscheduled' },
+    { label: 'Approvals', icon: CircleCheckIcon, path: 'approvals', flag: 'ai-agents', count: 'approvals_waiting' },
     { label: 'Calendar', icon: CalendarIcon, path: 'calendar' },
   ],
   [

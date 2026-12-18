@@ -22,6 +22,7 @@ const CampaignsPage = lazy(() => import('@/pages/app/campaigns/CampaignsPage'))
 const CampaignDetailPage = lazy(() => import('@/pages/app/campaigns/CampaignDetailPage'))
 const ComposePage = lazy(() => import('@/pages/app/compose/ComposePage'))
 const DraftsPage = lazy(() => import('@/pages/app/drafts/DraftsPage'))
+const ApprovalsPage = lazy(() => import('@/pages/app/approvals/ApprovalsPage'))
 const CalendarPage = lazy(() => import('@/pages/app/calendar/CalendarPage'))
 const LibraryPage = lazy(() => import('@/pages/app/library/LibraryPage'))
 const FeedPage = lazy(() => import('@/pages/app/feed/FeedPage'))
@@ -109,6 +110,7 @@ export default function App() {
             <Route path="campaigns/:campaignId" element={<AppSuspense><CampaignDetailPage /></AppSuspense>} />
             <Route path="compose" element={<AppSuspense><ComposePage /></AppSuspense>} />
             <Route path="drafts" element={<AppSuspense><DraftsPage /></AppSuspense>} />
+            <Route path="approvals" element={<AppSuspense><ApprovalsPage /></AppSuspense>} />
             <Route path="calendar" element={<AppSuspense><CalendarPage /></AppSuspense>} />
             {/* Notification links (Slack, email, the bell) name one event or post */}
             <Route path="calendar/:eventId" element={<AppSuspense><CalendarPage /></AppSuspense>} />
