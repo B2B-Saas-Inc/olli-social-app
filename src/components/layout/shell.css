@@ -1,5 +1,6 @@
 /* App shell (spec 4.2): sidebar beside the page, collapsible to a rail of icons.
- Below 960px wide the sidebar is a horizontal bar above the page. */
+ Below 960px wide a bar above the page has a menu button that opens the sidebar
+ in a panel (MobileNav.tsx). */
 .olli-shell {
   display: grid;
   grid-template-columns: var(--olli-size-sidebar) minmax(0, 1fr);
@@ -9,6 +10,11 @@
 }
 .olli-shell[data-sidebar-collapsed] {
   grid-template-columns: var(--olli-size-sidebar-rail) minmax(0, 1fr);
+}
+/* The sidebar keeps its brand row, workspace switcher and account row in place;
+   only the links between them scroll (.olli-sidebar-scroll). */
+.olli-sidebar {
+  overflow: hidden;
 }
 
 /* Page content: 1,200px wide, 1,400px with the sidebar collapsed. The Calendar
@@ -30,61 +36,6 @@
   .olli-shell[data-sidebar-collapsed] {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
-  }
-  .olli-sidebar {
-    flex-direction: row;
-    align-items: center;
-    overflow-x: auto;
-    overflow-y: hidden;
-    border-inline-end: 0;
-    border-block-end: 1px solid var(--olli-color-border-subtle);
-  }
-  .olli-sidebar .olli-sidebar-brand {
-    flex-direction: row;
-    padding: 8px 12px;
-  }
-  .olli-sidebar .olli-sidebar-toggle,
-  .olli-sidebar .olli-sidebar-workspace,
-  .olli-sidebar .olli-sidebar-foot-links {
-    display: none;
-  }
-  .olli-sidebar .olli-sidebar-nav {
-    display: flex;
-    gap: 4px;
-    padding: 8px 0;
-  }
-  .olli-sidebar .olli-sidebar-nav ul {
-    display: flex;
-    gap: 4px;
-    margin: 0;
-  }
-  .olli-sidebar .olli-sidebar-nav a {
-    inline-size: auto;
-    white-space: nowrap;
-    padding-inline: 8px;
-  }
-  /* In the bar every label shows, whatever the desktop choice was. */
-  .olli-sidebar .olli-nav-label.sr-only {
-    position: static;
-    inline-size: auto;
-    block-size: auto;
-    margin: 0;
-    overflow: visible;
-    clip: auto;
-    white-space: nowrap;
-  }
-  .olli-sidebar .olli-sidebar-foot {
-    margin: 0 0 0 auto;
-    padding: 0;
-  }
-  .olli-sidebar .olli-sidebar-me {
-    flex-direction: row;
-    margin: 0;
-    border: 0;
-    padding: 0 8px;
-  }
-  .olli-sidebar .olli-sidebar-me .olli-nav-label {
-    display: none;
   }
   .olli-page {
     padding: 24px 16px 64px;

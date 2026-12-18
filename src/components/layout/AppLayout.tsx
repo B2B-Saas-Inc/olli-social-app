@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Outlet, Navigate, useLocation } from 'react-router-dom'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { Sidebar } from './Sidebar'
+import { MobileNav } from './MobileNav'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { TrialBanner } from '@/components/shared/TrialBanner'
 import { ImpersonationBanner } from '@/components/shared/ImpersonationBanner'
 import { FeatureGate } from '@/components/shared/FeatureGate'
@@ -115,6 +117,8 @@ export function AppLayout() {
   const subscription = useSubscriptionBlock()
   const { pathname } = useLocation()
   const { sidebarCollapsed, setSidebarCollapsed } = useUiPreferences()
+  // Matches the breakpoint in shell.css.
+  const narrow = useMediaQuery('(max-width: 959.98px)')
   const avatarEnabled = useFeatureEnabled(workspaceSlug, 'avatar_chat')
   const cleanPath = pathname.replace(/\/+$/, '')
   const isPageOpen = PAGES_OPEN_WHEN_BLOCKED.includes(cleanPath)
@@ -137,11 +141,15 @@ export function AppLayout() {
 
   return (
     <div className="olli-shell" data-sidebar-collapsed={sidebarCollapsed || undefined}>
-      <Sidebar
-        collapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
-        onAskOlli={askOlli}
-      />
+      {narrow ? (
+        <MobileNav onAskOlli={askOlli} />
+      ) : (
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
+          onAskOlli={askOlli}
+        />
+      )}
       <div className="flex min-w-0 flex-col overflow-hidden">
         <ImpersonationBanner />
         {!subscription.isBlocked && <TrialBanner />}
