@@ -19,7 +19,7 @@ module OAuth
         revocation_endpoint_auth_methods_supported: %w[none],
         scopes_supported: %w[olli],
         authorization_response_iss_parameter_supported: true,
-        service_documentation: "https://docs.ollisocial.com"
+        service_documentation: "https://ollisocial.com/docs"
       }
     end
   end
