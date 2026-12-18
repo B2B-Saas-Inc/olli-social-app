@@ -34,6 +34,7 @@ import {
 import { cn, getInitials } from '@/lib/utils'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 import { ConnectAgentTile } from './ConnectAgentTile'
+import { GetMobileAppTile } from './GetMobileAppTile'
 import { NotificationBell } from './NotificationBell'
 import { useModuleFlag } from '@/hooks/usePlanFeatures'
 import { useRole } from '@/hooks/useRole'
@@ -304,6 +305,7 @@ export function Sidebar({
               </li>
             )}
             <ConnectAgentTile collapsed={collapsed} />
+            <GetMobileAppTile collapsed={collapsed} />
             {FOOT_ITEMS.map((item) => (
               <NavItemLink key={item.path} item={item} collapsed={collapsed} />
             ))}
