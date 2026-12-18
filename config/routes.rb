@@ -365,6 +365,10 @@ Rails.application.routes.draw do
       resources :writing_samples, only: %i[index create destroy]
       # Agent runs a person starts (ai-agents flag)
       resources :agent_runs, only: %i[index show create]
+      # The signed-in person's weekly plan (ai-agents flag)
+      resource :weekly_plan, only: %i[show update] do
+        post :start
+      end
       # The agents' shared context (ai-agents flag)
       resources :context_entries, only: %i[index create update destroy] do
         member do

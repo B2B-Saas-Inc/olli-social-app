@@ -18,13 +18,14 @@ module Agents
     self.max_cost_usd = BigDecimal("2.50")
     self.tool_timeout = 240
     # Queues a run for +brief+, which OrchestratorJob starts. Used by the
-    # agent runs endpoint and by the avatar when it hands a request on.
-    def self.queue(workspace:, user:, brief:)
+    # agent runs endpoint, by the avatar when it hands a request on, and by a
+    # weekly plan (+parent+, the planner run) for each post it planned.
+    def self.queue(workspace:, user:, brief:, trigger: "user", parent: nil, wait: nil)
       run = workspace.agent_runs.create!(
-        user: user, agent: agent_name, trigger: "user", status: "queued",
+        user: user, agent: agent_name, trigger: trigger, status: "queued", parent_run: parent,
         input: brief.to_h, trace_id: SecureRandom.uuid, span_id: SecureRandom.uuid
       )
-      OrchestratorJob.perform_later(run.id)
+      (wait&.positive? ? OrchestratorJob.set(wait: wait) : OrchestratorJob).perform_later(run.id)
       run
     end
 

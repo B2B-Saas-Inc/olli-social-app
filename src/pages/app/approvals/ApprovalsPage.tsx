@@ -22,6 +22,7 @@ import { displayText } from '@/lib/mentions'
 import { apiErrorMessage } from '@/utils/apiError'
 import { liveSuggestion, suggestionLine } from '@/utils/scheduleSuggestion'
 import { approvalByline, approvalKind, approvalTime, postingAccounts, type ApprovalKind, type TimeChoice } from '@/utils/approvals'
+import { WeeklyPlanCard } from './WeeklyPlanCard'
 import type { Draft, SocialAccount } from '@/types'
 
 const NOTE_LIMIT = 1000
@@ -71,6 +72,8 @@ export default function ApprovalsPage() {
         title="Approvals"
         description={query.isLoading ? 'Posts waiting for your approval.' : stateSentence(mine.length, others.length)}
       />
+
+      <WeeklyPlanCard workspaceId={workspaceId} />
 
       {query.isLoading ? (
         <p className="text-text-tertiary">Loading…</p>

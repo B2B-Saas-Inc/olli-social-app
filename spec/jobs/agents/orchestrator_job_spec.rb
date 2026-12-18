@@ -68,4 +68,51 @@ RSpec.describe Agents::OrchestratorJob do
     described_class.perform_now(record.id)
     expect(Agents::Orchestrator).not_to have_received(:run)
   end
+
+  describe "a post from a weekly plan" do
+    let(:plan) do
+      AgentRun.create!(workspace: workspace, user: workspace.owner, agent: "planner", trigger: "schedule",
+                       status: "succeeded", input: { "week_of" => "2026-12-21" }, output: { "ideas" => [] },
+                       trace_id: "p", span_id: "p")
+    end
+    let(:posts) do
+      Array.new(2) do |i|
+        AgentRun.create!(workspace: workspace, user: workspace.owner, agent: "orchestrator", trigger: "schedule",
+                         status: "queued", parent_run: plan, input: { "goal" => "Post #{i}", "platforms" => ["linkedin"] },
+                         trace_id: "t#{i}", span_id: "s#{i}")
+      end
+    end
+
+    before do
+      allow(Agents::Orchestrator).to receive(:run) do |record:, **|
+        writer = AgentRun.create!(workspace: workspace, user: workspace.owner, agent: "platform_writer",
+                                  trigger: "agent", status: "succeeded", parent_run: record, trace_id: "w",
+                                  span_id: SecureRandom.uuid)
+        draft = create(:draft, workspace: workspace, user: workspace.owner, agent_run: writer, approval_state: "waiting")
+        record.update!(status: "succeeded", output: { "drafts" => [{ "draft_id" => draft.id }] })
+        record
+      end
+    end
+
+    it "tells the author once, when the plan's last post is drafted", :aggregate_failures do
+      expect { described_class.perform_now(posts.first.id) }.not_to change(Notification, :count)
+
+      expect { described_class.perform_now(posts.last.id) }.to change(Notification, :count).by(1)
+      expect(Notification.last).to have_attributes(user_id: workspace.owner.id, title: "Olli planned your week: 2 posts",
+                                                   data: include("link" => "/approvals"))
+      expect(plan.reload.output["notified_at"]).to be_present
+      expect { described_class.perform_now(posts.last.id) }.not_to change(Notification, :count)
+    end
+
+    it "still tells the author when the last post was stopped before it started" do
+      described_class.perform_now(posts.first.id)
+      allow(Agents::Orchestrator).to receive(:run) do |record:, **|
+        record.update!(status: "halted", error: "All agents are stopped.")
+        raise Agents::Halted, "All agents are stopped."
+      end
+
+      expect { described_class.perform_now(posts.last.id) }.to change(Notification, :count).by(1)
+      expect(Notification.last.title).to eq("Olli planned your week: one post")
+    end
+  end
 end
