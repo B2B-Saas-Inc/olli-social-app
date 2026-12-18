@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
+import { apiErrorMessage } from '@/utils/apiError'
 import { ArrowLeft, Ban, CheckCircle, UserCheck, ExternalLink } from 'lucide-react'
 import { adminApi } from '@/api/admin'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -97,10 +98,7 @@ export default function WorkspaceDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['admin', 'workspace', id] })
       toast.success('Subscription updated')
     },
-    onError: (err: any) => {
-      const message = err?.response?.data?.error?.message || 'Failed to update subscription'
-      toast.error(message)
-    },
+    onError: (err) => toast.error(apiErrorMessage(err, 'Failed to update subscription')),
   })
 
   if (isLoading || !ws) {
@@ -256,7 +254,7 @@ export default function WorkspaceDetailPage() {
                     <Select value={selectedPlanId} onValueChange={setSelectedPlanId}>
                       <SelectTrigger><SelectValue placeholder="Select a plan..." /></SelectTrigger>
                       <SelectContent>
-                        {(plansQ.data || []).map((plan: any) => (
+                        {(plansQ.data || []).map((plan) => (
                           <SelectItem key={plan.id} value={plan.id}>{plan.name} ({formatCents(plan.price_per_user_cents)}/user)</SelectItem>
                         ))}
                       </SelectContent>

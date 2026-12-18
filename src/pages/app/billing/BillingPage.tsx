@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
+import { apiErrorMessage } from '@/utils/apiError'
 import {
   Crown, CreditCard, Activity, Users, ExternalLink, RefreshCw,
   TrendingUp, Mail, CheckCircle2, Send
@@ -129,8 +130,7 @@ export default function BillingPage() {
       if (data.url) window.location.href = data.url
     },
     // The API says why, such as a subscription that is still running.
-    onError: (error: any) =>
-      toast.error(error?.response?.data?.error?.message || 'Failed to start checkout. Please try again.'),
+    onError: (error) => toast.error(apiErrorMessage(error, 'Failed to start checkout. Please try again.')),
   })
 
   const portalMutation = useMutation({
@@ -148,10 +148,7 @@ export default function BillingPage() {
       toast.success('Trial started! Enjoy your 14-day free trial.')
       queryClient.invalidateQueries({ queryKey: ['billing', workspaceId] })
     },
-    onError: (error: any) => {
-      const message = error?.response?.data?.error?.message || error?.message || 'Failed to start trial.'
-      toast.error(message)
-    },
+    onError: (error) => toast.error(apiErrorMessage(error, 'Failed to start trial.')),
   })
 
   // --- Task 5: Contact Sales form state ---
@@ -175,8 +172,7 @@ export default function BillingPage() {
       setContactForm({ name: '', company: '', email: '', user_count: '', message: '' })
     },
     // The API says which field is wrong, or that the visitor has sent too many.
-    onError: (error: any) =>
-      toast.error(error?.response?.data?.error?.message || 'Failed to send message. Please try again.'),
+    onError: (error) => toast.error(apiErrorMessage(error, 'Failed to send message. Please try again.')),
   })
 
   const billing = billingQuery.data

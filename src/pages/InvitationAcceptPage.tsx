@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
+import { apiErrorMessage } from '@/utils/apiError'
 import { CheckCircle, XCircle, Loader2 } from 'lucide-react'
 import { workspacesApi } from '@/api/workspaces'
 import { useAuthStore } from '@/stores/authStore'
@@ -27,10 +28,7 @@ export default function InvitationAcceptPage() {
       toast.success(`Joined ${data.workspace_name}!`)
       navigate('/')
     },
-    onError: (err: any) => {
-      const msg = err?.response?.data?.error?.message || 'Failed to accept invitation.'
-      toast.error(msg)
-    },
+    onError: (err) => toast.error(apiErrorMessage(err, 'Failed to accept invitation.')),
   })
 
   // Persist invitation token so it survives signup → confirm email → login flow
@@ -63,7 +61,7 @@ export default function InvitationAcceptPage() {
   }
 
   if (isError) {
-    const errorMsg = (error as any)?.response?.data?.error?.message || 'This invitation is no longer valid.'
+    const errorMsg = apiErrorMessage(error, 'This invitation is no longer valid.')
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
         <Card className="w-full max-w-md">
@@ -128,7 +126,7 @@ export default function InvitationAcceptPage() {
           </div>
           {acceptMut.isError && (
             <p role="alert" className="text-center text-sm text-destructive">
-              {(acceptMut.error as any)?.response?.data?.error?.message || 'Failed to accept invitation.'}
+              {apiErrorMessage(acceptMut.error, 'Failed to accept invitation.')}
             </p>
           )}
           <div className="flex flex-col gap-2 w-full mt-2">

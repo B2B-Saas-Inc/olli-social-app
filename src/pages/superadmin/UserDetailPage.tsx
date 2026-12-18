@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
+import { apiErrorMessage } from '@/utils/apiError'
 import { ArrowLeft, Ban, CheckCircle, ShieldAlert, Mail, Plus, Trash2 } from 'lucide-react'
 import { adminApi } from '@/api/admin'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -58,20 +59,20 @@ export default function UserDetailPage() {
     mutationFn: ({ wsId, role }: { wsId: string; role: string }) =>
       adminApi.addUserToWorkspace(id!, wsId, role),
     onSuccess: () => { invalidateUser(); setAddWsId(''); toast.success('Added to workspace') },
-    onError: (err: any) => toast.error(err?.response?.data?.error?.message || 'Failed to add'),
+    onError: (err) => toast.error(apiErrorMessage(err, 'Failed to add')),
   })
 
   const updateMembershipMut = useMutation({
     mutationFn: ({ wsId, data }: { wsId: string; data: { role?: string; status?: string } }) =>
       adminApi.updateUserMembership(id!, wsId, data),
     onSuccess: () => { invalidateUser(); toast.success('Membership updated') },
-    onError: (err: any) => toast.error(err?.response?.data?.error?.message || 'Failed to update'),
+    onError: (err) => toast.error(apiErrorMessage(err, 'Failed to update')),
   })
 
   const removeMut = useMutation({
     mutationFn: (wsId: string) => adminApi.removeUserFromWorkspace(id!, wsId),
     onSuccess: () => { invalidateUser(); toast.success('Removed from workspace') },
-    onError: (err: any) => toast.error(err?.response?.data?.error?.message || 'Failed to remove'),
+    onError: (err) => toast.error(apiErrorMessage(err, 'Failed to remove')),
   })
 
   if (isLoading) {
@@ -79,7 +80,7 @@ export default function UserDetailPage() {
   }
 
   if (isError || !user) {
-    const status = (error as any)?.response?.status
+    const status = (error as { response?: { status?: number } } | null)?.response?.status
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-3">
         <p className="text-muted-foreground">{status === 404 ? 'User not found.' : 'Failed to load user.'}</p>

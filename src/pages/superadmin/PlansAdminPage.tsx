@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
+import { apiErrorMessage } from '@/utils/apiError'
 import { Plus, Archive, DollarSign } from 'lucide-react'
 import { adminApi } from '@/api/admin'
 import { Card, CardContent } from '@/components/ui/card'
@@ -95,9 +96,9 @@ export default function PlansAdminPage() {
       setShowCreate(false)
       setForm({ ...EMPTY_FORM })
     },
-    onError: (error: any) => {
-      const message = error?.response?.data?.error?.message || 'Failed to create plan'
-      const details = error?.response?.data?.error?.details
+    onError: (error) => {
+      const message = apiErrorMessage(error, 'Failed to create plan')
+      const details = (error as { response?: { data?: { error?: { details?: string[] } } } }).response?.data?.error?.details
       toast.error(details ? `${message}: ${details.join(', ')}` : message)
     },
   })
