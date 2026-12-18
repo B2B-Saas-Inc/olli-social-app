@@ -63,7 +63,7 @@ const QUICK_LINKS = [
     title: 'Documentation',
     description: 'Browse our comprehensive guides and tutorials',
     icon: BookOpen,
-    href: 'https://docs.ollisocial.com',
+    href: 'https://ollisocial.com/docs',
   },
   {
     title: 'Video Tutorials',
