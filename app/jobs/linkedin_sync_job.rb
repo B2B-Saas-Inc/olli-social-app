@@ -68,6 +68,7 @@ class LinkedinSyncJob < ApplicationJob
     Amplification::Metrics.new(workspace).call
 
     integration.update(last_sync_at: Time.current)
+    Agents::Events.emit("metrics_synced", workspace_id: workspace.id) if synced.positive?
   rescue StandardError => e
     Rails.logger.error("[LinkedinSyncJob] Failed to sync workspace #{workspace_id}: #{e.message}")
     raise if retries_remaining?

@@ -22,7 +22,8 @@ module Social
       points: ->(event) { Points::Ledger.new.post_published(event) },
       goals: ->(event) { Goals::PublishedJob.perform_later(event.id) },
       feed: ->(event) { Feed::SyncPostJob.perform_later(event.id) },
-      linkedin_sync: ->(event) { LinkedinSyncJob.set(wait: 5.minutes).perform_later(event.workspace_id) if event.platform == "linkedin" }
+      linkedin_sync: ->(event) { LinkedinSyncJob.set(wait: 5.minutes).perform_later(event.workspace_id) if event.platform == "linkedin" },
+      agents: ->(event) { Agents::Events.emit("post_published", workspace_id: event.workspace_id, user_id: event.user_id) }
     }.freeze
 
     def initialize(event)

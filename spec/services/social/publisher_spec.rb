@@ -150,6 +150,7 @@ RSpec.describe Social::Publisher, :without_signoff, :x_on_plan do
       .to have_enqueued_job(Goals::PublishedJob).with(event.id)
       .and have_enqueued_job(Feed::SyncPostJob).with(event.id)
       .and have_enqueued_job(LinkedinSyncJob).with(workspace.id)
+      .and have_enqueued_job(Agents::EventJob).with("post_published", workspace.id, event.user_id)
     expect(event.reload).to be_status_published
     expect(ledger).to have_received(:post_published)
     expect(Rails.error).to have_received(:report)
