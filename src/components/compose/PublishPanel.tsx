@@ -41,6 +41,8 @@ interface Props {
   slot?: { at: string; networks: string[] } | null
   /** The time the scheduling agent suggested for the draft being scheduled. */
   suggestion?: ScheduleSuggestion | null
+  /** The drafts in the editor, so the agent drafts among them are approved when the post goes out. */
+  draftIds?: string[]
 }
 
 /** How one account's post will go out: a single post or a thread. */
@@ -50,7 +52,7 @@ function shape(state: ComposerState, account: SocialAccount): string {
 }
 
 /** How the post goes out to the accounts chosen in Publish to: now or on a schedule. */
-export function PublishPanel({ workspaceId, state, accountsQuery: query, selected, onSelectedChange: setSelected, campaignId, xLocked = false, signoff = false, onPublished, onLinksChange, slot = null, suggestion = null }: Props) {
+export function PublishPanel({ workspaceId, state, accountsQuery: query, selected, onSelectedChange: setSelected, campaignId, xLocked = false, signoff = false, onPublished, onLinksChange, slot = null, suggestion = null, draftIds = [] }: Props) {
   const queryClient = useQueryClient()
   // Drafts are scheduled here, opened with ?draft= (spec 5.4).
   const fromDraft = useSearchParams()[0].has('draft')
@@ -109,6 +111,7 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, selecte
           ? { team_id: channel.team_id, channel_id: channel.id, message }
           : undefined,
         campaign_id: campaignId ?? undefined,
+        draft_ids: draftIds.length ? draftIds : undefined,
       }),
     onSuccess: ({ warnings }) => {
       const scheduled = mode === 'later'

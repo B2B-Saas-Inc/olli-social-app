@@ -9,28 +9,30 @@ import { useWorkspace } from '@/hooks/useWorkspace'
 import { useAgentRunList } from '@/hooks/useAgentRuns'
 import { draftsApi } from '@/api/drafts'
 import type { AgentBrief } from '@/api/agentRuns'
+import type { StagedDraft } from '@/lib/stageDrafts'
 import { agentRunNetworks, agentRunSummary } from '@/utils/agentRunSummary'
 import { cn } from '@/lib/utils'
 
 interface Props {
-  onInsert: (content: string, draftId?: string, campaignId?: string) => void
+  /** Puts drafts in the editor as one post, each network's text on its tab. */
+  onStage: (drafts: StagedDraft[], campaignId?: string | null) => void
 }
 
 /**
  * Compose's "Agents" tab: a brief in, drafts out, each one opened into the editor.
  * Past runs stay listed, so leaving the page doesn't lose a run (owner feedback, 2026-12-17).
  */
-export function AgentsPanel({ onInsert }: Props) {
+export function AgentsPanel({ onStage }: Props) {
   const { workspaceId } = useWorkspace()
   const [runId, setRunId] = useState<string | null>(null)
   const [brief, setBrief] = useState<AgentBrief | undefined>()
 
-  const open = async (draftId: string) => {
+  const open = async (draftIds: string[]) => {
     try {
-      const draft = await draftsApi.get(workspaceId, draftId)
-      onInsert(draft.content, draft.id, draft.campaign_id ?? undefined)
+      const drafts = await Promise.all(draftIds.map((id) => draftsApi.get(workspaceId, id)))
+      onStage(drafts.map((d) => ({ id: d.id, platform: d.platform ?? null, content: d.content })), drafts[0]?.campaign_id)
     } catch {
-      toast.error("That draft couldn't be opened.")
+      toast.error(draftIds.length > 1 ? "Those drafts couldn't be opened." : "That draft couldn't be opened.")
     }
   }
 
@@ -42,7 +44,8 @@ export function AgentsPanel({ onInsert }: Props) {
         </Button>
         <AgentRunProgress
           runId={runId}
-          onOpenDraft={open}
+          onOpenDraft={(id) => open([id])}
+          onOpenAll={open}
           onReset={() => { setBrief(undefined); setRunId(null) }}
           onEditBrief={(input) => { setBrief(input); setRunId(null) }}
         />

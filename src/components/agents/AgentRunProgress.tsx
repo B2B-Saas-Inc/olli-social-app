@@ -30,6 +30,8 @@ interface Props {
   runId: string
   /** Opens a draft in place; without it, drafts link to Compose. */
   onOpenDraft?: (draftId: string) => void
+  /** Opens every ready draft in place as one post; without it, they link to Compose together. */
+  onOpenAll?: (draftIds: string[]) => void
   onReset?: () => void
   /** Reopens the brief form with this run's brief, to change it and run again. */
   onEditBrief?: (brief: AgentBrief) => void
@@ -41,6 +43,7 @@ interface Props {
 export function AgentRunProgress({
   runId,
   onOpenDraft,
+  onOpenAll,
   onReset,
   onEditBrief,
   detailHint = 'Add it to the brief and run it again.',
@@ -55,6 +58,7 @@ export function AgentRunProgress({
   const authors = new Set(cards.map((card) => card.authorId))
   const note = done ? plainSummary((run.output as Partial<AgentRunOutput>).summary) : ''
   const stuck = cards.some((card) => card.state === 'question' || card.state === 'failed')
+  const ready = cards.filter((card) => card.state === 'ready' && card.draftId && card.text !== null).map((card) => card.draftId!)
 
   return (
     <div className="space-y-4" aria-live="polite">
@@ -69,6 +73,16 @@ export function AgentRunProgress({
             : 'This takes a minute or two. You can leave this page: the run keeps going and stays under Past runs.'}
         </p>
       </div>
+
+      {done && ready.length > 1 && (
+        onOpenAll ? (
+          <Button type="button" size="sm" onClick={() => onOpenAll(ready)}>Open all {ready.length} in the editor</Button>
+        ) : (
+          <Button size="sm" asChild>
+            <Link to={`/compose?drafts=${ready.join(',')}`}>Open all {ready.length} in Compose</Link>
+          </Button>
+        )
+      )}
 
       <ul className="space-y-3">
         {cards.map((card) => (
@@ -144,7 +158,7 @@ function PostCard({ card, showAuthor, detailHint, onOpenDraft }: {
               <Button size="sm" variant="outline" onClick={() => onOpenDraft(card.draftId!)}>Open in editor</Button>
             ) : (
               <Button size="sm" variant="outline" asChild>
-                <Link to={`/compose?draft=${card.draftId}`}>Open in Compose</Link>
+                <Link to={`/compose?drafts=${card.draftId}`}>Open in Compose</Link>
               </Button>
             )
           )}

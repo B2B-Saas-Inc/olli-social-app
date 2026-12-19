@@ -3,7 +3,11 @@
 module Api
   module V1
     # Publishes or schedules one piece of content to several accounts at once.
+    # draft_ids: the drafts Compose staged into the post (agent drafts, one per
+    # network); each one waiting for approval is approved by going out.
     class SocialPostsController < BaseController
+      MAX_DRAFT_IDS = 10
+
       # POST /api/v1/workspaces/:workspace_id/social_posts
       def create
         authorize CalendarEvent.new(workspace: current_workspace), :create?, policy_class: CalendarEventPolicy
@@ -24,6 +28,7 @@ module Api
           )
         end
         track(events)
+        approve_drafts(requested && events.first&.scheduled_for)
 
         render json: { data: CalendarEventSerializer.new(events).serializable_hash[:data], meta: { warnings: composer.warnings } },
                status: :created
@@ -127,6 +132,18 @@ module Api
         version[:replies] = Array(sent[:replies]) if sent.key?(:replies)
         version[:media_asset] = sent[:media_asset_id].presence && current_workspace.assets.find(sent[:media_asset_id]) if sent.key?(:media_asset_id)
         version
+      end
+
+      # Only drafts this person may schedule: a waiting agent draft, only its author.
+      def approve_drafts(scheduled_for)
+        ids = Array(params[:draft_ids]).compact_blank.first(MAX_DRAFT_IDS)
+        return if ids.empty?
+
+        current_workspace.drafts.where(id: ids).find_each do |draft|
+          next unless policy(draft).schedule?
+
+          ::Agents::Approval.mark_scheduled(draft, user: current_user, scheduled_for: scheduled_for)
+        end
       end
 
       def track(events)

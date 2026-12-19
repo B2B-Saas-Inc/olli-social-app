@@ -47,6 +47,28 @@ RSpec.describe "Social accounts and posting", :x_on_plan do
     expect(CalendarEvent.distinct.pluck(:status)).to eq(["scheduled"])
   end
 
+  it "approves the agent drafts the post was staged from, and only ones this person may approve", :aggregate_failures do
+    writer = AgentRun.create!(workspace: workspace, user: admin, agent: "platform_writer", trigger: "agent",
+                              status: "succeeded", input: {}, trace_id: "t", span_id: "s")
+    facebook = create(:draft, workspace: workspace, user: admin, platform: "facebook", agent_run: writer,
+                              approval_state: "waiting")
+    twitter = create(:draft, workspace: workspace, user: admin, platform: "twitter", agent_run: writer,
+                             approval_state: "waiting")
+    members = create(:draft, workspace: workspace, user: member, agent_run: writer, approval_state: "waiting")
+    at = 1.day.from_now.change(sec: 0)
+
+    post "#{base}/social_posts", headers: auth_headers_for(admin), as: :json,
+                                 params: { social_account_ids: [company.id, admins_profile.id], content: "Hi",
+                                           versions: { twitter: { content: "Hi on X" } }, scheduled_for: at.iso8601,
+                                           draft_ids: [facebook.id, twitter.id, members.id] }
+
+    expect(response).to have_http_status(:created)
+    expect([facebook, twitter].map { |draft| draft.reload.approval_state }).to eq(%w[approved approved])
+    expect(facebook.scheduled_for).to eq(at)
+    expect(facebook.approved_by).to eq(admin)
+    expect(members.reload.approval_state).to eq("waiting")
+  end
+
   it "publishes now when no time is given" do
     expect do
       post "#{base}/social_posts", headers: auth_headers_for(member), params: { social_account_ids: [own.id], content: "Hi" }

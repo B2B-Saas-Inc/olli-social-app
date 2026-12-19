@@ -34,6 +34,8 @@ export interface CreateSocialPostInput {
   versions?: Partial<Record<SocialPlatform, import('@/lib/composer').SentVersion>>
   /** Short links for the post; shorten left out follows the workspace. */
   link_settings?: import('@/lib/shortLinks').LinkChoice
+  /** The drafts the post was staged from; a waiting agent draft is approved by going out. */
+  draft_ids?: string[]
 }
 
 export const socialAccountsApi = {
