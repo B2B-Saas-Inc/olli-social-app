@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { useAgentRunList } from '@/hooks/useAgentRuns'
 import { draftsApi } from '@/api/drafts'
+import type { AgentBrief } from '@/api/agentRuns'
 import { agentRunNetworks, agentRunSummary } from '@/utils/agentRunSummary'
 import { cn } from '@/lib/utils'
 
@@ -22,6 +23,7 @@ interface Props {
 export function AgentsPanel({ onInsert }: Props) {
   const { workspaceId } = useWorkspace()
   const [runId, setRunId] = useState<string | null>(null)
+  const [brief, setBrief] = useState<AgentBrief | undefined>()
 
   const open = async (draftId: string) => {
     try {
@@ -38,14 +40,19 @@ export function AgentsPanel({ onInsert }: Props) {
         <Button type="button" variant="ghost" size="sm" className="-ml-2 text-text-link" onClick={() => setRunId(null)}>
           <ArrowLeft className="mr-1 h-3.5 w-3.5" aria-hidden /> Brief and past runs
         </Button>
-        <AgentRunProgress runId={runId} onOpenDraft={open} onReset={() => setRunId(null)} />
+        <AgentRunProgress
+          runId={runId}
+          onOpenDraft={open}
+          onReset={() => { setBrief(undefined); setRunId(null) }}
+          onEditBrief={(input) => { setBrief(input); setRunId(null) }}
+        />
       </div>
     )
   }
 
   return (
     <div className="max-w-2xl space-y-8">
-      <AgentBriefForm onStarted={(run) => setRunId(run.id)} />
+      <AgentBriefForm key={brief ? 'edit' : 'new'} initial={brief} onStarted={(run) => { setBrief(undefined); setRunId(run.id) }} />
       <PastRuns onOpen={setRunId} />
     </div>
   )

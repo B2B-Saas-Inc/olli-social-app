@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { AgentBrief } from '@/api/agentRuns'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { AgentBriefForm } from './AgentBriefForm'
 import { AgentRunProgress } from './AgentRunProgress'
@@ -13,6 +14,7 @@ interface Props {
 /** Agents draft posts for a campaign, from its page. The drafts open in Compose. */
 export function AgentDraftsDialog({ open, onOpenChange, campaignId, defaultGoal }: Props) {
   const [runId, setRunId] = useState<string | null>(null)
+  const [brief, setBrief] = useState<AgentBrief | undefined>()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -25,9 +27,19 @@ export function AgentDraftsDialog({ open, onOpenChange, campaignId, defaultGoal 
           </DialogDescription>
         </DialogHeader>
         {runId ? (
-          <AgentRunProgress runId={runId} onReset={() => setRunId(null)} />
+          <AgentRunProgress
+            runId={runId}
+            onReset={() => { setBrief(undefined); setRunId(null) }}
+            onEditBrief={(input) => { setBrief(input); setRunId(null) }}
+          />
         ) : (
-          <AgentBriefForm campaignId={campaignId} defaultGoal={defaultGoal} onStarted={(run) => setRunId(run.id)} />
+          <AgentBriefForm
+            key={brief ? 'edit' : 'new'}
+            campaignId={campaignId}
+            defaultGoal={defaultGoal}
+            initial={brief}
+            onStarted={(run) => { setBrief(undefined); setRunId(run.id) }}
+          />
         )}
       </DialogContent>
     </Dialog>

@@ -41,7 +41,8 @@ module Agents
 
       If a writer asks for a detail, don't guess it and don't retry: report the question.
       If a write fails, you may retry that pair once with a different angle.
-      Finish with two or three plain sentences for the person: what was drafted, and what is still needed.
+      Finish with one or two plain sentences for the person: what was drafted, and what is still needed and
+      why. No markdown, lists, emojis or ids: the app shows each draft and question itself.
     PROMPT
 
     ANGLES = {

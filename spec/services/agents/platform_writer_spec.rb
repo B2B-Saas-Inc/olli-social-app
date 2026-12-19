@@ -81,6 +81,29 @@ RSpec.describe Agents::PlatformWriter, :truncation do
     )
   end
 
+  it "asks for a source when a brief without one leaves every draft inventing facts", :aggregate_failures do
+    allow(Ai::Jev::Client).to receive(:new).and_return(FakeJev.new(noul: { "invented" => 0.9 }))
+    run = write(submit("Teams will cut demand spend by 40%."), submit("Acme already did."), FakeAgentProvider.text("Done."))
+
+    expect(run.status).to eq("succeeded")
+    expect(run.output["needs_detail"]).to start_with("Each LinkedIn draft needed a fact, number or example")
+    expect(run.output["candidates"]).to eq([])
+  end
+
+  it "fails as before when the brief had sources and the drafts still invented facts" do
+    input["sources"] = [{ "text" => "We open in Lisbon." }]
+    allow(Ai::Jev::Client).to receive(:new).and_return(FakeJev.new(noul: { "invented" => 0.9 }))
+    run = write(submit("We hired 40 people."), submit("We hired 50."), FakeAgentProvider.text("Done."))
+    expect(run.error).to start_with("No LinkedIn draft passed its checks. Most failed because: It states a fact")
+  end
+
+  it "tells the writer to stay with the author's view when the brief has no sources" do
+    provider = FakeAgentProvider.new(submit("We open in Lisbon on 3 March."), FakeAgentProvider.text("Done."))
+    allow(RubyPi::LLM).to receive(:model).and_return(provider, FakeAgentProvider.new(provider: :gemini))
+    described_class.run(workspace: workspace, input: input, trigger: "agent")
+    expect(provider.calls.first.to_s).to include("Write from the author's own view")
+  end
+
   it "shows Jev the whole brief, the author and the company" do
     jev = FakeJev.new
     allow(Ai::Jev::Client).to receive(:new).and_return(jev)

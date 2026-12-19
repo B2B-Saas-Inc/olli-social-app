@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useStartAgentRun } from '@/hooks/useAgentRuns'
 import { apiErrorMessage } from '@/utils/apiError'
-import { NETWORK_NAMES, type AgentNetwork, type AgentRun } from '@/api/agentRuns'
+import { NETWORK_NAMES, type AgentBrief, type AgentNetwork, type AgentRun } from '@/api/agentRuns'
 
 const ANGLES: Array<[string, string]> = [
   ['', 'Let the agents choose'],
@@ -23,18 +23,23 @@ const URL_LINE = /^https?:\/\/\S+$/i
 interface Props {
   campaignId?: string
   defaultGoal?: string
+  /** A past run's brief to start from, to change it and run it again. */
+  initial?: AgentBrief
   onStarted: (run: AgentRun) => void
 }
+
+const sourceLines = (brief?: AgentBrief) =>
+  (brief?.sources ?? []).map((source) => source.url ?? source.text ?? '').filter(Boolean).join('\n')
 
 /**
  * What to ask the agents for. They write one draft per network, as the person
  * asking, and save it to Drafts; nothing is posted until someone schedules it.
  */
-export function AgentBriefForm({ campaignId, defaultGoal = '', onStarted }: Props) {
-  const [goal, setGoal] = useState(defaultGoal)
-  const [networks, setNetworks] = useState<AgentNetwork[]>(['linkedin'])
-  const [sources, setSources] = useState('')
-  const [angle, setAngle] = useState('')
+export function AgentBriefForm({ campaignId, defaultGoal = '', initial, onStarted }: Props) {
+  const [goal, setGoal] = useState(initial?.goal ?? defaultGoal)
+  const [networks, setNetworks] = useState<AgentNetwork[]>(initial?.platforms?.length ? initial.platforms : ['linkedin'])
+  const [sources, setSources] = useState(sourceLines(initial))
+  const [angle, setAngle] = useState(initial?.angle ?? '')
   const start = useStartAgentRun()
 
   const toggle = (network: AgentNetwork, on: boolean) =>
@@ -48,7 +53,8 @@ export function AgentBriefForm({ campaignId, defaultGoal = '', onStarted }: Prop
         goal: goal.trim(),
         platforms: networks,
         sources: lines.map((line) => (URL_LINE.test(line) ? { url: line } : { text: line })),
-        campaign_id: campaignId,
+        campaign_id: campaignId ?? initial?.campaign_id,
+        author_ids: initial?.author_ids,
         angle: angle || undefined,
       },
       {
