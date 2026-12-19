@@ -1,6 +1,8 @@
 import type { AgentRun, AgentRunOutput } from '@/api/agentRuns'
 
-const NETWORKS: Record<string, string> = { linkedin: 'LinkedIn', twitter: 'X' }
+const NETWORKS: Record<string, string> = {
+  linkedin: 'LinkedIn', twitter: 'X', facebook: 'Facebook', instagram: 'Instagram', threads: 'Threads', bluesky: 'Bluesky',
+}
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 

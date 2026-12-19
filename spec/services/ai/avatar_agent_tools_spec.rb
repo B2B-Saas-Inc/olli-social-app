@@ -90,8 +90,8 @@ RSpec.describe Ai::AvatarAgentTools do
     end
 
     it "refuses a brief the agents can't use" do
-      result = write_posts(platforms: ["facebook"])
-      expect(result).to eq(success: false, error: "Agents can't write for facebook yet.")
+      result = write_posts(platforms: ["youtube"])
+      expect(result).to eq(success: false, error: "Agents can't write for youtube yet.")
     end
 
     it "keeps generate_content off the networks the agents cover", :aggregate_failures do

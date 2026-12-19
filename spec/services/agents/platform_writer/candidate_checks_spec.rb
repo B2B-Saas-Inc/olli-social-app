@@ -24,6 +24,13 @@ RSpec.describe Agents::PlatformWriter::CandidateChecks do
     expect(problems("x" * 281, platform: "twitter")).to include(/281 characters; X allows 280/)
   end
 
+  it "holds each network to its own rules", :aggregate_failures do
+    expect(problems("Apply at https://jobs.example.com/lisbon", platform: "instagram")).to include(/carry no links/)
+    expect(problems("**Big news** today", platform: "facebook")).to include(/Facebook shows markdown/)
+    expect(problems("Lisbon " * 43, platform: "bluesky")).to include(/301 characters; Bluesky allows 300/)
+    expect(problems(("Lisbon " * 43).strip, platform: "bluesky")).to be_empty
+  end
+
   it "allows any link the writer was given, written any usual way", :aggregate_failures do
     expect(problems("Details: http://www.Example.com/news?utm_source=x")).to be_empty
     expect(problems("Apply: https://jobs.example.com/lisbon/")).to be_empty
