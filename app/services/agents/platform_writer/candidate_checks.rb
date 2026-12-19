@@ -66,8 +66,9 @@ module Agents
         "Links you weren't given: #{invented.join(", ")}. Use only links from the brief." if invented.any?
       end
 
+      # No network Olli posts to renders markdown: each shows the asterisks.
       def markdown?(text)
-        @spec.platform == "linkedin" && text.match?(MARKDOWN)
+        text.match?(MARKDOWN)
       end
 
       # host/path, lowercased host, for comparing links.

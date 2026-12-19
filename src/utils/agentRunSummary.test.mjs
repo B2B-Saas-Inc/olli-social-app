@@ -20,3 +20,8 @@ test('an unfinished or failed run says where it is', () => {
 test('networks read as names', () => {
   assert.equal(agentRunNetworks({ input: { goal: 'x', platforms: ['linkedin', 'twitter'] } }), 'LinkedIn, X')
 })
+
+test('the newer networks read as names too', () => {
+  assert.equal(agentRunNetworks({ input: { goal: 'x', platforms: ['facebook', 'instagram', 'threads', 'bluesky'] } }),
+    'Facebook, Instagram, Threads, Bluesky')
+})

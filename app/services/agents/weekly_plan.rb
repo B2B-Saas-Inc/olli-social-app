@@ -62,10 +62,10 @@ module Agents
     end
 
     # The networks this week's plan writes for: the chosen ones the person
-    # can still post to, or else every one they can.
+    # can still post to, or else every one they can that takes a text post.
     def platforms_for(membership)
       available = available_platforms(membership)
-      (settings(membership)["platforms"] & available).presence || available
+      (settings(membership)["platforms"] & available).presence || (available - Platforms::NEEDS_MEDIA)
     end
 
     # The Monday of the week +now+ falls in, where the workspace is.

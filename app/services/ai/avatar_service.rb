@@ -59,10 +59,12 @@ module Ai
     PROMPT
 
     # Added to the system prompt where Olli's agents are on (phase 4): the
-    # avatar interviews, then hands LinkedIn and X posts to the orchestrator.
-    AGENT_GUIDANCE = <<~PROMPT
-      Writing posts: this workspace has Olli's writer agents. When the user wants a LinkedIn or X post, don't
-      write it yourself: hand it to them with write_posts_with_agents.
+    # avatar interviews, then hands posts for the writers' networks to the
+    # orchestrator.
+    AGENT_GUIDANCE = <<~PROMPT.freeze
+      Writing posts: this workspace has Olli's writer agents. When the user wants a post for
+      #{::Platforms.names(connector: "or")}, don't write it yourself: hand it to them with
+      write_posts_with_agents.
       - First make sure you know what the post is about and which networks. If the user gave only a topic, ask
         one question for a concrete detail: something that happened, a number, an example, or their own view.
         Ask one question at a time, and put every detail they give into the goal.

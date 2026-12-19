@@ -136,6 +136,9 @@ function PostCard({ card, showAuthor, detailHint, onOpenDraft }: {
           ) : (
             <p className="line-clamp-5 whitespace-pre-line text-sm text-text-primary">{card.text}</p>
           )}
+          {card.platform === 'instagram' && card.text !== null && (
+            <p className="text-xs text-text-secondary">Add a photo or video in the editor before it can be scheduled.</p>
+          )}
           {card.draftId && card.text !== null && (
             onOpenDraft ? (
               <Button size="sm" variant="outline" onClick={() => onOpenDraft(card.draftId!)}>Open in editor</Button>

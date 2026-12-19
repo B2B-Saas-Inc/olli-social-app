@@ -27,4 +27,13 @@ RSpec.describe Agents::WeeklyPlan do
     described_class.update!(membership, "platforms" => ["twitter"])
     expect(described_class.platforms_for(membership)).to eq(["linkedin"])
   end
+
+  it "leaves Instagram, which needs an image, to people who choose it", :aggregate_failures do
+    create(:social_account, workspace: workspace, user: author, platform_name: "instagram")
+    create(:social_account, workspace: workspace, user: author, platform_name: "bluesky")
+    expect(described_class.platforms_for(membership)).to eq(["bluesky"])
+
+    described_class.update!(membership, "platforms" => ["instagram"])
+    expect(described_class.platforms_for(membership)).to eq(["instagram"])
+  end
 end

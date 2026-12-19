@@ -4,8 +4,8 @@ require "ruby_pi"
 
 module Ai
   # The avatar's way into Olli's agents, for workspaces where they are on
-  # (Agents::Control): it hands LinkedIn and X posts to the orchestrator instead
-  # of writing them, says how a run went, and proposes what the person tells it
+  # (Agents::Control): it hands posts for the writers' networks (Platforms) to
+  # the orchestrator instead of writing them, says how a run went, and proposes what the person tells it
   # about the company as context notes an admin approves. Included in
   # AvatarToolRegistry, which provides @workspace and @user.
   #
@@ -49,7 +49,8 @@ module Ai
     def delegate_tool
       ::RubyPi::Tool.define(
         name: DELEGATE,
-        description: "Hand a request for LinkedIn or X posts to Olli's writer agents, who draft one post per " \
+        description: "Hand a request for #{::Platforms.names(connector: "or")} posts to Olli's writer agents, " \
+                     "who draft one post per " \
                      "network in the user's voice. Each draft waits for its author to approve it before anything " \
                      "is scheduled. " \
                      "Returns needs_detail with a question when the request lacks a concrete detail.",

@@ -16,7 +16,7 @@ RSpec.describe Agents::PromptGate do
   end
 
   it "covers the writer prompts only" do
-    expect(described_class.prompt_names).to contain_exactly("agent_writer_linkedin", "agent_writer_twitter")
+    expect(described_class.prompt_names).to eq(%w[linkedin twitter facebook instagram threads bluesky].map { "agent_writer_#{it}" })
   end
 
   it "holds back a writer prompt version that has never been evaluated, and leaves other prompts alone" do

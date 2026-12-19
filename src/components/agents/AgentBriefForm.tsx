@@ -80,7 +80,7 @@ export function AgentBriefForm({ campaignId, defaultGoal = '', initial, onStarte
 
       <fieldset className="space-y-1.5">
         <legend className="text-sm font-medium">Networks</legend>
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
           {(Object.keys(NETWORK_NAMES) as AgentNetwork[]).map((network) => (
             <label key={network} className="flex items-center gap-2 text-sm">
               <Checkbox checked={networks.includes(network)} onCheckedChange={(on) => toggle(network, on === true)} />
@@ -88,6 +88,11 @@ export function AgentBriefForm({ campaignId, defaultGoal = '', initial, onStarte
             </label>
           ))}
         </div>
+        {networks.includes('instagram') && (
+          <p className="text-xs text-text-secondary">
+            Instagram posts need a photo or video: the agents write the caption, and you add the image in the editor.
+          </p>
+        )}
       </fieldset>
 
       <div className="space-y-1.5">

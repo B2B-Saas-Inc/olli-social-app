@@ -19,7 +19,7 @@ module Automations
     # agent doesn't rotate prompts.
     def call(source, advance: true) # rubocop:disable Lint/UnusedMethodArgument
       platform = @automation.agent_platform
-      raise Writer::Failed, "Agents write for LinkedIn and X only. Choose one of those accounts." unless platform
+      raise Writer::Failed, "Agents write for #{Platforms.names} only. Choose one of those accounts." unless platform
 
       problem = ::Agents::Control.reason(::Agents::PlatformWriter.agent_name, @workspace)
       raise Writer::Failed, problem if problem

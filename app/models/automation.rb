@@ -48,9 +48,12 @@ class Automation < ApplicationRecord
   # A post agents wrote always waits for an admin: agents never publish.
   def holds_for_approval? = hold_for_approval || agents_write?
 
-  # The network agents write for: the first chosen account they can write for.
+  # The network agents write for: of the chosen accounts' networks, the first
+  # in Platforms' order (LinkedIn, then X, ...), so adding a network never
+  # changes the one an existing automation writes for.
   def agent_platform
-    social_accounts.map(&:platform).sort.find { |platform| Platforms.supported.include?(platform) }
+    platforms = social_accounts.map(&:platform)
+    Platforms.supported.find { |platform| platforms.include?(platform) }
   end
 
   # A new signing secret, returned once and kept encrypted.
@@ -140,8 +143,7 @@ class Automation < ApplicationRecord
     return [problem] if problem
     return [] if agent_platform || social_accounts.none?
 
-    ["Agents write for #{Platforms.supported.map { |p| Platforms.spec(p).name }.to_sentence(two_words_connector: " and ")} " \
-     "only. Choose one of those accounts."]
+    ["Agents write for #{Platforms.names} only. Choose one of those accounts."]
   end
 
   def tidy

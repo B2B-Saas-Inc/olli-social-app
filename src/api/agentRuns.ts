@@ -1,7 +1,7 @@
 import { apiClient, unwrapResource, unwrapResources } from './client'
 
 export type AgentRunStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'halted'
-export type AgentNetwork = 'linkedin' | 'twitter'
+export type AgentNetwork = 'linkedin' | 'twitter' | 'facebook' | 'instagram' | 'threads' | 'bluesky'
 
 /** What a person asks the agents for: one draft per author and network. */
 export interface AgentBrief {
@@ -54,7 +54,10 @@ export interface AgentRun {
   draft_texts?: Record<string, string>
 }
 
-export const NETWORK_NAMES: Record<AgentNetwork, string> = { linkedin: 'LinkedIn', twitter: 'X' }
+/** The networks the writer agents cover (Platforms on the server), in its order. */
+export const NETWORK_NAMES: Record<AgentNetwork, string> = {
+  linkedin: 'LinkedIn', twitter: 'X', facebook: 'Facebook', instagram: 'Instagram', threads: 'Threads', bluesky: 'Bluesky',
+}
 
 export const isFinished = (run?: Pick<AgentRun, 'status'>) =>
   !!run && run.status !== 'queued' && run.status !== 'running'

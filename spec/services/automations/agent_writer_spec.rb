@@ -51,9 +51,10 @@ RSpec.describe Automations::AgentWriter, :aggregate_failures do
     expect { described_class.new(automation).call(source) }
       .to raise_error(Automations::Writer::Failed, /needs a detail.*When does it launch\?/)
 
-    facebook = create(:social_account, workspace: workspace, user: admin, platform_name: "facebook")
-    automation.update!(social_account_ids: [facebook.id])
-    expect { described_class.new(automation).call(source) }.to raise_error(Automations::Writer::Failed, /LinkedIn and X only/)
+    youtube = create(:social_account, workspace: workspace, user: admin, platform_name: "youtube")
+    automation.update!(social_account_ids: [youtube.id])
+    expect { described_class.new(automation).call(source) }
+      .to raise_error(Automations::Writer::Failed, /LinkedIn, X, Facebook, Instagram, Threads and Bluesky only/)
   end
 
   describe "the automation" do
@@ -65,6 +66,14 @@ RSpec.describe Automations::AgentWriter, :aggregate_failures do
 
       allow(FeatureFlagService).to receive(:enabled?).and_return(false)
       expect(automation.readiness_problems).to include("Agents are not turned on for this workspace.")
+    end
+
+    it "writes for LinkedIn first, as before, when it also posts to a newer network" do
+      bluesky = create(:social_account, workspace: workspace, user: admin, platform_name: "bluesky")
+      automation.update!(social_account_ids: [bluesky.id, linkedin.id])
+      expect(automation.agent_platform).to eq("linkedin")
+      automation.update!(social_account_ids: [bluesky.id])
+      expect(automation.agent_platform).to eq("bluesky")
     end
 
     it "keeps a campaign-written automation as it was" do
