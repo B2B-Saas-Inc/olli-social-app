@@ -62,7 +62,20 @@ RSpec.describe "Agent runs" do
     expect(response.parsed_body.dig("data", "attributes", "steps"))
       .to contain_exactly(include("agent" => "platform_writer", "platform" => "linkedin"))
 
+    expect(response.parsed_body.dig("data", "attributes", "authors")).to eq(member.id => member.full_name)
+
     get "#{base}/#{AgentRun.where(user: admin).sole.id}", headers: auth_headers_for(member)
     expect(response).to have_http_status(:forbidden)
+  end
+
+  it "shows each saved draft's text as it is now, leaving out a deleted one" do
+    start(as: member)
+    run = AgentRun.sole
+    kept = create(:draft, workspace: workspace, user: member, content: "Lisbon opens on 3 March.")
+    gone = SecureRandom.uuid
+    run.update!(status: "succeeded", output: { "drafts" => [{ "draft_id" => kept.id }, { "draft_id" => gone }] })
+
+    get "#{base}/#{run.id}", headers: auth_headers_for(member)
+    expect(response.parsed_body.dig("data", "attributes", "draft_texts")).to eq(kept.id => "Lisbon opens on 3 March.")
   end
 end

@@ -35,6 +35,7 @@ export interface AgentRunStep {
   error: string | null
   platform: AgentNetwork | null
   author_id: string | null
+  created_at?: string
 }
 
 export interface AgentRun {
@@ -47,6 +48,10 @@ export interface AgentRun {
   created_at: string
   finished_at: string | null
   steps?: AgentRunStep[]
+  /** Author names by id (run detail only). */
+  authors?: Record<string, string>
+  /** Each saved draft's text as it is now, by draft id (run detail only). */
+  draft_texts?: Record<string, string>
 }
 
 export const NETWORK_NAMES: Record<AgentNetwork, string> = { linkedin: 'LinkedIn', twitter: 'X' }

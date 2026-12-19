@@ -44,6 +44,8 @@ module Agents
     PROMPT
 
     MAX_SUBMISSIONS = 2
+    NO_SOURCES = "None. Write from the author's own view and stay near the short end of the band. Don't add " \
+                 "examples, numbers or names to fill the post out."
     KEEP = 3
     LENGTHS = { "short" => "near the short end", "medium" => "mid-range", "long" => "near the long end" }.freeze
     CTAS = { "none" => "No call to action.", "question" => "End with one real question the author wants answered.",
@@ -89,6 +91,7 @@ module Agents
 
     def parse_output(content)
       best = (@kept || []).first(KEEP)
+      @needs_detail ||= source_question if best.empty?
       raise Error, failure_message if best.empty? && @needs_detail.nil?
 
       {
@@ -105,7 +108,7 @@ module Agents
     end
 
     def sources_text
-      return "None." if sources.empty?
+      return NO_SOURCES if sources.empty?
 
       sources.map.with_index(1) do |source, i|
         "#{i}. #{source["url"]}\n#{source["text"].to_s.truncate(3000)}".strip
@@ -170,8 +173,19 @@ module Agents
 
     # Why nothing passed, in the person's terms: the problem most candidates had.
     def failure_message
-      common = Array(@problems).tally.max_by { |_, count| count }&.first
+      common = common_problem
       ["No #{spec.name} draft passed its checks.", ("Most failed because: #{common}" if common)].compact.join(" ")
+    end
+
+    def common_problem = Array(@problems).tally.max_by { |_, count| count }&.first
+
+    # A brief with nothing to stand on: every draft reached for a fact the
+    # brief doesn't give. That is a question for the person, not a failure.
+    def source_question
+      return unless sources.empty? && common_problem == "It #{Judge::REASONS[:invented]}."
+
+      "Each #{spec.name} draft needed a fact, number or example the brief doesn't give. " \
+        "Add a source for the post to stand on: a link, a number or an example."
     end
 
     # The passing candidates of every submission, best first.
