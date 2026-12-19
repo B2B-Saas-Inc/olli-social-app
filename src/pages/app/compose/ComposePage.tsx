@@ -17,6 +17,8 @@ import { PostEditor, type DraftStatus, type EditorTab } from '@/components/compo
 import { DraftLinkImage } from '@/components/compose/DraftLinkImage'
 import { PublishPanel } from '@/components/compose/PublishPanel'
 import { AccountPicker, unusableAccount } from '@/components/compose/AccountPicker'
+import { companyAccounts, stageDrafts, type StagedDraft } from '@/lib/stageDrafts'
+import { PLATFORM_NAMES } from '@/lib/social'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { ComposePreview } from '@/components/compose/ComposePreview'
 import { Button } from '@/components/ui/button'
@@ -54,6 +56,8 @@ export default function ComposePage() {
   const [selectedTab, setTab] = useState<EditorTab>('original')
   const [isAIPanelOpen, setIsAIPanelOpen] = useState(false)
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null)
+  // Every draft staged into the editor together (agent drafts, one per network).
+  const [stagedDraftIds, setStagedDraftIds] = useState<string[]>([])
   const [activeCampaignId, setActiveCampaignId] = useState<string | null>(null)
   // The scheduling agent's time for the draft opened from Drafts.
   const [suggestion, setSuggestion] = useState<ScheduleSuggestion | null>(null)
@@ -131,6 +135,7 @@ export default function ComposePage() {
       setState(fromDraftFields(draft, new Map(files.filter((file) => file !== null))))
       setTab('original')
       setActiveDraftId(draft.id)
+      setStagedDraftIds([])
       setDraftStatus('saved')
       setActiveCampaignId(draft.campaign_id ?? null)
       setSuggestion(liveSuggestion(draft.schedule_suggestion))
@@ -142,6 +147,48 @@ export default function ComposePage() {
       stale = true
     }
   }, [draftParam, workspace?.id])
+
+  // Agent drafts, one per network, staged as one post: each network's text on
+  // its tab, and the company accounts on those networks chosen (never personal
+  // profiles). The first draft holds the post as it is edited.
+  const stage = useCallback((drafts: StagedDraft[], campaignId?: string | null) => {
+    const staged = stageDrafts(drafts)
+    if (!staged.draftIds.length) return
+    setState(staged.state)
+    setTab('original')
+    setActiveDraftId(staged.draftIds[0] ?? null)
+    setStagedDraftIds(staged.draftIds)
+    setDraftStatus('saved')
+    setReviewId(null)
+    setSuggestion(null)
+    setActiveCampaignId(campaignId ?? null)
+    setSource('write')
+    const { ids, missing } = companyAccounts(accountsQuery.data?.accounts ?? [], staged.platforms, (a) => !unusableAccount(a as never, xLocked))
+    setSelectedAccounts(ids)
+    if (missing.length) {
+      const names = missing.map((p) => PLATFORM_NAMES[p as SocialPlatform] ?? p).join(', ')
+      toast(`No company account on ${names}. Choose one in Publish to and that version shows.`)
+    }
+  }, [accountsQuery.data, xLocked])
+
+  // Several drafts from another page (?drafts=id,id), such as an agent run's "Open all".
+  const draftsParam = searchParams.get('drafts')
+  useEffect(() => {
+    if (!draftsParam || draftParam || !workspace?.id || !accountsQuery.data) return
+    let stale = false
+    Promise.all(draftsParam.split(',').filter(Boolean).slice(0, 10).map((id) => draftsApi.get(workspace.id, id)))
+      .then((drafts) => {
+        if (stale) return
+        stage(drafts.map((d) => ({ id: d.id, platform: d.platform ?? null, content: d.content })), drafts[0]?.campaign_id)
+      })
+      .catch(() => {
+        if (!stale) toast.error("Those drafts couldn't be loaded.")
+      })
+    return () => {
+      stale = true
+    }
+    // Staged once per link, when the accounts are known; not again as they refresh.
+  }, [draftsParam, draftParam, workspace?.id, !!accountsQuery.data]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Start from text another page passed (?text=), such as the Feed's "Write a
   // post": the link and the clipped quote. Never over a draft being loaded.
@@ -238,6 +285,7 @@ export default function ComposePage() {
     setState(emptyComposer())
     setTab('original')
     setActiveDraftId(null)
+    setStagedDraftIds([])
     setActiveCampaignId(null)
     setDraftStatus('unsaved')
   }
@@ -253,6 +301,7 @@ export default function ComposePage() {
       slot={slot}
       suggestion={draftParam && activeDraftId === draftParam ? suggestion : null}
       campaignId={activeCampaignId}
+      draftIds={[...new Set([activeDraftId, ...stagedDraftIds].filter((id): id is string => !!id))]}
       selected={selectedAccounts}
       onSelectedChange={setSelectedAccounts}
       xLocked={xLocked}
@@ -337,7 +386,7 @@ export default function ComposePage() {
             </TabsContent>
             {agentsOn && (
               <TabsContent value="agents" className="mt-6">
-                <AgentsPanel onInsert={handleInsertContent} />
+                <AgentsPanel onStage={stage} />
               </TabsContent>
             )}
             {/* Kept mounted while hidden so the article page survives a tab switch. */}
