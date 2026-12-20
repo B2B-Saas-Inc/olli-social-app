@@ -44,6 +44,16 @@ module Studio
       end
     end
 
+    # A small PNG of the main design with its sample content, for the template
+    # list, when no browser has drawn one.
+    def thumbnail(max_edge: 640)
+      view = Sizes.of(@definition).first
+      image = Painter.new(definition: view.definition, values: initial_values, theme: theme, pictures: @pictures).call
+      scale = [max_edge.to_f / [image.width, image.height].max, 1.0].min
+      image = image.resize(scale) if scale < 1
+      image.flatten(background: [255, 255, 255]).cast(:uchar).pngsave_buffer(compression: 9, strip: true)
+    end
+
     # The values for an RSS item, as the browser's feed fill makes them.
     def values_for_feed_item(item)
       picture = ({ "feed_item_id" => item.id } if item.og_image_url.present? || item.studio_image.attached?)

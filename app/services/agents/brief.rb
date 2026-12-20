@@ -13,15 +13,20 @@ module Agents
   # - author_ids: active members to write as; the person asking by default.
   # - campaign_id: a campaign in this workspace, which the drafts join.
   # - angle: an angle every post takes, instead of one per post.
+  # - image: { mode: "freeform" } for a graphic Olli designs for the post in
+  #   Studio, or { mode: "template", template_id: } to fill a Studio template;
+  #   left out (or mode "none") for text only. See Agents::PostImages.
   class Brief
     class Invalid < StandardError; end
+
+    IMAGE_MODES = %w[none freeform template].freeze
 
     MAX_SOURCES = 5
     MAX_AUTHORS = 3
     MAX_GOAL = 2000
     MAX_SOURCE_TEXT = 6000
 
-    attr_reader :goal, :platforms, :sources, :authors, :campaign, :angle
+    attr_reader :goal, :platforms, :sources, :authors, :campaign, :angle, :image
 
     def self.from(workspace:, user:, params:)
       new(workspace: workspace, user: user, params: params.to_h.deep_stringify_keys)
@@ -35,6 +40,7 @@ module Agents
       @authors = find_authors(Array(params["author_ids"]).presence || [user&.id])
       @campaign = params["campaign_id"].presence && workspace.campaigns.find_by(id: params["campaign_id"])
       @angle = params["angle"].to_s.strip.presence
+      @image = read_image(params["image"])
       check!(params)
     end
 
@@ -45,7 +51,15 @@ module Agents
 
     def to_h
       { "goal" => goal, "platforms" => platforms, "sources" => sources, "author_ids" => authors.map(&:id),
-        "campaign_id" => campaign&.id, "angle" => angle }.compact
+        "campaign_id" => campaign&.id, "angle" => angle, "image" => image }.compact
+    end
+
+    # The ready Studio template the image is made from, when the brief names one.
+    def image_template
+      return nil unless image&.dig("mode") == "template"
+      return @image_template if defined?(@image_template)
+
+      @image_template = @workspace.studio_templates.listed.find_by(id: image["template_id"], status: "ready")
     end
 
     private
@@ -61,7 +75,24 @@ module Agents
       problems << "Choose at most #{MAX_AUTHORS} people to write as." if authors.size > MAX_AUTHORS
       problems << "Only members of this workspace can be authors." if authors.size < author_count(params)
       problems << "That campaign isn't in this workspace." if params["campaign_id"].present? && campaign.nil?
-      raise Invalid, problems.join(" ") if problems.any?
+      problems << image_problem(params["image"])
+      raise Invalid, problems.compact.join(" ") if problems.compact.any?
+    end
+
+    # nil for no image; otherwise { "mode" => ..., "template_id" => ... }.
+    def read_image(raw)
+      raw = raw.is_a?(Hash) ? raw.stringify_keys : {}
+      mode = raw["mode"].to_s
+      return nil unless %w[freeform template].include?(mode)
+
+      { "mode" => mode, "template_id" => (raw["template_id"].to_s.presence if mode == "template") }.compact
+    end
+
+    def image_problem(raw)
+      mode = raw.is_a?(Hash) ? raw.stringify_keys["mode"].to_s : ""
+      return "An image is made freeform or from a template." unless mode.empty? || IMAGE_MODES.include?(mode)
+
+      "Choose a ready Studio template for the image." if mode == "template" && image_template.nil?
     end
 
     def author_count(params)

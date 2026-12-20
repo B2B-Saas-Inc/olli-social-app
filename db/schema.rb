@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_180100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -850,6 +850,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_170000) do
     t.index ["workspace_id", "status", "created_at"], name: "index_feed_items_on_workspace_id_and_status_and_created_at", order: { created_at: :desc }
   end
 
+  create_table "figma_connections", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "encrypted_access_token"
+    t.string "encrypted_access_token_iv"
+    t.string "encrypted_refresh_token"
+    t.string "encrypted_refresh_token_iv"
+    t.string "figma_user_id"
+    t.string "handle"
+    t.datetime "token_expires_at"
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.uuid "workspace_id", null: false
+    t.index ["user_id"], name: "index_figma_connections_on_user_id"
+    t.index ["workspace_id", "user_id"], name: "index_figma_connections_on_workspace_id_and_user_id", unique: true
+    t.index ["workspace_id"], name: "index_figma_connections_on_workspace_id"
+  end
+
   create_table "follower_snapshots", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.integer "connection_count"
     t.datetime "created_at", null: false
@@ -1539,8 +1556,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_170000) do
     t.datetime "last_used_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "origin", default: "screenshot", null: false
+    t.text "prompt"
+    t.jsonb "source_ref", default: {}, null: false
     t.index ["created_by_id"], name: "index_studio_templates_on_created_by_id"
     t.index ["workspace_id", "created_at"], name: "index_studio_templates_on_workspace_id_and_created_at"
+    t.index ["workspace_id", "origin"], name: "index_studio_templates_on_workspace_id_and_origin"
     t.index ["workspace_id"], name: "index_studio_templates_on_workspace_id"
   end
 
@@ -1992,6 +2013,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_170000) do
   add_foreign_key "feed_items", "users", column: "pinned_by_id", on_delete: :nullify
   add_foreign_key "feed_items", "users", column: "submitted_by_id", on_delete: :nullify
   add_foreign_key "feed_items", "workspaces"
+  add_foreign_key "figma_connections", "users", on_delete: :cascade
+  add_foreign_key "figma_connections", "workspaces", on_delete: :cascade
   add_foreign_key "follower_snapshots", "integrations"
   add_foreign_key "follower_snapshots", "workspaces"
   add_foreign_key "goals", "users", on_delete: :cascade

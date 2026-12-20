@@ -33,7 +33,10 @@ module IntegrationMembershipSpec
     [:get, "integrations/instagram/authorize"],
     [:get, "integrations/threads/authorize"],
     [:get, "integrations/bluesky/authorize"],
-    [:get, "integrations/youtube/authorize"]
+    [:get, "integrations/youtube/authorize"],
+    [:get, "integrations/figma/status"],
+    [:get, "integrations/figma/authorize"],
+    [:delete, "integrations/figma/disconnect"]
   ].freeze
 end
 
@@ -48,8 +51,10 @@ RSpec.describe "Integration membership checks", :x_on_plan, type: :request do
 
   before do
     allow(Rails).to receive(:cache).and_return(cache)
-    stub_const("ENV", ENV.to_h.merge("FRONTEND_URL" => "https://app.test"))
+    stub_const("ENV", ENV.to_h.merge("FRONTEND_URL" => "https://app.test", "FIGMA_CLIENT_ID" => "fid", "FIGMA_CLIENT_SECRET" => "fsecret",
+                                     "FIGMA_REDIRECT_URI" => "https://api.test/v1/integrations/figma/callback"))
     allow(Social::Providers).to receive(:configured?).and_return(true)
+    allow(Figma::OAuthService).to receive(:configured?).and_return(true)
     stub_provider_calls
   end
 
@@ -94,7 +99,8 @@ RSpec.describe "Integration membership checks", :x_on_plan, type: :request do
   # The caller's own connection and a teammate's, for the platform in the path.
   def connect(path)
     platform = path.split("/")[1]
-    return [] unless platform
+    # A Figma sign-in is not an integration row; figma_spec covers whose it is.
+    return [] if platform.nil? || platform == "figma"
 
     [workspace.owner, user].map do |holder|
       create(:integration, workspace: workspace, user: holder, platform: platform)
@@ -121,6 +127,7 @@ RSpec.describe "Integration membership checks", :x_on_plan, type: :request do
       end
 
       it "lets an active admin through" do
+        put_on_plan(workspace, "team") if path.include?("figma") # Studio's plan
         join(role: :admin)
         connect(path)
 

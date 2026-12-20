@@ -17,7 +17,7 @@ import { PostEditor, type DraftStatus, type EditorTab } from '@/components/compo
 import { DraftLinkImage } from '@/components/compose/DraftLinkImage'
 import { PublishPanel } from '@/components/compose/PublishPanel'
 import { AccountPicker, unusableAccount } from '@/components/compose/AccountPicker'
-import { companyAccounts, stageDrafts, type StagedDraft } from '@/lib/stageDrafts'
+import { companyAccounts, stageDrafts, stagedItems, type StagedDraft } from '@/lib/stageDrafts'
 import { PLATFORM_NAMES } from '@/lib/social'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { ComposePreview } from '@/components/compose/ComposePreview'
@@ -111,6 +111,23 @@ export default function ComposePage() {
   }
   useMentionDirectory(workspace?.id, [state.text, ...Object.values(state.versions).flatMap((own) => [own?.text ?? '', ...(own?.replies ?? [])])])
 
+  // The Library files with these ids, measured, by id.
+  const loadFiles = useCallback(async (workspaceId: string, ids: string[]) => {
+    const files = await Promise.all(ids.map(async (id) => {
+      try {
+        const media = assetMedia(await assetsApi.get(workspaceId, id))
+        const measured = media.url && media.type ? await measureMedia(media.url, media.type) : {}
+        return [id, { ...media, ...measured }] as const
+      } catch (error) {
+        // Only a file that is gone is dropped. Any other failure stops the load,
+        // so that saving cannot detach a file that is still there.
+        if ((error as { response?: { status?: number } }).response?.status === 404) return null
+        throw error
+      }
+    }))
+    return new Map(files.filter((file) => file !== null))
+  }, [])
+
   // Load draft from query param (?draft=<id>) when navigating from Drafts page
   const draftParam = searchParams.get('draft')
   useEffect(() => {
@@ -118,21 +135,10 @@ export default function ComposePage() {
     let stale = false
     const load = async () => {
       const draft = await draftsApi.get(workspace.id, draftParam)
-      const files = await Promise.all(fileIdsIn(draft).map(async (id) => {
-        try {
-          const media = assetMedia(await assetsApi.get(workspace.id, id))
-          const measured = media.url && media.type ? await measureMedia(media.url, media.type) : {}
-          return [id, { ...media, ...measured }] as const
-        } catch (error) {
-          // Only a file that is gone is dropped. Any other failure stops the load,
-          // so that saving cannot detach a file that is still there.
-          if ((error as { response?: { status?: number } }).response?.status === 404) return null
-          throw error
-        }
-      }))
+      const files = await loadFiles(workspace.id, fileIdsIn(draft))
       if (stale) return
       setReviewId(draft.newsletter_account_id ? draft.id : null)
-      setState(fromDraftFields(draft, new Map(files.filter((file) => file !== null))))
+      setState(fromDraftFields(draft, files))
       setTab('original')
       setActiveDraftId(draft.id)
       setStagedDraftIds([])
@@ -146,13 +152,18 @@ export default function ComposePage() {
     return () => {
       stale = true
     }
-  }, [draftParam, workspace?.id])
+  }, [draftParam, workspace?.id, loadFiles])
 
   // Agent drafts, one per network, staged as one post: each network's text on
-  // its tab, and the company accounts on those networks chosen (never personal
-  // profiles). The first draft holds the post as it is edited.
-  const stage = useCallback((drafts: StagedDraft[], campaignId?: string | null) => {
-    const staged = stageDrafts(drafts)
+  // its tab, the image the agents attached, and the company accounts on those
+  // networks chosen (never personal profiles). The first draft holds the post
+  // as it is edited.
+  const stage = useCallback(async (drafts: StagedDraft[], campaignId?: string | null) => {
+    if (!workspace?.id) return
+    const fileIds = [...new Set(drafts.flatMap((draft) => stagedItems(draft).map((item) => item.asset_id)))]
+    // Any failure here stops the staging: saving a post staged without its
+    // image would take the image off the draft.
+    const staged = stageDrafts(drafts, fileIds.length ? await loadFiles(workspace.id, fileIds) : undefined)
     if (!staged.draftIds.length) return
     setState(staged.state)
     setTab('original')
@@ -169,7 +180,7 @@ export default function ComposePage() {
       const names = missing.map((p) => PLATFORM_NAMES[p as SocialPlatform] ?? p).join(', ')
       toast(`No company account on ${names}. Choose one in Publish to and that version shows.`)
     }
-  }, [accountsQuery.data, xLocked])
+  }, [accountsQuery.data, xLocked, workspace?.id, loadFiles])
 
   // Several drafts from another page (?drafts=id,id), such as an agent run's "Open all".
   const draftsParam = searchParams.get('drafts')
@@ -179,7 +190,9 @@ export default function ComposePage() {
     Promise.all(draftsParam.split(',').filter(Boolean).slice(0, 10).map((id) => draftsApi.get(workspace.id, id)))
       .then((drafts) => {
         if (stale) return
-        stage(drafts.map((d) => ({ id: d.id, platform: d.platform ?? null, content: d.content })), drafts[0]?.campaign_id)
+        return stage(drafts.map((d) => ({
+          id: d.id, platform: d.platform ?? null, content: d.content, media_asset_id: d.media_asset_id, media_items: d.media_items,
+        })), drafts[0]?.campaign_id)
       })
       .catch(() => {
         if (!stale) toast.error("Those drafts couldn't be loaded.")

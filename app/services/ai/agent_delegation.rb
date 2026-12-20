@@ -15,7 +15,10 @@ module Ai
         AgentRunPolicy.new(@user, AgentRun.new(workspace: @workspace, user: @user)).create?
 
       brief = ::Agents::Brief.from(workspace: @workspace, user: @user,
-                                   params: args.slice(:goal, :platforms, :sources, :angle, :campaign_id))
+                                   params: args.slice(:goal, :platforms, :sources, :angle, :campaign_id).merge(image: image(args)))
+      refusal = brief.image && ::Agents::PostImages.refusal(@workspace, @user)
+      return refusal if refusal
+
       unless args[:no_more_detail]
         question = ::Agents::BriefReadiness.new(brief).question
         return { success: true, status: "needs_detail", ask_user: question } if question
@@ -23,8 +26,8 @@ module Ai
 
       run = ::Agents::Orchestrator.queue(workspace: @workspace, user: @user, brief: brief)
       { success: true, status: "started", agent_run_id: run.id,
-        message: "The writer agents are drafting #{brief.platforms.map { |p| network_name(p) }.to_sentence}. " \
-                 "Progress shows in this chat; #{where_drafts_go}" }
+        message: "The writer agents are drafting #{brief.platforms.map { |p| network_name(p) }.to_sentence}" \
+                 "#{", with an image made in Studio" if brief.image}. Progress shows in this chat; #{where_drafts_go}" }
     rescue ::Agents::Brief::Invalid => e
       { success: false, error: e.message }
     end
@@ -36,7 +39,7 @@ module Ai
 
       output = run.finished? ? run.output.to_h : {}
       { success: true, agent_run_id: run.id, status: run.status, error: run.error.presence,
-        summary: output["summary"], drafts: run_drafts(output["drafts"]),
+        summary: output["summary"], drafts: run_drafts(output["drafts"]), image: output["image"],
         needs_detail: Array(output["needs_detail"]).map { |ask| ask.slice("platform", "question") } }.compact
     end
 
@@ -74,8 +77,16 @@ module Ai
     def run_drafts(saved)
       ids = Array(saved).filter_map { |draft| draft["draft_id"] }
       @workspace.drafts.where(id: ids).map do |draft|
-        { draft_id: draft.id, platform: draft.platform, content: draft.content }
+        { draft_id: draft.id, platform: draft.platform, content: draft.content, image_asset_id: draft.media_asset_id }.compact
       end
+    end
+
+    # The brief's image choice from the tool's two flat arguments.
+    def image(args)
+      mode = args[:image].to_s
+      return nil if mode.blank? || mode == "none"
+
+      { mode: mode, template_id: args[:image_template_id] }.compact
     end
 
     def network_name(platform)

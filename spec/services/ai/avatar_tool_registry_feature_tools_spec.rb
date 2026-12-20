@@ -33,7 +33,8 @@ RSpec.describe Ai::AvatarToolRegistry, "#feature_tools" do
     expect(names).to include("get_post_metrics", "sync_x_post_metrics", "search_mentions", "create_mention",
                              "get_link_settings", "update_link_settings", "get_short_link_clicks",
                              "get_studio_templates", "get_studio_template", "create_studio_template",
-                             "suggest_studio_copy")
+                             "suggest_studio_copy", "design_studio_template", "create_blank_studio_template",
+                             "import_figma_studio_template", "create_studio_image")
   end
 
   describe "post numbers" do
@@ -185,11 +186,16 @@ RSpec.describe Ai::AvatarToolRegistry, "#feature_tools" do
     it "refuses every Studio tool on the Free plan with the upgrade message" do
       { get_studio_templates: {}, get_studio_template: { template_id: template.id },
         create_studio_template: { asset_id: image.id },
+        design_studio_template: { prompt: "A hiring card" }, create_blank_studio_template: {},
+        import_figma_studio_template: { url: "https://www.figma.com/design/AbCdEfGhIjKlMnOp/x?node-id=1-2" },
+        create_studio_image: { template_id: template.id },
         suggest_studio_copy: { template_id: template.id, topic: "Hiring" } }.each do |name, args|
         expect(run_tool(name, **args)).to include(success: false, code: "feature_not_available", feature: "studio",
                                                   upgrade_url: "/billing")
       end
       expect(StudioExtractTemplateJob).not_to have_been_enqueued
+      expect(StudioDesignTemplateJob).not_to have_been_enqueued
+      expect(workspace.studio_templates.where.not(id: template.id)).to be_empty
     end
 
     context "with the Team plan" do
@@ -223,6 +229,46 @@ RSpec.describe Ai::AvatarToolRegistry, "#feature_tools" do
         doc.file.attach(io: StringIO.new("text"), filename: "notes.txt", content_type: "text/plain")
 
         expect(run_tool(:create_studio_template, asset_id: doc.id)).to include(success: false)
+      end
+
+      it "has Olli design a template from a description", :aggregate_failures do
+        result = run_tool(:design_studio_template, as: member, prompt: "A bold hiring card", size: "9:16")
+
+        created = workspace.studio_templates.sole
+        expect(result).to include(success: true, template: include(id: created.id, status: "extracting", origin: "prompt"))
+        expect(created).to have_attributes(prompt: "A bold hiring card", source_ref: { "size" => "9:16" }, created_by: member)
+        expect(StudioDesignTemplateJob).to have_been_enqueued.with(created.id, member.id)
+      end
+
+      it "stops a design once the month's AI requests are used" do
+        log_ai_requests(workspace, 5000)
+
+        expect(run_tool(:design_studio_template, as: member, prompt: "A card")).to include(success: false, code: "AI_QUOTA_EXCEEDED")
+        expect(workspace.studio_templates).to be_empty
+      end
+
+      it "starts a blank template to build by hand" do
+        result = run_tool(:create_blank_studio_template, as: member, name: "Event card")
+
+        expect(result).to include(success: true, template: include(name: "Event card", status: "ready", origin: "blank"))
+      end
+
+      it "asks for a Figma connection before importing a frame" do
+        stub_const("ENV", ENV.to_h.merge("FIGMA_CLIENT_ID" => "id", "FIGMA_CLIENT_SECRET" => "s", "FIGMA_REDIRECT_URI" => "https://api.test/cb"))
+
+        result = run_tool(:import_figma_studio_template, as: member, url: "https://www.figma.com/design/AbCdEfGhIjKlMnOp/x?node-id=1-2")
+
+        expect(result).to include(success: false, code: "FIGMA_NOT_CONNECTED")
+      end
+
+      it "makes the finished image and saves it to the Library, with a draft when asked", :aggregate_failures do
+        result = run_tool(:create_studio_image, as: member, template_id: template.id, values: { "headline" => "We hired" },
+                                                caption: "We hired ten people.", compose: true)
+
+        render = template.studio_renders.sole
+        expect(result).to include(success: true, asset_id: render.asset_id, draft_id: workspace.drafts.sole.id)
+        expect(render.values).to eq("headline" => "We hired")
+        expect(workspace.drafts.sole).to have_attributes(user: member, media_asset_id: render.asset_id, content: "We hired ten people.")
       end
 
       it "writes copy for the fields and hands over the editor" do

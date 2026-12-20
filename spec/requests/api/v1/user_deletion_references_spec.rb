@@ -84,6 +84,8 @@ module UserReferenceRows
     "drafts.user_id" => -> { create(:draft, user: user, workspace: workspace) },
     "calendar_events.user_id" => -> { create(:calendar_event, user: user, workspace: workspace) },
     "integrations.user_id" => -> { create(:integration, user: user, workspace: workspace) },
+    # The person's own Figma sign-in, which Studio imports frames with.
+    "figma_connections.user_id" => -> { workspace.figma_connections.create!(user: user, access_token: "t") },
     "social_accounts.user_id" => -> { create(:social_account, user: user, workspace: workspace) },
     "slack_amplifications.user_id" => lambda {
       SlackAmplification.create!(user: user, workspace: workspace, team_id: "TEAM", channel_id: "C123", message: "Posted")

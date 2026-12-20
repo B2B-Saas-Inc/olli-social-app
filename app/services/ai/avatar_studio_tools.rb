@@ -3,14 +3,68 @@
 require "ruby_pi"
 
 module Ai
-  # Avatar tools for Studio: list and read templates, make one from a Library
-  # image, and suggest copy to fill one. StudioTools checks the plan and the
+  # Avatar tools for Studio: list and read templates; make one from a Library
+  # image, a description, a blank canvas or a Figma frame; suggest copy to fill
+  # one; and make its finished image. StudioTools checks the plan and the
   # module flag. Included through AvatarFeatureTools, with @workspace and @user.
   module AvatarStudioTools
     private
 
     def studio_tools
       studio = StudioTools.new(workspace: @workspace, user: @user)
+      studio_read_tools(studio) + studio_make_tools(studio)
+    end
+
+    def studio_size
+      ::RubyPi::Schema.string("Shape of the design (default 1:1)", enum: StudioTools::SIZES)
+    end
+
+    def studio_make_tools(studio)
+      [
+        ::RubyPi::Tool.define(
+          name: "design_studio_template",
+          description: StudioTools::DESIGN_DESCRIPTION,
+          category: :studio,
+          parameters: ::RubyPi::Schema.object(
+            prompt: ::RubyPi::Schema.string("How the design should look and what it is for, in the user's words " \
+                                            "(at most 1000 characters)", required: true),
+            name: ::RubyPi::Schema.string("Template name"),
+            size: studio_size
+          )
+        ) { |args| studio.design(args) },
+
+        ::RubyPi::Tool.define(
+          name: "create_blank_studio_template",
+          description: StudioTools::BLANK_DESCRIPTION,
+          category: :studio,
+          parameters: ::RubyPi::Schema.object(name: ::RubyPi::Schema.string("Template name"), size: studio_size)
+        ) { |args| studio.blank(args) },
+
+        ::RubyPi::Tool.define(
+          name: "import_figma_studio_template",
+          description: StudioTools::FIGMA_DESCRIPTION,
+          category: :studio,
+          parameters: ::RubyPi::Schema.object(
+            url: ::RubyPi::Schema.string("Figma link to one frame, with node-id in it", required: true),
+            name: ::RubyPi::Schema.string("Template name (default: the frame's name)")
+          )
+        ) { |args| studio.import_figma(args) },
+
+        ::RubyPi::Tool.define(
+          name: "create_studio_image",
+          description: StudioTools::IMAGE_DESCRIPTION,
+          category: :studio,
+          parameters: ::RubyPi::Schema.object(
+            template_id: ::RubyPi::Schema.string("Template UUID", required: true),
+            values: ::RubyPi::Schema.object.merge(description: "Field key to its value (see get_studio_template)"),
+            caption: ::RubyPi::Schema.string("Post text for the draft, when compose is true"),
+            compose: ::RubyPi::Schema.boolean("true to also save a draft with the image attached")
+          )
+        ) { |args| studio.make_image(args) }
+      ]
+    end
+
+    def studio_read_tools(studio)
       [
         ::RubyPi::Tool.define(
           name: "get_studio_templates",

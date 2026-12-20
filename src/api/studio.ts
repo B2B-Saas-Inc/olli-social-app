@@ -4,6 +4,16 @@ import { imageName } from '@/lib/studio/encode'
 import type {
   FillValues, StudioDefinition, StudioFeedItem, StudioRender, StudioTemplate,
 } from '@/lib/studio/types'
+import type { StackSize } from '@/lib/studio/sizes'
+
+/** A person's Figma sign-in, which Studio imports frames with. */
+export interface FigmaConnection {
+  /** False while the server has no Figma app set up: imports are off. */
+  configured: boolean
+  connected: boolean
+  /** The person's name in Figma. */
+  handle: string | null
+}
 
 const base = (workspaceId: string) => `/workspaces/${workspaceId}/studio`
 const multipart = { headers: { 'Content-Type': 'multipart/form-data' } }
@@ -45,6 +55,39 @@ export const studioApi = {
       onUploadProgress: (event) => onProgress?.(event.progress ?? 0),
     })
     return unwrapResource(response.data.data)
+  },
+
+  /** Olli designs a template from a description: one AI request. It comes back "extracting". */
+  async generate(workspaceId: string, input: { prompt: string; size: StackSize['key'] }): Promise<StudioTemplate> {
+    const response = await apiClient.post(`${base(workspaceId)}/templates/generate`, input)
+    return unwrapResource(response.data.data)
+  },
+
+  /** A ready template with one headline, to build on in the design editor. */
+  async blank(workspaceId: string, input: { size: StackSize['key']; name?: string }): Promise<StudioTemplate> {
+    const response = await apiClient.post(`${base(workspaceId)}/templates/blank`, input)
+    return unwrapResource(response.data.data)
+  },
+
+  /** Brings in one Figma frame from its link. It comes back "extracting". */
+  async importFigma(workspaceId: string, url: string): Promise<StudioTemplate> {
+    const response = await apiClient.post(`${base(workspaceId)}/templates/figma`, { url })
+    return unwrapResource(response.data.data)
+  },
+
+  async figmaConnection(workspaceId: string): Promise<FigmaConnection> {
+    const response = await apiClient.get(`/workspaces/${workspaceId}/integrations/figma/status`)
+    return response.data.data
+  },
+
+  /** Where to send the browser to sign in to Figma; it returns to Studio. */
+  async figmaAuthorizeUrl(workspaceId: string): Promise<string> {
+    const response = await apiClient.get(`/workspaces/${workspaceId}/integrations/figma/authorize`)
+    return response.data.data.authorize_url
+  },
+
+  async disconnectFigma(workspaceId: string): Promise<void> {
+    await apiClient.delete(`/workspaces/${workspaceId}/integrations/figma/disconnect`)
   },
 
   async update(workspaceId: string, id: string, changes: TemplateChanges): Promise<StudioTemplate> {

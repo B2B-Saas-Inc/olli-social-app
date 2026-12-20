@@ -32,4 +32,15 @@ class AgentRunSerializer
     ids = Array(run.output["drafts"]).filter_map { |draft| draft["draft_id"] }
     ids.empty? ? {} : run.workspace.drafts.where(id: ids).pluck(:id, :content).to_h
   end
+
+  # The image on each draft the run saved, as it is now, by draft id: the
+  # asset, its address and its description. Drafts without one are left out.
+  attribute :draft_images, if: proc { |_run, params| params&.dig(:steps) } do |run|
+    ids = Array(run.output["drafts"]).filter_map { |draft| draft["draft_id"] }
+    drafts = ids.empty? ? [] : run.workspace.drafts.where(id: ids).where.not(media_asset_id: nil).includes(media_asset: { file_attachment: :blob })
+    drafts.to_h do |draft|
+      [draft.id, { asset_id: draft.media_asset_id, url: PublicBlobUrl.for(draft.media_asset.file),
+                   alt_text: draft.shared_media_items.first&.dig("alt_text") }]
+    end
+  end
 end

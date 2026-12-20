@@ -254,15 +254,24 @@ Rails.application.routes.draw do
         resources :renditions, only: %i[create update destroy], controller: "asset_renditions"
       end
 
-      # Studio: post screenshots read into templates, filled in and exported
+      # Studio: post designs as templates (read from a screenshot, designed from
+      # a description, built by hand or brought in from Figma), filled in and
+      # exported
       resources :studio_templates, path: "studio/templates", only: %i[index show create update destroy] do
+        collection do
+          post :generate, to: "studio_template_starts#generate"
+          post :blank, to: "studio_template_starts#blank"
+          post :figma, to: "studio_template_starts#figma"
+        end
         member do
           post :duplicate
           post :retry
           get :source
           post :suggest_copy
         end
-        resources :renders, controller: "studio_renders", only: %i[index create]
+        resources :renders, controller: "studio_renders", only: %i[index create] do
+          post :draw, on: :collection
+        end
       end
       resource :brand_kit, only: %i[show update] do
         resources :fonts, controller: "brand_fonts", only: %i[index create destroy] do
@@ -478,6 +487,13 @@ Rails.application.routes.draw do
 
         # Instagram professional accounts
         get "instagram/authorize", to: "instagram#authorize"
+
+        # Figma, for Studio imports: each member's own sign-in
+        scope path: "figma", controller: "figma" do
+          get    :status
+          get    :authorize
+          delete :disconnect
+        end
       end
     end
 
@@ -498,6 +514,7 @@ Rails.application.routes.draw do
       get  "slack/callback",    to: "slack#callback"
 
       get "twitter/callback", to: "twitter#callback"
+      get "figma/callback", to: "figma#callback"
       get "facebook/callback", to: "facebook#callback"
       get "youtube/callback", to: "youtube#callback"
       get "google_directory/callback", to: "google_directory#callback"

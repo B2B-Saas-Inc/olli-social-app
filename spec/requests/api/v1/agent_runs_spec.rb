@@ -28,6 +28,23 @@ RSpec.describe "Agent runs" do
     expect(run.input).to include("author_ids" => [member.id], "sources" => [{ "url" => "https://example.com/news" }])
   end
 
+  describe "with an image for the posts" do
+    it "keeps the choice on the run where the plan has Studio", :aggregate_failures do
+      put_on_plan(workspace, "team")
+
+      start(as: member, image: { mode: "freeform" })
+
+      expect(response).to have_http_status(:accepted)
+      expect(AgentRun.sole.input["image"]).to eq("mode" => "freeform")
+    end
+
+    it "is refused where the plan has no Studio", :aggregate_failures do
+      expect { start(as: member, image: { mode: "freeform" }) }.not_to have_enqueued_job(Agents::OrchestratorJob)
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body.dig("error", "code")).to eq("FEATURE_NOT_AVAILABLE")
+    end
+  end
+
   it "refuses a brief it can't use" do
     start(as: member, platforms: ["myspace"])
     expect(response.parsed_body.dig("error", "code")).to eq("INVALID_BRIEF")

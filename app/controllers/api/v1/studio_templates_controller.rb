@@ -2,28 +2,17 @@
 
 module Api
   module V1
-    # Studio: screenshots of posts read into templates, filled in and exported.
-    # Team plan and up, behind the studio module flag.
+    # Studio: post designs kept as templates, filled in and exported. This
+    # controller reads a screenshot into one; StudioTemplateStartsController
+    # starts one the other ways. Team plan and up, behind the studio module flag.
     class StudioTemplatesController < BaseController
       include StudioUploads
+      include StudioRefusals
 
       require_module :studio
       require_feature :studio
 
       before_action :set_template, except: %i[index create]
-
-      rescue_from ::Ai::BaseService::QuotaExceededError do |error|
-        render json: { error: { code: "AI_QUOTA_EXCEEDED", message: error.message }, upgrade_url: "/billing" },
-               status: :too_many_requests
-      end
-      rescue_from ::Ai::BaseService::RateLimitError, ::Ai::BaseService::ProviderError, Faraday::Error do |error|
-        Rails.error.report(error, handled: true)
-        render_error("Olli could not write copy just now. Try again in a minute.", status: :service_unavailable,
-                                                                                   code: "AI_UNAVAILABLE")
-      end
-      rescue_from ::Studio::TemplateSchema::Invalid do |error|
-        render_error(error.message, code: "INVALID_TEMPLATE")
-      end
 
       PNG = "image/png"
       MAX_RENDER_BYTES = 20.megabytes
@@ -34,6 +23,8 @@ module Api
         authorize current_workspace, :show?, policy_class: WorkspaceMemberPolicy
         templates = policy_scope(current_workspace.studio_templates)
                     .with_attached_thumbnail.includes(:created_by).recent
+        # One-off designs the agents made for a post are listed only when asked for.
+        templates = StudioTemplate::ORIGINS.include?(params[:origin]) ? templates.where(origin: params[:origin]) : templates.listed
         render_paginated(templates, StudioTemplateSerializer)
       end
 
@@ -102,7 +93,7 @@ module Api
         copy = current_workspace.studio_templates.create!(
           created_by: current_user, name: "#{@template.name} copy".slice(0, 120), status: "ready",
           definition: @template.definition, source_box: @template.source_box, use_brand_kit: @template.use_brand_kit,
-          ai_model: @template.ai_model
+          ai_model: @template.ai_model, origin: copy_origin(@template), prompt: @template.prompt
         )
         copy.source_image.attach(@template.source_image.blob) if @template.source_image.attached?
         copy.thumbnail.attach(@template.thumbnail.blob) if @template.thumbnail.attached?
@@ -110,14 +101,17 @@ module Api
       end
 
       # POST /v1/workspaces/:workspace_id/studio/templates/:id/retry
-      # Reads the screenshot again: one more AI request.
+      # Builds a failed template again: the screenshot is read or the design
+      # made once more (one more AI request each), or the Figma frame imported.
       def retry
         authorize @template
-        return render_error("Only a template that failed can be read again.", code: "NOT_FAILED") unless @template.failed?
+        unless @template.failed? && ::Studio::TemplateBuild.buildable?(@template)
+          return render_error("Only a template that failed can be tried again.", code: "NOT_FAILED")
+        end
 
-        ::Ai::BaseService.new.check_quota!(workspace: current_workspace)
+        ::Ai::BaseService.new.check_quota!(workspace: current_workspace) if @template.ai_built?
         @template.update!(status: "extracting", failure_reason: nil)
-        StudioExtractTemplateJob.perform_later(@template.id, current_user.id)
+        ::Studio::TemplateBuild.start(@template, current_user)
         render_template(@template)
       end
 
@@ -161,6 +155,11 @@ module Api
         raw.is_a?(ActionController::Parameters) ? raw.to_unsafe_h : raw
       rescue JSON::ParserError
         raise ::Studio::TemplateSchema::Invalid, "The template is not valid JSON."
+      end
+
+      # A copy of an agent's one-off design is a template of the person's own.
+      def copy_origin(template)
+        template.origin == "agent" ? "prompt" : template.origin
       end
 
       def default_name(file)

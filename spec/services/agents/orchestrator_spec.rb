@@ -54,6 +54,22 @@ RSpec.describe Agents::Orchestrator, :truncation do
     expect(run.cost_usd).to be >= BigDecimal("0.02")
   end
 
+  it "has the image the brief asks for made once the writers are done, and reports how it went", :aggregate_failures do
+    brief["image"] = { "mode" => "freeform" }
+    images = instance_double(Agents::PostImages)
+    allow(Agents::PostImages).to receive(:new).and_return(images)
+    allow(images).to receive(:call) do |rows|
+      rows.each { |row| row["asset_id"] = "asset-1" }
+      { "mode" => "freeform", "status" => "added" }
+    end
+
+    run = orchestrate(write("author_id" => author.id, "platform" => "linkedin", "angle" => "news"), FakeAgentProvider.text("Done."))
+
+    expect(run.output["image"]).to eq("mode" => "freeform", "status" => "added")
+    expect(run.output["drafts"]).to contain_exactly(include("platform" => "linkedin", "asset_id" => "asset-1"))
+    expect(workspace.drafts.sole.approval_state).to eq("waiting")
+  end
+
   it "saves a plain draft, waiting for no one, where agents may only draft" do
     workspace.update!(settings: workspace.settings.to_h.merge("agents" => { "autonomy" => "draft_only" }))
     orchestrate(write("author_id" => author.id, "platform" => "linkedin", "angle" => "news"), FakeAgentProvider.text("Done."))

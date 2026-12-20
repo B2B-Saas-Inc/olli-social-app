@@ -52,7 +52,9 @@ module Ai
         description: "Hand a request for #{::Platforms.names(connector: "or")} posts to Olli's writer agents, " \
                      "who draft one post per " \
                      "network in the user's voice. Each draft waits for its author to approve it before anything " \
-                     "is scheduled. " \
+                     "is scheduled. Can add an image made in Studio to every draft (image: freeform for a graphic " \
+                     "Olli designs for the post, template to fill a Studio template; one AI request each; needs " \
+                     "the Team plan). Offer the image when Instagram is among the networks, since it needs one. " \
                      "Returns needs_detail with a question when the request lacks a concrete detail.",
         category: :content,
         parameters: ::RubyPi::Schema.object(
@@ -67,6 +69,11 @@ module Ai
                                           items: ::RubyPi::Schema.string("A URL, or text the user gave")),
           angle: ::RubyPi::Schema.string("An angle every post takes, only if the user asked for one"),
           campaign_id: ::RubyPi::Schema.string("UUID of a campaign the drafts belong to"),
+          image: ::RubyPi::Schema.string("An image for every draft, only if the user wants one: freeform (Olli " \
+                                         "designs it) or template (fills image_template_id)",
+                                         enum: ::Agents::Brief::IMAGE_MODES),
+          image_template_id: ::RubyPi::Schema.string("UUID of a ready Studio template (see get_studio_templates), " \
+                                                     "when image is template"),
           no_more_detail: ::RubyPi::Schema.boolean(
             "true only after the user has said they have no more detail to add"
           )

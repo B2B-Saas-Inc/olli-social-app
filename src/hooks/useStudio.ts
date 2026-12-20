@@ -7,6 +7,7 @@ import { decodeImage } from '@/lib/studio/canvas'
 import { feedItemIdOf } from '@/lib/studio/fill'
 import type { LoadedImage } from '@/lib/studio/draw'
 import type { StudioTemplate } from '@/lib/studio/types'
+import type { StackSize } from '@/lib/studio/sizes'
 import type { Asset } from '@/types'
 
 const keys = {
@@ -16,11 +17,12 @@ const keys = {
   image: (workspaceId: string, id: string) => ['studio-image', workspaceId, id] as const,
   source: (workspaceId: string, id: string) => ['studio-source', workspaceId, id] as const,
   feedItems: (workspaceId: string, feedId: string | null) => ['studio-feed-items', workspaceId, feedId] as const,
+  figma: (workspaceId: string) => ['studio-figma', workspaceId] as const,
 }
 
 const POLL_MS = 3000
 
-/** The workspace's templates; polls while any screenshot is still being read. */
+/** The workspace's templates; polls while any of them is still being made. */
 export function useStudioTemplates(workspaceId: string, enabled = true) {
   return useQuery({
     queryKey: keys.templates(workspaceId),
@@ -122,6 +124,50 @@ function useTemplateMutation<TInput>(
       queryClient.setQueryData(keys.template(workspaceId, template.id), template)
       queryClient.invalidateQueries({ queryKey: keys.templates(workspaceId) })
     },
+  })
+}
+
+/** Olli designs a template from a description. One AI request is counted. */
+export function useGenerateStudioTemplate(workspaceId: string) {
+  const queryClient = useQueryClient()
+  const mutation = useTemplateMutation(workspaceId, (input: { prompt: string; size: StackSize['key'] }) =>
+    studioApi.generate(workspaceId, input))
+  return {
+    ...mutation,
+    mutate: (input: Parameters<typeof mutation.mutate>[0], options?: Parameters<typeof mutation.mutate>[1]) =>
+      mutation.mutate(input, {
+        ...options,
+        onSettled: (...args) => {
+          queryClient.invalidateQueries({ queryKey: ['plan-features'] })
+          options?.onSettled?.(...args)
+        },
+      }),
+  }
+}
+
+export function useBlankStudioTemplate(workspaceId: string) {
+  return useTemplateMutation(workspaceId, (input: { size: StackSize['key']; name?: string }) =>
+    studioApi.blank(workspaceId, input))
+}
+
+export function useImportFigmaTemplate(workspaceId: string) {
+  return useTemplateMutation(workspaceId, (url: string) => studioApi.importFigma(workspaceId, url))
+}
+
+/** The signed-in person's Figma connection. */
+export function useFigmaConnection(workspaceId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.figma(workspaceId),
+    queryFn: () => studioApi.figmaConnection(workspaceId),
+    enabled: !!workspaceId && enabled,
+  })
+}
+
+export function useDisconnectFigma(workspaceId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => studioApi.disconnectFigma(workspaceId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.figma(workspaceId) }),
   })
 }
 

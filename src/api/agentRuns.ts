@@ -11,6 +11,18 @@ export interface AgentBrief {
   author_ids?: string[]
   campaign_id?: string
   angle?: string
+  /** A Studio image for the posts: Olli designs one, or fills a template. Absent means none. */
+  image?: AgentImage
+}
+
+export type AgentImage = { mode: 'freeform' } | { mode: 'template'; template_id: string }
+
+/** How the image for a run's posts went. */
+export interface AgentRunImage {
+  mode: 'freeform' | 'template'
+  template_id?: string
+  status: 'added' | 'failed' | 'skipped'
+  error?: string
 }
 
 export interface AgentRunDraft {
@@ -19,6 +31,8 @@ export interface AgentRunDraft {
   platform: AgentNetwork
   writer_run_id: string
   rank: number | null
+  /** The Library image attached to the draft, when the brief asked for one. */
+  asset_id?: string
 }
 
 export interface AgentRunOutput {
@@ -26,6 +40,7 @@ export interface AgentRunOutput {
   drafts: AgentRunDraft[]
   needs_detail: Array<{ author_id: string; platform: AgentNetwork; question: string }>
   missing: Array<{ author_id: string; platform: AgentNetwork }>
+  image?: AgentRunImage | null
 }
 
 export interface AgentRunStep {
@@ -52,6 +67,8 @@ export interface AgentRun {
   authors?: Record<string, string>
   /** Each saved draft's text as it is now, by draft id (run detail only). */
   draft_texts?: Record<string, string>
+  /** Each saved draft's image as it is now, by draft id (run detail only). */
+  draft_images?: Record<string, { asset_id: string; url: string | null; alt_text: string | null }>
 }
 
 /** The networks the writer agents cover (Platforms on the server), in its order. */
