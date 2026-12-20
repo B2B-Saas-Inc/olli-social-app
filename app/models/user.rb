@@ -45,6 +45,7 @@ class User < ApplicationRecord
   has_many :assets_uploaded, class_name: "Asset", foreign_key: :uploaded_by_id, dependent: :nullify, inverse_of: :uploader
   has_many :brand_fonts_uploaded, class_name: "BrandFont", foreign_key: :uploaded_by_id, dependent: :nullify, inverse_of: :uploader
   has_many :integrations, dependent: :destroy
+  has_many :figma_connections, dependent: :destroy
   has_many :social_accounts, dependent: :destroy
   has_many :notifications, dependent: :destroy
   has_many :onboarding_states, dependent: :destroy

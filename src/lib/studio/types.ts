@@ -152,10 +152,20 @@ export interface StudioBrandKit {
 
 export type StudioTemplateStatus = 'extracting' | 'ready' | 'failed'
 
+/**
+ * How a template was started: read from a screenshot, designed by Olli from a
+ * description (prompt), built by hand (blank), brought in from Figma, or
+ * designed by the agents for one post (agent).
+ */
+export type StudioTemplateOrigin = 'screenshot' | 'prompt' | 'blank' | 'figma' | 'agent'
+
 export interface StudioTemplate {
   id: string
   name: string
   status: StudioTemplateStatus
+  origin: StudioTemplateOrigin
+  /** The description a "prompt" template was designed from. */
+  prompt: string | null
   failure_reason: string | null
   use_brand_kit: boolean
   renders_count: number

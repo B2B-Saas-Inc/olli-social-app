@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useAgentRun } from '@/hooks/useAgentRuns'
 import { NETWORK_NAMES, isFinished, type AgentBrief, type AgentNetwork, type AgentRunOutput } from '@/api/agentRuns'
 import {
-  agentRunCards, agentRunHeadline, briefForRerun, plainSummary, type RunCard, type RunCardState,
+  agentRunCards, agentRunHeadline, agentRunImageNote, briefForRerun, plainSummary, type RunCard, type RunCardState,
 } from '@/utils/agentRunCards'
 import { cn } from '@/lib/utils'
 
@@ -57,6 +57,8 @@ export function AgentRunProgress({
   const cards = agentRunCards(run)
   const authors = new Set(cards.map((card) => card.authorId))
   const note = done ? plainSummary((run.output as Partial<AgentRunOutput>).summary) : ''
+  const imageNote = agentRunImageNote(run)
+  const imageAsked = !!run.input.image
   const stuck = cards.some((card) => card.state === 'question' || card.state === 'failed')
   const ready = cards.filter((card) => card.state === 'ready' && card.draftId && card.text !== null).map((card) => card.draftId!)
 
@@ -70,9 +72,18 @@ export function AgentRunProgress({
         <p className="text-xs text-text-secondary">
           {done
             ? 'Drafts are saved for you to review. Nothing is posted until someone schedules it.'
-            : 'This takes a minute or two. You can leave this page: the run keeps going and stays under Past runs.'}
+            : imageAsked
+              ? 'This takes a few minutes: the image is made once the posts are written. You can leave this page: the run keeps going and stays under Past runs.'
+              : 'This takes a minute or two. You can leave this page: the run keeps going and stays under Past runs.'}
         </p>
       </div>
+
+      {imageNote && (
+        <p className="flex items-start gap-2 rounded-md border border-border-subtle bg-surface-raised p-3 text-sm text-text-primary">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-status-warning-text" aria-hidden />
+          {imageNote}
+        </p>
+      )}
 
       {done && ready.length > 1 && (
         onOpenAll ? (
@@ -148,9 +159,19 @@ function PostCard({ card, showAuthor, detailHint, onOpenDraft }: {
           {card.text === null ? (
             <p className="text-sm text-text-secondary">This draft has been deleted since.</p>
           ) : (
-            <p className="line-clamp-5 whitespace-pre-line text-sm text-text-primary">{card.text}</p>
+            <div className="flex items-start gap-3">
+              {card.image?.url && (
+                <img
+                  src={card.image.url}
+                  alt={card.image.alt}
+                  loading="lazy"
+                  className="h-20 w-20 shrink-0 rounded-md border border-border-subtle bg-muted object-cover"
+                />
+              )}
+              <p className="line-clamp-5 min-w-0 whitespace-pre-line text-sm text-text-primary">{card.text}</p>
+            </div>
           )}
-          {card.platform === 'instagram' && card.text !== null && (
+          {card.platform === 'instagram' && card.text !== null && !card.image && (
             <p className="text-xs text-text-secondary">Add a photo or video in the editor before it can be scheduled.</p>
           )}
           {card.draftId && card.text !== null && (

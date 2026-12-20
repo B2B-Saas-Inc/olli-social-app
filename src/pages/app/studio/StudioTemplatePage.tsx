@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { AlertTriangle, ArrowLeft, Loader2, Palette as PaletteIcon, RotateCcw } from 'lucide-react'
 import { useWorkspace } from '@/hooks/useWorkspace'
@@ -24,12 +24,14 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { apiErrorMessage } from '@/utils/apiError'
 import { renderJpeg, renderPng, downloadBlob, pngName } from '@/lib/studio/canvas'
 import type { DrawReport } from '@/lib/studio/draw'
-import { moveLayer, updateLayer } from '@/lib/studio/edit'
+import { addLayer, duplicateLayer, moveLayer, removeLayer, setLayerBox, updateLayer } from '@/lib/studio/edit'
+import type { NewLayerKind } from '@/lib/studio/edit'
+import { canRedo, canUndo, createHistory, isDirty, push, redo, seal, undo } from '@/lib/studio/history'
 import { captionFor, imagesNeeded, initialValues, normalizeValues } from '@/lib/studio/fill'
 import { feedValues, hasTokens } from '@/lib/studio/feed'
 import type { FeedFill } from '@/lib/studio/feed'
 import { ensureFonts } from '@/lib/studio/fonts'
-import { mainKey, resetSize, sizesOf, viewOf, withAllSizes, withEveryLayer, writeView } from '@/lib/studio/sizes'
+import { MAIN_KEY, resetSize, sizesOf, viewOf, withAllSizes, withEveryLayer, writeView } from '@/lib/studio/sizes'
 import type { SizeView } from '@/lib/studio/sizes'
 import { fontsUsed, themeFor } from '@/lib/studio/style'
 import type {
@@ -59,10 +61,26 @@ export default function StudioTemplatePage() {
   return <TemplateEditor key={template.id} template={template as StudioTemplate & { definition: StudioDefinition }} />
 }
 
+const NOT_READY: Record<string, { title: string; body: string; failed: string; retry: string; retryError: string }> = {
+  screenshot: {
+    title: 'Reading the post…', body: 'Olli is turning the layout, words and colours into a template.',
+    failed: 'Olli could not read this post.', retry: 'Try again (one AI request)', retryError: 'The screenshot could not be read again.',
+  },
+  prompt: {
+    title: 'Designing your template…', body: 'Olli is laying out the design you described.',
+    failed: 'Olli could not design this template.', retry: 'Try again (one AI request)', retryError: 'The template could not be designed again.',
+  },
+  figma: {
+    title: 'Importing from Figma…', body: 'Olli is bringing the frame’s layers in.',
+    failed: 'Olli could not import this frame.', retry: 'Try again', retryError: 'The frame could not be imported again.',
+  },
+}
+
 function NotReady({ template }: { template: StudioTemplate }) {
   const { workspaceId } = useWorkspace()
   const retry = useRetryStudioTemplate(workspaceId)
   const failed = template.status === 'failed'
+  const copy = NOT_READY[template.origin] ?? NOT_READY.screenshot!
 
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center gap-4 py-10 text-center">
@@ -72,21 +90,21 @@ function NotReady({ template }: { template: StudioTemplate }) {
       {failed ? (
         <>
           <AlertTriangle className="h-6 w-6 text-status-warning-text" />
-          <p className="font-medium">{template.failure_reason || 'Olli could not read this post.'}</p>
+          <p className="font-medium">{template.failure_reason || copy.failed}</p>
           <Button
             onClick={() => retry.mutate(template.id, {
-              onError: (error) => toast.error(apiErrorMessage(error, 'The screenshot could not be read again.')),
+              onError: (error) => toast.error(apiErrorMessage(error, copy.retryError)),
             })}
             disabled={retry.isPending}
           >
-            <RotateCcw className="mr-2 h-4 w-4" /> Try again (one AI request)
+            <RotateCcw className="mr-2 h-4 w-4" /> {copy.retry}
           </Button>
         </>
       ) : (
         <>
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
-          <p className="font-medium">Reading the post…</p>
-          <p className="text-sm text-muted-foreground">Olli is turning the layout, words and colours into a template.</p>
+          <p className="font-medium">{copy.title}</p>
+          <p className="text-sm text-muted-foreground">{copy.body}</p>
         </>
       )}
       <Button asChild variant="link"><Link to="/studio">Back to Studio</Link></Button>
@@ -111,13 +129,17 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
   const saveRender = useSaveStudioRender(workspaceId, template.id)
   const renders = useStudioRenders(workspaceId, template.id, true)
 
-  const [mode, setMode] = useState<'fill' | 'design'>('fill')
-  const [draft, setDraft] = useState<StudioDefinition | null>(null)
+  const [searchParams] = useSearchParams()
+  const [mode, setMode] = useState<'fill' | 'design'>(() => (canEdit && searchParams.get('mode') === 'design' ? 'design' : 'fill'))
+  // Every edit is a step in the history; the design is unsaved while it differs from what was saved.
+  const [history, setHistory] = useState(() => createHistory(template.definition))
+  const dirty = isDirty(history)
+  const draft = dirty ? history.present : null
   const definition = draft ?? template.definition
   const [values, setValues] = useState<FillValues>(() => initialValues(withEveryLayer(template.definition)))
   // Which size is shown and edited. Fill-in values are shared by every size.
-  const [sizeKey, setSizeKey] = useState(() => mainKey(template.definition))
-  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null)
+  const [sizeKey, setSizeKey] = useState<string>(MAIN_KEY)
+  const [pickedLayerId, setSelectedLayerId] = useState<string | null>(null)
   const [sourceOpacity, setSourceOpacity] = useState(0)
   const [fontsVersion, setFontsVersion] = useState(0)
   const [cut, setCut] = useState<DrawReport['truncated']>([])
@@ -127,8 +149,11 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
   const [filledFrom, setFilledFrom] = useState<{ item: StudioFeedItem; missing: FeedFill['missing'] } | null>(null)
 
   const sizes = useMemo(() => sizesOf(definition), [definition])
-  const active = sizes.find((size) => size.key === sizeKey) ?? sizes[0]!
+  // The main design is always the first; it keeps being on show when its canvas changes shape.
+  const active = (sizeKey === MAIN_KEY ? undefined : sizes.find((size) => size.key === sizeKey)) ?? sizes[0]!
   const view = active.definition
+  // A layer that is gone (deleted, or undone) is no longer selected.
+  const selectedLayerId = view.layers.some((l) => l.id === pickedLayerId) ? pickedLayerId : null
   // Every size's layers, for finding fields, fonts and pictures.
   const everyLayer = useMemo(() => withEveryLayer(definition), [definition])
 
@@ -166,7 +191,17 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
     const field = definition.fields.find((f) => f.key === key)
     return { key, label: field?.label ?? layer?.name ?? 'Text' }
   })
-  const dirty = draft !== null
+
+  // Leaving the page loses an unsaved design.
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
 
   // A template's first thumbnail is its own design, made once its fonts and images are in.
   const thumbnailMade = useRef(!!template.thumbnail_url)
@@ -231,11 +266,47 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
   }
 
   // An edit to the size on show: its own canvas and layers, the shared rest.
-  function editView(change: (view: StudioDefinition) => StudioDefinition) {
-    setDraft((d) => {
-      const current = d ?? template.definition
-      return writeView(current, active.key, change(viewOf(current, active.key)))
+  // A key joins quick edits of one kind into one undo step; hold keeps a whole drag as one.
+  function editView(change: (view: StudioDefinition) => StudioDefinition, options?: { key?: string; hold?: boolean }) {
+    const now = Date.now()
+    setHistory((h) => {
+      // From a clean design, start again from what is stored now.
+      const from = isDirty(h) ? h : createHistory(template.definition)
+      const next = writeView(from.present, active.key, change(viewOf(from.present, active.key)))
+      return push(from, next, { ...options, now })
     })
+  }
+
+  function addLayerOf(kind: NewLayerKind) {
+    const added = addLayer(view, kind)
+    if (!added.id) return toast.error('A design can have 40 layers. Delete one to add another.')
+    editView(() => added.definition)
+    setSelectedLayerId(added.id)
+  }
+
+  function duplicateLayerOf(id: string) {
+    const copy = duplicateLayer(view, id)
+    if (!copy.id) return toast.error('A design can have 40 layers. Delete one to add another.')
+    editView(() => copy.definition)
+    setSelectedLayerId(copy.id)
+  }
+
+  function deleteLayerOf(id: string) {
+    editView((v) => removeLayer(v, id))
+    setSelectedLayerId(null)
+  }
+
+  function resetActiveSize() {
+    const now = Date.now()
+    setHistory((h) => {
+      const from = isDirty(h) ? h : createHistory(template.definition)
+      return push(from, resetSize(from.present, active.key), { now })
+    })
+  }
+
+  function discardDesign() {
+    setHistory(createHistory(template.definition))
+    setSelectedLayerId(null)
   }
 
   function saveDesign() {
@@ -246,7 +317,7 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
       .catch(() => null)
       .then((thumbnail) => update.mutateAsync({ definition: toSave, thumbnail: thumbnail?.blob }))
       .then((saved) => {
-        setDraft(null)
+        setHistory(createHistory(saved.definition ?? toSave))
         if (saved.definition) {
           const every = withEveryLayer(saved.definition)
           setValues((current) => ({ ...initialValues(every), ...normalizeValues(every, current) }))
@@ -320,9 +391,9 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
           <SizePicker
             sizes={sizes}
             active={active.key}
-            onPick={setSizeKey}
+            onPick={(key) => setSizeKey(sizes.find((size) => size.key === key)?.main ? MAIN_KEY : key)}
             design={mode === 'design'}
-            onReset={() => setDraft((d) => resetSize(d ?? template.definition, active.key))}
+            onReset={resetActiveSize}
           />
           <div className="flex max-h-[calc(100vh-14rem)] w-full items-start justify-center">
             <StudioCanvas
@@ -334,7 +405,14 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
               source={mode === 'design' && active.main ? source : undefined}
               selectedLayerId={mode === 'design' ? selectedLayerId : null}
               onSelectLayer={mode === 'design' ? setSelectedLayerId : undefined}
-              onMoveLayer={mode === 'design' ? (id, dx, dy) => editView((v) => moveLayer(v, id, dx, dy)) : undefined}
+              onMoveLayer={mode === 'design' ? (id, dx, dy) => editView((v) => moveLayer(v, id, dx, dy), { key: `move:${id}`, hold: true }) : undefined}
+              onResizeLayer={mode === 'design' ? (id, box) => editView((v) => setLayerBox(v, id, box), { key: `resize:${id}`, hold: true }) : undefined}
+              onNudgeLayer={mode === 'design' ? (id, dx, dy) => editView((v) => moveLayer(v, id, dx, dy), { key: `nudge:${id}` }) : undefined}
+              onEditEnd={() => setHistory(seal)}
+              onDeleteLayer={mode === 'design' ? deleteLayerOf : undefined}
+              onDuplicateLayer={mode === 'design' ? duplicateLayerOf : undefined}
+              onUndo={() => setHistory(undo)}
+              onRedo={() => setHistory(redo)}
               onDrawn={onDrawn}
               guides={mode === 'design'}
               className="max-h-[calc(100vh-14rem)]"
@@ -351,7 +429,7 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
           {mode === 'design' && canEdit ? (
             <DesignPanel
               definition={view}
-              onChange={(next) => editView(() => next)}
+              onChange={(next, key) => editView(() => next, { key })}
               shownPalette={theme.palette}
               usingBrandKit={template.use_brand_kit && !!kitQuery.data?.configured}
               selectedLayerId={selectedLayerId}
@@ -360,13 +438,18 @@ function TemplateEditor({ template }: { template: StudioTemplate & { definition:
               onSourceOpacity={setSourceOpacity}
               hasSource={!!template.source_image_url}
               onPickLayerImage={(layer) => setPickTarget({ kind: 'layer', layer })}
+              onAddLayer={addLayerOf}
+              onDuplicateLayer={duplicateLayerOf}
+              onDeleteLayer={deleteLayerOf}
+              canvasSizeEditable={active.main}
+              canUndo={canUndo(history)}
+              canRedo={canRedo(history)}
+              onUndo={() => setHistory(undo)}
+              onRedo={() => setHistory(redo)}
               dirty={dirty}
               saving={update.isPending}
               onSave={saveDesign}
-              onDiscard={() => {
-                setDraft(null)
-                setSelectedLayerId(null)
-              }}
+              onDiscard={discardDesign}
             />
           ) : (
             <>

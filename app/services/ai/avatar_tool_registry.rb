@@ -38,7 +38,7 @@ module Ai
 
     # Schema version: bump when tool definitions change. Served with the schemas
     # by GET /v1/ai/avatar_schemas.
-    SCHEMA_VERSION = "3.11.0"
+    SCHEMA_VERSION = "3.12.0"
 
     # Returns tool schemas in OpenAI function format, served by
     # GET /v1/ai/avatar_schemas. Does not require user/workspace context:

@@ -24,7 +24,8 @@ module Api
       end
 
       # POST /v1/workspaces/:workspace_id/agent_runs
-      #   { brief: { goal:, platforms: [], sources: [], author_ids: [], campaign_id:, angle: } }
+      #   { brief: { goal:, platforms: [], sources: [], author_ids: [], campaign_id:, angle:,
+      #              image: { mode: "freeform" | "template", template_id: } } }
       def create
         authorize AgentRun.new(workspace: current_workspace, user: current_user), :create?
         brief = ::Agents::Brief.from(workspace: current_workspace, user: current_user, params: brief_params)
@@ -33,6 +34,9 @@ module Api
 
         problem = ::Agents::Control.reason(::Agents::Orchestrator.agent_name, current_workspace)
         return render_error(problem, code: "agents_unavailable") if problem
+
+        refusal = brief.image && ::Agents::PostImages.refusal(current_workspace, current_user)
+        return render_error(refusal[:error], status: :forbidden, code: refusal[:code]) if refusal
 
         run = ::Agents::Orchestrator.queue(workspace: current_workspace, user: current_user, brief: brief)
         render_resource(run, AgentRunSerializer, status: :accepted)
@@ -44,7 +48,7 @@ module Api
 
       def brief_params
         params.require(:brief).permit(:goal, :campaign_id, :angle, platforms: [], author_ids: [],
-                                                                   sources: %i[url text]).to_h
+                                                                   sources: %i[url text], image: %i[mode template_id]).to_h
       end
     end
   end

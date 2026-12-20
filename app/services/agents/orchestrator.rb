@@ -9,8 +9,11 @@ module Agents
   # agents schedule (Autonomy), each draft waits in its author's Approvals, and
   # approving it schedules it (Agents::Approval); otherwise it is a plain draft.
   #
+  # When the brief asks for an image, PostImages makes one in Studio for each
+  # author once the writers are done and attaches it to that author's drafts.
+  #
   # Input: a Brief#to_h. Output: the drafts saved, the details writers asked
-  # for, and the pairs left without a draft.
+  # for, the pairs left without a draft, and how the image went.
   class Orchestrator < Base
     self.agent_name = "orchestrator"
     self.prompt_name = "agent_orchestrator"
@@ -87,7 +90,9 @@ module Agents
              questions.map { |row| [row["author_id"], row["platform"]] }
       missing = (wanted - done).map { |author_id, platform| { "author_id" => author_id, "platform" => platform } }
       record_coverage(wanted.size, saved.size, missing.size)
-      { "summary" => content.to_s.strip, "drafts" => saved, "needs_detail" => questions, "missing" => missing }
+      image = PostImages.new(workspace: workspace, user: user, brief: brief, run: run_record).call(saved) unless trigger == "eval"
+      { "summary" => content.to_s.strip, "drafts" => saved, "needs_detail" => questions, "missing" => missing,
+        "image" => image }.compact
     end
 
     private

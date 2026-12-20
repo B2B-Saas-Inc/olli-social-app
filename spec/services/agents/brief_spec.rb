@@ -29,4 +29,30 @@ RSpec.describe Agents::Brief do
     other = create(:campaign, workspace: create(:workspace))
     expect { brief(campaign_id: other.id) }.to raise_error(described_class::Invalid, /campaign/)
   end
+
+  describe "an image for the posts" do
+    let(:template) do
+      definition = Studio::TemplateSchema.normalize(layers: [{ id: "headline", type: "text", text: "Hi", field: "headline" }])
+      workspace.studio_templates.create!(name: "Card", created_by: owner, status: "ready", definition: definition)
+    end
+
+    it "is none unless asked for", :aggregate_failures do
+      expect(brief.image).to be_nil
+      expect(brief(image: { mode: "none" }).to_h).not_to have_key("image")
+    end
+
+    it "carries a freeform design or a ready template through to the run's input", :aggregate_failures do
+      expect(brief(image: { mode: "freeform", template_id: template.id }).to_h["image"]).to eq("mode" => "freeform")
+      expect(brief(image: { mode: "template", template_id: template.id }).to_h["image"])
+        .to eq("mode" => "template", "template_id" => template.id)
+    end
+
+    it "refuses a way of making it that it does not know, and a template that is not ready", :aggregate_failures do
+      template.update!(status: "extracting")
+
+      expect { brief(image: { mode: "photo" }) }.to raise_error(described_class::Invalid, /freeform or from a template/)
+      expect { brief(image: { mode: "template", template_id: template.id }) }.to raise_error(described_class::Invalid, /ready Studio template/)
+      expect { brief(image: { mode: "template" }) }.to raise_error(described_class::Invalid, /ready Studio template/)
+    end
+  end
 end

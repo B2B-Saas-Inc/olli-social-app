@@ -23,7 +23,7 @@ RSpec.describe Ai::AvatarToolRegistry, "#goal_tools" do
   it "registers the tools in the schema the MCP reads" do
     names = described_class.schema_definitions.map { |tool| tool.dig(:function, :name).to_s }
     expect(names).to include("get_my_goals", "create_my_goal", "update_my_goal", "get_my_streak", "get_my_next_actions")
-    expect(described_class::SCHEMA_VERSION).to eq("3.11.0")
+    expect(described_class::SCHEMA_VERSION).to eq("3.12.0")
   end
 
   it "adds, lists, changes and removes the caller's own goals", :aggregate_failures do

@@ -3,7 +3,7 @@
 class StudioTemplateSerializer
   include JSONAPI::Serializer
 
-  attributes :name, :status, :failure_reason, :use_brand_kit, :renders_count, :last_used_at,
+  attributes :name, :status, :origin, :prompt, :failure_reason, :use_brand_kit, :renders_count, :last_used_at,
              :source_box, :created_by_id, :created_at, :updated_at
 
   # The list leaves the layout out; one template carries it.

@@ -14,6 +14,8 @@ export interface RunCard {
   draftId?: string
   /** The draft's text now; null when the draft was deleted since. */
   text?: string | null
+  /** The image on the draft now. */
+  image?: { url: string | null; alt: string }
   question?: string
   /** Why it has no draft, in plain words. */
   reason?: string
@@ -25,6 +27,7 @@ type CardRun = Pick<AgentRun, 'status' | 'input' | 'output' | 'error'> & {
   steps?: AgentRunStep[]
   authors?: Record<string, string>
   draft_texts?: Record<string, string>
+  draft_images?: Record<string, { url: string | null; alt_text: string | null }>
 }
 
 const finished = (status: AgentRun['status']) => status !== 'queued' && status !== 'running'
@@ -93,7 +96,11 @@ export function agentRunCards(run: CardRun): RunCard[] {
       const draft = (output.drafts ?? []).find(same)
       if (draft) {
         const text = run.draft_texts?.[draft.draft_id]
-        return { ...card, state: 'ready', draftId: draft.draft_id, text: text === undefined ? null : text }
+        const image = run.draft_images?.[draft.draft_id]
+        return {
+          ...card, state: 'ready', draftId: draft.draft_id, text: text === undefined ? null : text,
+          ...(image && { image: { url: image.url, alt: image.alt_text ?? '' } }),
+        }
       }
       const ask = (output.needs_detail ?? []).find(same)
       if (ask) return { ...card, state: 'question', question: ask.question }
@@ -128,6 +135,17 @@ export function agentRunHeadline(status: AgentRun['status'], cards: RunCard[]): 
   ].filter(Boolean)
   if (status === 'failed' || status === 'halted') return parts.length ? `Stopped early: ${parts.join(', ')}` : 'The run stopped early'
   return parts.length ? parts.join(', ') : 'Nothing was written'
+}
+
+/** What to say about the image a run was asked for, when it has none. Null when there is nothing to say. */
+export function agentRunImageNote(run: Pick<AgentRun, 'status' | 'output'>): string | null {
+  if (!finished(run.status)) return null
+  const image = (run.output as Partial<AgentRunOutput>).image
+  if (!image || image.status === 'added') return null
+  const why = image.error ? ` ${image.error}` : ''
+  return image.status === 'skipped'
+    ? `The posts have no image.${why}`
+    : `The image couldn't be made, so the drafts are text only.${why} You can add one in the editor.`
 }
 
 /**

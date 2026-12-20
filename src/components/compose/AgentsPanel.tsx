@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
 
 interface Props {
   /** Puts drafts in the editor as one post, each network's text on its tab. */
-  onStage: (drafts: StagedDraft[], campaignId?: string | null) => void
+  onStage: (drafts: StagedDraft[], campaignId?: string | null) => void | Promise<void>
 }
 
 /**
@@ -30,7 +30,9 @@ export function AgentsPanel({ onStage }: Props) {
   const open = async (draftIds: string[]) => {
     try {
       const drafts = await Promise.all(draftIds.map((id) => draftsApi.get(workspaceId, id)))
-      onStage(drafts.map((d) => ({ id: d.id, platform: d.platform ?? null, content: d.content })), drafts[0]?.campaign_id)
+      await onStage(drafts.map((d) => ({
+        id: d.id, platform: d.platform ?? null, content: d.content, media_asset_id: d.media_asset_id, media_items: d.media_items,
+      })), drafts[0]?.campaign_id)
     } catch {
       toast.error(draftIds.length > 1 ? "Those drafts couldn't be opened." : "That draft couldn't be opened.")
     }

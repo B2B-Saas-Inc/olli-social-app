@@ -24,6 +24,7 @@ class Workspace < ApplicationRecord
   has_many :drafts, dependent: :destroy
   has_many :assets, dependent: :destroy
   has_many :studio_templates, dependent: :destroy
+  has_many :figma_connections, dependent: :destroy
   has_many :brand_fonts, dependent: :destroy
   has_many :calendar_events, dependent: :destroy
   # Link in bio first (its items own short links), then clicks, links and domains: a domain refuses to
