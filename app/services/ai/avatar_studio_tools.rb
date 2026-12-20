@@ -57,6 +57,8 @@ module Ai
           parameters: ::RubyPi::Schema.object(
             template_id: ::RubyPi::Schema.string("Template UUID", required: true),
             values: ::RubyPi::Schema.object.merge(description: "Field key to its value (see get_studio_template)"),
+            feed_item_id: ::RubyPi::Schema.string("RSS item UUID to fill the feed-bound layers from, or \"latest\""),
+            feed_id: ::RubyPi::Schema.string("With feed_item_id \"latest\": the RSS feed UUID to take the newest item of"),
             caption: ::RubyPi::Schema.string("Post text for the draft, when compose is true"),
             compose: ::RubyPi::Schema.boolean("true to also save a draft with the image attached")
           )

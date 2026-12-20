@@ -167,6 +167,54 @@ RSpec.describe "Studio templates started without a screenshot" do
 
         expect(error_code).to eq("NOT_READY")
       end
+
+      context "with a template bound to the feed" do
+        let(:template) do
+          definition = Studio::TemplateSchema.normalize(
+            caption: { text: "Old caption" },
+            layers: [
+              { id: "headline", type: "text", x: 80, y: 400, width: 900, height: 300, text: "Headline", bind: "{{title}}" },
+              { id: "byline", type: "text", x: 80, y: 760, width: 900, height: 80, text: "By Author", bind: "By {{author}}" },
+              { id: "kicker", type: "text", x: 80, y: 300, width: 900, height: 60, text: "New on the blog", field: "kicker" }
+            ]
+          )
+          workspace.studio_templates.create!(name: "Article", created_by: admin, status: "ready", definition: definition)
+        end
+        let(:feed) { workspace.rss_feeds.create!(url: "https://blog.example/feed", name: "The Blog", creator: admin) }
+        let!(:item) do
+          workspace.rss_feed_items.create!(rss_feed: feed, guid: "1", url: "https://blog.example/merger", title: "Merger approved",
+                                           author: "Ada Jones", published_at: 2.days.ago)
+        end
+
+        it "fills the bound layers from the item, with given values on top", :aggregate_failures do
+          post "#{base}/#{template.id}/renders/draw", params: { feed_item_id: item.id, values: { kicker: "Just in" } },
+                                                      headers: auth_headers_for(member), as: :json
+
+          expect(response).to have_http_status(:created)
+          render = template.studio_renders.sole
+          expect(render.values).to include("headline" => "Merger approved", "byline" => "By Ada Jones", "kicker" => "Just in")
+          expect(render.rss_feed_item).to eq(item)
+        end
+
+        it "takes the newest item when asked for the latest, and drafts its title with its link", :aggregate_failures do
+          workspace.rss_feed_items.create!(rss_feed: feed, guid: "0", url: "https://blog.example/old", title: "Older news",
+                                           published_at: 9.days.ago)
+
+          post "#{base}/#{template.id}/renders/draw", params: { feed_item_id: "latest", feed_id: feed.id, compose: true },
+                                                      headers: auth_headers_for(member), as: :json
+
+          expect(template.studio_renders.sole.rss_feed_item).to eq(item)
+          expect(workspace.drafts.sole.content).to eq("Merger approved\n\nhttps://blog.example/merger")
+        end
+
+        it "says so when the item is not in this workspace", :aggregate_failures do
+          post "#{base}/#{template.id}/renders/draw", params: { feed_item_id: SecureRandom.uuid },
+                                                      headers: auth_headers_for(member), as: :json
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(template.studio_renders).to be_empty
+        end
+      end
     end
   end
 end

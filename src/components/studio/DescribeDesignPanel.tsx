@@ -44,7 +44,10 @@ export function DescribeDesignPanel({ workspaceId }: { workspaceId: string }) {
           aria-describedby="studio-design-help"
         />
         <p id="studio-design-help" className="flex justify-between gap-3 text-xs text-muted-foreground">
-          <span>Olli uses your brand kit's colours and fonts when you have one. Each design uses one AI request.</span>
+          <span>
+            Olli uses your brand kit's colours and fonts when you have one. Say if it is for posts from your blog or
+            RSS feed, and it comes ready to fill from each article. Each design uses one AI request.
+          </span>
           <span className="shrink-0 tabular-nums">{prompt.length}/{MAX_PROMPT}</span>
         </p>
       </div>

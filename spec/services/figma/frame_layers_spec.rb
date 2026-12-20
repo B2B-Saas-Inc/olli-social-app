@@ -66,6 +66,45 @@ RSpec.describe Figma::FrameLayers do
     expect(plan.definition["fields"].pluck("key", "kind")).to eq([%w[photo image], %w[headline text], %w[headline_2 text]])
   end
 
+  context "with feed tokens written in the frame" do
+    let(:children) do
+      [
+        text_node("2:1", "{{title}}", "{{title}}", box(200, 260, 800, 176)),
+        text_node("2:2", "Byline", "By {{author}} · {{published_at}}", box(200, 480, 800, 60)),
+        text_node("2:3", "Summary {{description}}", "A short summary of the article.", box(200, 560, 800, 120)),
+        text_node("2:4", "Price", "{{price}}", box(200, 700, 300, 60)),
+        { "id" => "2:5", "name" => "{{image}}", "type" => "RECTANGLE", "absoluteBoundingBox" => box(180, 800, 400, 400),
+          "fills" => [{ "type" => "IMAGE", "imageRef" => "ref-1", "scaleMode" => "FILL" }] }
+      ]
+    end
+    let(:by_field) { plan.definition["layers"].index_by { |layer| layer["field"] } }
+
+    it "binds text that names a feed token and shows a readable sample in its place", :aggregate_failures do
+      expect(by_field["title"]).to include("bind" => "{{title}}", "text" => "Title", "name" => "Title")
+      expect(by_field["byline"]).to include("bind" => "By {{author}} · {{published_at}}", "text" => "By Author · Date")
+    end
+
+    it "binds a layer whose name carries the token and keeps its words" do
+      expect(by_field["summary_description"]).to include("bind" => "Summary {{description}}", "text" => "A short summary of the article.")
+    end
+
+    it "binds a picture named for the item's picture" do
+      expect(by_field["image"]).to include("type" => "image", "bind" => "{{image}}", "placeholder" => "Image")
+    end
+
+    it "leaves a token the feed does not have as plain words to fill in", :aggregate_failures do
+      expect(by_field["price"]).to include("text" => "{{price}}")
+      expect(by_field["price"]).not_to have_key("bind")
+    end
+
+    it "gives a template the schema keeps bound", :aggregate_failures do
+      definition = Studio::TemplateSchema.normalize(plan.definition)
+
+      expect(definition["layers"].pluck("bind")).to eq(["{{title}}", "By {{author}} · {{published_at}}", "Summary {{description}}", nil, "{{image}}"])
+      expect(definition["fields"].pluck("label")).to eq(["Title", "Byline", "Summary Description", "Price", "Image"])
+    end
+  end
+
   it "leaves out what is hidden" do
     expect(layers).not_to have_key("Hidden")
   end

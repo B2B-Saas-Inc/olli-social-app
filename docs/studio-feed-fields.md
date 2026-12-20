@@ -63,11 +63,20 @@ A failure returns `404 IMAGE_UNAVAILABLE` and is remembered for 15 minutes, so a
 
 Export saves the picture to the Library as usual, and records which feed item it was filled from. **Export and open Compose** adds the item's link at the end of the post text, unless the text already contains it.
 
+## Where bindings come from
+
+- **The editor.** Any template, whatever it started from.
+- **Describe it.** When the description says the template is for posts made from articles, a blog or an RSS feed, Olli is told the tokens and can bind the headline, byline, summary and photo. Check the bindings in the editor: the model decides which layers get one.
+- **From Figma.** A token written in a text layer's words or in a layer's name binds that layer. See [studio-figma.md](studio-figma.md).
+
+## Filling on the server
+
+`Studio::ServerRender::FeedFill` fills a template from an item the way the editor does. Automations use it, and so does the server-drawn image: `POST /v1/workspaces/:workspace_id/studio/templates/:id/renders/draw` takes `feed_item_id` (an RSS item's id, or `latest` for the newest item, of the feed `feed_id` when given). Bound layers take the item's values first and `values` go on top. With `compose`, the draft's text is the given `caption`, or else the template's caption for the item (its title by default), followed by the item's link. The avatar's and the MCP server's `create_studio_image` take the same two parameters.
+
 ## Operator setup
 
 Apply migration `20261209400000`. It adds `rss_feed_items.author` and `studio_renders.rss_feed_item_id`. Authors fill in as feeds sync; items synced earlier have none until they are fetched again.
 
 ## Not included
 
-- **Drafting automatically from new feed items.** Studio draws templates in the browser, with the browser's fonts. There is no server-side renderer, so a background job cannot produce the picture. This needs a server or headless-browser renderer first.
 - Feeds whose enclosure is audio or video (podcasts) store that file as the item's picture URL. The proxy refuses it and the layer falls back, but the page's `og:image` is not tried for those items.

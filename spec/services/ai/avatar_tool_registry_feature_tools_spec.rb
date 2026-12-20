@@ -271,6 +271,23 @@ RSpec.describe Ai::AvatarToolRegistry, "#feature_tools" do
         expect(workspace.drafts.sole).to have_attributes(user: member, media_asset_id: render.asset_id, content: "We hired ten people.")
       end
 
+      it "fills the image from an RSS item, and says so when there is none", :aggregate_failures do
+        bound = template.definition.deep_dup
+        bound["layers"].find { |layer| layer["field"] == "headline" }["bind"] = "{{title}}"
+        template.update!(definition: Studio::TemplateSchema.normalize(bound))
+
+        expect(run_tool(:create_studio_image, as: member, template_id: template.id, feed_item_id: "latest"))
+          .to include(success: false, error: "There is no feed item to fill from yet.")
+
+        feed = workspace.rss_feeds.create!(url: "https://blog.example/feed", creator: workspace.owner)
+        item = workspace.rss_feed_items.create!(rss_feed: feed, guid: "1", url: "https://blog.example/post", title: "Merger approved")
+        result = run_tool(:create_studio_image, as: member, template_id: template.id, feed_item_id: item.id, compose: true)
+
+        expect(result).to include(success: true, draft_id: workspace.drafts.sole.id)
+        expect(template.studio_renders.sole).to have_attributes(rss_feed_item: item, values: include("headline" => "Merger approved"))
+        expect(workspace.drafts.sole.content).to eq("Merger approved\n\nhttps://blog.example/post")
+      end
+
       it "writes copy for the fields and hands over the editor" do
         service = instance_double(Ai::StudioTemplateService, suggest_copy: { "headline" => "We hired 10 people" })
         allow(Ai::StudioTemplateService).to receive(:new).and_return(service)

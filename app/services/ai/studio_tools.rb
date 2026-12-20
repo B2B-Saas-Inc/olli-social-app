@@ -16,21 +16,28 @@ module Ai
                          "post, up to 10 MB). Olli reads it into a template in the background, which takes about " \
                          "a minute and uses one AI request; check it with get_studio_template."
     DESIGN_DESCRIPTION = "Have Olli design a new Studio template from a description of how it should look and what " \
-                         "it is for. Takes about a minute in the background and uses one AI request; check it with " \
-                         "get_studio_template, then give the user the editor link to adjust it."
+                         "it is for. Say so in the prompt when it is for posts made from articles or an RSS feed: " \
+                         "its layers then come bound to the feed ({{title}}, {{image}} and the rest). Takes about a " \
+                         "minute in the background and uses one AI request; check it with get_studio_template, then " \
+                         "give the user the editor link to adjust it."
     BLANK_DESCRIPTION = "Start an empty Studio template for the user to build by hand in the layer editor. Uses no " \
                         "AI request. Give the user the editor link."
     FIGMA_DESCRIPTION = "Bring one Figma frame in as a Studio template, from a link to the frame (Copy link to " \
                         "selection in Figma). The user must have connected Figma on the Studio page first. Text, " \
-                        "shapes and pictures stay editable. Uses no AI request; check it with get_studio_template."
+                        "shapes and pictures stay editable, and a feed token written in the frame ({{title}} in a " \
+                        "text layer, {{image}} in a picture's layer name) binds that layer to the RSS feed. Uses no " \
+                        "AI request; check it with get_studio_template."
     SUGGEST_DESCRIPTION = "Write copy for each text field of a ready Studio template, about a topic. Uses one AI " \
                           "request. Returns the values: pass them to create_studio_image to make the image, or give " \
                           "the user the editor link to adjust them first."
     IMAGE_DESCRIPTION = "Make the finished image from a ready Studio template and save it to the Library, in the " \
                         "template's own size and the other standard post shapes. values fills the fields (text by " \
                         "field key; an image field takes {\"asset_id\": ...}); a field left out keeps the " \
-                        "template's sample content. With compose true and a caption it also saves a draft with the " \
-                        "image attached. Uses no AI request. Nothing is published."
+                        "template's sample content. feed_item_id fills the layers bound to the RSS feed " \
+                        "({{title}}, {{image}} and the rest) from that RSS item, or from the newest one with " \
+                        "\"latest\" (of feed_id when given); values still go on top. With compose true it also " \
+                        "saves a draft with the image attached: give a caption, or with a feed item the template's " \
+                        "caption for it is used and the draft links to the item. Uses no AI request. Nothing is published."
 
     def initialize(workspace:, user:)
       @workspace = workspace
@@ -90,11 +97,14 @@ module Ai
         next not_found unless template
         next refusal("You can't make images from this template.") unless policy(template).render?
 
+        feed_item = Studio::Draw.feed_item(@workspace, input[:feed_item_id], feed_id: input[:feed_id])
+        next refusal("You can't read that feed item.") if feed_item && !policy(feed_item).show?
+
         compose = input[:compose] == true
-        next refusal("Write the post text to save a draft.") if compose && input[:caption].to_s.strip.blank?
+        next refusal("Write the post text to save a draft.") if compose && input[:caption].to_s.strip.blank? && feed_item.nil?
 
         result = Studio::Draw.new(template: template, user: @user)
-                             .call(values: input[:values].to_h, caption: input[:caption], compose: compose)
+                             .call(values: input[:values].to_h, caption: input[:caption], compose: compose, feed_item: feed_item)
         { success: true, template_id: template.id, asset_id: result.asset.id, image_url: PublicBlobUrl.for(result.asset.file),
           draft_id: result.draft&.id, editor_path: editor_path(template),
           message: result.draft ? "Saved to the Library and to a draft. Nothing is published." : "Saved to the Library." }.compact

@@ -52,7 +52,7 @@ module Ai
       raise Studio::TemplateSchema::Invalid, "The AI reply could not be read." unless raw.is_a?(Hash)
 
       raw["canvas"] = (raw["canvas"].is_a?(Hash) ? raw["canvas"] : {}).merge("width" => width, "height" => height)
-      raw["layers"] = Array(raw["layers"]).grep(Hash).reject { |layer| layer["type"] == "image" && layer["brand"] != "logo" } if post
+      raw["layers"] = finished_layers(raw["layers"]) if post
       { definition: Studio::TemplateSchema.normalize(raw), model: served_model }
     end
 
@@ -62,6 +62,12 @@ module Ai
     end
 
     private
+
+    # A one-off for a post has no empty photo slots and takes nothing from a feed.
+    def finished_layers(layers)
+      kept = Array(layers).grep(Hash).reject { |layer| layer["type"] == "image" && layer["brand"] != "logo" }
+      kept.map { |layer| layer.except("bind", "if_empty") }
+    end
 
     def design_prompt(workspace, prompt, width, height, post)
       <<~PROMPT
@@ -129,8 +135,19 @@ module Ai
         '- Give a "field" (a short snake_case name) to each layer someone would change for a new post: headline, ' \
           "body text, names, dates, calls to action, photos. " \
           'List them in "fields" with a label, a kind ("text", "long_text" or "image"), max_chars for text and a ' \
-          "short hint. Leave decoration without a field."
+          "short hint. Leave decoration without a field.\n#{feed_rule}"
       end
+    end
+
+    # Lets a template the request means for articles come ready to fill from an
+    # RSS item (docs/studio-feed-fields.md).
+    def feed_rule
+      tokens = (Studio::TemplateSchema::FEED_TOKENS - ["image"]).map { |token| "{{#{token}}}" }.join(", ")
+      "- Only when the request is for posts made from articles, blog posts, news or an RSS feed: also give each " \
+        'layer the article fills a "bind" that says what goes in it. A text layer takes ' \
+        "#{tokens}, alone or inside words, such as \"By {{author}} · {{published_at}}\". " \
+        'The article\'s photo slot takes "{{image}}". Keep readable sample wording in "text", and add ' \
+        '"if_empty": "hide" to a bound layer the design reads well without. Bind nothing in any other template.'
     end
 
     # The workspace's own colours and fonts, when it has set them.

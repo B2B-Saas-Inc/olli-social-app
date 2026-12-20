@@ -101,7 +101,8 @@ export function FigmaImportPanel({ workspaceId }: { workspaceId: string }) {
       </div>
       <p className="max-w-prose text-sm text-muted-foreground">
         Text, plain shapes and pictures come in as layers you can edit. Icons, gradients and anything rotated come in
-        as flat pictures. Importing uses no AI requests.
+        as flat pictures. Text written as {'{{title}}'} or {'{{author}}'}, and a picture layer named {'{{image}}'},
+        are filled from your RSS feed. Importing uses no AI requests.
       </p>
       <p className="text-xs text-muted-foreground">
         Connected{status.handle ? ` as ${status.handle}` : ''}.{' '}

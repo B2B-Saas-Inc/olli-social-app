@@ -48,6 +48,37 @@ RSpec.describe Ai::StudioDesignService do
     expect(gemini).to have_received(:generate_text).with(hash_including(prompt: a_string_including("primary #AA0000")))
   end
 
+  context "when the reply binds layers to the feed" do
+    let(:reply) do
+      {
+        layers: [
+          { id: "photo", type: "image", x: 0, y: 0, width: 1080, height: 500, field: "photo", bind: "{{image}}" },
+          { id: "headline", type: "text", x: 76, y: 560, width: 928, height: 300, text: "Your headline here", field: "headline",
+            bind: "{{title}}", style: { font: "heading", size: 80 } },
+          { id: "byline", type: "text", x: 76, y: 900, width: 928, height: 60, text: "By the author", field: "byline",
+            bind: "By {{author}}", if_empty: "hide", style: { font: "body", size: 36 } }
+        ],
+        fields: [{ key: "headline", label: "Headline", kind: "text" }]
+      }.to_json
+    end
+
+    it "tells the model the feed tokens and keeps the bindings on a template", :aggregate_failures do
+      out = described_class.new.design(workspace: workspace, user: user, prompt: "A card for each blog post from our RSS feed")
+
+      tokens = "{{title}}, {{description}}, {{link}}, {{author}}, {{published_at}}, {{feed_name}}"
+      expect(gemini).to have_received(:generate_text).with(hash_including(prompt: a_string_including(tokens, '"{{image}}"')))
+      expect(out[:definition]["layers"].pluck("bind")).to eq(["{{image}}", "{{title}}", "By {{author}}"])
+      expect(out[:definition]["layers"].last).to include("if_empty" => "hide", "text" => "By the author")
+    end
+
+    it "binds nothing on a one-off for a post", :aggregate_failures do
+      out = described_class.new.design(workspace: workspace, user: user, prompt: "Hiring", post: "We are hiring two engineers.")
+
+      expect(gemini).to have_received(:generate_text).with(hash_including(prompt: satisfy { |text| text.exclude?("{{title}}") }))
+      expect(out[:definition]["layers"].pluck("bind").compact).to be_empty
+    end
+  end
+
   it "makes a finished one-off for a post: its words in the brief, no empty photo slots", :aggregate_failures do
     out = described_class.new.design(workspace: workspace, user: user, prompt: "Hiring", post: "We are hiring two engineers.")
 

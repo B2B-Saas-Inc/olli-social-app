@@ -22,6 +22,11 @@ Imports stay off (the Studio page says "not set up on this server yet") until th
 | Rectangle or circle filled with a picture | An image field holding that picture, saved to the Library |
 | Vectors, icons, gradients on shapes, masks, anything rotated | A flat picture that Figma draws, saved to the Library and not editable |
 | Hidden layers | Left out |
+| Text that contains a feed token, such as `{{title}}` or `By {{author}}` | A text layer bound to the RSS feed with those words. Its sample wording shows a plain word in place of each token ("Title", "By Author") |
+| A text layer whose *name* contains a feed token | Bound the same way; the layer's own words stay as its sample |
+| A picture-filled layer whose name contains `{{image}}` | An image field that takes the feed item's picture |
+
+The tokens are the ones in [studio-feed-fields.md](studio-feed-fields.md). A token the feed does not have, such as `{{price}}`, is left as plain words to fill in.
 
 A template holds 40 layers. A frame with more has its text-free groups flattened into pictures; if that is still too many the import says so.
 

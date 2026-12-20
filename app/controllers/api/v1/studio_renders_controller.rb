@@ -63,10 +63,14 @@ module Api
 
         compose = ActiveModel::Type::Boolean.new.cast(params[:compose])
         caption = params[:caption].to_s
-        return render_error("Write the post text before opening it in Compose.", code: "CAPTION_REQUIRED") if compose && caption.blank?
+        feed_item = ::Studio::Draw.feed_item(current_workspace, params[:feed_item_id], feed_id: params[:feed_id])
+        authorize feed_item, :show? if feed_item
+        if compose && caption.blank? && feed_item.nil?
+          return render_error("Write the post text before opening it in Compose.", code: "CAPTION_REQUIRED")
+        end
 
         result = ::Studio::Draw.new(template: @template, user: current_user)
-                               .call(values: values_param, caption: caption, compose: compose)
+                               .call(values: values_param, caption: caption, compose: compose, feed_item: feed_item)
         render_saved(result)
       end
 

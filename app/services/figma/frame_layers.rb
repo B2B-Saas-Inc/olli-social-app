@@ -2,7 +2,9 @@
 
 module Figma
   # Turns one Figma frame into a Studio layout. Text stays text, and each text
-  # layer becomes a field to fill in. Rectangles, ellipses and lines with one
+  # layer becomes a field to fill in. A feed token ({{title}} and the rest) in
+  # a text layer's words or name, or {{image}} in a picture's name, binds that
+  # layer to the RSS feed (FeedTokens). Rectangles, ellipses and lines with one
   # plain colour become shapes. A rectangle or circle filled with a picture
   # becomes an image slot holding that picture. Everything Studio has no layer
   # for (vectors, icons, gradients on shapes, masks, anything rotated) is
@@ -145,10 +147,19 @@ module Figma
       return if text.strip.empty?
 
       style = TextStyle.new(node, @scale)
-      layer = layer_for(node, box, opacity, "text").merge("text" => text, "style" => style.to_h)
+      # Tokens in the words become the binding, and a readable sample stands in
+      # for them. Tokens in the layer's name bind it and keep its words.
+      written = FeedTokens.text_bind(text)
+      layer = layer_for(node, box, opacity, "text").merge("text" => written ? FeedTokens.plain(text) : text, "style" => style.to_h)
       widen(layer, style.align)
       add_field(layer, node, text.length > 120 ? "long_text" : "text")
+      bind(layer, written || FeedTokens.text_bind(node["name"]))
       @layers << layer
+    end
+
+    # A bound layer is filled through its field, so one past the field limit stays unbound.
+    def bind(layer, binding)
+      layer["bind"] = binding if binding && layer["field"]
     end
 
     # Room for the same words in Studio's font, which may set a little wider.
@@ -161,9 +172,10 @@ module Figma
     def add_picture(node, box, opacity, paint, corner)
       layer = layer_for(node, box, opacity, "image").merge(
         "fit" => paint["scaleMode"] == "FIT" ? "contain" : "cover", "radius" => radius(corner),
-        "placeholder" => node["name"].to_s.squish.slice(0, 80).presence
+        "placeholder" => FeedTokens.plain(node["name"]).squish.slice(0, 80).presence
       )
       add_field(layer, node, "image")
+      bind(layer, ("{{image}}" if FeedTokens.image?(node["name"])))
       @fills[layer["id"]] = paint["imageRef"] if paint["imageRef"].present?
       @layers << layer
     end
@@ -177,7 +189,7 @@ module Figma
     end
 
     def layer_for(node, box, opacity, type)
-      { "id" => "figma-#{@layers.size + 1}", "type" => type, "name" => node["name"].to_s.squish.slice(0, 60).presence,
+      { "id" => "figma-#{@layers.size + 1}", "type" => type, "name" => FeedTokens.plain(node["name"]).squish.slice(0, 60).presence,
         "x" => ((box["x"].to_f - @box["x"].to_f) * @scale).round(1), "y" => ((box["y"].to_f - @box["y"].to_f) * @scale).round(1),
         "width" => [box["width"].to_f * @scale, 1].max.round(1), "height" => [box["height"].to_f * @scale, 1].max.round(1),
         "opacity" => opacity.round(3) }
@@ -187,12 +199,13 @@ module Figma
     def add_field(layer, node, kind)
       return if @fields.size >= MAX_FIELDS
 
-      base = Studio::TemplateSchema.layer_field_key(node["name"]) || kind
+      name = FeedTokens.plain(node["name"]).squish
+      base = Studio::TemplateSchema.layer_field_key(name) || kind
       key = base
       count = 1
       key = "#{base.slice(0, 36)}_#{count += 1}" while @fields.any? { |field| field["key"] == key }
       layer["field"] = key
-      @fields << { "key" => key, "label" => node["name"].to_s.squish.slice(0, 60).presence, "kind" => kind }.compact
+      @fields << { "key" => key, "label" => name.slice(0, 60).presence, "kind" => kind }.compact
     end
 
     def radius(value)
