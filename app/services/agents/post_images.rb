@@ -20,9 +20,15 @@ module Agents
     FAILURES = [
       ::Ai::BaseService::QuotaExceededError, ::Ai::BaseService::ProviderError, ::Ai::BaseService::RateLimitError,
       ::Studio::TemplateSchema::Invalid, ::Studio::RenderSaver::Refused, ActiveRecord::RecordInvalid,
-      ActiveRecord::RecordNotFound, Faraday::Error, Vips::Error
+      ActiveRecord::RecordNotFound, Faraday::Error
     ].freeze
     UNAVAILABLE = "Olli could not make the image just now."
+
+    # What leaves the drafts as text. libvips is loaded on first use, not at
+    # boot (Gemfile), so its error is named only once it exists.
+    def self.failures
+      defined?(::Vips::Error) ? FAILURES + [::Vips::Error] : FAILURES
+    end
 
     # Why this workspace cannot have images made, as a tool or endpoint
     # answers it, or nil. Studio's own plan and module checks.
@@ -63,7 +69,7 @@ module Agents
       drafts.each { |draft| draft.update!(media_items: [item]) }
       rows.each { |row| row["asset_id"] = asset.id }
       true
-    rescue *FAILURES => e
+    rescue *self.class.failures => e
       @problem = e.is_a?(::Ai::BaseService::QuotaExceededError) || e.is_a?(::Studio::TemplateSchema::Invalid) ? e.message : UNAVAILABLE
       Rails.error.report(e, handled: true, context: { agent_run_id: @run&.id, feature: "agent_post_image" })
       false
