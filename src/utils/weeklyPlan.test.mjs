@@ -1,7 +1,7 @@
 // Run with: npm test (Node 22.18 or later, which loads the .ts import directly)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { nextPlanLabel, planHeadline, planInProgress, postStateLabel, weekLabel } from './weeklyPlan.ts'
+import { angleLabel, nextPlanLabel, planHeadline, planInProgress, postStateLabel, postStateTone, weekLabel, weekRangeLabel } from './weeklyPlan.ts'
 
 const plan = (extra) => ({ id: 'p', week_of: '2026-12-21', status: 'succeeded', summary: null, skipped: null, error: null,
   created_at: '2026-12-21T12:00:00Z', posts: [], ...extra })
@@ -28,4 +28,21 @@ test('labels read plainly', () => {
   assert.equal(postStateLabel('turned_down'), 'Turned down')
   assert.equal(weekLabel('2027-01-04'), 'Jan 4')
   assert.equal(nextPlanLabel('2026-12-28T12:00:00Z', 'America/Chicago'), 'Mon, Dec 28, 6:00 AM')
+})
+
+test('angles and week ranges read plainly', () => {
+  assert.equal(angleLabel('how_to'), 'How-to')
+  assert.equal(angleLabel('behind_the_scenes'), 'Behind the scenes')
+  assert.equal(angleLabel('case_study'), 'Case study')
+  assert.equal(weekRangeLabel('2026-12-21'), 'Dec 21 – 27')
+  assert.equal(weekRangeLabel('2026-12-28'), 'Dec 28 – Jan 3')
+})
+
+test('a status colour says whether the reader has something to do', () => {
+  assert.equal(postStateTone('waiting'), 'warning')
+  assert.equal(postStateTone('needs_detail'), 'warning')
+  assert.equal(postStateTone('approved'), 'positive')
+  assert.equal(postStateTone('turned_down'), 'negative')
+  assert.equal(postStateTone('not_written'), 'negative')
+  assert.equal(postStateTone('writing'), 'info')
 })
