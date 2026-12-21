@@ -134,7 +134,7 @@ class CalendarEvent < ApplicationRecord
     end
     errors.add(:base, "YouTube needs an explicit made-for-kids choice.") unless [true, false].include?(options["made_for_kids"])
     visibility = options.fetch("visibility", "private")
-    errors.add(:base, "YouTube allows only private uploads from Olli for now.") unless ::Youtube::OAuthService.visibilities.include?(visibility)
+    errors.add(:base, "YouTube visibility must be private, unlisted or public.") unless ::Youtube::OAuthService.visibilities.include?(visibility)
     return if options["thumbnail_asset_id"].blank?
 
     asset = workspace.assets.find_by(id: options["thumbnail_asset_id"])

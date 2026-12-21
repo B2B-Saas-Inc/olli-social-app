@@ -93,7 +93,7 @@ module Social
 
       def validate_metadata!
         visibility = @event.youtube_options.fetch("visibility", "private")
-        raise PublishError, "YouTube allows only private uploads from Olli for now." unless OAuth.visibilities.include?(visibility)
+        raise PublishError, "YouTube visibility must be private, unlisted or public." unless OAuth.visibilities.include?(visibility)
       end
 
       def cipher
