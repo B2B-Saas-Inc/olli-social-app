@@ -15,6 +15,7 @@ import { apiErrorMessage } from '@/utils/apiError'
 import { ClipForm } from './ClipForm'
 import { FeedCard } from './FeedCard'
 import { FeedSide } from './FeedSide'
+import { WeeklyPlanCard } from './WeeklyPlanCard'
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
 // A count that starts a sentence: a word up to ten, then the figure.
@@ -161,6 +162,8 @@ export default function FeedPage() {
           {clipping && workspaceId && (
             <ClipForm workspaceId={workspaceId} isAdmin={isAdmin} onClipped={onClipped} onCancel={() => setClipping(false)} />
           )}
+
+          {workspaceId && <WeeklyPlanCard workspaceId={workspaceId} />}
 
           <Tabs
             value={tab}

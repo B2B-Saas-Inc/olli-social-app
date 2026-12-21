@@ -45,3 +45,47 @@ export function nextPlanLabel(isoTime: string, timeZone?: string): string {
     weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone,
   })
 }
+
+const ANGLE_LABELS: Record<string, string> = {
+  story: 'Story',
+  lesson: 'Lesson',
+  opinion: 'Opinion',
+  how_to: 'How-to',
+  behind_the_scenes: 'Behind the scenes',
+  news: 'News',
+}
+
+/** "How-to" for a planner angle; an unknown one reads as plain words. */
+export function angleLabel(angle: string): string {
+  if (ANGLE_LABELS[angle]) return ANGLE_LABELS[angle]
+  const words = angle.replace(/_/g, ' ').trim()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+export type PostTone = 'info' | 'warning' | 'positive' | 'negative' | 'neutral'
+
+const STATE_TONES: Record<PlannedPostState, PostTone> = {
+  writing: 'info',
+  waiting: 'warning',
+  approved: 'positive',
+  turned_down: 'negative',
+  drafted: 'neutral',
+  needs_detail: 'warning',
+  removed: 'neutral',
+  not_written: 'negative',
+}
+
+/** The colour family a post's status chip is drawn in. */
+export function postStateTone(state: PlannedPostState): PostTone {
+  return STATE_TONES[state] ?? 'neutral'
+}
+
+/** "Dec 21 – 27", or "Dec 28 – Jan 3" across a month, for the week starting on an ISO Monday. */
+export function weekRangeLabel(isoMonday: string): string {
+  const [year = 1970, month = 1, day = 1] = isoMonday.split('-').map(Number)
+  const end = new Date(Date.UTC(year, month - 1, day + 6))
+  const start = weekLabel(isoMonday)
+  const sameMonth = end.getUTCMonth() === month - 1
+  const finish = sameMonth ? String(end.getUTCDate()) : weekLabel(end.toISOString().slice(0, 10))
+  return `${start} – ${finish}`
+}
