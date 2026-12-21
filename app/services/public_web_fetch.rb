@@ -24,7 +24,8 @@ module PublicWebFetch
     raise Unavailable
   end
 
-  def download(uri, limit, allowed, redirects = 3)
+  # With a sink the body is written to it instead of returned, for files too big to hold in memory.
+  def download(uri, limit, allowed, redirects = 3, sink: nil)
     raise Unavailable unless uri.is_a?(URI::HTTP) && uri.host.present? && !uri.userinfo && uri.port == uri.default_port
 
     address = Addrinfo.getaddrinfo(uri.hostname, uri.port, :INET, :STREAM).first&.ip_address
@@ -33,7 +34,8 @@ module PublicWebFetch
     http = Net::HTTP.new(uri.hostname, uri.port, nil)
     http.ipaddr = address
     http.use_ssl = uri.scheme == "https"
-    http.open_timeout = http.read_timeout = 3
+    http.open_timeout = 3
+    http.read_timeout = sink ? 15 : 3
     http.max_retries = 0
     location = nil
     http.request(Net::HTTP::Get.new(uri.request_uri, "Accept-Encoding" => "identity")) do |response|
@@ -46,6 +48,17 @@ module PublicWebFetch
       raise Unavailable unless response.is_a?(Net::HTTPSuccess) && allowed.include?(response.content_type)
       raise Unavailable if response["content-length"].to_i > limit
 
+      if sink
+        written = 0
+        response.read_body do |chunk|
+          written += chunk.bytesize
+          raise Unavailable if written > limit
+
+          sink.write(chunk)
+        end
+        return [uri, nil]
+      end
+
       bytes = +"".b
       response.read_body do |chunk|
         raise Unavailable if bytes.bytesize + chunk.bytesize > limit
@@ -54,6 +67,6 @@ module PublicWebFetch
       end
       return [uri, bytes]
     end
-    download(URI.join(uri.to_s, location), limit, allowed, redirects - 1)
+    download(URI.join(uri.to_s, location), limit, allowed, redirects - 1, sink: sink)
   end
 end
