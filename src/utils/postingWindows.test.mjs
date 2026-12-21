@@ -2,7 +2,7 @@
 // and says when the server will refuse. Run with: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { clock, fromTimeInput, outsideNotice, toTimeInput, wallClock, windowAt } from './postingWindows.ts'
+import { clock, dayLabel, fromTimeInput, outsideNotice, toTimeInput, wallClock, windowAt } from './postingWindows.ts'
 
 const morning = {
   id: 'w1', name: 'Morning', start_minute: 540, end_minute: 720, days: [0, 1, 2, 3, 4], timing_mode: 'fixed_times',
@@ -96,4 +96,9 @@ test('the grid shows 8 AM to 7 PM, widened for early and late windows', async ()
   assert.deepEqual(gridHours([morning], []), { from: 8, to: 19 })
   assert.deepEqual(gridHours([{ ...morning, start_minute: 390, end_minute: 1290 }], []), { from: 6, to: 22 })
   assert.deepEqual(gridHours([], [1400]), { from: 8, to: 24 })
+})
+
+test('dayLabel names the weekday, date and year of one day', () => {
+  assert.equal(dayLabel('2026-12-21'), 'Mon, Dec 21, 2026')
+  assert.equal(dayLabel('2027-01-01'), 'Fri, Jan 1, 2027')
 })

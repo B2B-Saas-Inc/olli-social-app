@@ -7,6 +7,7 @@ import { calendarApi } from '@/api/calendar'
 import { postingWindowsApi, type PostingSlot } from '@/api/postingWindows'
 import { workspacesApi } from '@/api/workspaces'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
+import { DayView } from '@/components/posting/DayView'
 import { WeekView } from '@/components/posting/WeekView'
 import { WindowSettings } from '@/components/posting/WindowSettings'
 import { WeekViewOptions } from '@/components/posting/WeekViewOptions'
@@ -18,7 +19,7 @@ import { useWorkspace } from '@/hooks/useWorkspace'
 import type { CalendarEvent } from '@/types'
 import { apiErrorMessage } from '@/utils/apiError'
 import { trackEvent } from '@/lib/posthog'
-import { addDays, mondayOf, stateSentence, wallClock, weekLabel } from '@/utils/postingWindows'
+import { addDays, dayLabel, mondayOf, stateSentence, wallClock, weekLabel } from '@/utils/postingWindows'
 
 /** Remembers that an admin kept the workspace's time zone, so the question is asked once. */
 const TZ_KEPT = 'olli.posting.timeZoneKept'
@@ -29,17 +30,20 @@ interface Props {
   /** The Week and Month switch, which the page owns. */
   viewSwitch: React.ReactNode
   onOpenEvent: (event: CalendarEvent) => void
+  /** Week shows the grid; day lists every post of one day. */
+  mode?: 'week' | 'day'
 }
 
 /** The Calendar's Week view with posting windows (spec 8.2, 8.3, 11.8). */
-export function CalendarWeek({ header, viewSwitch, onOpenEvent }: Props) {
+export function CalendarWeek({ header, viewSwitch, onOpenEvent, mode = 'week' }: Props) {
   const { workspace, workspaceId } = useWorkspace()
   const { isAdmin } = useRole()
   const navigate = useNavigate()
   const windowsQuery = usePostingWindows(workspaceId)
   const timeZone = windowsQuery.data?.timeZone ?? 'UTC'
   const [now, setNow] = useState(() => new Date())
-  const [monday, setMonday] = useState<string | null>(null)
+  // The date the view is on; null follows today. Week mode uses its Monday.
+  const [date, setDate] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [showSettings, setShowSettings] = useState(true)
   const { calendarWeek, setCalendarWeek } = useUiPreferences()
@@ -49,8 +53,12 @@ export function CalendarWeek({ header, viewSwitch, onOpenEvent }: Props) {
     return () => clearInterval(timer)
   }, [])
 
-  const thisMonday = mondayOf(wallClock(now, timeZone).ymd)
-  const week = monday ?? thisMonday
+  const today = wallClock(now, timeZone).ymd
+  const thisMonday = mondayOf(today)
+  const isDay = mode === 'day'
+  const day = date ?? today
+  const week = mondayOf(day)
+  const step = isDay ? 1 : 7
   const sunday = addDays(week, 6)
 
   // A day either side, so posts near midnight in the workspace's zone are fetched.
@@ -75,9 +83,11 @@ export function CalendarWeek({ header, viewSwitch, onOpenEvent }: Props) {
   })
 
   const events = useMemo(() => {
-    const days = new Set(Array.from({ length: 7 }, (_, i) => addDays(week, i)))
-    return (eventsQuery.data?.events ?? []).filter((e) => days.has(wallClock(new Date(e.scheduled_for), timeZone).ymd))
-  }, [eventsQuery.data, week, timeZone])
+    const days = new Set(isDay ? [day] : Array.from({ length: 7 }, (_, i) => addDays(week, i)))
+    return (eventsQuery.data?.events ?? [])
+      .filter((e) => days.has(wallClock(new Date(e.scheduled_for), timeZone).ymd))
+      .sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))
+  }, [eventsQuery.data, week, day, isDay, timeZone])
 
   if (windowsQuery.isLoading) return <>{header('')}<LoadingSpinner /></>
   if (windowsQuery.isError || !windowsQuery.data) {
@@ -103,13 +113,13 @@ export function CalendarWeek({ header, viewSwitch, onOpenEvent }: Props) {
       <div className="flex flex-wrap items-center gap-2">
         {viewSwitch}
         <div className="flex items-center">
-          <Button variant="ghost" size="icon" aria-label="Previous week" onClick={() => setMonday(addDays(week, -7))}><ChevronLeft className="h-4 w-4" /></Button>
-          <h2 className="min-w-[10rem] text-center font-semibold" aria-live="polite">{weekLabel(week)}</h2>
-          <Button variant="ghost" size="icon" aria-label="Next week" onClick={() => setMonday(addDays(week, 7))}><ChevronRight className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" aria-label={isDay ? 'Previous day' : 'Previous week'} onClick={() => setDate(addDays(isDay ? day : week, -step))}><ChevronLeft className="h-4 w-4" /></Button>
+          <h2 className="min-w-[10rem] text-center font-semibold" aria-live="polite">{isDay ? dayLabel(day) : weekLabel(week)}</h2>
+          <Button variant="ghost" size="icon" aria-label={isDay ? 'Next day' : 'Next week'} onClick={() => setDate(addDays(isDay ? day : week, step))}><ChevronRight className="h-4 w-4" /></Button>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setMonday(null)} disabled={week === thisMonday}>Today</Button>
+        <Button variant="outline" size="sm" onClick={() => setDate(null)} disabled={isDay ? day === today : week === thisMonday}>Today</Button>
         <span className="ml-auto text-sm text-text-secondary">Times are in the workspace's time zone, {timeZone}.</span>
-        <WeekViewOptions value={calendarWeek} onChange={setCalendarWeek} />
+        {!isDay && <WeekViewOptions value={calendarWeek} onChange={setCalendarWeek} />}
         <Button variant="outline" size="sm" aria-expanded={showSettings} aria-controls="window-settings" onClick={() => setShowSettings((s) => !s)}>
           <SlidersHorizontal className="mr-2 h-4 w-4" aria-hidden />
           {showSettings ? 'Hide window settings' : 'Show window settings'}
@@ -119,7 +129,17 @@ export function CalendarWeek({ header, viewSwitch, onOpenEvent }: Props) {
       {/* With the settings hidden the week takes the whole width. */}
       <div className={showSettings ? 'grid gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]' : 'grid'}>
         <div>
-          {eventsQuery.isLoading ? <LoadingSpinner /> : (
+          {eventsQuery.isLoading ? <LoadingSpinner /> : isDay ? (
+            <DayView
+              day={day}
+              timeZone={timeZone}
+              windows={windows}
+              events={events}
+              slots={slotsQuery.data ?? []}
+              onOpenEvent={onOpenEvent}
+              onOpenSlot={openSlot}
+            />
+          ) : (
             <WeekView
               monday={week}
               timeZone={timeZone}

@@ -113,6 +113,11 @@ export function weekLabel(monday: string): string {
   return `${fmt(monday, { month: 'short', day: 'numeric' })} to ${fmt(sunday, sameMonth ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}, ${sunday.slice(0, 4)}`
 }
 
+/** "Mon, Dec 21, 2026". */
+export function dayLabel(ymd: string): string {
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${ymd}T12:00:00Z`))
+}
+
 /** Whether an instant falls inside any window at all, whoever posts it. */
 export function insideAny(windows: PostingWindow[], date: Date, timeZone: string): boolean {
   const { weekday, minute } = wallClock(date, timeZone)

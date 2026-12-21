@@ -91,8 +91,8 @@ export default function CalendarPage() {
   const [currentMonth, setCurrentMonth] = useState(new Date())
   // Spec 8.2: Week is the default while posting windows are on; Month keeps today's layout.
   const windowsOn = useModuleFlag('posting_windows')
-  const [view, setView] = useState<'week' | 'month'>('week')
-  const showWeek = windowsOn && view === 'week'
+  const [view, setView] = useState<'day' | 'week' | 'month'>('week')
+  const showWeek = windowsOn && view !== 'month'
   const [createOpen, setCreateOpen] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
   // Which post is open, for answers that arrive after another was opened.
@@ -372,7 +372,7 @@ export default function CalendarPage() {
 
   const viewSwitch = (
     <div role="group" aria-label="Calendar view" className="inline-flex rounded-md border border-border-subtle bg-surface-muted p-0.5">
-      {(['week', 'month'] as const).map((v) => (
+      {(['day', 'week', 'month'] as const).map((v) => (
         <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
           className={cn('rounded px-3 py-1 text-sm capitalize', view === v ? 'bg-surface-raised font-semibold shadow-sm' : 'text-text-secondary')}>
           {v}
@@ -386,7 +386,7 @@ export default function CalendarPage() {
       {!showWeek && header('Plan and schedule your content')}
 
       {showWeek ? (
-        <CalendarWeek header={header} viewSwitch={viewSwitch} onOpenEvent={openDetail} />
+        <CalendarWeek header={header} viewSwitch={viewSwitch} onOpenEvent={openDetail} mode={view === 'day' ? 'day' : 'week'} />
       ) : query.isLoading ? (
         <LoadingSpinner />
       ) : (
