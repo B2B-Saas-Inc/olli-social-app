@@ -72,11 +72,12 @@ const COMPOSE_CATEGORY_COLORS: Record<ComposePromptCategory, string> = {
 // Build the model dropdown options.
 //
 // Model values come from three sources, in priority order:
-//   1. Curated catalog (Ai::ModelCatalog) - the only models the backend will
-//      accept on save. Always shown.
-//   2. Live provider /v1/models response - shown for visibility but visually
-//      flagged as 'unsupported' since saving them returns 422. The flag means
-//      "not in our catalog", not that the provider has dropped the model.
+//   1. Curated catalog (Ai::ModelCatalog) - the defaults and suggestions.
+//      Always shown, and saved without a provider check.
+//   2. Live provider /v1/models response - shown so a new release can be
+//      picked the day it ships. The backend checks these with the provider on
+//      save, so they are flagged as 'checked on save'; a 422 means the
+//      provider does not serve the model.
 //   3. The currently saved value - included so the form never silently drops
 //      a stale config the operator hasn't replaced yet.
 function buildModelOptions(
@@ -450,7 +451,7 @@ export default function AIConfigPage() {
                     <SelectContent>
                       {primaryModelOptions.map((m) => (
                         <SelectItem key={m.value} value={m.value}>
-                          {m.value}{!m.supported && ' (unsupported)'}
+                          {m.value}{!m.supported && ' (checked on save)'}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -500,7 +501,7 @@ export default function AIConfigPage() {
                     <SelectContent>
                       {fallbackModelOptions.map((m) => (
                         <SelectItem key={m.value} value={m.value}>
-                          {m.value}{!m.supported && ' (unsupported)'}
+                          {m.value}{!m.supported && ' (checked on save)'}
                         </SelectItem>
                       ))}
                     </SelectContent>

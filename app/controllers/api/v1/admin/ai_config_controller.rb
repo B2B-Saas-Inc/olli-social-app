@@ -41,15 +41,15 @@ module Api
             avatar_provider avatar_model
           ]
 
-          # Validate provider/model pairs against Ai::ModelCatalog before writing
-          # the cache. A provider's /v1/models endpoint lists ids that our
-          # request code cannot call (retired models, or models that reject
-          # parameters we send). Persisting one of those was the root cause of
-          # the production 503s on /compose. Reject upfront with a clear 422.
+          # Check provider/model pairs before writing the cache. Persisting a
+          # model the provider cannot serve was the root cause of the
+          # production 503s on /compose. Catalog models pass as is; any other
+          # id is checked against the provider (Ai::ModelProbe). A refused id
+          # is a 422, and one we could not check is a 503 so the admin retries.
           validation_error = validate_ai_config_params(params)
           if validation_error
-            return render json: { error: "validation_failed", message: validation_error },
-                          status: :unprocessable_content
+            return render json: { error: "validation_failed", message: validation_error[:message] },
+                          status: validation_error[:status]
           end
 
           changes = {}
@@ -270,19 +270,19 @@ module Api
           }
         end
 
-        # Returns the cached model only if it is still in the allowlist; else nil
-        # so the caller falls through to a fresh default. Protects against stale
-        # cache values left over from earlier deployments.
+        # Returns the cached model only if it can belong to the provider; else
+        # nil so the caller falls through to a fresh default. Protects against a
+        # saved model left under the wrong provider.
         def sanitized_model(provider, model)
           return nil if model.blank?
-          return nil unless ::Ai::ModelCatalog.allowed?(provider: provider, model: model)
+          return nil unless ::Ai::ModelCatalog.usable?(provider: provider, model: model)
 
           model
         end
 
         # Validates only the keys present in the payload. Unknown keys are
-        # ignored (the calling action filters by an allowlist). Returns a
-        # human-readable error string, or nil if everything passes.
+        # ignored (the calling action filters by an allowlist). Returns
+        # { message:, status: } for the first problem, or nil if everything passes.
         def validate_ai_config_params(params)
           providers_to_check = {
             "primary_provider" => "primary_model",
@@ -295,22 +295,38 @@ module Api
             model_value    = params[model_key].presence
 
             if provider_value && !::Ai::ModelCatalog.provider_supported?(provider_value)
-              return "#{provider_key}=#{provider_value.inspect} is not a supported provider. Allowed: #{::Ai::ModelCatalog::PROVIDERS.join(", ")}."
+              return { message: "#{provider_key}=#{provider_value.inspect} is not a supported provider. " \
+                                "Allowed: #{::Ai::ModelCatalog::PROVIDERS.join(", ")}.",
+                       status: :unprocessable_content }
             end
 
             # When the model changes (or the provider changes without an explicit
-            # new model), validate the resulting (provider, model) pair against
-            # the catalog so we never persist a non-callable id.
+            # new model), check the resulting (provider, model) pair so we never
+            # persist a non-callable id.
             next unless model_value
 
             effective_provider = provider_value || cached_or_env(provider_key, nil)
-            unless ::Ai::ModelCatalog.allowed?(provider: effective_provider.to_s, model: model_value)
-              return "#{model_key}=#{model_value.inspect} is not in the catalog for provider=#{effective_provider.inspect}. " \
-                     "Allowed models: #{::Ai::ModelCatalog::MODELS[effective_provider.to_s.to_sym]&.join(", ") || "none"}."
-            end
+            error = model_error(model_key, effective_provider, model_value)
+            return error if error
           end
 
           nil
+        end
+
+        def model_error(model_key, provider, model)
+          provider = provider.to_s
+          return nil if ::Ai::ModelCatalog.allowed?(provider: provider, model: model)
+          # The form sends every field on each save; an id already saved was checked then.
+          return nil if model == cached_or_env(model_key, nil)
+
+          unless ::Ai::ModelCatalog.well_formed?(provider: provider, model: model)
+            return { message: "#{model_key}=#{model.inspect} is not a #{provider} model id.", status: :unprocessable_content }
+          end
+
+          result = ::Ai::ModelProbe.call(provider: provider, model: model)
+          return nil if result.ok?
+
+          { message: result.message, status: result.not_found? ? :unprocessable_content : :service_unavailable }
         end
 
         def cached_or_env(key, default)

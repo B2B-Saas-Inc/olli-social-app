@@ -51,6 +51,12 @@ RSpec.describe Ai::BaseService do
       expect(described_class.new(provider: :openai).config[:model]).to eq("gpt-6-luna")
     end
 
+    it "uses a saved model that is not in the catalog, since it was checked when saved" do
+      stub_admin_config(primary_provider: "anthropic", primary_model: "claude-sonnet-9-1")
+
+      expect(described_class.new.config[:model]).to eq("claude-sonnet-9-1")
+    end
+
     it "ignores a saved model that belongs to another provider" do
       stub_admin_config(primary_provider: "openai", fallback_model: "gpt-6-luna")
 

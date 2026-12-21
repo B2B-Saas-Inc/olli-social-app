@@ -11,12 +11,15 @@ module Ai
   # save such an id into the AI config cache caused production 503s because
   # both primary and fallback paths ended up routed at non-callable models.
   #
-  # This catalog is the curated allowlist of models the provider currently
-  # serves and that our request code is written for. Server-side validation in
-  # Api::V1::Admin::AiConfigController#update checks against it; the frontend
-  # also falls back to it when the live /v1/models call returns nothing.
+  # This catalog is the curated list of models the provider currently serves
+  # and that our request code is written for. It supplies the defaults and the
+  # dropdown suggestions, and the frontend falls back to it when the live
+  # /v1/models call returns nothing. It is not the gate for saving a model:
+  # Api::V1::Admin::AiConfigController#update accepts a catalog id as is and
+  # checks any other well-formed id against the provider with Ai::ModelProbe,
+  # so a new release can be selected the day it ships.
   #
-  # Before adding an id, check the provider's model and deprecation pages and
+  # Before adding an id as a default or suggestion, check the provider's model and deprecation pages and
   # that the request shape in the matching service still suits it. Remove an
   # id once the provider stops serving it.
   #   Anthropic: https://platform.claude.com/docs/en/about-claude/model-deprecations
@@ -47,6 +50,7 @@ module Ai
       # organizations.
       anthropic: %w[
         claude-sonnet-4-6
+        claude-sonnet-5-6
         claude-sonnet-5-5
         claude-sonnet-5
         claude-opus-5-5
@@ -70,6 +74,15 @@ module Ai
 
     PROVIDERS = MODELS.keys.map(&:to_s).freeze
 
+    # Shape of an id for each provider. Ids go into request URLs, so anything
+    # else is refused before it reaches the provider. The prefix also keeps one
+    # provider's model from being used for another.
+    ID_PATTERNS = {
+      gemini: /\Agemini-[A-Za-z0-9.-]+\z/,
+      anthropic: /\Aclaude-[A-Za-z0-9.-]+\z/,
+      openai: /\Agpt-[A-Za-z0-9.-]+\z/
+    }.freeze
+
     module_function
 
     # Recommended default model for a provider.
@@ -91,6 +104,28 @@ module Ai
       return false if model.to_s.strip.empty?
 
       list.include?(model.to_s)
+    end
+
+    # Returns true if the id has the shape of a model id for the provider.
+    #
+    # @param provider [String, Symbol]
+    # @param model [String]
+    # @return [Boolean]
+    def well_formed?(provider:, model:)
+      pattern = ID_PATTERNS[provider.to_s.to_sym]
+      return false if pattern.nil?
+
+      pattern.match?(model.to_s)
+    end
+
+    # Returns true if a model that is already saved may be used with the
+    # provider: in the catalog, or well-formed (it was checked when saved).
+    #
+    # @param provider [String, Symbol]
+    # @param model [String]
+    # @return [Boolean]
+    def usable?(provider:, model:)
+      allowed?(provider: provider, model: model) || well_formed?(provider: provider, model: model)
     end
 
     # Returns true if the provider is supported.

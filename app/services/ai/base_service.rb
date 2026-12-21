@@ -171,7 +171,7 @@ module Ai
       # A saved model is only used by the provider it belongs to. The fallback
       # slot holds another provider's model whenever the provider falling back
       # is not the one the admin chose, and calling it would always fail.
-      return cached if ModelCatalog.allowed?(provider: provider_sym, model: cached)
+      return cached if ModelCatalog.usable?(provider: provider_sym, model: cached)
 
       PROVIDER_CONFIGS.dig(provider_sym, :model)
     end
