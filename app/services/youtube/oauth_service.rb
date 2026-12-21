@@ -7,10 +7,13 @@ module Youtube
     SCOPES = %w[youtube.upload youtube.readonly].map { |s| "https://www.googleapis.com/auth/#{s}" }.freeze
     ERROR = "Reconnect this YouTube channel."
 
-    # Google locks uploads from unaudited API projects to private. Turn this on
-    # once the YouTube API Services audit has passed for Olli's Google project.
+    VISIBILITIES = %w[private unlisted public].freeze
+
+    # Any visibility may be requested. Until Olli's Google project passes the YouTube API Services
+    # audit, Google locks uploads to private; the publisher records what YouTube applied as
+    # `actual_visibility`.
     def self.visibilities
-      ActiveModel::Type::Boolean.new.cast(ENV.fetch("YOUTUBE_PUBLIC_UPLOADS_APPROVED", "false")) ? %w[private unlisted public] : ["private"]
+      VISIBILITIES
     end
 
     def self.authorize(state, extra: [])
