@@ -12,6 +12,10 @@ RSpec.describe Ai::ModelCatalog do
       expect(described_class.allowed?(provider: "openai",   model: "gpt-6.2-sol")).to be true
     end
 
+    it "lists Claude Sonnet 5.6" do
+      expect(described_class.allowed?(provider: :anthropic, model: "claude-sonnet-5-6")).to be true
+    end
+
     it "rejects models that look valid but are not in the catalog" do
       # Real-world regression: the production cache held a model id that the
       # provider listed but that our requests could not call. Retired ids are
@@ -45,6 +49,25 @@ RSpec.describe Ai::ModelCatalog do
 
     it "returns nil for unsupported providers" do
       expect(described_class.default_model(:cohere)).to be_nil
+    end
+  end
+
+  describe ".well_formed? and .usable?" do
+    it "accepts an id with the provider's prefix that is not in the catalog" do
+      expect(described_class.well_formed?(provider: :anthropic, model: "claude-sonnet-9")).to be true
+      expect(described_class.usable?(provider: :anthropic, model: "claude-sonnet-9")).to be true
+      expect(described_class.allowed?(provider: :anthropic, model: "claude-sonnet-9")).to be false
+    end
+
+    it "keeps one provider's model away from another" do
+      expect(described_class.usable?(provider: :gemini, model: "claude-sonnet-4-6")).to be false
+      expect(described_class.usable?(provider: :openai, model: "gemini-3.6-flash")).to be false
+    end
+
+    it "rejects ids that could change a request URL" do
+      ["claude-a/../b", "claude-a?x=1", "claude-a b", "claude-", nil, ""].each do |model|
+        expect(described_class.well_formed?(provider: :anthropic, model: model)).to be false
+      end
     end
   end
 
