@@ -60,10 +60,21 @@ module Social
     end
 
     def self.errors(platform, asset)
-      return ["The attached item has no uploaded file."] unless asset.file.attached?
+      return [missing_file_error(asset)] unless asset.file.attached?
 
       blob = asset.file.blob
       video?(blob) ? video_errors(platform, blob) : image_errors(platform, blob)
+    end
+
+    # An asset made from a link is filled in in the background; say which state it is in.
+    def self.missing_file_error(asset)
+      return "The attached item has no uploaded file." if asset.source_url.blank?
+
+      case asset.preview_status
+      when "pending" then "The video is still being fetched from its link. Try again in a few minutes."
+      when "failed" then "The video could not be fetched from its link. Upload the file instead."
+      else "The attached item has no uploaded file."
+      end
     end
 
     # The problems with one post's files, in order, for one network.

@@ -251,6 +251,9 @@ Rails.application.routes.draw do
       end
       resources :assets, only: %i[index show create update destroy] do
         post :link_image, on: :collection
+        post :start_upload, on: :collection, controller: "asset_video_uploads", action: :start
+        post :finish_upload, on: :collection, controller: "asset_video_uploads", action: :finish
+        post :import, on: :collection, controller: "asset_video_uploads", action: :import
         resources :renditions, only: %i[create update destroy], controller: "asset_renditions"
       end
 
