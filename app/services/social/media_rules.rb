@@ -16,17 +16,23 @@ module Social
     }.freeze
 
     # Duration and picture size are checked in the browser, which can read them.
+    # Checked 2026-12-20 against each network's API docs:
+    # - Bluesky: app.bsky.embed.video accepts video/mp4 only, up to 300 MB.
+    # - Threads: MP4 or MOV, up to 1 GB, 5 minutes, 1920 pixels wide. Olli sends
+    #   at most 500 MB, as to every network.
     VIDEO_TYPES = {
       "linkedin" => %w[video/mp4],
       "twitter" => %w[video/mp4 video/quicktime],
       "facebook" => %w[video/mp4 video/quicktime],
-      "instagram" => %w[video/mp4 video/quicktime], "youtube" => %w[video/mp4 video/quicktime]
+      "instagram" => %w[video/mp4 video/quicktime], "youtube" => %w[video/mp4 video/quicktime],
+      "threads" => %w[video/mp4 video/quicktime], "bluesky" => %w[video/mp4]
     }.freeze
 
     # 500 MB is LinkedIn's limit, and the most this app sends to any network.
     MAX_VIDEO_BYTES = {
       "linkedin" => 500.megabytes, "twitter" => 500.megabytes,
-      "facebook" => 500.megabytes, "instagram" => 300.megabytes, "youtube" => 500.megabytes
+      "facebook" => 500.megabytes, "instagram" => 300.megabytes, "youtube" => 500.megabytes,
+      "threads" => 500.megabytes, "bluesky" => 300.megabytes
     }.freeze
 
     # LinkedIn refuses smaller videos.
@@ -110,8 +116,6 @@ module Social
     def self.video_errors(platform, blob)
       name = PostRules::NAMES.fetch(platform)
       problems = []
-      return ["#{name} takes images only from Olli, not a video."] if %w[threads bluesky].include?(platform)
-
       allowed = VIDEO_TYPES.fetch(platform)
       problems << "#{name} accepts #{formats(allowed)} videos only." unless allowed.include?(blob.content_type)
       if blob.byte_size > MAX_VIDEO_BYTES.fetch(platform)

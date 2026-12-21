@@ -8,9 +8,13 @@ module Bluesky
     # Publishing needs only the base scope. A connection made before likes and
     # reposts were asked for keeps working without them until it reconnects.
     BASE_SCOPE = "atproto repo:app.bsky.feed.post?action=create blob:image/*"
+    # A video goes to Bluesky's video service with a service token the PDS issues,
+    # which these two grants allow. A connection made before they were asked for
+    # keeps publishing text and images, and is told to reconnect for video.
+    VIDEO_SCOPE = "blob:video/mp4 rpc:com.atproto.repo.uploadBlob?aud=*"
     LIKE_SCOPE = "repo:app.bsky.feed.like?action=create"
     REPOST_SCOPE = "repo:app.bsky.feed.repost?action=create"
-    SCOPE = [BASE_SCOPE, LIKE_SCOPE, REPOST_SCOPE].join(" ")
+    SCOPE = [BASE_SCOPE, VIDEO_SCOPE, LIKE_SCOPE, REPOST_SCOPE].join(" ")
     DID = /\Adid:plc:[a-z2-7]{24}\z/
     PDS = %r{\Ahttps://(?:[a-z0-9-]+\.)+host\.bsky\.network\z}
     ERROR = "Bluesky could not confirm this connection. Reconnect this account."

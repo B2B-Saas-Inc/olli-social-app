@@ -293,11 +293,14 @@ export const MEDIA_RULES: Record<SocialPlatform, { image: ImageRule; video: Vide
   },
   bluesky: {
     image: { types: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 1_000_000 },
-    video: { types: [], maxBytes: 0 },
+    // 300 MB is the embed's own limit. Ten minutes is as Bluesky's video service is reported to allow; it
+    // is not on a Bluesky docs page, and the service refuses a longer video with its own message.
+    video: { types: ['video/mp4'], maxBytes: 300 * MB, duration: [0.1, 10 * 60] },
   },
   threads: {
     image: { types: ['image/jpeg', 'image/png'], maxBytes: 8 * MB },
-    video: { types: [], maxBytes: 0 },
+    // Threads takes 1 GB; 500 MB is the most Olli sends anywhere.
+    video: { types: MP4_OR_MOV, maxBytes: 500 * MB, duration: [0.1, 5 * 60], aspect: [0.01, 10], maxWidth: 1920 },
   },
   instagram: {
     image: { types: ['image/jpeg'], maxBytes: 8 * MB, aspect: [4 / 5, 1.91] },
@@ -425,7 +428,6 @@ function fileRequirements(platform: SocialPlatform, media: ComposerMedia | null)
 
   const video = media.type.startsWith('video/')
   if (platform === 'youtube' && !video) return [{ label: 'Video', status: 'problem', detail: 'YouTube needs a video. The selected file is an image.' }]
-  if (video && ['threads', 'bluesky'].includes(platform)) return [{ label: 'Video', status: 'problem', detail: `${name} takes images only from Olli, not a video.` }]
   if (!video && !media.type.startsWith('image/')) {
     return [{ label: 'Media', status: 'problem', detail: `${name} takes an image or a video.` }]
   }

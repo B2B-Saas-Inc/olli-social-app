@@ -33,7 +33,15 @@ test('YouTube keeps a blank description, separate thumbnail and audience without
 test('Threads validates its own caption and rejects videos before scheduling', () => {
   assert.deepEqual(problemsFor('threads', ['x'.repeat(500)], jpeg), [])
   assert.match(problemsFor('threads', ['x'.repeat(501)], null).join(), /500/)
-  assert.match(problemsFor('threads', ['A clip'], video).join(), /video/i)
+  assert.deepEqual(problemsFor('threads', ['A clip'], video), [])
+  assert.deepEqual(problemsFor('bluesky', ['A clip'], video), [])
+  const portrait = { ...video, width: 1080, height: 1920, duration: 32 }
+  assert.deepEqual(problemsFor('threads', ['A clip'], portrait), [])
+  assert.deepEqual(problemsFor('bluesky', ['A clip'], portrait), [])
+  assert.deepEqual(problemsFor('bluesky', ['A clip'], { ...video, type: 'video/quicktime' }), ['Bluesky accepts MP4 videos only.'])
+  assert.deepEqual(problemsFor('bluesky', ['A clip'], { ...video, bytes: 301 * 1024 * 1024 }), ['Bluesky videos must be under 300 MB.'])
+  assert.deepEqual(problemsFor('threads', ['A clip'], { ...video, duration: 301 }), ['Threads videos run 0.1 s to 5 min; this one is 5 min 1 s.'])
+  assert.deepEqual(problemsFor('threads', ['A clip'], { ...video, width: 2160 }), ['Threads videos can be 1920 pixels wide at most; this one is 2160.'])
 })
 
 test('an image description survives saving and goes with the image to every network that takes one', () => {
