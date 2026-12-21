@@ -5,6 +5,20 @@ module Social
     class Threads < Base
       READY_CHECKS = 5
       READY_WAIT = 1.minute
+      # Threads advises checking a video once a minute for up to five minutes.
+      VIDEO_READY_CHECKS = 6
+      VIDEO_FAILURES = {
+        "FAILED_DOWNLOADING_VIDEO" => "Threads could not download the video.",
+        "FAILED_PROCESSING_VIDEO" => "Threads could not process the video.",
+        "FAILED_PROCESSING_AUDIO" => "Threads could not process the video's sound.",
+        "INVALID_ASPEC_RATIO" => "Threads does not accept this video's shape.",
+        "INVALID_ASPECT_RATIO" => "Threads does not accept this video's shape.",
+        "INVALID_BIT_RATE" => "Threads does not accept this video's bit rate.",
+        "INVALID_DURATION" => "Threads videos run up to 5 minutes.",
+        "INVALID_FRAME_RATE" => "Threads videos need 23 to 60 frames per second.",
+        "INVALID_AUDIO_CHANNELS" => "Threads does not accept this video's audio channels.",
+        "INVALID_AUDIO_CHANNEL_LAYOUT" => "Threads does not accept this video's audio channels."
+      }.freeze
       UNCERTAIN = "Threads may have published this post. Check the account; Olli will not send another copy."
 
       def publish
@@ -50,7 +64,7 @@ module Social
         payload = if several?
                     { media_type: "CAROUSEL", children: attachments.map { |item| carousel_item(item) }.join(","), text: text }
                   elsif media
-                    image(attachments.first).merge(text: text)
+                    (video? ? video(attachments.first) : image(attachments.first)).merge(text: text)
                   else
                     { media_type: "TEXT", text: text }
                   end
@@ -69,19 +83,28 @@ module Social
         payload
       end
 
+      # Threads fetches the video from this address, so it must be reachable by anyone.
+      def video(item)
+        { media_type: "VIDEO", video_url: media_url(item[:blob]) }
+      end
+
       # One status check per run. While Threads is still preparing the
       # container, the job runs again a minute later instead of sleeping in a
       # worker; after READY_CHECKS checks the send fails.
       def await_ready(id)
-        status = get(id, fields: "status")["status"]
+        container = get(id, fields: video? ? "status,error_message" : "status")
+        status = container["status"]
         return true if status == "FINISHED"
 
         unless status == "IN_PROGRESS"
+          raise PublishError, VIDEO_FAILURES.fetch(container["error_message"], "Threads could not process the video.") if video? && status == "ERROR"
+
           reason = %w[EXPIRED ERROR].include?(status) ? status : "check account"
           raise PublishError, "Threads container cannot be published (#{reason})."
         end
 
-        check_again_later!(limit: READY_CHECKS, wait: READY_WAIT, message: "Threads is still preparing this container. Retry later.")
+        check_again_later!(limit: video? ? VIDEO_READY_CHECKS : READY_CHECKS, wait: READY_WAIT,
+                           message: "Threads is still preparing this #{video? ? "video" : "container"}. Retry later.")
       end
 
       def published_result
