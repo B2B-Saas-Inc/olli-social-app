@@ -12,6 +12,7 @@ import {
 } from '@olli-social/icons/react'
 import { feedApi, type FeedItem } from '@/api/feed'
 import { Button } from '@/components/ui/button'
+import { parseSocialUrl } from '@/lib/socialUrlParser'
 import { cn } from '@/lib/utils'
 import { automationMarkText, pictureAlt } from '@/utils/feedMarks'
 
@@ -112,7 +113,7 @@ export function FeedCard({ workspaceId, item, isAdmin, reviewing, highlighted, b
   const meta = [
     item.site_name || SOURCE_LABEL[item.source_type],
     shortDate(item.created_at),
-    post && item.impressions != null ? `${item.impressions.toLocaleString()} impressions` : null,
+    post && item.impressions != null ? `${item.impressions.toLocaleString()} ${parseSocialUrl(item.url)?.platform === 'reddit' ? 'views' : 'impressions'}` : null,
   ].filter(Boolean)
 
   const use = (action: 'reshare' | 'write_post') => {

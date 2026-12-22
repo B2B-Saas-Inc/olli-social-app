@@ -1,12 +1,16 @@
 // Service worker: the only part of the extension that talks to the Olli API.
-// It syncs LinkedIn analytics, and clips pages to the team's Feed from the
-// context menu, the Alt+Shift+O shortcut and the popup (spec 14.2).
+// It syncs LinkedIn analytics, clips pages to the team's Feed from the context
+// menu, the Alt+Shift+O shortcut and the popup (spec 14.2), and adds Reddit
+// posts the person chooses in the popup.
 
 import './lib/clip.js';
+import './lib/reddit.js';
 
 const OLLI_API_BASE = 'https://api.ollisocial.com/v1';
 const OLLI_APP_BASE = 'https://app.ollisocial.com';
 const { MENU, isWebAddress, readPage, clipBody, resultMessage, showToast } = globalThis.OlliClip;
+const Reddit = globalThis.OlliReddit;
+const INSIGHTS_TIMEOUT = 12000;
 const BATCH = 200;
 const MAX_PENDING = 600;
 
@@ -111,18 +115,17 @@ async function disconnect() {
 // --- Clipping --------------------------------------------------------------
 
 // { ok: true, item } or { ok: false, reason | status, code, message, details }
-async function postClip(body) {
+async function callOlli(path, body) {
   const { olli_extension_token: token } = await read(['olli_extension_token']);
   if (!token) return { ok: false, reason: 'missing' };
-  if (!isWebAddress(body.url)) return { ok: false, reason: 'unclippable' };
   try {
-    const response = await fetch(`${OLLI_API_BASE}/extension/clips`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Olli-Extension-Token': token },
-      body: JSON.stringify(body),
+    const response = await fetch(`${OLLI_API_BASE}/extension/${path}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'X-Olli-Extension-Token': token, ...(body && { 'Content-Type': 'application/json' }) },
+      ...(body && { body: JSON.stringify(body) }),
     });
     const json = await response.json().catch(() => ({}));
-    if (response.status === 201) return { ok: true, item: json.data };
+    if (response.ok) return { ok: true, item: json.data };
     if (response.status === 401) return { ok: false, reason: 'invalid' };
     const error = json.error || {};
     return { ok: false, status: response.status, code: error.code, message: error.message, details: error.details };
@@ -130,6 +133,8 @@ async function postClip(body) {
     return { ok: false, reason: 'offline' };
   }
 }
+
+const postClip = async (body) => (isWebAddress(body.url) ? callOlli('clips', body) : { ok: false, reason: 'unclippable' });
 
 // What the page says about itself. Null where Chrome lets no extension in
 // (the Web Store, chrome:// pages, the PDF viewer); the tab's address and
@@ -213,6 +218,39 @@ async function clipFromPopup(message) {
   return { ...result, message: resultMessage(result, await appUrl()) };
 }
 
+// --- Reddit posts -----------------------------------------------------------
+// Read only when the popup is open on a post: activeTab lets the extension in
+// for that tab alone, so Reddit needs no standing permission.
+
+async function runInTab(tabId, func, args) {
+  try {
+    const [frame] = await chrome.scripting.executeScript({ target: { tabId }, func, args });
+    return frame?.result ?? null;
+  } catch (_) {
+    return null;
+  }
+}
+
+const readRedditPost = async ({ tabId, id }) => ({ ok: true, post: await runInTab(tabId, Reddit.readPost, [id]) });
+
+async function readRedditInsights({ tabId, id }) {
+  const metrics = Reddit.parseInsights(await runInTab(tabId, Reddit.readInsights, [id, INSIGHTS_TIMEOUT]));
+  return { ok: metrics.views !== undefined, metrics };
+}
+
+// Where Reddit's insights cannot be read from the post's page, the person can
+// have the tab go to them.
+async function openRedditInsights({ tabId, id }) {
+  await chrome.tabs.update(tabId, { url: Reddit.insightsUrl(id) });
+  const until = Date.now() + INSIGHTS_TIMEOUT;
+  while (Date.now() < until) {
+    await new Promise((resolve) => { setTimeout(resolve, 300); });
+    const path = await runInTab(tabId, () => location.pathname, []);
+    if (path?.startsWith(`/poststats/${id}`)) return readRedditInsights({ tabId, id });
+  }
+  return { ok: false, metrics: {} };
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) return false;
 
@@ -223,6 +261,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     OLLI_DISCONNECT: disconnect,
     OLLI_ACTIVE_PAGE: activePage,
     OLLI_CLIP: () => clipFromPopup(message),
+    OLLI_REDDIT_POST: () => readRedditPost(message),
+    OLLI_REDDIT_INSIGHTS: () => readRedditInsights(message),
+    OLLI_REDDIT_OPEN_INSIGHTS: () => openRedditInsights(message),
+    OLLI_REDDIT_OPTIONS: () => callOlli(`reddit_posts?url=${encodeURIComponent(message.url)}`),
+    OLLI_REDDIT_ADD: () => callOlli('reddit_posts', message.body),
   };
   const handler = handlers[message.type];
   if (!handler) return false;

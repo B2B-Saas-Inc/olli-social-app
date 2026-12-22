@@ -54,6 +54,13 @@ const PARSERS: Array<{
     ],
     extract: (m) => m[1] ?? null,
   },
+  {
+    platform: 'reddit',
+    patterns: [
+      /^https:\/\/(?:\w+\.)?reddit\.com\/(?:(?:r|user)\/[^/]+\/)?comments\/([a-z0-9]+)/,
+    ],
+    extract: (m) => m[1] ?? null,
+  },
 ]
 
 export function parseSocialUrl(url: string): ParsedSocialUrl | null {

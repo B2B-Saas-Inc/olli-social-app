@@ -30,6 +30,8 @@ class CalendarEvent < ApplicationRecord
   validates :author_type, inclusion: { in: AUTHOR_TYPES }, allow_nil: true
 
   PLATFORMS = %w[linkedin twitter facebook instagram threads bluesky youtube slack].freeze
+  # Networks Olli cannot post to: their posts are only ever imported.
+  IMPORT_ONLY_PLATFORMS = %w[reddit].freeze
 
   # A published post's numbers: LinkedIn keeps them in linkedin_metrics, every
   # other network in post_metrics. Usable in SQL as a jsonb expression.
@@ -45,7 +47,8 @@ class CalendarEvent < ApplicationRecord
   validate :alt_text_has_image, if: -> { publishing_alt_text.present? }
   validate :media_items_are_valid, if: :media_items_changed?
   validates :scheduled_for, presence: true
-  validates :platform, inclusion: { in: PLATFORMS }, allow_blank: true
+  validates :platform, inclusion: { in: ->(event) { event.imported? ? PLATFORMS + IMPORT_ONLY_PLATFORMS : PLATFORMS } },
+                       allow_blank: true
 
   before_validation :follow_social_account
   before_validation :keep_media_in_step

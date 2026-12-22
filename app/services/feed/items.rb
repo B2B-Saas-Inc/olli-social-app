@@ -112,22 +112,33 @@ module Feed
     # A post published on a connected account (12.1): company page posts are
     # approved unless the setting says otherwise; members' posts wait unless it
     # says otherwise. Called once the post is live; repeat calls do nothing.
-    def sync_post!(event)
+    #
+    # A post from a network without accounts (Reddit) is added by a member: an
+    # admin's is approved at once, and a clip of the same link becomes the post.
+    def sync_post!(event, image_url: nil)
       account = event.social_account
-      return unless account && event.status_published?
-      return if @workspace.feed_items.exists?(source_type: %w[company_post member_post], source_id: event.id)
+      by_hand = CalendarEvent::IMPORT_ONLY_PLATFORMS.include?(event.platform)
+      return unless (account || by_hand) && event.status_published?
 
-      company = account.account_type.to_s == "organization"
+      company = (account ? account.account_type : event.author_type).to_s == "organization"
+      synced = @workspace.feed_items.find_by(source_type: %w[company_post member_post], source_id: event.id)
+      # The member may have corrected whose post it is.
+      synced.update!(source_type: company ? "company_post" : "member_post") if synced && by_hand
+      return if synced
+
       settings = Settings.new(@workspace)
       approved = company ? settings["approve_company_posts"] : !settings["hold_member_posts"]
+      approved ||= admin? if by_hand
       url = event.external_post_url.presence || "olli:calendar_event:#{event.id}"
       canonical = CanonicalUrl.call(url)
-      return if @workspace.feed_items.visible.exists?(canonical_url: canonical)
+      existing = @workspace.feed_items.visible.find_by(canonical_url: canonical)
+      return (turn_clip_into_post(existing, event, company, approved) if by_hand && existing.clip?) if existing
 
       item = @workspace.feed_items.create!(
         source_type: company ? "company_post" : "member_post", source_id: event.id,
         url: url, canonical_url: canonical, body_text: event.content.to_s.slice(0, 10_000),
-        title: (event.title.presence unless event.title == event.content), site_name: account.name,
+        title: (event.title.presence unless event.title == event.content), site_name: account ? account.name : reddit_name(event),
+        image_source_url: image_url,
         submitted_by: (event.user unless company), status: approved ? "approved" : "pending",
         approved_at: (Time.current if approved)
       )
@@ -197,6 +208,18 @@ module Feed
     def after_create(item)
       Feed::ImageJob.perform_later(item.id) if item.image_source_url.present?
       Feed::PendingNotice.new(@workspace).item_waiting if item.pending?
+    end
+
+    def turn_clip_into_post(item, event, company, approved)
+      item.assign_attributes(source_type: company ? "company_post" : "member_post", source_id: event.id,
+                             body_text: event.content.to_s.slice(0, 10_000))
+      item.assign_attributes(status: "approved", approved_by: @user, approved_at: Time.current) if approved && item.pending?
+      item.save!
+      item
+    end
+
+    def reddit_name(event)
+      PostImports::RedditPost.address(event.external_post_url)&.community || "Reddit"
     end
 
     # A post's own picture comes first (6.3): its first image, if stored here.

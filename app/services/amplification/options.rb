@@ -15,11 +15,13 @@ module Amplification
       "threads" => %w[repost],
       "bluesky" => %w[repost like comment]
     }.freeze
-    # Their APIs act only as Pages or business accounts, never as a person.
-    SELF_REPORT_ONLY = %w[facebook instagram].freeze
+    # Facebook's and Instagram's APIs act only as Pages or business accounts,
+    # never as a person. Reddit gives Olli no API, and bans coordinated votes
+    # and posts, so members take part there by hand and in their own words.
+    SELF_REPORT_ONLY = %w[facebook instagram reddit].freeze
 
     NETWORK_NAMES = { "linkedin" => "LinkedIn", "twitter" => "X", "threads" => "Threads", "bluesky" => "Bluesky",
-                      "facebook" => "Facebook", "instagram" => "Instagram" }.freeze
+                      "facebook" => "Facebook", "instagram" => "Instagram", "reddit" => "Reddit" }.freeze
 
     # accounts: the member's personal accounts in the workspace, when the
     # caller already loaded them for several posts (see .accounts_for).

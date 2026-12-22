@@ -1613,6 +1613,119 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/extension/reddit_posts:
+    get:
+      operationId: getRedditPostOptions
+      tags: [Extension]
+      summary: List the workspaces a Reddit post can be added to
+      description: >
+        Every workspace the token's owner is an active member of, not only the token's own, with what they may do
+        there and whether the post is already added.
+      security:
+        - extensionToken: []
+      parameters:
+        - { name: url, in: query, required: true, schema: { type: string }, description: The Reddit post's address }
+      responses:
+        "200":
+          description: The workspaces
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      workspaces:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: string, format: uuid }
+                            name: { type: string }
+                            current: { type: boolean, description: The token's own workspace }
+                            can_add_company: { type: boolean, description: True for admins }
+                            feed: { type: boolean }
+                            can_amplify: { type: boolean }
+                            existing:
+                              type: object
+                              nullable: true
+                              properties:
+                                author_type: { type: string, enum: [personal, organization] }
+                                owner: { type: string, nullable: true }
+                                can_update: { type: boolean }
+                                synced_at: { type: string, format: date-time, nullable: true }
+                                amplified: { type: boolean }
+        "401":
+          description: Token missing, invalid, expired, or its owner has left the workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: addRedditPost
+      tags: [Extension]
+      summary: Add a Reddit post, or update its numbers
+      description: >
+        Records the post as published, so it counts in analytics, shows in the Feed under the workspace's review
+        settings and, with amplify, goes out for amplification (which notifies the team). Adding it again updates its
+        numbers; one that is left out keeps its last reading. Company posts are for admins. Limited to 30 a minute per token.
+      security:
+        - extensionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url, workspace_id, author_type, metrics]
+              properties:
+                url: { type: string }
+                workspace_id: { type: string, format: uuid }
+                author_type: { type: string, enum: [personal, organization] }
+                title: { type: string }
+                body: { type: string }
+                published_at: { type: string, format: date-time }
+                image_url: { type: string, description: Used only when Reddit hosts it }
+                amplify: { type: boolean }
+                metrics:
+                  type: object
+                  properties:
+                    views: { type: integer }
+                    upvotes: { type: integer }
+                    upvote_ratio: { type: integer, minimum: 0, maximum: 100 }
+                    comments: { type: integer }
+                    shares: { type: integer }
+                    reposts: { type: integer }
+                    awards: { type: integer }
+                    top_countries:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          name: { type: string }
+                          percent: { type: number }
+      responses:
+        "200": { description: Numbers updated }
+        "201": { description: Post added }
+        "403":
+          description: Not this member's post to add or update
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not one of the member's workspaces
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Not a Reddit post, or no numbers were read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/extension/clips:
     post:
       operationId: clipFromExtension

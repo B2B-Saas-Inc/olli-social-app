@@ -8,6 +8,13 @@ class AmplificationMailer < ApplicationMailer
     @frontend_url = ENV.fetch("FRONTEND_URL", "https://app.ollisocial.com")
     @dashboard_link = "#{@frontend_url}/app/#{@workspace.slug}/amplification"
     @post_url = post.post_url
+    # Reddit bans asking for votes, so its email never does.
+    @ways_to_help = if post.platform == "reddit"
+                      "The best way to help: read it, and add a comment if you have something to say. " \
+                        "Reddit bans coordinated voting, so please don't vote as a favor."
+                    else
+                      "The quickest ways to help: like it, leave a real comment, or share it with your network."
+                    end
 
     mail(
       to: @user.email,

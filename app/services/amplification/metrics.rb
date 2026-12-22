@@ -3,7 +3,8 @@
 module Amplification
   # Copies each amplified post's numbers from the published posts they point
   # at, as the existing metric syncs last read them (LinkedinSyncJob and
-  # PostMetrics::Sync). A post Olli did not publish has no numbers to copy.
+  # PostMetrics::Sync) or the browser extension sent them (PostImports::RedditPost).
+  # A post Olli does not know has no numbers to copy.
   class Metrics
     KEYS = %w[impressions likes comments shares].freeze
     LOOKBACK = 90.days
@@ -44,6 +45,8 @@ module Amplification
         next unless metrics
 
         networks[target["platform"]] = KEYS.index_with { |key| metrics[key].to_i }
+        # Reddit counts views, which are its posts' reach.
+        networks[target["platform"]]["impressions"] = metrics["views"].to_i if target["platform"] == "reddit"
       end
       return if by_network.empty?
 

@@ -191,6 +191,7 @@ Located in `extension/`. Key files:
 - `content-scripts/page-interceptor.js` — runs in the page's MAIN world and forwards LinkedIn Voyager responses
 - `content-scripts/collector.js` — isolated world; follows LinkedIn's in-app navigation and reads impression lines and dashboard tiles
 - `lib/parsers.js` — pure extraction rules (`node --test extension/test/*.test.js`)
+- `lib/reddit.js` + `popup/reddit.js` — adds a Reddit post a member chooses, with its Post Insights numbers (`PostImports::RedditPost`). Reddit is import-only: `CalendarEvent::IMPORT_ONLY_PLATFORMS`
 - `popup/` — extension popup UI for token setup
 
 Extension tokens are managed via `ExtensionToken` model. Users generate a token in app settings (`ExtensionTokenCard` component), paste it into the extension popup. The extension then authenticates all API calls with `X-Olli-Extension-Token: <token>` header (validated by `ExtensionController`, NOT Devise JWT).

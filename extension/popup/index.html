@@ -24,9 +24,10 @@
       <p>Once connected, this extension sends Olli Social:</p>
       <ul>
         <li>when you clip: the page's address, title and preview, any text you selected, the picture you chose and your note;</li>
-        <li>from LinkedIn pages you open: impression counts on your posts, profile views, search appearances, followers and connections, with each page's address and the time.</li>
+        <li>from LinkedIn pages you open: impression counts on your posts, profile views, search appearances, followers and connections, with each page's address and the time;</li>
+        <li>when you add a Reddit post: its address, title, text, picture and date, and its numbers, including those on its Post Insights page.</li>
       </ul>
-      <p>Clips go to your team's Feed. Some LinkedIn figures appear in analytics other members can see. <a href="https://ollisocial.com/privacy#browser-extension" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
+      <p>Clips and Reddit posts go to your team's Feed. Some LinkedIn figures and all Reddit post numbers appear in analytics other members can see. <a href="https://ollisocial.com/privacy#browser-extension" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
     </div>
     <label for="token-input">Extension token</label>
     <input type="password" autocomplete="off" id="token-input" placeholder="Paste your token from Olli Settings">
@@ -42,9 +43,41 @@
 
   <div id="views" hidden>
     <div class="tabs" role="tablist" aria-label="What to do">
+      <button type="button" role="tab" id="tab-reddit" aria-controls="view-reddit" aria-selected="false" tabindex="-1" hidden>Reddit post</button>
       <button type="button" role="tab" id="tab-clip" aria-controls="view-clip" aria-selected="true">Clip</button>
       <button type="button" role="tab" id="tab-analytics" aria-controls="view-analytics" aria-selected="false" tabindex="-1">LinkedIn analytics</button>
     </div>
+
+    <!-- Only on a Reddit post or its Post Insights page. -->
+    <section role="tabpanel" id="view-reddit" aria-labelledby="tab-reddit" tabindex="-1" hidden>
+      <p id="reddit-state" class="secondary">Reading this post…</p>
+      <form id="reddit-form" hidden>
+        <figure class="preview">
+          <figcaption>
+            <span class="site" id="reddit-source"></span>
+            <span class="title" id="reddit-title"></span>
+          </figcaption>
+          <dl class="numbers" id="reddit-numbers"></dl>
+        </figure>
+        <p id="reddit-insights" class="note"></p>
+        <button type="button" class="button secondary" id="reddit-open" hidden>Open Post Insights and read them</button>
+        <label for="reddit-workspace">Workspace</label>
+        <select id="reddit-workspace"></select>
+        <fieldset>
+          <legend>Posted as</legend>
+          <label class="choice"><input type="radio" name="reddit-profile" value="personal" checked> <span>Personal profile</span></label>
+          <label class="choice"><input type="radio" name="reddit-profile" value="organization"> <span>Company profile</span></label>
+          <p id="reddit-profile-note" class="note" hidden></p>
+        </fieldset>
+        <label class="choice" id="reddit-amplify-row"><input type="checkbox" id="reddit-amplify" checked> <span>Amplify it <span class="optional">(notifies and emails your team)</span></span></label>
+        <p id="reddit-existing" class="note" hidden></p>
+        <button type="submit" class="button primary" id="reddit-btn">Add post to Olli</button>
+      </form>
+      <div id="reddit-result" class="panel" hidden>
+        <p id="reddit-result-text" class="panel-title"></p>
+        <a id="reddit-result-link" target="_blank" rel="noopener noreferrer" hidden></a>
+      </div>
+    </section>
 
     <section role="tabpanel" id="view-clip" aria-labelledby="tab-clip" tabindex="-1">
       <p id="clip-state" class="secondary">Reading this page…</p>
@@ -80,6 +113,8 @@
   </div>
 
   <p id="live" class="sr-only" role="status" aria-live="polite"></p>
+  <script src="../lib/reddit.js"></script>
   <script src="popup.js"></script>
+  <script src="reddit.js"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@ Platform: <%= mail_platform(@post) %>
 <% if @post.content_preview.present? %>Post: <%= @post.content_preview %>
 <% end %><% if @post.target_audience.present? %>Audience: <%= @post.target_audience %>
 <% end %>
-The quickest ways to help: like it, leave a real comment, or share it with your network.
+<%= @ways_to_help %>
 <% if @post_url.present? %>
 View the post: <%= @post_url %>
 <% end %>

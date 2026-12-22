@@ -164,6 +164,13 @@ class Rack::Attack
     Digest::SHA256.hexdigest(token) if token.present? && post_to?(req, "/v1/extension/clips")
   end
 
+  # Reddit posts added from the extension (30 a minute per token): each one can
+  # fetch a picture and notify the workspace.
+  throttle("extension_reddit_posts/token", limit: 30, period: 1.minute) do |req|
+    token = req.get_header("HTTP_X_OLLI_EXTENSION_TOKEN").to_s
+    Digest::SHA256.hexdigest(token) if token.present? && post_to?(req, "/v1/extension/reddit_posts")
+  end
+
   # Agent sign-in (see AgentOAuth). Registration is open to anyone and each one
   # writes a row; token requests guess at codes and refresh tokens.
   throttle("agent_oauth_register/ip", limit: 20, period: 1.hour) do |req|

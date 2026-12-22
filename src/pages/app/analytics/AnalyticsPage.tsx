@@ -68,11 +68,25 @@ function KeyFigures({ totals, period }: { totals: PostAnalyticsSummary; period: 
   )
 }
 
+/** The figures only Reddit has, in one line: "98% upvoted · 1 repost · 1 award · Most views from Finland (76.6%)". */
+function redditInsights(post: PostAnalyticsEntry): string {
+  const { upvote_ratio: ratio, reposts, awards, top_countries: countries } = post.insights ?? {}
+  const top = countries?.[0]
+  return [
+    ratio != null && `${ratio}% upvoted`,
+    reposts ? `${formatNumber(reposts)} ${reposts === 1 ? 'repost' : 'reposts'}` : null,
+    awards ? `${formatNumber(awards)} ${awards === 1 ? 'award' : 'awards'}` : null,
+    top && `Most views from ${top.name} (${top.percent}%)`,
+  ].filter(Boolean).join(' · ')
+}
+
 /** Posts grouped, with a line per network under each (spec 5.5). */
 function ByPost({ posts, unavailable }: { posts: PostAnalyticsEntry[]; unavailable: Map<string, Set<string>> }) {
   const isRead = (post: PostAnalyticsEntry) => post.platform === 'linkedin' || !!post.synced_at
   const groups = groupPosts(posts, isRead)
   const cell = (post: PostAnalyticsEntry, metric: 'impressions' | 'likes' | 'comments' | 'shares') => {
+    // Reddit shows views and shares only to a post's author, so a post added by someone else has neither.
+    if (post.platform === 'reddit' && post.views == null && (metric === 'impressions' || metric === 'shares')) return NO_READING
     const missing = unavailable.get(post.platform) ?? new Set<string>()
     const notReported = metric === 'impressions' ? missing.has('impressions') && missing.has('views') : missing.has(metric)
     return notReported ? NO_READING : formatNumber(post[metric])
@@ -120,6 +134,7 @@ function ByPost({ posts, unavailable }: { posts: PostAnalyticsEntry[]; unavailab
                       {networkName(post.platform)}<span className="sr-only"> (opens the post in a new tab)</span>
                     </a>
                   ) : networkName(post.platform)}
+                  {redditInsights(post) && <span className="block text-xs text-text-secondary">{redditInsights(post)}</span>}
                 </th>
                 {isRead(post) ? (
                   <>

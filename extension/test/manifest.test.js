@@ -16,10 +16,10 @@ test('adds only activeTab, contextMenus and scripting to the permissions', () =>
   assert.equal(manifest.optional_host_permissions, undefined);
 });
 
-test('is version 1.2.0, named Olli Social, with the clip shortcut', () => {
-  assert.equal(manifest.version, '1.2.0');
+test('is version 1.3.0, named Olli Social, with the clip shortcut', () => {
+  assert.equal(manifest.version, '1.3.0');
   assert.equal(manifest.name, 'Olli Social');
-  assert.equal(manifest.description, "Clip content to your team's feed and connect your LinkedIn analytics.");
+  assert.equal(manifest.description, "Clip content to your team's feed, connect your LinkedIn analytics and add your Reddit posts.");
   assert.equal(manifest.commands['clip-page'].suggested_key.default, 'Alt+Shift+O');
 });
 
@@ -29,8 +29,8 @@ test('package.sh ships every file the manifest and popup load, and nothing that 
   zipped.forEach((file) => assert.ok(fs.existsSync(path.join(root, file)), `${file} is missing`));
   const needed = [
     'manifest.json', manifest.background.service_worker, ...manifest.content_scripts.flatMap((script) => script.js),
-    manifest.action.default_popup, ...Object.values(manifest.icons), 'lib/clip.js',
-    'popup/popup.js', 'popup/popup.css', 'popup/tokens.css', 'fonts/Inter-Variable.woff2', 'icons/olli-mark.svg',
+    manifest.action.default_popup, ...Object.values(manifest.icons), 'lib/clip.js', 'lib/reddit.js',
+    'popup/popup.js', 'popup/reddit.js', 'popup/popup.css', 'popup/tokens.css', 'fonts/Inter-Variable.woff2', 'icons/olli-mark.svg',
   ];
   needed.forEach((file) => assert.ok(zipped.includes(file), `package.sh leaves out ${file}`));
   assert.ok(!fs.existsSync(path.join(root, 'content-scripts/page-interceptor.js')), 'the unused interceptor is back');

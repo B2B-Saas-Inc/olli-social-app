@@ -10,7 +10,7 @@ class AmplificationPost < ApplicationRecord
   has_many :amplification_actions, dependent: :delete_all
   has_many :participants, through: :amplification_participants, source: :user
 
-  PLATFORMS = %w[linkedin twitter facebook instagram threads bluesky].freeze
+  PLATFORMS = %w[linkedin twitter facebook instagram threads bluesky reddit].freeze
 
   # Validations
   validates :original_post_id, presence: true

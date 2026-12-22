@@ -2,7 +2,8 @@
 
 module Api
   module V1
-    # The Olli browser extension: LinkedIn analytics and clips to the Feed.
+    # The Olli browser extension: LinkedIn analytics, clips to the Feed and
+    # Reddit posts.
     # Authentication is via extension token (not JWT) since the extension
     # operates outside the normal browser session.
     class ExtensionController < ActionController::API
@@ -64,6 +65,41 @@ module Api
         render_error(e.message, code: "invalid", status: :unprocessable_content)
       end
 
+      # GET /v1/extension/reddit_posts?url=
+      # The workspaces a Reddit post can be added to, and where it already is.
+      # The member picks one in the popup, so these two actions reach every
+      # workspace they are an active member of, not only the token's own.
+      def reddit_options
+        @extension_token.touch_last_used!
+        workspaces = member_workspaces.order(:name).map do |workspace|
+          { id: workspace.id, name: workspace.name, current: workspace.id == current_workspace.id,
+            **PostImports::RedditPost.new(workspace: workspace, user: current_user).options(params[:url]) }
+        end
+        render json: { data: { workspaces: workspaces } }
+      end
+
+      # POST /v1/extension/reddit_posts
+      #   { url, workspace_id, author_type, title, body, published_at, image_url, amplify, metrics: {} }
+      # Adds a Reddit post, or updates the numbers of one already added.
+      def reddit_posts
+        attrs = reddit_params
+        workspace = member_workspaces.find_by(id: attrs[:workspace_id])
+        return render_error("Choose one of your workspaces.", code: "unknown_workspace", status: :not_found) unless workspace
+
+        result = PostImports::RedditPost.new(workspace: workspace, user: current_user).call(
+          **attrs.to_h.symbolize_keys.except(:workspace_id, :amplify),
+          author_type: attrs[:author_type], url: attrs[:url],
+          amplify: ActiveModel::Type::Boolean.new.cast(attrs[:amplify]) == true
+        )
+        @extension_token.touch_last_used!
+        capture_reddit_post(workspace, result)
+        render json: { data: reddit_json(workspace, result) }, status: result.created ? :created : :ok
+      rescue PostImports::RedditPost::Forbidden => e
+        render_error(e.message, code: "forbidden", status: :forbidden)
+      rescue PostImports::RedditPost::Invalid => e
+        render_error(e.message, code: "invalid", status: :unprocessable_content)
+      end
+
       # GET /api/v1/extension/status
       # Returns connection status for the extension popup, and whether the
       # person can clip and where a clip lands (spec 14.2).
@@ -117,6 +153,29 @@ module Api
         return if feed_policy.create?
 
         render_error("Only workspace members can clip to the Feed.", code: "forbidden", status: :forbidden)
+      end
+
+      def member_workspaces
+        Workspace.where(id: current_user.workspace_memberships.where(status: :active).select(:workspace_id))
+      end
+
+      def reddit_params
+        params.permit(:url, :workspace_id, :author_type, :title, :body, :published_at, :image_url, :amplify,
+                      metrics: [:views, :upvotes, :upvote_ratio, :comments, :shares, :reposts, :awards,
+                                { top_countries: %i[name percent] }])
+      end
+
+      def reddit_json(workspace, result)
+        { id: result.event.id, created: result.created, app_url: "#{app_url}/analytics?workspace=#{workspace.id}",
+          feed_status: result.feed_item&.status, amplified: result.amplification_post.present? }
+      end
+
+      def capture_reddit_post(workspace, result)
+        PosthogService.capture(
+          distinct_id: current_user.id, event: "reddit_post_added",
+          properties: { workspace_id: workspace.id, updated: !result.created, author_type: result.event.author_type,
+                        has_views: result.event.post_metrics.key?("views"), amplified: result.amplification_post.present? }
+        )
       end
 
       def clip_params
