@@ -505,6 +505,8 @@ Rails.application.routes.draw do
       post :analytics
       get  :status
       post :clips
+      get  :reddit_posts, action: :reddit_options
+      post :reddit_posts
     end
 
     # -- Integration Webhooks (no auth, top-level) --

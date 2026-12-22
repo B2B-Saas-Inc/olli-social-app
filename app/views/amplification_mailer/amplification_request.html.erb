@@ -5,7 +5,7 @@
 <%= mail_paragraph "Hi #{mail_name(@user)}," %>
 <%= mail_paragraph do %>A teammate in <%= mail_strong @workspace.name %> submitted a post for amplification and asked for your help.<% end %>
 <%= mail_details [["Platform", mail_platform(@post)], ["Post", @post.content_preview], ["Audience", @post.target_audience]] %>
-<%= mail_paragraph "The quickest ways to help: like it, leave a real comment, or share it with your network." %>
+<%= mail_paragraph @ways_to_help %>
 <% if @post_url.present? %>
   <%= render "shared/mailer/button", label: "View the post", url: @post_url %>
   <%= render "shared/mailer/button", label: "Open dashboard", url: @dashboard_link, tone: :secondary %>

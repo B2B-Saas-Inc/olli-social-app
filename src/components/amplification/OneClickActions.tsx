@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label'
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
+import { NetworkLogo } from '@/components/social/NetworkLogo'
 import { cn } from '@/lib/utils'
 
 export const NETWORK_ICONS: Record<string, React.ElementType> = {
@@ -27,6 +28,7 @@ export const NETWORK_ICONS: Record<string, React.ElementType> = {
   instagram: Instagram,
   threads: AtSign,
   bluesky: Cloud,
+  reddit: ({ className }: { className?: string }) => <NetworkLogo platform="reddit" mono className={className} />,
 }
 
 const KIND_ICONS: Record<AmplificationKind, React.ElementType> = {
@@ -203,8 +205,10 @@ function NetworkRow({
 
       {option.actions.length === 0 && (
         <p className="text-xs text-muted-foreground">
-          {network} lets Olli act only as a Page or business account, not as you. Share it there yourself,
-          then record it here. Olli cannot check it, so it counts as self-reported.
+          {option.platform === 'reddit'
+            ? 'Open the post and comment only if you have something to add, in your own words. Reddit bans voting as a group, so please don’t vote as a favor. Record it here afterwards. '
+            : `${network} lets Olli act only as a Page or business account, not as you. Share it there yourself, then record it here. `}
+          Olli cannot check it, so it counts as self-reported.
         </p>
       )}
 
@@ -223,7 +227,7 @@ function NetworkRow({
               onSuccess: () => track('amplification_self_reported', { platform: option.platform }),
             })}
           >
-            I shared it myself
+            {option.platform === 'reddit' ? 'I joined in' : 'I shared it myself'}
           </Button>
         )}
       </div>

@@ -97,3 +97,9 @@ test('reads Threads and Bluesky post links', () => {
   })
   assert.deepEqual(parseSocialUrl('https://x.com/olli/status/123'), { platform: 'twitter', postId: '123' })
 })
+
+test('knows a Reddit post link, and not a community or a lookalike site', () => {
+  assert.deepEqual(parseSocialUrl('https://www.reddit.com/r/LearnFinnish/comments/1yqhb9a/some_quick_cheatsheets/'), { platform: 'reddit', postId: '1yqhb9a' })
+  assert.equal(parseSocialUrl('https://www.reddit.com/r/LearnFinnish/'), null)
+  assert.equal(parseSocialUrl('https://reddit.com.evil.example/r/a/comments/1yqhb9a/'), null)
+})

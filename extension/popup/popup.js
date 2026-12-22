@@ -1,6 +1,7 @@
 // The toolbar popup (spec 14.2): a Clip view, opened first anywhere but
-// LinkedIn, and the LinkedIn analytics connection as a second view. Every
-// call to Olli goes through background.js.
+// LinkedIn, and the LinkedIn analytics connection as a second view. On a Reddit
+// post, reddit.js adds a view for it, opened first. Every call to Olli goes
+// through background.js.
 
 const $ = (id) => document.getElementById(id);
 const send = (message) => chrome.runtime.sendMessage(message).catch(() => ({ ok: false, reason: 'offline' }));
@@ -23,22 +24,25 @@ function announce(text) {
 
 // --- Tabs: arrow keys move between them (16) -----------------------------
 
-const tabs = [$('tab-clip'), $('tab-analytics')];
+const HEADINGS = { 'tab-reddit': 'Add Reddit post', 'tab-clip': 'Clip to Olli', 'tab-analytics': 'LinkedIn analytics' };
+const allTabs = Object.keys(HEADINGS).map($);
 
 function selectTab(tab, focus = false) {
-  tabs.forEach((each) => {
+  allTabs.forEach((each) => {
     const selected = each === tab;
     each.setAttribute('aria-selected', String(selected));
     each.tabIndex = selected ? 0 : -1;
     $(each.getAttribute('aria-controls')).hidden = !selected;
   });
-  $('heading').textContent = tab === tabs[0] ? 'Clip to Olli' : 'LinkedIn analytics';
+  $('heading').textContent = HEADINGS[tab.id];
   if (focus) tab.focus();
 }
 
-tabs.forEach((tab, index) => {
+allTabs.forEach((tab) => {
   tab.addEventListener('click', () => selectTab(tab));
   tab.addEventListener('keydown', (event) => {
+    const tabs = allTabs.filter((each) => !each.hidden);
+    const index = tabs.indexOf(tab);
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     if (event.key === 'Home') selectTab(tabs[0], true);
     else if (event.key === 'End') selectTab(tabs[tabs.length - 1], true);
@@ -116,12 +120,12 @@ function clipState(text) {
   $('clip-form').hidden = Boolean(text);
 }
 
-function showResult(message) {
-  const box = $('clip-result');
+function showResult(message, view = 'clip') {
+  const box = $(`${view}-result`);
   box.className = `panel ${message.tone}`;
   box.hidden = false;
-  $('clip-result-text').textContent = message.text;
-  const link = $('clip-result-link');
+  $(`${view}-result-text`).textContent = message.text;
+  const link = $(`${view}-result-link`);
   link.hidden = !message.link;
   if (message.link) {
     link.href = message.link;
@@ -212,8 +216,10 @@ async function start() {
   renderAnalytics(status);
   renderClip(status, active);
 
+  if (startReddit(status, active)) return selectTab($('tab-reddit'));
   const onLinkedIn = /^https:\/\/([a-z0-9-]+\.)*linkedin\.com\//i.test(active.tab?.url || '');
-  selectTab(onLinkedIn ? tabs[1] : tabs[0]);
+  selectTab($(onLinkedIn ? 'tab-analytics' : 'tab-clip'));
 }
 
-start();
+// reddit.js, loaded after this file, takes part in the start.
+document.addEventListener('DOMContentLoaded', start);

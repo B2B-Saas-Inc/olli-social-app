@@ -18,7 +18,7 @@ module Ai
     ].map { |sql| Arel.sql(sql) }.freeze
 
     POST_METRICS_DESCRIPTION = "Read the numbers of published posts on every network Olli posts to (LinkedIn, X, " \
-                               "Facebook, Instagram, Threads, Bluesky, YouTube): totals per network, each post's " \
+                               "Facebook, Instagram, Threads, Bluesky, YouTube) and of Reddit posts members added: totals per network, each post's " \
                                "impressions or views, likes, comments, shares and clicks, and coverage notes that " \
                                "say why a network reports no number (a missing permission, or X needing a manual " \
                                "sync). A post without numbers yet has synced_at null; do not read that as zero."

@@ -274,7 +274,7 @@ function SubmitAmplificationModal({
     setParsed(result)
 
     if (!result) {
-      setUrlError('Unsupported URL. Paste a LinkedIn, X, Threads, Bluesky, Facebook or Instagram post link.')
+      setUrlError('Unsupported URL. Paste a LinkedIn, X, Threads, Bluesky, Facebook, Instagram or Reddit post link.')
       return
     }
 

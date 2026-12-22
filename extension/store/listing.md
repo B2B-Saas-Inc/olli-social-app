@@ -1,4 +1,4 @@
-# Chrome Web Store listing, version 1.2.0
+# Chrome Web Store listing, version 1.3.0
 
 Prepared for the owner. Nothing here has been submitted. Update the existing
 item (`mfdjpgmdffnbnmdpkahdfeihkebflbck`); don't create a new one.
@@ -6,8 +6,9 @@ item (`mfdjpgmdffnbnmdpkahdfeihkebflbck`); don't create a new one.
 ## Before you submit
 
 1. Update the privacy policy's browser-extension section
-   (`ollisocial.com/privacy#browser-extension`, in Prismic) to cover clipping:
-   what is sent when someone clips, and that nothing is read until they do.
+   (`ollisocial.com/privacy#browser-extension`, in Prismic) to cover Reddit
+   posts: what is sent when someone adds one (address, title, text, picture,
+   date and its numbers, including Post Insights), and that nothing is sent until they do.
 2. Build the ZIP with `sh extension/package.sh` and upload it as the new version.
 3. Replace the listing's text and images with the ones below.
 4. Fill in the Privacy practices tab from the answers below.
@@ -17,7 +18,7 @@ item (`mfdjpgmdffnbnmdpkahdfeihkebflbck`); don't create a new one.
 **Name** (from the manifest): Olli Social
 
 **Summary** (from the manifest, 132 characters at most):
-Clip content to your team's feed and connect your LinkedIn analytics.
+Clip content to your team's feed, connect your LinkedIn analytics and add your Reddit posts.
 
 **Category:** Productivity → Workflow & Planning
 
@@ -26,7 +27,7 @@ Clip content to your team's feed and connect your LinkedIn analytics.
 **Description:**
 
 > Olli Social helps a company's people share its story on LinkedIn. The
-> extension brings two things into Chrome for members of an Olli workspace.
+> extension brings three things into Chrome for members of an Olli workspace.
 >
 > Clip to your team's feed
 > - Right-click a page, a passage you selected or an image and choose "Clip
@@ -43,7 +44,13 @@ Clip content to your team's feed and connect your LinkedIn analytics.
 >   does not share: impressions on your own posts, profile views, search
 >   appearances, and follower and connection counts.
 >
-> The extension reads a page only when you clip it, and LinkedIn pages only
+> Add your Reddit posts
+> - Open one of your Reddit posts, then the toolbar button. Olli reads the
+>   numbers in its Post Insights: views, upvotes, comments, shares and more.
+> - Choose the workspace and whether you posted as yourself or for your
+>   company, and confirm. The post joins your team's analytics and feed.
+>
+> The extension reads a page only when you clip it or open the toolbar button on it, and LinkedIn pages only
 > while you have them open. It needs an Olli account: generate a token in
 > Settings → Integrations and paste it into the extension.
 
@@ -62,7 +69,7 @@ Clip content to your team's feed and connect your LinkedIn analytics.
 
 **Single purpose:**
 Lets members of an Olli Social workspace send web content to their team's
-Olli feed and record their own LinkedIn analytics in Olli.
+Olli feed and record their own LinkedIn and Reddit post analytics in Olli.
 
 **Permission justifications:**
 
@@ -70,8 +77,8 @@ Olli feed and record their own LinkedIn analytics in Olli.
 | --- | --- |
 | `storage` | Keeps the person's Olli token and the last sync status on their device. |
 | `contextMenus` | Adds "Clip this page", "Clip selection" and "Clip image to Olli" to the right-click menu. |
-| `activeTab` | Gives access to the current page only when the person clips it, from the menu, the shortcut or the toolbar button. |
-| `scripting` | Reads the clipped page's address, title, description tags and selected text, and shows the confirmation in that page. Runs only on the tab the person clipped. |
+| `activeTab` | Gives access to the current page only when the person clips it, from the menu, the shortcut or the toolbar button, or opens the toolbar button on a Reddit post. |
+| `scripting` | Reads the clipped page's address, title, description tags and selected text, and shows the confirmation in that page. On a Reddit post, reads the post and its Post Insights numbers. Runs only on the tab the person used the extension on. |
 | Host `https://www.linkedin.com/*` | Reads the analytics figures shown on the person's own LinkedIn pages. Unchanged from 1.1.2. |
 | Host `https://api.ollisocial.com/*` | Sends clips and analytics to the person's Olli workspace. Unchanged from 1.1.2. |
 
@@ -80,8 +87,8 @@ Olli feed and record their own LinkedIn analytics in Olli.
 **Data usage** (tick these):
 
 - Website content: yes. The address, title, description tags, selected text
-  and chosen picture of a page the person clips, and the analytics figures on
-  their own LinkedIn pages.
+  and chosen picture of a page the person clips, the analytics figures on
+  their own LinkedIn pages, and the text and numbers of a Reddit post they add.
 - Authentication information: yes. The Olli token the person pastes in,
   stored on the device and sent to Olli with each request.
 - Everything else (personally identifiable information, health, financial,
@@ -98,9 +105,5 @@ Olli feed and record their own LinkedIn analytics in Olli.
 
 ## What reviewers will see changed
 
-- New permissions: `contextMenus`, `activeTab`, `scripting`. No new hosts.
-  Chrome asks existing users to accept them when the update arrives.
-- Renamed from "Olli Social — LinkedIn Analytics" to "Olli Social".
-- `minimum_chrome_version` raised from 111 to 123, for the popup's
-  `light-dark()` colour tokens.
-- The unused `content-scripts/page-interceptor.js` is removed.
+- A Reddit post view in the toolbar popup. No new permissions and no new hosts:
+  the post is read through `activeTab` when the person opens the popup on it.

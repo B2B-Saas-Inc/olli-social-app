@@ -49,6 +49,7 @@ export const NETWORK_NAMES: Record<string, string> = {
   bluesky: 'Bluesky',
   facebook: 'Facebook',
   instagram: 'Instagram',
+  reddit: 'Reddit',
 }
 
 export function networkName(platform: string): string {

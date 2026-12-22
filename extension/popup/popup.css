@@ -38,7 +38,7 @@ h1 { font: var(--olli-type-heading-app-5); font-size: 1rem; }
 h2 { font: var(--olli-type-heading-app-5); }
 
 a { color: var(--olli-color-text-link); }
-a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible {
   outline: 2px solid var(--olli-color-focus-ring);
   outline-offset: 2px;
   box-shadow: 0 0 0 5px var(--olli-color-focus-halo);
@@ -75,7 +75,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 label { display: block; margin: var(--olli-space-inset-md) 0 var(--olli-space-inset-xs); font: var(--olli-type-label); }
 .optional { font-weight: 400; color: var(--olli-color-text-secondary); }
 
-input, textarea {
+input:not([type="radio"], [type="checkbox"]), textarea, select {
   display: block;
   width: 100%;
   padding: var(--olli-space-inset-sm) var(--olli-space-inset-md);
@@ -130,6 +130,25 @@ input::placeholder, textarea::placeholder { color: var(--olli-color-text-tertiar
 .preview figcaption { display: flex; flex-direction: column; gap: var(--olli-space-gap-2xs); padding: var(--olli-space-inset-md); }
 .site { font: var(--olli-type-ui-tiny); color: var(--olli-color-text-secondary); }
 .title { font: var(--olli-type-label); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--olli-space-gap-md);
+  margin: 0;
+  padding: var(--olli-space-inset-md);
+  border-top: 1px solid var(--olli-color-border-subtle);
+}
+.numbers dt { font: var(--olli-type-ui-tiny); color: var(--olli-color-text-secondary); }
+.numbers dd { margin: 0; font: var(--olli-type-label); font-variant-numeric: tabular-nums; }
+
+.note { margin-top: var(--olli-space-inset-sm); font: var(--olli-type-ui-small); color: var(--olli-color-text-secondary); }
+
+fieldset { margin: var(--olli-space-inset-md) 0 0; padding: 0; border: 0; }
+legend { padding: 0; font: var(--olli-type-label); }
+.choice { display: flex; align-items: baseline; gap: var(--olli-space-gap-md); margin: var(--olli-space-inset-sm) 0 0; font: var(--olli-type-ui); cursor: pointer; }
+.choice input { flex: none; margin: 0; accent-color: var(--olli-color-fill-brand); }
+.choice:has(input:disabled) { color: var(--olli-color-text-secondary); cursor: default; }
 
 .quote-box { margin-top: var(--olli-space-inset-md); }
 blockquote {

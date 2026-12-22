@@ -37,12 +37,19 @@ export interface PostAnalyticsEntry {
   comments: number
   shares: number
   clicks: number
-  /** Only YouTube, Facebook, Instagram and Threads report views. */
+  /** Only YouTube, Facebook, Instagram, Threads and Reddit report views. */
   views?: number | null
   /** The post on its network, when Olli published it. */
   url?: string | null
   /** When its numbers were last read; null means never. */
   synced_at?: string | null
+  /** Reddit only: what its Post Insights page showed when the post was last added. */
+  insights?: {
+    upvote_ratio?: number
+    reposts?: number
+    awards?: number
+    top_countries?: { name: string; percent: number }[]
+  } | null
   engagement_rate: number
   author?: { id: string; display_name: string | null; photo_url: string | null }
 }

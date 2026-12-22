@@ -434,6 +434,8 @@ module Api
           url: post.external_post_url,
           imported: post.imported?,
           synced_at: metrics["synced_at"],
+          # What only Reddit's Post Insights reports.
+          insights: (metrics.slice("upvote_ratio", "reposts", "awards", "top_countries") if post.platform == "reddit"),
           engagement_rate: if impressions > 0
                              ((likes + comments + shares).to_f / impressions * 100).round(2)
                            else

@@ -13,8 +13,8 @@ version=$(ruby -rjson -e "puts JSON.parse(File.read('manifest.json')).fetch('ver
 out="../tmp/olli-chrome-$version.zip"
 mkdir -p ../tmp
 rm -f "$out"
-zip -Xq "$out" manifest.json background.js lib/parsers.js lib/clip.js content-scripts/collector.js \
-  popup/index.html popup/popup.js popup/popup.css popup/tokens.css \
+zip -Xq "$out" manifest.json background.js lib/parsers.js lib/clip.js lib/reddit.js content-scripts/collector.js \
+  popup/index.html popup/popup.js popup/reddit.js popup/popup.css popup/tokens.css \
   fonts/Inter-Variable.woff2 fonts/Inter-Variable-LatinExt.woff2 fonts/inter-OFL.txt \
   icons/icon-16.png icons/icon-32.png icons/icon-48.png icons/icon-128.png icons/olli-mark.svg
 unzip -tq "$out"

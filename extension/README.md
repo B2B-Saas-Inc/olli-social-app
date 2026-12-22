@@ -1,6 +1,6 @@
 # Olli Social Chrome Extension
 
-Version 1.2.0 does two things for a member of an Olli workspace:
+Version 1.3.0 does three things for a member of an Olli workspace:
 
 - **Clips** pages, passages and images to the team's Feed, from the right-click
   menu, the toolbar button or **Alt+Shift+O**. An admin's clip goes straight
@@ -10,6 +10,11 @@ Version 1.2.0 does two things for a member of an Olli workspace:
   posts), profile views, search appearances, follower and connection counts, and
   the personal SSI score when it is displayed. Social Selling Index details and
   audience demographics are not collected.
+- **Adds Reddit posts.** On a Reddit post, or its Post Insights page, the popup
+  shows the post and its numbers. The member picks the workspace and whether
+  they posted as themselves or for the company (admins only), and confirms. The
+  post then counts in analytics, shows in the Feed and, if they choose, goes
+  out for amplification. Doing it again updates the numbers.
 
 ## Setup
 
@@ -44,8 +49,15 @@ node --test extension/test/*.test.js
   `twitter:` tags, the selected text and the chosen picture's address. The
   server reads the page itself and uses those only when it cannot; it fetches
   and stores any picture itself.
-- `popup/` opens on the **Clip** view anywhere but LinkedIn, where it opens on
-  **LinkedIn analytics**. Its styles use `popup/tokens.css` and `fonts/`,
+- `lib/reddit.js` recognises Reddit posts and reads them in the tab
+  (`activeTab`, so Reddit needs no host permission). Views, shares, reposts,
+  awards and countries are on `/poststats/<id>/`, which Reddit shows only to the
+  post's author; it loads in a hidden frame that is removed again, or in the
+  tab when the member presses **Open Post Insights and read them**. Numbers are
+  found by their labels, which assumes Reddit is set to English. It sends
+  `POST /v1/extension/reddit_posts`; `GET` lists the member's workspaces.
+- `popup/` opens on the **Clip** view anywhere but LinkedIn and Reddit posts, where it opens on
+  **LinkedIn analytics**, and Reddit, where `popup/reddit.js` adds its own view. Its styles use `popup/tokens.css` and `fonts/`,
   copies of the design system the app vendors in
   `vendor/olli-social-design`; `package.sh` refreshes them.
 - `content-scripts/collector.js` stays loaded across LinkedIn's in-app
@@ -56,7 +68,7 @@ node --test extension/test/*.test.js
 ## Data collection
 
 Analytics are read only from LinkedIn pages you have open; clips are sent only
-when you clip. Both go to your Olli workspace. Nothing is collected in the
+when you clip, and Reddit posts only when you add them. All go to your Olli workspace. Nothing is collected in the
 background. LinkedIn's User Agreement restricts browser extensions that read its
 pages; check that this is acceptable for your team before distributing the
 extension.
@@ -67,12 +79,12 @@ From the Rails repo root run `sh extension/package.sh`. The resulting ZIP has
 manifest.json at its root and contains only the runtime files. Extract it into
 an empty folder to smoke-test with Load unpacked.
 
-Version 1.2.0 adds the `contextMenus`, `activeTab` and `scripting` permissions,
-so the update goes through Chrome Web Store review, and Chrome asks existing
-users to accept the new permissions. `store/listing.md` has the new name,
+Version 1.3.0 adds no permissions, so Chrome asks existing users nothing; the
+update still goes through Chrome Web Store review. Deploy the API first: the
+Reddit view needs `/v1/extension/reddit_posts`. `store/listing.md` has the new name,
 description, permission justifications and data-use answers, and
 `store/screenshots/` the new screenshots. Update the privacy policy's
-browser-extension section for clipping before you submit.
+browser-extension section for Reddit posts before you submit.
 
 In the Chrome Web Store Developer Dashboard check your existing item's ID,
 visibility, status and highest uploaded version before uploading (the manifest

@@ -4,18 +4,20 @@ module PostMetrics
   # What Olli can read for each network a workspace has connected, so that the
   # analytics page can say why a number is missing instead of showing zero.
   module Coverage
-    NETWORKS = %w[linkedin twitter facebook instagram threads bluesky youtube].freeze
+    NETWORKS = %w[linkedin twitter facebook instagram threads bluesky youtube reddit].freeze
 
     # Metrics a network never reports, whatever the permissions.
     NEVER = {
       "linkedin" => %w[views], "twitter" => %w[views], "bluesky" => %w[impressions views],
       "youtube" => %w[impressions shares], "facebook" => %w[impressions], "instagram" => %w[impressions],
-      "threads" => %w[impressions]
+      "threads" => %w[impressions], "reddit" => %w[impressions]
     }.freeze
 
-    # @return [Array<Hash>] one entry per connected network
+    # @return [Array<Hash>] one entry per connected network, and Reddit once a
+    #   post was added: it has no connection
     def self.for(workspace)
       connected = workspace.integrations.status_active.where(platform: NETWORKS).group_by(&:platform)
+      connected["reddit"] = [] if workspace.calendar_events.exists?(platform: "reddit")
       NETWORKS.filter_map { |platform| entry(workspace, platform, connected[platform]) if connected[platform] }
     end
 
@@ -38,6 +40,8 @@ module PostMetrics
     def self.details(workspace, platform, integrations)
       case platform
       when "twitter" then twitter(workspace)
+      when "reddit"
+        { sync: "manual", message: "Reddit numbers come from the Olli Chrome extension. To update a post, open it on Reddit and add it again." }
       when "facebook"
         unless every?(integrations, Fetchers::Facebook::INSIGHTS_SCOPE)
           return waiting(Fetchers::Facebook::INSIGHTS_SCOPE, %w[impressions views],

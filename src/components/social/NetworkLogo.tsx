@@ -11,6 +11,7 @@ const BRAND: Record<string, string> = {
   threads: '#000000',
   bluesky: '#1185FE',
   youtube: '#FF0000',
+  reddit: '#FF4500',
 }
 
 function Mark({ platform }: { platform: string }) {
@@ -44,6 +45,16 @@ function Mark({ platform }: { platform: string }) {
     case 'youtube':
       return (
         <path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81ZM9.55 15.57V8.43L15.82 12l-6.27 3.57Z" />
+      )
+    case 'reddit':
+      return (
+        <>
+          <path fillRule="evenodd" d="M12 8c5.52 0 10 3.13 10 7s-4.48 7-10 7S2 18.87 2 15s4.48-7 10-7ZM8.2 12.4a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4Zm7.6 0a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4ZM8.1 17.6c.9 1.3 2.3 1.9 3.9 1.9s3-.6 3.9-1.9l-1.1-.7c-.6.9-1.6 1.3-2.8 1.3s-2.2-.4-2.8-1.3l-1.1.7Z" />
+          <circle cx="2.8" cy="11.6" r="2.3" />
+          <circle cx="21.2" cy="11.6" r="2.3" />
+          <circle cx="18" cy="4" r="2" />
+          <path d="m12 8.6 1.2-5.4 4.6 1" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+        </>
       )
     default:
       return <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
