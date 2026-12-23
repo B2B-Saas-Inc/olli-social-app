@@ -5,6 +5,8 @@ import toast from 'react-hot-toast'
 import { mentionsApi, type MentionPick } from '@/api/mentions'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useUiPreferences } from '@/hooks/useUiPreferences'
+import { useWritingCheck } from '@/hooks/useWritingCheck'
+import { WritingSuggestions } from '@/components/compose/WritingSuggestions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -14,8 +16,10 @@ import {
   type MentionProfile, type MentionSuggestion,
 } from '@/lib/mentions'
 import { PLATFORM_NAMES } from '@/lib/social'
+import type { Issue, IssueKind } from '@/lib/writingCheck/rules'
 import { cn } from '@/lib/utils'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
+import { useWritingCheckStore } from '@/stores/writingCheckStore'
 import { apiErrorMessage } from '@/utils/apiError'
 import type { SocialPlatform } from '@/types'
 
@@ -37,6 +41,7 @@ type Option = { kind: 'suggestion'; suggestion: MentionSuggestion } | { kind: 'l
  * A textarea where typing "@" suggests people and companies to tag. It shows
  * each tag as the name and keeps the token in the stored text. Clichés are
  * underlined by the font itself (src/fonts/slop-sans), never in the text.
+ * Spelling and grammar issues are underlined behind it and listed under it.
  */
 export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionTextarea(
   { value, onChange, className, readOnly, onKeyDown, ...props }, forwarded,
@@ -50,6 +55,10 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function M
   const listId = useId()
 
   const display = useMemo(() => toDisplay(value), [value])
+  const writing = useWritingCheck(display.text, display.mentions, !readOnly)
+  const addWord = useWritingCheckStore((s) => s.addWord)
+  const [caretAt, setCaretAt] = useState(-1)
+  const selected = writing.issues.find((issue) => caretAt >= issue.start && caretAt <= issue.end)
   const [typing, setTyping] = useState<{ from: number; to: number; query: string } | null>(null)
   const [anchor, setAnchor] = useState({ top: 0, left: 0 })
   const [active, setActive] = useState(0)
@@ -100,6 +109,23 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function M
     onChange(markup)
     setLinkedin(null)
     track(markup, pendingCaret.current ?? caret)
+  }
+
+  function select(issue: Issue) {
+    textarea.current?.focus()
+    textarea.current?.setSelectionRange(issue.start, issue.end)
+    setCaretAt(issue.start)
+  }
+
+  function fix(issue: Issue, replacement: string) {
+    let { start } = issue
+    // Taking out a word takes out the space before it as well.
+    if (!replacement && display.text[start - 1] === ' ' && !/\w/.test(display.text[issue.end] ?? '')) start -= 1
+    textarea.current?.focus()
+    textarea.current?.setSelectionRange(start, issue.end)
+    // Typed in, so that Undo brings the old text back. Deprecated, with no replacement.
+    const typed = replacement ? document.execCommand('insertText', false, replacement) : document.execCommand('delete')
+    if (!typed) change(display.text.slice(0, start) + replacement + display.text.slice(issue.end), start + replacement.length)
   }
 
   function insert(profile: MentionProfile, range: { from: number; to: number }) {
@@ -158,7 +184,8 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function M
   const optionId = (index: number) => `${listId}-option-${index}`
 
   return (
-    <div className="relative w-full min-w-0 rounded-md bg-surface-raised">
+    <div className="w-full min-w-0">
+    <div className="relative rounded-md bg-surface-raised">
       <div
         ref={backdrop}
         aria-hidden="true"
@@ -167,9 +194,11 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function M
           underline && 'underline-cliches-backdrop',
         )}
       >
-        {highlight(display)}
+        {highlight(display, writing.issues)}
       </div>
       <Textarea
+        // The browser's own check would underline the same words twice.
+        spellCheck={writing.status !== 'ready'}
         {...props}
         ref={textarea}
         readOnly={readOnly}
@@ -183,6 +212,7 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function M
         onChange={(event) => change(event.target.value, event.target.selectionEnd)}
         onSelect={(event) => {
           const target = event.currentTarget
+          setCaretAt(target.selectionStart)
           // Typing is tracked in onChange; this follows the caret as it moves.
           if (target.value === display.text && target.selectionStart === target.selectionEnd && !linkedin) track(value, target.selectionEnd)
         }}
@@ -235,6 +265,9 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function M
           )}
         </PopoverContent>
       </Popover>
+    </div>
+    <WritingSuggestions status={writing.status} issues={writing.issues} selected={selected} onSelect={select} onFix={fix}
+      onIgnore={writing.ignore} onAddWord={addWord} onRetry={writing.retry} />
     </div>
   )
 })
@@ -295,16 +328,25 @@ function LinkedinForm({ saving, onSubmit, onCancel }: { saving: boolean; onSubmi
   )
 }
 
-function highlight(display: ReturnType<typeof toDisplay>): ReactNode[] {
+const UNDERLINES: Record<IssueKind, string> = {
+  spelling: 'decoration-red-600', grammar: 'decoration-blue-600', style: 'decoration-blue-600',
+}
+
+/** The text again, invisible, with its tags shaded and its writing issues underlined. The two never overlap. */
+function highlight(display: ReturnType<typeof toDisplay>, issues: Issue[]): ReactNode[] {
   const parts: ReactNode[] = []
   let last = 0
-  for (const mention of display.mentions) {
-    parts.push(display.text.slice(last, mention.start))
-    parts.push(<mark key={mention.start} className="rounded-sm bg-primary/15 text-transparent">{display.text.slice(mention.start, mention.end)}</mark>)
-    last = mention.end
+  const marks = [
+    ...display.mentions.map((m) => ({ start: m.start, end: m.end, className: 'rounded-sm bg-primary/15' })),
+    ...issues.map((i) => ({ start: i.start, end: i.end, className: cn('bg-transparent underline decoration-dotted decoration-2 underline-offset-4', UNDERLINES[i.kind]) })),
+  ].sort((a, b) => a.start - b.start)
+  for (const { start, end, className } of marks) {
+    parts.push(display.text.slice(last, start))
+    parts.push(<mark key={start} className={cn('text-transparent', className)}>{display.text.slice(start, end)}</mark>)
+    last = end
   }
   // A final newline needs something after it to take up its line.
-  parts.push(display.text.slice(last) + '​')
+  parts.push(display.text.slice(last) + '\u200b')
   return parts
 }
 

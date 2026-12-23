@@ -10,6 +10,7 @@ import { MentionTextarea } from '@/components/compose/MentionTextarea'
 import { TagPreview } from '@/components/compose/TagPreview'
 import { LinksRow } from '@/components/compose/LinksRow'
 import { AdvancedLinks } from '@/components/compose/AdvancedLinks'
+import { WritingCheckToggle } from '@/components/compose/WritingCheckToggle'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -76,12 +77,14 @@ export function PostEditor({
           )}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             {(tab === 'original' || tab === 'advanced') && (
-              <div className="space-y-1 text-xs text-text-secondary">
-                <p>{[...displayText(state.text)].length.toLocaleString()} characters · Type @ to tag a person or company.</p>
-                <AiScore text={displayText(state.text)} />
-              </div>
+              <p className="min-w-0 flex-1 basis-72 text-xs text-text-secondary">
+                {[...displayText(state.text)].length.toLocaleString()} characters · Type @ to tag a person or company · <AiScore text={displayText(state.text)} />
+              </p>
             )}
-            <ClicheToggle />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <WritingCheckToggle />
+              <ClicheToggle />
+            </div>
           </div>
 
           <TabsList className="mt-4 h-auto w-full flex-wrap justify-start gap-x-6 gap-y-1 rounded-none border-b border-border-subtle bg-transparent p-0">

@@ -14,13 +14,13 @@ async function loadWeights(): Promise<Weights> {
 }
 
 function describe(result: AiScoreResult): string {
-  if (result.status === 'short') return `AI score: needs ${MIN_WORDS} words`
-  if (result.status === 'unsupported') return 'AI score: English posts only'
+  if (result.status === 'short') return `AI\u00a0score: needs ${MIN_WORDS} words`
+  if (result.status === 'unsupported') return 'AI\u00a0score: English posts only'
   const label = result.readsLikeAi ? 'reads like AI' : 'no strong AI signs'
-  return `AI score: ${result.score}/100, ${label}${result.firstWordsOnly ? ` (first ${MAX_WORDS} words)` : ''}`
+  return `AI\u00a0score: ${result.score}/100, ${label}${result.firstWordsOnly ? ` (first ${MAX_WORDS} words)` : ''}`
 }
 
-/** How AI-written the post reads. The weights download once a post is long enough to score. */
+/** How AI-written the post reads, as part of a line of text. The weights download once a post is long enough to score. */
 export function AiScore({ text }: { text: string }) {
   // Scoring a keystroke can wait until the text box has painted it.
   const deferred = useDeferredValue(text)
@@ -31,18 +31,18 @@ export function AiScore({ text }: { text: string }) {
     staleTime: Infinity,
   })
   const summary = useMemo(() => {
-    if (isLongEnough(deferred) && !weights) return isError ? 'AI score: unavailable' : 'AI score: checking…'
+    if (isLongEnough(deferred) && !weights) return isError ? 'AI\u00a0score: unavailable' : 'AI\u00a0score: checking…'
     return describe(scorePassage(deferred, weights ?? {}))
   }, [deferred, weights, isError])
 
   return (
-    <p className="text-xs text-text-secondary">
+    <>
       <span title={HELP}>{summary}</span>
       <span className="sr-only">. {HELP}</span>
       {' · '}
       <a href="https://ecogpt.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-text-primary">
         Powered by EcoGPT
       </a>
-    </p>
+    </>
   )
 }

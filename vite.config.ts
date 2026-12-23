@@ -31,6 +31,10 @@ alias: {
 '@': path.resolve(__dirname, './src'),
 },
 },
+// The writing check's worker loads its own chunks.
+worker: { format: 'es' as const },
+// Pre-bundling would separate the checker from its .wasm file.
+optimizeDeps: { exclude: ['harper.js'] },
 server: {
 port: 3001,
 proxy: {
