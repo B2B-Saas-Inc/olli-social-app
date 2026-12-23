@@ -110,8 +110,16 @@ RSpec.describe "Google sign-in code exchange", type: :request do
       expect(Rack::Utils.parse_query(location.query)).to eq("error" => "account_suspended")
     end
 
+    it "goes back to the staging site when it began there" do
+      location = sign_in_from("https://staging.ollisocial.com/auth/callback")
+
+      expect("#{location.scheme}://#{location.host}#{location.path}").to eq("https://staging.ollisocial.com/auth/callback")
+      expect(Rack::Utils.parse_query(location.query).keys).to eq(["code"])
+    end
+
     it "sends any other origin to the web app, never the code elsewhere" do
       ["https://evil.example/steal", "ollisocial://auth/callback.evil", "ollisocial://elsewhere",
+       "https://staging.ollisocial.com.evil.example/auth/callback", "http://staging.ollisocial.com/auth/callback",
        "https://app.ollisocial.com/login"].each do |origin|
         location = sign_in_from(origin)
 

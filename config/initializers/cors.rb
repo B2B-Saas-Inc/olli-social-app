@@ -1,7 +1,9 @@
-# The origins the web app is served from.
+# The origins the web app is served from. The staging site has no API of its own:
+# it is the staging branch's web app on this API, with real data.
 app_origins = [
   ENV.fetch("FRONTEND_URL", "http://localhost:3001"),
   "https://app.ollisocial.com",
+  "https://staging.ollisocial.com",
   "https://ollisocial.com"
 ].uniq
 
