@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Info, Save, Undo2 } from 'lucide-react'
+import { ClicheToggle } from '@/components/compose/ClicheToggle'
 import { MediaList } from '@/components/compose/MediaList'
 import { MediaSizeChoice } from '@/components/compose/MediaSizeChoice'
 import { YoutubeOptions } from './YoutubeOptions'
@@ -62,21 +63,24 @@ export function PostEditor({
             account on it is chosen in Publish to (owner feedback, 2026-12-17). */}
         <Tabs value={tab} onValueChange={(value) => onTabChange(value as EditorTab)}>
           {tab === 'original' || tab === 'advanced' ? (
-            <div className="space-y-3">
-              <MentionTextarea
-                value={state.text}
-                aria-label="Original post"
-                onChange={(text) => onChange((current) => ({ ...current, text }))}
-                placeholder="Write your post..."
-                className="min-h-[220px]"
-              />
-              <p className="text-xs text-text-secondary">
-                {[...displayText(state.text)].length.toLocaleString()} characters · Type @ to tag a person or company.
-              </p>
-            </div>
+            <MentionTextarea
+              value={state.text}
+              aria-label="Original post"
+              onChange={(text) => onChange((current) => ({ ...current, text }))}
+              placeholder="Write your post..."
+              className="min-h-[220px]"
+            />
           ) : (
             <PlatformText platform={tab} state={state} onChange={onChange} signoff={signoff} />
           )}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            {(tab === 'original' || tab === 'advanced') && (
+              <p className="text-xs text-text-secondary">
+                {[...displayText(state.text)].length.toLocaleString()} characters · Type @ to tag a person or company.
+              </p>
+            )}
+            <ClicheToggle />
+          </div>
 
           <TabsList className="mt-4 h-auto w-full flex-wrap justify-start gap-x-6 gap-y-1 rounded-none border-b border-border-subtle bg-transparent p-0">
             <TabsTrigger value="original" className={TAB}>Original</TabsTrigger>

@@ -18,6 +18,7 @@ import { MediaList } from '@/components/compose/MediaList'
 import { assetsApi } from '@/api/assets'
 import { assetMedia } from '@/lib/mediaInfo'
 import { ThreadEditor } from '@/components/compose/ThreadEditor'
+import { ClicheToggle } from '@/components/compose/ClicheToggle'
 import { MentionTextarea } from '@/components/compose/MentionTextarea'
 import { useMentionDirectory } from '@/hooks/useMentionDirectory'
 import { toMediaItems, type ComposerMedia } from '@/lib/composer'
@@ -846,6 +847,7 @@ export default function CalendarPage() {
                         onChange={(content) => editForm.setValue('content', content, { shouldDirty: true })}
                         readOnly={(selectedEvent.thread_posted_count ?? 0) > 0}
                       />
+                      <ClicheToggle />
                     </div>
                     {accountPlatform(editForm.watch('social_account_id')) === 'youtube' && <YoutubeOptions workspaceId={workspaceId} value={youtube} change={patch => setYoutube(current => ({ ...current, ...patch }))}
                       visibilities={accounts.find(a => a.id === editForm.watch('social_account_id'))?.youtube_visibilities ?? ['private']} />}

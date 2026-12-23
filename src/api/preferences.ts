@@ -15,12 +15,15 @@ export interface UiPreferences {
   sidebar_collapsed: boolean
   side_column_hidden: Partial<Record<SideColumnPage, boolean>>
   calendar_week?: CalendarWeekPreferences
+  /** Underline clichés in the post editor. On until the person turns it off. */
+  underline_cliches?: boolean
 }
 
 export interface UiPreferencesChange {
   sidebar_collapsed?: boolean
   side_column_hidden?: Partial<Record<SideColumnPage, boolean>>
   calendar_week?: Partial<CalendarWeekPreferences>
+  underline_cliches?: boolean
 }
 
 // The caller's interface preferences in one workspace (spec 4.2, 4.3).

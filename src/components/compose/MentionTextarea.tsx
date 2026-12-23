@@ -4,6 +4,7 @@ import { Building2, Link2, Loader2, User } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { mentionsApi, type MentionPick } from '@/api/mentions'
 import { useDebounce } from '@/hooks/useDebounce'
+import { useUiPreferences } from '@/hooks/useUiPreferences'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -34,12 +35,15 @@ type Option = { kind: 'suggestion'; suggestion: MentionSuggestion } | { kind: 'l
 
 /**
  * A textarea where typing "@" suggests people and companies to tag. It shows
- * each tag as the name and keeps the token in the stored text.
+ * each tag as the name and keeps the token in the stored text. Clichés are
+ * underlined by the font itself (src/fonts/slop-sans), never in the text.
  */
 export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionTextarea(
   { value, onChange, className, readOnly, onKeyDown, ...props }, forwarded,
 ) {
   const workspaceId = useWorkspaceStore((s) => s.currentWorkspace?.id)
+  const { underlineCliches } = useUiPreferences()
+  const underline = underlineCliches && !readOnly
   const textarea = useRef<HTMLTextAreaElement>(null)
   const backdrop = useRef<HTMLDivElement>(null)
   useImperativeHandle(forwarded, () => textarea.current as HTMLTextAreaElement)
@@ -160,6 +164,7 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function M
         aria-hidden="true"
         className={cn(
           'pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words rounded-md border border-transparent px-3 py-2 text-sm text-transparent',
+          underline && 'underline-cliches-backdrop',
         )}
       >
         {highlight(display)}
@@ -169,7 +174,7 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function M
         ref={textarea}
         readOnly={readOnly}
         value={display.text}
-        className={cn('relative bg-transparent', className)}
+        className={cn('relative bg-transparent', underline && 'underline-cliches', className)}
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={open && !!typing}

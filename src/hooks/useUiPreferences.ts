@@ -32,6 +32,7 @@ function merge(prefs: UiPreferences, change: UiPreferencesChange): UiPreferences
     sidebar_collapsed: change.sidebar_collapsed ?? prefs.sidebar_collapsed,
     side_column_hidden: { ...prefs.side_column_hidden, ...change.side_column_hidden },
     calendar_week: { ...DEFAULT_CALENDAR_WEEK, ...prefs.calendar_week, ...change.calendar_week },
+    underline_cliches: change.underline_cliches ?? prefs.underline_cliches,
   }
 }
 
@@ -102,10 +103,21 @@ export function useUiPreferences() {
     [mutation, track],
   )
 
+  const setUnderlineCliches = useCallback(
+    (on: boolean) => {
+      track('cliche_underlines_changed', { on })
+      mutation.mutate({ underline_cliches: on })
+    },
+    [mutation, track],
+  )
+
   return {
     sidebarCollapsed: prefs.sidebar_collapsed,
     calendarWeek: { ...DEFAULT_CALENDAR_WEEK, ...prefs.calendar_week },
     setCalendarWeek,
+    // Off until the choice is known, so nobody who turned it off downloads the font.
+    underlineCliches: !!query.data && query.data.underline_cliches !== false,
+    setUnderlineCliches,
     isSideColumnHidden: (page: SideColumnPage) => prefs.side_column_hidden[page] === true,
     setSidebarCollapsed,
     setSideColumnHidden,

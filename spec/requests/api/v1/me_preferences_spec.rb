@@ -18,7 +18,8 @@ RSpec.describe "My interface preferences", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(attributes).to eq("sidebar_collapsed" => false, "side_column_hidden" => {},
-                             "calendar_week" => { "weekdays_only" => false, "start_hour" => nil, "end_hour" => nil })
+                             "calendar_week" => { "weekdays_only" => false, "start_hour" => nil, "end_hour" => nil },
+                             "underline_cliches" => true)
   end
 
   it "saves a change and reads it back, as another device would" do
@@ -28,7 +29,8 @@ RSpec.describe "My interface preferences", type: :request do
 
     get path, headers: auth_headers_for(member)
     expect(attributes).to eq("sidebar_collapsed" => true, "side_column_hidden" => { "feed" => true },
-                             "calendar_week" => { "weekdays_only" => false, "start_hour" => nil, "end_hour" => nil })
+                             "calendar_week" => { "weekdays_only" => false, "start_hour" => nil, "end_hour" => nil },
+                             "underline_cliches" => true)
   end
 
   it "changes only the keys it is sent" do
@@ -37,13 +39,25 @@ RSpec.describe "My interface preferences", type: :request do
     patch path, params: { sidebar_collapsed: true }, headers: auth_headers_for(member), as: :json
 
     expect(attributes).to eq("sidebar_collapsed" => true, "side_column_hidden" => { "feed" => true, "compose" => true },
-                             "calendar_week" => { "weekdays_only" => false, "start_hour" => nil, "end_hour" => nil })
+                             "calendar_week" => { "weekdays_only" => false, "start_hour" => nil, "end_hour" => nil },
+                             "underline_cliches" => true)
   end
 
   it "ignores pages that have no side column" do
     patch path, params: { side_column_hidden: { billing: true, goals: true } }, headers: auth_headers_for(member), as: :json
 
     expect(attributes["side_column_hidden"]).to eq("goals" => true)
+  end
+
+  it "underlines clichés until the person turns it off, and leaves the choice alone after that" do
+    patch path, params: { preferences: { underline_cliches: false } }, headers: auth_headers_for(member), as: :json
+    expect(attributes["underline_cliches"]).to be(false)
+
+    patch path, params: { preferences: { sidebar_collapsed: true } }, headers: auth_headers_for(member), as: :json
+    expect(attributes).to include("underline_cliches" => false, "sidebar_collapsed" => true)
+
+    patch path, params: { preferences: { underline_cliches: true } }, headers: auth_headers_for(member), as: :json
+    expect(attributes["underline_cliches"]).to be(true)
   end
 
   it "keeps one person's choice from another's" do
