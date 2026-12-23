@@ -93,7 +93,9 @@ return response.data.data.token
 
 googleOAuthUrl(): string {
 const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000/v1'
-return `${baseUrl}/auth/google_oauth2`
+// The API returns here only if it knows the address; otherwise it uses app.ollisocial.com.
+const origin = encodeURIComponent(`${window.location.origin}/auth/callback`)
+return `${baseUrl}/auth/google_oauth2?origin=${origin}`
 },
 }
 

@@ -8,12 +8,11 @@ module Api
         # How long the web app has to trade a sign-in code for its JWT.
         EXCHANGE_CODE_TTL = 60.seconds
 
-        # Where a sign-in that began in the mobile app goes back to: the app
-        # passes it as ?origin= when it opens /auth/google_oauth2. Only these
-        # exact addresses, so the code is never sent anywhere else; any other
-        # origin (the web app's own pages arrive as the referer) ends on the
-        # web app.
-        APP_RETURN_URLS = %w[ollisocial://auth/callback].freeze
+        # Where a sign-in that began in the mobile app or on the staging site
+        # goes back to: each passes it as ?origin= when it opens
+        # /auth/google_oauth2. Only these exact addresses, so the code is never
+        # sent anywhere else; any other origin ends on the web app.
+        APP_RETURN_URLS = %w[ollisocial://auth/callback https://staging.ollisocial.com/auth/callback].freeze
 
         # POST /auth/google_oauth2/callback
         # Processes the Google OAuth2 callback, creates or finds the user, and
@@ -99,8 +98,8 @@ module Api
 
         private
 
-        # The mobile app's callback when the sign-in began there, otherwise the
-        # web app's.
+        # The mobile app's or staging site's callback when the sign-in began
+        # there, otherwise the web app's.
         #
         # @return [String]
         def return_url
