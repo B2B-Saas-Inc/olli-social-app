@@ -1,6 +1,7 @@
 // The popup's Reddit view: what was read from the post in front, which
-// workspace and profile it belongs to, and adding it to Olli. Nothing is sent
-// until the person presses the button.
+// workspace and profile it belongs to, and adding it to Olli. Only the
+// post's address is sent on opening, to ask whether it is already added; the
+// rest waits for the button. The connect notice in index.html says so.
 
 const reddit = { address: null, tabId: null, post: null, metrics: {}, workspaces: [], reading: true };
 

@@ -36,6 +36,12 @@ test('package.sh ships every file the manifest and popup load, and nothing that 
   assert.ok(!fs.existsSync(path.join(root, 'content-scripts/page-interceptor.js')), 'the unused interceptor is back');
 });
 
+test('the notice before connecting says when each kind of Reddit data is sent', () => {
+  const popup = fs.readFileSync(path.join(root, 'popup/index.html'), 'utf8');
+  assert.match(popup, /when you open this window on a Reddit post: the post's address/);
+  assert.match(popup, /when you add a Reddit post or update its numbers: its address, title, text, picture and date/);
+});
+
 test('the popup uses the design system tokens as vendored', () => {
   const vendored = path.join(root, '..', 'vendor', 'olli-social-design', 'tokens', 'dist', 'tokens.css');
   assert.equal(fs.readFileSync(path.join(root, 'popup/tokens.css'), 'utf8'), fs.readFileSync(vendored, 'utf8'));
