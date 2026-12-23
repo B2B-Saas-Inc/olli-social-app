@@ -68,7 +68,9 @@ node --test extension/test/*.test.js
 ## Data collection
 
 Analytics are read only from LinkedIn pages you have open; clips are sent only
-when you clip, and Reddit posts only when you add them. All go to your Olli workspace. Nothing is collected in the
+when you clip, and Reddit posts only when you add them, except the post's
+address, which is sent when you open the popup on it to check whether it is
+already added. All go to your Olli workspace. Nothing is collected in the
 background. LinkedIn's User Agreement restricts browser extensions that read its
 pages; check that this is acceptable for your team before distributing the
 extension.
