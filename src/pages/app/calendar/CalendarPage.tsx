@@ -18,8 +18,10 @@ import { MediaList } from '@/components/compose/MediaList'
 import { assetsApi } from '@/api/assets'
 import { assetMedia } from '@/lib/mediaInfo'
 import { ThreadEditor } from '@/components/compose/ThreadEditor'
+import { AiScore } from '@/components/compose/AiScore'
 import { ClicheToggle } from '@/components/compose/ClicheToggle'
 import { MentionTextarea } from '@/components/compose/MentionTextarea'
+import { displayText } from '@/lib/mentions'
 import { useMentionDirectory } from '@/hooks/useMentionDirectory'
 import { toMediaItems, type ComposerMedia } from '@/lib/composer'
 import { accountLabel, fromLocalInput, networkName, toLocalInput } from '@/lib/social'
@@ -847,6 +849,7 @@ export default function CalendarPage() {
                         onChange={(content) => editForm.setValue('content', content, { shouldDirty: true })}
                         readOnly={(selectedEvent.thread_posted_count ?? 0) > 0}
                       />
+                      <AiScore text={displayText(editForm.watch('content') ?? '')} />
                       <ClicheToggle />
                     </div>
                     {accountPlatform(editForm.watch('social_account_id')) === 'youtube' && <YoutubeOptions workspaceId={workspaceId} value={youtube} change={patch => setYoutube(current => ({ ...current, ...patch }))}
