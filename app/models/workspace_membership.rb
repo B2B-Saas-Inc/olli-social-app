@@ -46,6 +46,7 @@ class WorkspaceMembership < ApplicationRecord
     changes = changes.to_h.stringify_keys
     prefs = (ui_preferences || {}).deep_dup
     prefs["sidebar_collapsed"] = ActiveModel::Type::Boolean.new.cast(changes["sidebar_collapsed"]) if changes.key?("sidebar_collapsed")
+    prefs["underline_cliches"] = ActiveModel::Type::Boolean.new.cast(changes["underline_cliches"]) if changes.key?("underline_cliches")
     if changes["side_column_hidden"].respond_to?(:to_h)
       hidden = (prefs["side_column_hidden"] || {}).dup
       changes["side_column_hidden"].to_h.each do |page, value|

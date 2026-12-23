@@ -18,7 +18,11 @@ import { MediaList } from '@/components/compose/MediaList'
 import { assetsApi } from '@/api/assets'
 import { assetMedia } from '@/lib/mediaInfo'
 import { ThreadEditor } from '@/components/compose/ThreadEditor'
+import { AiScore } from '@/components/compose/AiScore'
+import { ClicheToggle } from '@/components/compose/ClicheToggle'
+import { WritingCheckToggle } from '@/components/compose/WritingCheckToggle'
 import { MentionTextarea } from '@/components/compose/MentionTextarea'
+import { displayText } from '@/lib/mentions'
 import { useMentionDirectory } from '@/hooks/useMentionDirectory'
 import { toMediaItems, type ComposerMedia } from '@/lib/composer'
 import { accountLabel, fromLocalInput, networkName, toLocalInput } from '@/lib/social'
@@ -846,6 +850,13 @@ export default function CalendarPage() {
                         onChange={(content) => editForm.setValue('content', content, { shouldDirty: true })}
                         readOnly={(selectedEvent.thread_posted_count ?? 0) > 0}
                       />
+                      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                        <p className="min-w-0 flex-1 basis-56 text-xs text-text-secondary"><AiScore text={displayText(editForm.watch('content') ?? '')} /></p>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                          <WritingCheckToggle />
+                          <ClicheToggle />
+                        </div>
+                      </div>
                     </div>
                     {accountPlatform(editForm.watch('social_account_id')) === 'youtube' && <YoutubeOptions workspaceId={workspaceId} value={youtube} change={patch => setYoutube(current => ({ ...current, ...patch }))}
                       visibilities={accounts.find(a => a.id === editForm.watch('social_account_id'))?.youtube_visibilities ?? ['private']} />}

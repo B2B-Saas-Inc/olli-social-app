@@ -613,6 +613,9 @@ components:
             automations: { type: boolean }
             goals: { type: boolean }
             calendar: { type: boolean }
+        underline_cliches:
+          type: boolean
+          description: Whether the post editor underlines clichés. True until the caller turns it off.
     UiPreferencesResponse:
       type: object
       properties:

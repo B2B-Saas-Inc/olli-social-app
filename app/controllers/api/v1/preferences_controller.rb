@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 # The caller's interface preferences in one workspace (spec 4.2, 4.3, 11.9):
-# whether the sidebar is collapsed, which pages' side columns are hidden, and
-# how the calendar's week view is trimmed.
+# whether the sidebar is collapsed, which pages' side columns are hidden, how
+# the calendar's week view is trimmed, and whether the post editor underlines
+# clichés (on until turned off).
 # Kept on the membership, so they follow the person across devices.
 module Api
   module V1
@@ -33,8 +34,8 @@ module Api
 
       def preference_params
         source = params[:preferences].presence || params
-        source.permit(:sidebar_collapsed, side_column_hidden: WorkspaceMembership::SIDE_COLUMN_PAGES,
-                                          calendar_week: %i[weekdays_only start_hour end_hour]).to_h
+        source.permit(:sidebar_collapsed, :underline_cliches, side_column_hidden: WorkspaceMembership::SIDE_COLUMN_PAGES,
+                                                              calendar_week: %i[weekdays_only start_hour end_hour]).to_h
       end
 
       def render_preferences(prefs)
@@ -45,7 +46,8 @@ module Api
             attributes: {
               sidebar_collapsed: prefs["sidebar_collapsed"] == true,
               side_column_hidden: prefs["side_column_hidden"] || {},
-              calendar_week: WorkspaceMembership.calendar_week_from(prefs)
+              calendar_week: WorkspaceMembership.calendar_week_from(prefs),
+              underline_cliches: prefs["underline_cliches"] != false
             }
           }
         }

@@ -2,6 +2,7 @@
 @import '@olli-social/fonts/inter.css';
 @import '@olli-social/fonts/jetbrains-mono.css';
 @import '@olli-social/tokens/tokens.css';
+@import './fonts/slop-sans/slop-sans.css';
 
 @layer olli.tokens, olli.reset, olli.base, olli.components, olli.utilities;
 

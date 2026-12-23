@@ -1,0 +1,33 @@
+/* Slop Sans underlines clichés as you type. SIL Open Font License 1.1: see OFL.txt and README.md.
+   The browser downloads it only when an element on the page uses it. */
+@font-face {
+  font-family: 'Slop Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./SlopSans-Underlines.woff2') format('woff2');
+}
+
+/* Amber (olli-color-amber-700), because browsers underline misspellings in red.
+   A palette cannot read a CSS variable. */
+@font-palette-values --olli-cliche {
+  font-family: 'Slop Sans';
+  override-colors: 0 #b45309;
+}
+
+.underline-cliches,
+.underline-cliches-backdrop {
+  font-family: 'Slop Sans', var(--olli-font-family-ui);
+  font-palette: --olli-cliche;
+  letter-spacing: normal;
+}
+
+.underline-cliches {
+  font-feature-settings: 'calt' 1;
+}
+
+/* The tag highlights behind the text need the same letter widths. The underline has
+   its own color, so transparent text would not hide a second copy of it. */
+.underline-cliches-backdrop {
+  font-feature-settings: 'calt' 0;
+}
