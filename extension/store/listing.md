@@ -6,12 +6,12 @@ item (`mfdjpgmdffnbnmdpkahdfeihkebflbck`); don't create a new one.
 ## Before you submit
 
 1. Update the privacy policy's browser-extension section
-   (`ollisocial.com/privacy#browser-extension`, in Prismic) to cover Reddit
-   posts: what is sent when someone adds one (address, title, text, picture,
-   date and its numbers, including Post Insights), and that nothing is sent until they do.
+   (`ollisocial.com/privacy#browser-extension`, in `src/app/privacy/page.tsx`
+   of olli-social-marketing) to cover clips and Reddit posts, and check that it is live.
 2. Build the ZIP with `sh extension/package.sh` and upload it as the new version.
 3. Replace the listing's text and images with the ones below.
 4. Fill in the Privacy practices tab from the answers below.
+5. Fill in the test instructions, with a working token for a test workspace.
 
 ## Store listing tab
 
@@ -26,7 +26,7 @@ Clip content to your team's feed, connect your LinkedIn analytics and add your R
 
 **Description:**
 
-> Olli Social helps a company's people share its story on LinkedIn. The
+> Olli Social helps a company's people share its story on social media. The
 > extension brings three things into Chrome for members of an Olli workspace.
 >
 > Clip to your team's feed
@@ -50,9 +50,15 @@ Clip content to your team's feed, connect your LinkedIn analytics and add your R
 > - Choose the workspace and whether you posted as yourself or for your
 >   company, and confirm. The post joins your team's analytics and feed.
 >
-> The extension reads a page only when you clip it or open the toolbar button on it, and LinkedIn pages only
-> while you have them open. It needs an Olli account: generate a token in
-> Settings → Integrations and paste it into the extension.
+> The extension reads a page only when you clip it or open the toolbar button on
+> it, and LinkedIn pages only while you have them open. It does not post,
+> comment, vote or send messages for you.
+>
+> It needs Chrome 123 or later and an Olli account: generate a token in
+> Settings → Integrations and paste it into the extension. LinkedIn and Reddit
+> must be displayed in English for their numbers to be read.
+>
+> Olli Social is not affiliated with or endorsed by LinkedIn or Reddit.
 
 **Screenshots** (1280×800, in this order, from `store/screenshots/`):
 
@@ -80,7 +86,7 @@ Olli feed and record their own LinkedIn and Reddit post analytics in Olli.
 | `activeTab` | Gives access to the current page only when the person clips it, from the menu, the shortcut or the toolbar button, or opens the toolbar button on a Reddit post. |
 | `scripting` | Reads the clipped page's address, title, description tags and selected text, and shows the confirmation in that page. On a Reddit post, reads the post and its Post Insights numbers. Runs only on the tab the person used the extension on. |
 | Host `https://www.linkedin.com/*` | Reads the analytics figures shown on the person's own LinkedIn pages. Unchanged from 1.1.2. |
-| Host `https://api.ollisocial.com/*` | Sends clips and analytics to the person's Olli workspace. Unchanged from 1.1.2. |
+| Host `https://api.ollisocial.com/*` | Sends clips, analytics and Reddit posts to the person's Olli workspace, and the address of a Reddit post they open the extension on, to check whether it is already added. |
 
 **Remote code:** No. All code ships in the package.
 
@@ -88,7 +94,8 @@ Olli feed and record their own LinkedIn and Reddit post analytics in Olli.
 
 - Website content: yes. The address, title, description tags, selected text
   and chosen picture of a page the person clips, the analytics figures on
-  their own LinkedIn pages, and the text and numbers of a Reddit post they add.
+  their own LinkedIn pages, the text and numbers of a Reddit post they add, and
+  the address of a Reddit post they open the extension on.
 - Authentication information: yes. The Olli token the person pastes in,
   stored on the device and sent to Olli with each request.
 - Everything else (personally identifiable information, health, financial,
@@ -102,6 +109,18 @@ Olli feed and record their own LinkedIn and Reddit post analytics in Olli.
 
 **Privacy policy URL:** `https://ollisocial.com/privacy#browser-extension`
 (update it first; see above).
+
+## Test instructions
+
+Paste these in the dashboard. Put the token there, never in this file.
+
+> 1. Click the extension icon, paste the token below and press "Agree and connect".
+> 2. Clip: open any article, click the icon and press "Clip to feed".
+> 3. Reddit: open any Reddit post, click the icon, untick "Amplify it" and press
+>    "Add post to Olli". Reddit shows views and shares only to a post's author,
+>    so you will see upvotes and comments only, with a note saying so.
+> 4. LinkedIn: open your own LinkedIn analytics. The "LinkedIn analytics" tab
+>    shows the last sync.
 
 ## What reviewers will see changed
 
