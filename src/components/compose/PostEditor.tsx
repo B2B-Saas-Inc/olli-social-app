@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Info, Save, Undo2 } from 'lucide-react'
+import { AiScore } from '@/components/compose/AiScore'
 import { ClicheToggle } from '@/components/compose/ClicheToggle'
 import { MediaList } from '@/components/compose/MediaList'
 import { MediaSizeChoice } from '@/components/compose/MediaSizeChoice'
@@ -75,9 +76,10 @@ export function PostEditor({
           )}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             {(tab === 'original' || tab === 'advanced') && (
-              <p className="text-xs text-text-secondary">
-                {[...displayText(state.text)].length.toLocaleString()} characters · Type @ to tag a person or company.
-              </p>
+              <div className="space-y-1 text-xs text-text-secondary">
+                <p>{[...displayText(state.text)].length.toLocaleString()} characters · Type @ to tag a person or company.</p>
+                <AiScore text={displayText(state.text)} />
+              </div>
             )}
             <ClicheToggle />
           </div>
