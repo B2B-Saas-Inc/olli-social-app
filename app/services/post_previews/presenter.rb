@@ -55,7 +55,7 @@ module PostPreviews
       account = @event.social_account
       return unless account
 
-      { name: account.name, handle: account.handle, avatar_url: account.avatar_url,
+      { name: account.name, handle: account.handle, avatar_url: account.picture_url,
         account_type: account.account_type, platform: account.platform }
     end
 

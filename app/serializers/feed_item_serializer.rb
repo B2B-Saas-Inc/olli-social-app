@@ -43,6 +43,26 @@ class FeedItemSerializer
     item.source_id if item.post?
   end
 
+  # The network a post went out on.
+  attribute :platform do |item, params|
+    FeedItemSerializer.event_for(item, params)&.platform
+  end
+
+  attribute :published_at do |item, params|
+    event = FeedItemSerializer.event_for(item, params)
+    (event&.published_at || event&.scheduled_for)&.iso8601
+  end
+
+  # The account a post went out from: { name, handle, avatar_url, account_type }.
+  attribute :posted_by do |item, params|
+    FeedItemSerializer.summary_for(item, params)&.dig(:posted_by)
+  end
+
+  # The post's first file: { kind: "image" | "video", thumbnail_url }.
+  attribute :media do |item, params|
+    FeedItemSerializer.summary_for(item, params)&.dig(:media)
+  end
+
   # A post's impressions (or views, where the network counts those), as last read.
   attribute :impressions do |item, params|
     event = FeedItemSerializer.event_for(item, params)
@@ -113,7 +133,16 @@ class FeedItemSerializer
 
   def self.events_for(items)
     ids = items.select(&:post?).filter_map(&:source_id)
-    ids.empty? ? {} : CalendarEvent.where(id: ids).index_by(&:id)
+    ids.empty? ? {} : CalendarEvent.where(id: ids).includes(*PostPreviews::Summary::INCLUDES).index_by(&:id)
+  end
+
+  # Who posted and the picture, loaded once per page (params[:summaries]).
+  def self.summary_for(item, params)
+    event = event_for(item, params)
+    return unless event
+
+    summaries = params.is_a?(Hash) ? params[:summaries] : nil
+    (summaries || PostPreviews::Summary.for([event]))[event.id]
   end
 
   def self.person(user)

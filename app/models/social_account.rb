@@ -71,7 +71,32 @@ class SocialAccount < ApplicationRecord
     CompanyMailbox.where(social_account_id: id).delete_all
   end
 
+  # The picture to show for this account. Meta's and LinkedIn's addresses stop
+  # working after a while and some networks give none, so the company's logo or
+  # the owner's photo stands in.
+  def picture_url
+    return avatar_url if avatar_url.present? && !picture_expired?
+
+    account_type == "organization" ? PublicBlobUrl.for(workspace.logo_attachment) : user.photo_url.presence
+  end
+
   def publishing_token
     access_token.presence || integration.access_token
+  end
+
+  private
+
+  # Meta signs its picture addresses with a hex time (oe), LinkedIn with a
+  # decimal one (e).
+  def picture_expired?
+    uri = URI.parse(avatar_url)
+    query = URI.decode_www_form(uri.query.to_s).to_h
+    ends = case uri.host.to_s
+           when /(\A|\.)(fbcdn\.net|cdninstagram\.com)\z/ then query["oe"].to_s.hex
+           when /(\A|\.)licdn\.com\z/ then query["e"].to_i
+           end
+    ends.to_i.positive? && ends < Time.current.to_i
+  rescue URI::Error, ArgumentError
+    true
   end
 end

@@ -97,6 +97,17 @@ Merged in `e2d083b`. Nothing to add: `Social::PostRules` counts the sign-off in 
 
 Being built on `ej/feat/studio-rss-fields`, not merged. Follow-up.
 
+## 10. Comment to DM, module `comment_campaigns`
+
+| Capability | API gate | Avatar | MCP |
+|---|---|---|---|
+| Read campaigns and the people in one | `CommentCampaignPolicy` (member) | `get_comment_campaigns`, `get_comment_campaign_people` | `list_comment_campaigns`, `get_comment_campaign`, `list_comment_campaign_contacts` |
+| Create or change one | admin, `CommentCampaigns::Editor` | `create_comment_campaign`, `update_comment_campaign`. A change turns a running campaign off. | Same names. A change to a running campaign applies at once, as in the app. |
+| Turn one on | admin, plus the campaign's own checks | `enable_comment_campaign` shows every message and waits for "confirm" | `enable_comment_campaign`, marked as sending to the public |
+| Turn one off | admin | `disable_comment_campaign` | `disable_comment_campaign` |
+| List an account's recent posts | admin | `get_comment_campaign_posts` | `list_comment_campaign_posts` |
+| Delete one, with its people | admin | left out: done in the app | `delete_comment_campaign` |
+
 ## Follow-ups
 
 1. **Sign-off (PR 255):** show the line in avatar previews if the avatar opens to Free plans.

@@ -9,6 +9,7 @@ class CommentCampaignSerializer
              :link_url, :platform, :problems, :created_at, :updated_at
 
   attribute(:account_name) { |campaign| campaign.social_account&.name }
+  attribute(:account_picture_url) { |campaign| campaign.social_account&.picture_url }
 
   attribute :counts do |campaign|
     by_status = campaign.contacts.group(:status).count

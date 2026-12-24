@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { networkName } from '@/lib/social'
 
@@ -109,6 +110,8 @@ export function AccountBadge({
   size?: 'xs' | 'sm' | 'md'
   className?: string
 }) {
+  // A network's picture address can stop working; the initials take over.
+  const [broken, setBroken] = useState<string | null>(null)
   const box = { xs: 'h-4 w-4 text-[8px]', sm: 'h-6 w-6 text-[10px]', md: 'h-10 w-10 text-sm' }[size]
   const logo = { xs: 'h-2.5 w-2.5 -bottom-0.5 -right-1', sm: 'h-3 w-3 -bottom-0.5 -right-1', md: 'h-4 w-4 -bottom-0.5 -right-0.5' }[size]
   const initials = (name ?? '')
@@ -119,8 +122,8 @@ export function AccountBadge({
     .join('')
   return (
     <span className={cn('relative inline-flex shrink-0', className)}>
-      {avatarUrl ? (
-        <img src={avatarUrl} alt="" className={cn(box, 'rounded-full object-cover bg-surface-muted')} referrerPolicy="no-referrer" />
+      {avatarUrl && avatarUrl !== broken ? (
+        <img src={avatarUrl} alt="" className={cn(box, 'rounded-full object-cover bg-surface-muted')} referrerPolicy="no-referrer" onError={() => setBroken(avatarUrl)} />
       ) : (
         <span className={cn(box, 'inline-flex items-center justify-center rounded-full bg-fill-brand-subtle font-medium text-text-secondary')}>
           {initials || '?'}

@@ -5,6 +5,10 @@ module Ai
   # on the user's confirmation. Written by the server, so the person sees exactly
   # what would be sent, whatever the model wrote about it.
   module PublishPreview
+    # What can be turned on in chat, by the kind it is held as. Each class has
+    # .preview and #carry_out_enable.
+    TURN_ON = { AutomationTools::KIND => AutomationTools, CommentCampaignTools::KIND => CommentCampaignTools }.freeze
+
     # The markdown for what was prepared in this turn, or nil.
     def preview_notice
       posts = @pending&.posts_prepared_now
@@ -34,7 +38,7 @@ module Ai
         ["**Not saved yet.** This is exactly what will be posted:", "Reply **confirm** to save #{them}"]
       when [LinkedinReplies::KIND]
         ["**Not sent yet.** This is exactly what will be sent:", "Reply **confirm** to send #{them}"]
-      when [AutomationTools::KIND]
+      when *TURN_ON.keys.map { |kind| [kind] }
         ["**Not turned on yet.** This is what it will do:", "Reply **confirm** to turn #{them} on"]
       else
         mixed_wording(posts)
@@ -49,7 +53,7 @@ module Ai
 
     def preview_block(post)
       return reply_preview(post) if post["kind"] == LinkedinReplies::KIND
-      return AutomationTools.preview(@workspace, post) if post["kind"] == AutomationTools::KIND
+      return TURN_ON[post["kind"]].preview(@workspace, post) if TURN_ON.key?(post["kind"])
 
       account = SocialAccount.find_by(id: post["account_id"], workspace_id: @workspace.id)
       name = account ? describe(account) : "Unknown account"

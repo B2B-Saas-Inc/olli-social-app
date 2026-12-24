@@ -667,6 +667,24 @@ components:
                   at: { type: string, format: date-time }
                   submitted_by: { $ref: "#/components/schemas/FeedPerson" }
             calendar_event_id: { type: string, format: uuid, nullable: true, description: The post a synced item came from }
+            platform: { type: string, nullable: true, description: The network a company or member post went out on }
+            published_at: { type: string, format: date-time, nullable: true, description: When that post went out }
+            posted_by:
+              type: object
+              nullable: true
+              description: The account the post went out from
+              properties:
+                name: { type: string, nullable: true }
+                handle: { type: string, nullable: true }
+                avatar_url: { type: string, nullable: true }
+                account_type: { type: string, enum: [personal, organization] }
+            media:
+              type: object
+              nullable: true
+              description: The post's first picture or video
+              properties:
+                kind: { type: string, enum: [image, video] }
+                thumbnail_url: { type: string, nullable: true }
             automation_scheduled: { type: boolean, description: An automation has scheduled or written a post from this item }
             automation_post:
               type: object

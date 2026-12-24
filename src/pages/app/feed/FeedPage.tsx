@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import { ScissorsIcon } from '@olli-social/icons/react'
 import { feedApi, type FeedItem, type FeedSourceFilter } from '@/api/feed'
 import { SideColumnLayout, SideColumnToggle } from '@/components/layout/SideColumn'
+import { PostPreviewDialog } from '@/components/social/PostPreviewDialog'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useRole } from '@/hooks/useRole'
@@ -41,7 +42,7 @@ const FILTERS: { value: 'all' | FeedSourceFilter; label: string }[] = [
 
 function Grid({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid items-start gap-5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, var(--olli-size-media-card-min, 280px)), 1fr))' }}>
+    <div className="grid gap-5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, var(--olli-size-media-card-min, 280px)), 1fr))' }}>
       {children}
     </div>
   )
@@ -62,6 +63,7 @@ export default function FeedPage() {
   const linkedId = searchParams.get('item')
   const shownLink = useRef<string | null>(null)
   const [filter, setFilter] = useState<'all' | FeedSourceFilter>('all')
+  const [previewing, setPreviewing] = useState<FeedItem | null>(null)
   const [clipping, setClipping] = useState(false)
   const [announcement, setAnnouncement] = useState('')
 
@@ -128,6 +130,7 @@ export default function FeedPage() {
   const cardProps = {
     workspaceId: workspaceId ?? '',
     isAdmin,
+    onPreview: setPreviewing,
     onAction: (item: FeedItem, action: 'approve' | 'dismiss' | 'pin' | 'unpin') => act.mutate({ item, action }),
     onUse: (item: FeedItem, action: 'reshare' | 'write_post') =>
       track('feed_item_used', { action, source_type: item.source_type }),
@@ -248,6 +251,20 @@ export default function FeedPage() {
           </Tabs>
         </div>
       </SideColumnLayout>
+
+      <PostPreviewDialog
+        workspaceId={workspaceId ?? ''}
+        onClose={() => setPreviewing(null)}
+        posts={previewing?.calendar_event_id ? [{
+          id: previewing.calendar_event_id,
+          platform: previewing.platform ?? '',
+          url: previewing.url.startsWith('http') ? previewing.url : null,
+          text: previewing.body_text ?? previewing.title ?? '',
+          published_at: previewing.published_at,
+          posted_by: previewing.posted_by,
+          feed_item_id: previewing.image_path ? previewing.id : null,
+        }] : []}
+      />
     </div>
   )
 }

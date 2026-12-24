@@ -104,9 +104,9 @@ module Api
         follower_count, follower_delta = fetch_follower_data
 
         # Build per-post entries (limited to avoid memory bloat on huge result sets)
-        post_entries = posts.includes(:user).order(scheduled_for: :desc).limit(200).map do |post|
-          build_post_entry(post, ext_impressions)
-        end
+        listed = posts.includes(*::PostPreviews::Summary::INCLUDES).order(scheduled_for: :desc).limit(200).to_a
+        summaries = ::PostPreviews::Summary.for(listed)
+        post_entries = listed.map { |post| build_post_entry(post, ext_impressions).merge(summaries.fetch(post.id)) }
 
         render json: {
           data: {

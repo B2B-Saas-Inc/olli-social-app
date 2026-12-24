@@ -8,10 +8,12 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
+import { AccountBadge } from '@/components/social/NetworkLogo'
 import { NETWORK_NAMES } from '@/utils/automations'
 import {
-  BLANK, checksFollow, conversation, inputOf, parseKeywords, replyExamples, waitsForReply, type Ask, type CampaignInput,
+  BLANK, checksFollow, inputOf, parseKeywords, replyExamples, waitsForReply, type Ask, type CampaignInput,
 } from '@/utils/commentCampaigns'
+import { CampaignPreview } from './CampaignPreview'
 
 const selectClass = 'h-10 w-full rounded-md border border-input bg-surface-raised px-3 text-sm text-text-primary'
 
@@ -102,7 +104,7 @@ export function CampaignForm({ workspaceId, campaign, isAdmin, saving, onSave, o
   const dirty = !campaign || inOrder(draft) !== inOrder(JSON.parse(saved))
 
   return (
-    <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <form aria-label={campaign ? `Edit ${campaign.name}` : 'New campaign'} onSubmit={(e) => { e.preventDefault(); onSave(draft) }}>
         <fieldset disabled={!isAdmin} className="min-w-0">
           <div className="flex flex-wrap items-end gap-3 border-b border-border-default pb-6">
@@ -118,6 +120,8 @@ export function CampaignForm({ workspaceId, campaign, isAdmin, saving, onSave, o
             <div className="grid gap-4 xl:grid-cols-2">
               <Field id="campaign-account" label="Account"
                 hint={accounts.isSuccess && options.length === 0 ? 'Connect a Facebook Page or Instagram business or creator account in Settings, Integrations.' : undefined}>
+                <div className="flex items-center gap-3">
+                {account && <AccountBadge platform={account.platform} name={account.name} avatarUrl={account.avatar_url} size="md" />}
                 <select id="campaign-account" className={selectClass} value={draft.social_account_id ?? ''}
                   onChange={(e) => set({ social_account_id: e.target.value || null, post_external_id: null, post_title: null, post_url: null })}>
                   <option value="">Choose an account</option>
@@ -126,6 +130,7 @@ export function CampaignForm({ workspaceId, campaign, isAdmin, saving, onSave, o
                   )}
                   {options.map((a) => <option key={a.id} value={a.id}>{NETWORK_NAMES[a.platform]}: {a.name}</option>)}
                 </select>
+                </div>
               </Field>
               <Field id="campaign-post" label="Post" hint={posts.isError ? 'Could not load recent posts. You can still use every post.' : undefined}>
                 <select id="campaign-post" className={selectClass} value={draft.post_external_id ?? ''} disabled={!draft.social_account_id || !isAdmin}
@@ -213,28 +218,9 @@ export function CampaignForm({ workspaceId, campaign, isAdmin, saving, onSave, o
 
       <section aria-labelledby="dm-preview" className="lg:sticky lg:top-6">
         <h2 id="dm-preview" className="font-semibold text-text-primary">What they’ll see</h2>
-        <div className="mt-3 space-y-3 rounded-lg bg-fill-ghost-neutral-hover p-4 text-sm">
-          <p className="text-text-secondary">They comment “{draft.keywords[0] ?? 'your keyword'}”</p>
-          {publicReplies.length === 1 && <p className="text-text-secondary">You reply publicly: “{publicReplies[0]}”</p>}
-          {publicReplies.length > 1 && (
-            <div className="text-text-secondary">
-              <p>You reply publicly with one wording, such as:</p>
-              <ul className="mt-1 list-disc pl-5">{publicReplies.map((reply) => <li key={reply}>“{reply}”</li>)}</ul>
-            </div>
-          )}
-          <ol className="space-y-3 border-t border-border-default pt-3">
-            {conversation(draft, platform).map((bubble, i) => (
-              <li key={i} className={cn('max-w-[85%]', bubble.from === 'them' && 'ml-auto w-fit')}>
-                {bubble.note && <p className="mb-1 text-xs text-text-secondary">{bubble.note}</p>}
-                <p className={cn('whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-text-primary',
-                  bubble.from === 'them' ? 'bg-fill-brand-subtle' : 'border border-border-default bg-surface-raised')}>
-                  <span className="sr-only">{bubble.from === 'them' ? 'They write: ' : 'You send: '}</span>
-                  {bubble.text || 'Your message'}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </div>
+        <CampaignPreview draft={draft} platform={platform} accountName={account?.name ?? campaign?.account_name ?? null}
+          accountHandle={account?.handle}
+          avatarUrl={account ? account.avatar_url : campaign?.social_account_id === draft.social_account_id ? campaign?.account_picture_url : null} publicReplies={publicReplies} />
       </section>
     </div>
   )

@@ -187,7 +187,7 @@ module Ai
       case post["kind"]
       when "rewrite" then save_rewrite(post)
       when LinkedinReplies::KIND then deliver_reply(post)
-      when AutomationTools::KIND then AutomationTools.new(workspace: @workspace, user: @user).carry_out_enable(post)
+      when *TURN_ON.keys then TURN_ON[post["kind"]].new(workspace: @workspace, user: @user).carry_out_enable(post)
       else send_post(post)
       end
     end
