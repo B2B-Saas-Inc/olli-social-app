@@ -42,14 +42,12 @@ module Api
 
       def enable
         authorize @campaign
-        problems = @campaign.problems
-        return render_error(problems.first, code: "campaign_not_ready", details: problems) if problems.any?
-
-        ::CommentCampaigns::Client.new(@campaign.social_account).subscribe!
-        @campaign.update!(enabled: true, enabled_at: Time.current) unless @campaign.enabled?
+        editor.enable!(@campaign)
         render_resource(@campaign, CommentCampaignSerializer)
-      rescue Faraday::Error, JSON::ParserError, KeyError, ::Social::PublishError => e
-        render_error("Could not turn on comment notifications. #{::Social::ErrorMessage.from(e)}", code: "meta_refused")
+      rescue ::CommentCampaigns::Editor::NotReady => e
+        render_error(e.message, code: "campaign_not_ready", details: e.problems)
+      rescue ::CommentCampaigns::Editor::Refused => e
+        render_error(e.message, code: "meta_refused")
       end
 
       def disable
@@ -66,10 +64,9 @@ module Api
       # The account's recent posts, for the post picker.
       def posts
         authorize CommentCampaign.new(workspace: current_workspace)
-        account = accounts.find(params[:social_account_id])
-        render json: { data: ::CommentCampaigns::Client.new(account).posts }
-      rescue Faraday::Error, JSON::ParserError, KeyError, ::Social::PublishError => e
-        render_error("Could not read the account's posts. #{::Social::ErrorMessage.from(e)}", code: "meta_refused")
+        render json: { data: editor.posts(params[:social_account_id]) }
+      rescue ::CommentCampaigns::Editor::Refused => e
+        render_error(e.message, code: "meta_refused")
       end
 
       private
@@ -78,17 +75,12 @@ module Api
         @campaign = current_workspace.comment_campaigns.find(params[:id])
       end
 
-      # The accounts this admin may post as.
-      def accounts
-        ::SocialAccount.destinations_for(current_user, current_workspace).where(platform: CommentCampaign::PLATFORMS)
+      def editor
+        ::CommentCampaigns::Editor.new(workspace: current_workspace, user: current_user)
       end
 
       def save(campaign, status: :ok)
-        campaign.assign_attributes(params.require(:comment_campaign).permit(*FIELDS))
-        accounts.find(campaign.social_account_id) if campaign.social_account_id_changed? && campaign.social_account_id
-        # Another account needs its own notifications, which turning on sets up.
-        campaign.enabled = false if campaign.persisted? && (campaign.social_account_id_changed? || campaign.problems.any?)
-        unless campaign.save
+        unless editor.save(campaign, params.require(:comment_campaign).permit(*FIELDS))
           return render_error(campaign.errors.full_messages.first, code: "invalid_campaign", details: campaign.errors.full_messages)
         end
 

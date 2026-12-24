@@ -1,4 +1,5 @@
 import type { AutomationPost } from '@/utils/feedMarks'
+import type { PostedBy, PostThumbnail } from '@/types'
 import { apiClient, unwrapResources } from './client'
 
 export type FeedSourceType = 'company_post' | 'member_post' | 'rss_item' | 'clip'
@@ -36,6 +37,11 @@ export interface FeedItem {
   additional_clips: { quote?: string | null; note?: string | null; at: string; submitted_by?: FeedPerson | null }[]
   calendar_event_id?: string | null
   impressions?: number | null
+  /** The network a post went out on. */
+  platform?: string | null
+  published_at?: string | null
+  posted_by?: PostedBy | null
+  media?: PostThumbnail | null
   amplify_requested_by?: FeedPerson | null
   /** An automation has already scheduled a post from this item (spec 7.2). */
   automation_scheduled?: boolean

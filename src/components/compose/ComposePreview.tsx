@@ -3,7 +3,7 @@ import { useShortLinks } from '@/hooks/useShortLinks'
 import { useQuery } from '@tanstack/react-query'
 import { feedApi } from '@/api/feed'
 import { PanelRightClose } from 'lucide-react'
-import { NetworkLogo } from '@/components/social/NetworkLogo'
+import { AccountBadge, NetworkLogo } from '@/components/social/NetworkLogo'
 import { Button } from '@/components/ui/button'
 import { PostPreview, type PostPreviewData } from '@/components/social/PostPreview'
 import { firstUrl } from '@/components/social/previewText'
@@ -120,7 +120,11 @@ export function ComposePreview({
           <Select value={account?.id} onValueChange={setAccountId}>
             <SelectTrigger className="h-8 w-auto max-w-[11rem] text-xs" aria-label="Preview as"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {own.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+              {own.map((a) => (
+                <SelectItem key={a.id} value={a.id}>
+                  <span className="flex items-center gap-2"><AccountBadge platform={null} name={a.name} avatarUrl={a.avatar_url} size="xs" />{a.name}</span>
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         )}

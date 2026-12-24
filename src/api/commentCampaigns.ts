@@ -6,6 +6,7 @@ export interface CommentCampaign extends CampaignInput {
   id: string
   enabled: boolean
   platform: 'facebook' | 'instagram' | null
+  account_picture_url?: string | null
   account_name: string | null
   /** What stops it being turned on, in plain words. Empty when it is ready. */
   problems: string[]

@@ -24,13 +24,12 @@ module Ai
     private
 
     def feature_tools
-      post_metric_tools + mention_tools + link_tools + studio_tools + feed_tools + posting_tools + automation_tools + goal_tools
+      post_metric_tools + mention_tools + link_tools + studio_tools + feed_tools + posting_tools + automation_tools + goal_tools +
+        comment_campaign_tools
     end
 
     # The Feed (spec 13.3): same service and policy as /feed_items.
-    def feed_tools
-      FeedToolDefinitions.call(workspace: @workspace, user: @user)
-    end
+    def feed_tools = FeedToolDefinitions.call(workspace: @workspace, user: @user)
 
     def posting_tools = PostingToolDefinitions.call(workspace: @workspace, user: @user)
 
@@ -38,9 +37,12 @@ module Ai
     def goal_tools = GoalToolDefinitions.call(workspace: @workspace, user: @user)
 
     # Automations (spec 13.3). Turning one on waits for the user's confirmation.
-    def automation_tools
-      AutomationToolDefinitions.call(workspace: @workspace, user: @user, conversation: @conversation, turn: @turn)
-    end
+    def automation_tools = AutomationToolDefinitions.call(**in_chat)
+
+    # Comment to DM. Turning one on waits for the user's confirmation.
+    def comment_campaign_tools = CommentCampaignToolDefinitions.call(**in_chat)
+
+    def in_chat = { workspace: @workspace, user: @user, conversation: @conversation, turn: @turn }
 
     def post_metric_tools
       metrics = PostMetricsTools.new(workspace: @workspace, user: @user)

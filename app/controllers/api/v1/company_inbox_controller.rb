@@ -215,7 +215,7 @@ module Api
         box = boxes.find_by(social_account: account)
         state, status = progress(account, box, manage)
         personal = account.account_type != "organization"
-        result = { id: box&.id, account_id: account.id, name: account.name, avatar: account.avatar_url,
+        result = { id: box&.id, account_id: account.id, name: account.name, avatar: account.picture_url,
                    platform: account.platform, personal: personal,
                    state: state, status: status, notes: notes(account, box), channels: CompanyMailbox.channels(account),
                    last_sync_at: box&.last_sync_at }

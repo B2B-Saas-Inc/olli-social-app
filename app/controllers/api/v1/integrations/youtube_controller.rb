@@ -34,6 +34,7 @@ module Api
                                   connected_at: Time.current, status: :active, scopes: tokens.fetch("scope").split,
                                   platform_settings: { channel_id: id })
               ::Social::AccountSync.new(integration).upsert([{ external_id: id, name: channel.fetch("snippet").fetch("title"),
+                                                               avatar_url: channel.dig("snippet", "thumbnails", "default", "url"),
                                                                account_type: "personal" }])
             end
           end

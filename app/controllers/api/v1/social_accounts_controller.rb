@@ -16,7 +16,7 @@ module Api
 
         scope = include_all? ? :available_to : :destinations_for
         accounts = ::SocialAccount.public_send(scope, current_user, current_workspace)
-                                  .includes(:integration, :user)
+                                  .includes(:integration, :user, :workspace)
                                   .order(:platform, :account_type, :name)
 
         render json: {
@@ -89,7 +89,7 @@ module Api
           destination: company_pages.destination?(account),
           name: account.name,
           handle: account.handle,
-          avatar_url: account.avatar_url,
+          avatar_url: account.picture_url,
           owner: { id: account.user_id, name: account.user.display_name.presence || account.user.email },
           engagement_actions: ::ScheduledEngagement.actions_for(account),
           mine: account.user_id == current_user.id,
