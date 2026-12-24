@@ -14,6 +14,10 @@ social_publishing: &social_publishing
     class: CompanyInboxSweepJob
     queue: integrations
     schedule: every 5 minutes
+  sweep_comment_campaigns:
+    class: CommentCampaignSweepJob
+    queue: integrations
+    schedule: every 10 minutes
   publish_due_social_posts:
     class: Recurring::PublishDueSocialPostsJob
     queue: dispatch

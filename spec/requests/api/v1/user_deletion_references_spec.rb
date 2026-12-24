@@ -122,9 +122,8 @@ module UserReferenceRows
     "products.created_by_id" => -> { workspace.products.create!(name: "P", creator: user) },
     "icps.created_by_id" => -> { workspace.icps.create!(name: "I", creator: user) },
     "industries.created_by_id" => -> { workspace.industries.create!(name: "I", creator: user) },
-    "compose_prompts.created_by_id" => lambda {
-      ComposePrompt.create!(workspace: workspace, created_by: user, title: "t", body: "b")
-    },
+    "comment_campaigns.created_by_id" => -> { CommentCampaign.create!(workspace: workspace, created_by: user, name: "Guide") },
+    "compose_prompts.created_by_id" => -> { ComposePrompt.create!(workspace: workspace, created_by: user, title: "t", body: "b") },
     "mention_profiles.created_by_id" => lambda {
       workspace.mention_profiles.create!(created_by: user, source_key: "linkedin:urn:li:person:x", name: "X")
     },

@@ -48,6 +48,7 @@ class Workspace < ApplicationRecord
   has_many :posting_windows, dependent: :destroy
   has_many :automations, dependent: :destroy
   has_many :automation_runs, dependent: :delete_all
+  has_many :comment_campaigns, dependent: :destroy
   has_many :amplification_actions, dependent: :delete_all
   has_many :extension_analytics_snapshots, dependent: :destroy
 

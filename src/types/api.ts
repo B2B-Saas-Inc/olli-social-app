@@ -617,6 +617,7 @@ export type ModuleFlags = {
   feed: boolean
   posting_windows: boolean
   automations: boolean
+  comment_campaigns?: boolean
   goals: boolean
   'ai-agents'?: boolean
 }

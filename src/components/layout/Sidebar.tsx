@@ -16,6 +16,7 @@ import {
   LinkIcon,
   LogOutIcon,
   MegaphoneIcon,
+  MessageCircleReplyIcon,
   NewspaperIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
@@ -77,6 +78,7 @@ export const NAV_GROUPS: NavItem[][] = [
     { label: 'Library', icon: FolderOpenIcon, path: 'library' },
     { label: 'Studio', icon: WandSparklesIcon, path: 'studio', flag: 'studio' },
     { label: 'Automations', icon: WorkflowIcon, path: 'automations', flag: 'automations' },
+    { label: 'Comment to DM', icon: MessageCircleReplyIcon, path: 'comment-campaigns', flag: 'comment_campaigns' },
     { label: 'Link in bio', icon: LinkIcon, path: 'link-in-bio', flag: 'link_in_bio' },
   ],
   [

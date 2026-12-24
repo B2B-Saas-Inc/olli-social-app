@@ -26,6 +26,7 @@ const ApprovalsPage = lazy(() => import('@/pages/app/approvals/ApprovalsPage'))
 const CalendarPage = lazy(() => import('@/pages/app/calendar/CalendarPage'))
 const LibraryPage = lazy(() => import('@/pages/app/library/LibraryPage'))
 const FeedPage = lazy(() => import('@/pages/app/feed/FeedPage'))
+const CommentCampaignsPage = lazy(() => import('@/pages/app/comment-campaigns/CommentCampaignsPage'))
 const AutomationsPage = lazy(() => import('@/pages/app/automations/AutomationsPage'))
 const GoalsPage = lazy(() => import('@/pages/app/goals/GoalsPage'))
 const StudioPage = lazy(() => import('@/pages/app/studio/StudioPage'))
@@ -119,6 +120,9 @@ export default function App() {
             } />
             <Route path="automations" element={
               <FlaggedRoute flag="automations"><AppSuspense><AutomationsPage /></AppSuspense></FlaggedRoute>
+            } />
+            <Route path="comment-campaigns" element={
+              <FlaggedRoute flag="comment_campaigns"><AppSuspense><CommentCampaignsPage /></AppSuspense></FlaggedRoute>
             } />
             <Route path="goals" element={
               <FlaggedRoute flag="goals"><AppSuspense><GoalsPage /></AppSuspense></FlaggedRoute>

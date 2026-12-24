@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_180100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -583,6 +583,54 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_180100) do
     t.index ["user_id", "workspace_id", "item_key"], name: "idx_checklist_items_unique", unique: true
     t.index ["user_id"], name: "index_checklist_items_on_user_id"
     t.index ["workspace_id"], name: "index_checklist_items_on_workspace_id"
+  end
+
+  create_table "comment_campaign_contacts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "comment_campaign_id", null: false
+    t.uuid "social_account_id"
+    t.string "comment_id", null: false
+    t.string "author_key", null: false
+    t.string "name"
+    t.string "person_id"
+    t.string "last_message_id"
+    t.string "error"
+    t.string "status", default: "pending", null: false
+    t.boolean "followed"
+    t.datetime "commented_at", null: false
+    t.datetime "replied_at"
+    t.datetime "delivered_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["comment_campaign_id", "author_key"], name: "index_comment_contacts_on_campaign_and_author", unique: true
+    t.index ["social_account_id", "comment_id"], name: "index_comment_contacts_on_account_and_comment", unique: true
+    t.index ["social_account_id", "person_id"], name: "index_comment_contacts_on_account_and_person"
+    t.index ["status", "updated_at"], name: "index_comment_contacts_on_status_and_updated_at"
+  end
+
+  create_table "comment_campaigns", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workspace_id", null: false
+    t.uuid "social_account_id"
+    t.uuid "created_by_id"
+    t.string "name", null: false
+    t.boolean "enabled", default: false, null: false
+    t.datetime "enabled_at"
+    t.string "post_external_id"
+    t.string "post_title"
+    t.string "post_url"
+    t.string "keywords", default: [], null: false, array: true
+    t.string "match_mode", default: "contains", null: false
+    t.string "asks", default: [], null: false, array: true
+    t.boolean "wait_for_reply", default: false, null: false
+    t.text "opening_message"
+    t.text "follow_message"
+    t.text "message"
+    t.text "public_reply"
+    t.string "link_url"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_comment_campaigns_on_created_by_id"
+    t.index ["social_account_id"], name: "index_comment_campaigns_on_social_account_id"
+    t.index ["workspace_id"], name: "index_comment_campaigns_on_workspace_id"
   end
 
   create_table "company_conversations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1975,6 +2023,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_180100) do
   add_foreign_key "campaigns", "workspaces"
   add_foreign_key "checklist_items", "users"
   add_foreign_key "checklist_items", "workspaces"
+  add_foreign_key "comment_campaign_contacts", "comment_campaigns", on_delete: :cascade
+  add_foreign_key "comment_campaign_contacts", "social_accounts", on_delete: :nullify
+  add_foreign_key "comment_campaigns", "social_accounts", on_delete: :nullify
+  add_foreign_key "comment_campaigns", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "comment_campaigns", "workspaces", on_delete: :cascade
   add_foreign_key "company_conversations", "company_mailboxes", on_delete: :cascade
   add_foreign_key "company_mailboxes", "social_accounts", on_delete: :cascade
   add_foreign_key "company_mailboxes", "workspaces", on_delete: :cascade
