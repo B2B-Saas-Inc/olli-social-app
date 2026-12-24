@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { commentCampaignsApi, type CommentCampaign } from '@/api/commentCampaigns'
+import { PersonAvatar } from '@/components/social/PersonAvatar'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useWorkspace } from '@/hooks/useWorkspace'
@@ -34,7 +35,9 @@ export function CampaignPeople({ workspaceId, campaign }: { workspaceId: string;
             <TableBody>
               {contacts.map((c) => (
                 <TableRow key={c.id}>
-                  <TableCell className="font-medium">{c.name ?? 'Name not shared'}</TableCell>
+                  <TableCell className="font-medium">
+                    <span className="flex items-center gap-3"><PersonAvatar name={c.name ?? c.id} />{c.name ?? 'Name not shared'}</span>
+                  </TableCell>
                   <TableCell>{time(c.commented_at)}</TableCell>
                   <TableCell>{c.replied_at ? 'Yes' : waitsForReply(campaign, campaign.platform) ? 'Not yet' : 'Not asked'}</TableCell>
                   <TableCell>{c.followed === null ? (checksFollow(campaign, campaign.platform) ? 'Not known' : 'Not checked') : c.followed ? 'Yes' : 'No'}</TableCell>

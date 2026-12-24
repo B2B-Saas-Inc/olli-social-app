@@ -1,4 +1,4 @@
-import type { PlannedPostState, WeeklyPlan } from '../api/weeklyPlan'
+import type { PlannedPost, PlannedPostState, WeeklyPlan } from '../api/weeklyPlan'
 
 const STATE_LABELS: Record<PlannedPostState, string> = {
   writing: 'Writing',
@@ -28,14 +28,20 @@ export function weekLabel(isoDate: string): string {
   return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
+/** The posts still in the plan: ones the reader turned down or deleted leave it. */
+export function openPosts(plan: WeeklyPlan): PlannedPost[] {
+  return plan.posts.filter((post) => post.state !== 'turned_down' && post.state !== 'removed')
+}
+
 /** One sentence on where the plan stands. */
 export function planHeadline(plan: WeeklyPlan, thisWeek: string): string {
   const week = plan.week_of === thisWeek ? 'This week' : `The week of ${weekLabel(plan.week_of)}`
   if (plan.status === 'queued' || plan.status === 'running') return 'Olli is planning your week…'
   if (plan.skipped) return `${week}: ${plan.skipped}`
   if (plan.status !== 'succeeded') return `${week}: ${plan.error ?? 'Olli couldn\'t plan it.'}`
-  const count = plan.posts.length
-  if (count === 0) return `${week}: Olli found nothing new to plan.`
+  if (plan.posts.length === 0) return `${week}: Olli found nothing new to plan.`
+  const count = openPosts(plan).length
+  if (count === 0) return `${week}: nothing left in the plan. You turned down or deleted every post.`
   return `${week}: ${count === 1 ? 'one post' : `${count} posts`} planned.`
 }
 

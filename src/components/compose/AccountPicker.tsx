@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { ChevronDown } from 'lucide-react'
 import type { SocialAccountsResponse } from '@/api/socialAccounts'
+import { AccountBadge } from '@/components/social/NetworkLogo'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -137,6 +138,7 @@ export function AccountPicker({ state, accountsQuery: query, selected, onChange,
                             checked={!unusable(account) && selected.includes(account.id)}
                             onCheckedChange={(on) => toggle(account.id, on === true)}
                           />
+                          <AccountBadge platform={account.platform} name={account.name} avatarUrl={account.avatar_url} />
                           <span className="min-w-0 flex-1 truncate text-text-primary">{account.name}</span>
                           <span className="shrink-0 text-text-secondary">
                             {account.needs_reconnect ? 'Reconnect needed' : xLocked && account.platform === 'twitter' ? 'Team plan' : accountKind(account)}

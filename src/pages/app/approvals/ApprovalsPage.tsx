@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { draftsApi } from '@/api/drafts'
 import { socialAccountsApi } from '@/api/socialAccounts'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { AccountBadge } from '@/components/social/NetworkLogo'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -210,7 +211,11 @@ function ApprovalCard({ draft, kind, accounts, isAdmin }: {
               <Select value={accountId ?? options[0]?.id} onValueChange={setAccountId}>
                 <SelectTrigger id={`account-${draft.id}`} className="w-[220px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {options.map((account) => <SelectItem key={account.id} value={account.id}>{account.name}</SelectItem>)}
+                  {options.map((account) => (
+                    <SelectItem key={account.id} value={account.id}>
+                      <span className="flex items-center gap-2"><AccountBadge platform={null} name={account.name} avatarUrl={account.avatar_url} size="xs" />{account.name}</span>
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

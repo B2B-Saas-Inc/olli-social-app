@@ -8,6 +8,7 @@ import { composePromptsApi } from '@/api/composePrompts'
 import { rssFeedsApi } from '@/api/rssFeeds'
 import { socialAccountsApi } from '@/api/socialAccounts'
 import { studioApi } from '@/api/studio'
+import { AccountBadge } from '@/components/social/NetworkLogo'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -279,6 +280,7 @@ export function AutomationForm({ workspaceId, automation, isAdmin, timeZone, sav
               {destinations.map((a) => (
                 <label key={a.id} className="flex items-center gap-2 text-sm">
                   <Checkbox checked={draft.social_account_ids.includes(a.id)} onCheckedChange={(v) => toggleAccount(a.id, v === true)} />
+                  <AccountBadge platform={a.platform} name={a.name} avatarUrl={a.avatar_url} />
                   <span className="text-text-primary">{NETWORK_NAMES[a.platform] ?? a.platform}</span>
                   <span className="truncate text-text-secondary">{a.name}</span>
                 </label>

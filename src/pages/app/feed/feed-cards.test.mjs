@@ -1,5 +1,5 @@
-// Spec 6.3 and 18.1, phase 1: Feed pictures show whole, at the card's width and
-// their own ratio, never cropped; the grid is auto-fill with a 280px minimum;
+// Spec 6.3 and 18.1, phase 1: Feed pictures show whole, never cropped, in a box every
+// card shares so rows line up (owner's request, 2026-12-24); the grid is auto-fill with a 280px minimum;
 // colours come from the design-system tokens only.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -18,9 +18,8 @@ test('Feed pictures are never cropped', () => {
     assert.doesNotMatch(source, /object-cover|objectFit:\s*['"]cover/, `${name} crops a picture`)
   }
   const card = sources['FeedCard.tsx']
-  assert.match(card, /className="block h-auto w-full\b/, 'the card picture is full width with automatic height')
-  assert.match(card, /aspectRatio: ratio/, 'the card reserves the picture\'s space from its recorded size')
-  assert.doesNotMatch(card, /overflow-hidden[^\n]*aspectRatio|aspectRatio[^\n]*overflow-hidden/, 'the reserved box must not clip the loaded picture')
+  assert.match(card, /aspect-\[4\/3\]/, 'every picture box has the same shape')
+  assert.match(card, /className="block h-full w-full[^"]*\bobject-contain\b/, 'the picture is shown whole inside the box')
   assert.match(card, /No preview image/)
 })
 

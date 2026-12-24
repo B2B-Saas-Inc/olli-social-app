@@ -986,3 +986,17 @@ export interface CreateApiKeyResponse {
   data: { id: string; type: string; attributes: ApiKey }
   token: string
 }
+
+/** Who a post went out as: the account, or the company or person standing in for one. */
+export interface PostedBy {
+  name: string
+  handle?: string | null
+  avatar_url?: string | null
+  account_type: 'personal' | 'organization'
+}
+
+/** A post's first file, for lists. */
+export interface PostThumbnail {
+  kind: 'image' | 'video'
+  thumbnail_url: string | null
+}

@@ -24,6 +24,13 @@ Meta's [spam policy](https://transparency.meta.com/policies/community-standards/
 
 Only top-level comments made after the campaign was turned on count.
 
+## From the in-app agent and the MCP server
+
+Both can list, create, change, turn on and turn off campaigns, read the people in one and list an account's recent posts, under the same flag, roles and checks as the screen (`CommentCampaigns::Editor`).
+
+- **In-app agent** (`Ai::CommentCampaignTools`): turning one on shows every message under the reply and waits for the user to reply "confirm". A change to a campaign that is on turns it off, so new wording is always confirmed too. It cannot delete a campaign.
+- **MCP server** (`olli-social-mcp`): calls the REST endpoints, including delete. Its tools tell the assistant to show the messages and get a yes before turning one on.
+
 ## Before turning it on for a real account
 
 1. Meta app review: Advanced Access for `instagram_manage_comments` and `instagram_manage_messages` (Instagram), and `pages_messaging`, `pages_manage_metadata`, `pages_read_user_content` and `pages_manage_engagement` (Facebook). Add them to the login configurations, then reconnect the accounts.

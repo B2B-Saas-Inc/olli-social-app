@@ -1,3 +1,5 @@
+import type { PostedBy, PostThumbnail } from './api'
+
 // ── Extension & Chrome Extension types ──
 
 export interface ExtensionToken {
@@ -54,6 +56,10 @@ export interface PostAnalyticsEntry {
   } | null
   engagement_rate: number
   author?: { id: string; display_name: string | null; photo_url: string | null }
+  posted_by?: PostedBy | null
+  media?: PostThumbnail | null
+  /** The Feed item holding the post's picture, when the post has no file of its own. */
+  feed_item_id?: string | null
 }
 
 /** Totals for one network's published posts. impressions is impressions or, where the network counts views instead, views. */
