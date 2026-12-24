@@ -402,9 +402,14 @@ GEM
       zeitwerk (~> 2.6)
     rainbow (3.1.1)
     rake (13.3.1)
-    rdoc (7.2.0)
+    rbs (4.4.0)
+      logger
+      prism (>= 1.6.0)
+      tsort
+    rdoc (8.2.0)
       erb
-      psych (>= 4.0.0)
+      prism (>= 1.6.0)
+      rbs (>= 4.0.0)
       tsort
     regexp_parser (2.11.3)
     reline (0.6.3)
@@ -561,6 +566,7 @@ DEPENDENCIES
   pg (>= 1.5)
   posthog-rails (>= 3.28.0)
   posthog-ruby (>= 3.43.0)
+  psych (>= 5.5.4)
   puma (~> 7.2.3)
   pundit (~> 2.4)
   pundit-matchers (>= 3.1)
