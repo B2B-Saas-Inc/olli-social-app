@@ -45,6 +45,8 @@ export interface PostAnalyticsEntry {
   url?: string | null
   /** When its numbers were last read; null means never. */
   synced_at?: string | null
+  /** Counts the network did not give for this post: show "No reading", not 0. */
+  unread?: string[]
   /** Reddit only: what its Post Insights page showed when the post was last added. */
   insights?: {
     upvote_ratio?: number
@@ -72,6 +74,8 @@ export interface NetworkStats {
   clicks: number
   engagement: number
   synced_at: string | null
+  /** Counts read for none of these posts: show "No reading", not 0. */
+  unread?: string[]
 }
 
 /** What Olli can read for one connected network, and why a number may be missing. */

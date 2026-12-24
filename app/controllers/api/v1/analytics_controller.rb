@@ -26,6 +26,18 @@ module Api
         "COALESCE(SUM((#{METRICS}->>'clicks')::int), 0)"
       ].map { |sql| Arel.sql(sql) }.freeze
 
+      # The counts a post or network can be missing. LinkedIn is left out: it
+      # has its own sync and column.
+      COUNTS = %w[impressions views likes comments shares].freeze
+      # How many posts have each count, in COUNTS order. Written out like SUM_SQL.
+      READ_SQL = [
+        "COUNT(#{METRICS}->>'impressions')",
+        "COUNT(#{METRICS}->>'views')",
+        "COUNT(#{METRICS}->>'likes')",
+        "COUNT(#{METRICS}->>'comments')",
+        "COUNT(#{METRICS}->>'shares')"
+      ].map { |sql| Arel.sql(sql) }.freeze
+
       # GET /api/v1/workspaces/:workspace_id/analytics
       #
       # Returns a comprehensive analytics summary for the workspace across
@@ -212,14 +224,17 @@ module Api
           Arel.sql("COUNT(*) FILTER (WHERE #{METRICS}->>'synced_at' IS NOT NULL)"),
           Arel.sql("COALESCE(SUM(#{REACH_SQL}), 0)"),
           *SUM_SQL, # likes, comments, shares, clicks
-          Arel.sql("MAX(#{METRICS}->>'synced_at')")
+          Arel.sql("MAX(#{METRICS}->>'synced_at')"),
+          *READ_SQL
         )
 
         rows = rows.sort_by { |row| SOCIAL_PLATFORMS.index(row.first) || SOCIAL_PLATFORMS.size }
-        rows.map do |platform, total, with_numbers, reach, likes, comments, shares, clicks, synced_at|
+        rows.map do |row|
+          platform, total, with_numbers, reach, likes, comments, shares, clicks, synced_at, *read = row
+          unread = platform == "linkedin" || with_numbers.zero? ? [] : COUNTS.zip(read).filter_map { |key, count| key if count.zero? }
           { platform: platform, posts: total, posts_with_numbers: with_numbers, impressions: reach,
             likes: likes, comments: comments, shares: shares, clicks: clicks,
-            engagement: likes + comments + shares, synced_at: synced_at }
+            engagement: likes + comments + shares, synced_at: synced_at, unread: unread }
         end
       end
 
@@ -434,6 +449,8 @@ module Api
           url: post.external_post_url,
           imported: post.imported?,
           synced_at: metrics["synced_at"],
+          # Counts the network did not give for this post: unknown, not 0.
+          unread: post.platform == "linkedin" || metrics["synced_at"].blank? ? [] : COUNTS.select { |key| metrics[key].nil? },
           # What only Reddit's Post Insights reports.
           insights: (metrics.slice("upvote_ratio", "reposts", "awards", "top_countries") if post.platform == "reddit"),
           engagement_rate: if impressions > 0

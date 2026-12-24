@@ -50,6 +50,22 @@ RSpec.describe "Post numbers for every network in workspace analytics" do
     expect(posts["threads"]["synced_at"]).to be_nil
   end
 
+  it "names the counts a network did not give, so they are not shown as 0" do
+    account = account_for("facebook", account_type: "organization")
+    read_at = 1.hour.ago.utc.iso8601
+    published_post(account, "777", post_metrics: { "comments" => 0, "synced_at" => read_at })
+    published_post(account, "page1_1", post_metrics: { "comments" => 1, "shares" => 0, "synced_at" => read_at })
+
+    data = analytics
+    networks = data["networks"].index_by { |network| network["platform"] }
+    video = data["posts"].find { |post| post["platform"] == "facebook" && post["comments"].zero? }
+
+    expect(networks["facebook"]["unread"]).to eq(%w[impressions views likes])
+    expect(video["unread"]).to eq(%w[impressions views likes shares])
+    expect(networks["linkedin"]["unread"]).to eq([])
+    expect(networks["threads"]["unread"]).to eq([])
+  end
+
   it "shows mention tokens in a post's preview as the names they tag" do
     profile = create(:mention_profile, workspace: workspace, name: "Haus")
     workspace.calendar_events.find_by!(platform: "linkedin")

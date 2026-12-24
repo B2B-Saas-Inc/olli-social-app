@@ -83,7 +83,7 @@ export function PostTable({ workspaceId, posts, unavailable }: {
     if (!isRead(post)) return true
     // Reddit shows views and shares only to a post's author, so a post added by someone else has neither.
     if (post.platform === 'reddit' && post.views == null && (metric === 'impressions' || metric === 'shares')) return true
-    const none = unavailable.get(post.platform) ?? new Set<string>()
+    const none = new Set([...(unavailable.get(post.platform) ?? []), ...(post.unread ?? [])])
     return metric === 'impressions' ? none.has('impressions') && none.has('views') : none.has(metric)
   }
   // A group's total has a reading once any of its networks reports the figure.

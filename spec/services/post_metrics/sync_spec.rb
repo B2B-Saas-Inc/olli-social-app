@@ -117,17 +117,105 @@ RSpec.describe PostMetrics::Sync do
       expect(post.reload.post_metrics).to include("views" => 340, "likes" => 1, "shares" => 0)
     end
 
-    it "asks a video for no shares, which videos do not have" do
-      account = account_for("facebook", account_type: "organization", external_id: "page1", access_token: "page-token")
-      video = published_post(account, "777", external_post_url: "https://www.facebook.com/page1/videos/777")
-      stub_request(:get, "#{graph}/777")
-        .with(query: hash_including("fields" => PostMetrics::Fetchers::Facebook::COUNTS))
-        .to_return(body: { reactions: { summary: { total_count: 3 } }, comments: { summary: { total_count: 1 } } }.to_json)
+    describe "by what the stored id names" do
+      let(:nonexisting) do
+        { status: 400, body: { error: { message: "(#100) Tried accessing nonexisting field (reactions)", code: 100 } }.to_json }
+      end
+      let(:fetcher) { PostMetrics::Fetchers::Facebook }
+      let(:scopes) { [] }
+      let(:account) do
+        account_for("facebook", scopes: scopes, account_type: "organization", external_id: "page1", access_token: "page-token")
+      end
+      let(:video) { published_post(account, "777", external_post_url: "https://www.facebook.com/page1/videos/777") }
 
-      sync("facebook")
+      # Facebook as documented: only a Page post has reactions.
+      def graph_object(id, body)
+        stub_request(:get, "#{graph}/#{id}").with(query: hash_including({})).to_return do |request|
+          request.uri.query_values["fields"].include?("reactions") ? nonexisting : { body: body.to_json }
+        end
+      end
 
-      expect(video.reload.post_metrics).to include("likes" => 3, "comments" => 1)
-      expect(video.post_metrics).not_to have_key("shares")
+      def problem = account.integration.reload.platform_settings.to_h[described_class::PROBLEM]
+
+      it "reads a video's likes and comments without asking for reactions, and leaves its shares unread" do
+        request = graph_object(video.external_post_id, likes: { summary: { total_count: 3 } }, comments: { summary: { total_count: 1 } })
+
+        sync("facebook")
+
+        expect(request).to have_been_requested.once
+        expect(video.reload.post_metrics).to include("likes" => 3, "comments" => 1)
+        expect(video.post_metrics.keys).not_to include("shares", "views")
+        expect(problem).to be_nil
+      end
+
+      it "reads a photo's likes and says nothing about reconnecting when it has no comments field" do
+        photo = published_post(account, "555", external_post_url: "https://www.facebook.com/555")
+        stub_request(:get, "#{graph}/555").with(query: hash_including({})).to_return do |request|
+          request.uri.query_values["fields"].include?("comments") ? nonexisting : { body: { likes: { summary: { total_count: 6 } } }.to_json }
+        end
+
+        sync("facebook")
+
+        expect(photo.reload.post_metrics).to include("likes" => 6)
+        expect(photo.post_metrics).not_to have_key("comments")
+        expect(problem).to include("failed" => false, "message" => "Facebook did not give the comments count for some posts.")
+      end
+
+      it "reads an imported video by its post id, with reactions and shares" do
+        imported = published_post(account, "page1_88", external_post_url: "https://www.facebook.com/page1/videos/888/")
+        stub_request(:get, "#{graph}/page1_88")
+          .with(query: hash_including("fields" => [fetcher::REACTIONS, fetcher::COMMENTS, fetcher::SHARES].join(",")))
+          .to_return(body: { reactions: { summary: { total_count: 8 } }, comments: { summary: { total_count: 0 } },
+                             shares: { count: 2 } }.to_json)
+
+        sync("facebook")
+
+        expect(imported.reload.post_metrics).to include("likes" => 8, "comments" => 0, "shares" => 2)
+      end
+
+      it "keeps asking the other posts for a field one post does not have" do
+        odd = published_post(account, "page1_1", published_at: 1.day.ago)
+        usual = published_post(account, "page1_2", published_at: 3.days.ago)
+        graph_object("page1_1", comments: { summary: { total_count: 4 } })
+        stub_request(:get, "#{graph}/page1_2").with(query: hash_including({}))
+                                              .to_return(body: { reactions: { summary: { total_count: 5 } } }.to_json)
+
+        sync("facebook")
+
+        expect(odd.reload.post_metrics).to include("comments" => 4)
+        expect(odd.post_metrics).not_to have_key("likes")
+        expect(usual.reload.post_metrics).to include("likes" => 5)
+        expect(problem["message"]).not_to include("Reconnect")
+      end
+
+      context "with read_insights" do
+        let(:scopes) { %w[read_insights] }
+
+        before { graph_object(video.external_post_id, likes: { summary: { total_count: 3 } }, comments: { summary: { total_count: 1 } }) }
+
+        def insights(**response)
+          stub_request(:get, "#{graph}/777/video_insights").with(query: hash_including({})).to_return(**response)
+        end
+
+        it "adds a video's views and shares from its insights" do
+          insights(body: { data: [{ name: "total_video_views", values: [{ value: 40 }] },
+                                  { name: "blue_reels_play_count", values: [{ value: 90 }] },
+                                  { name: "post_video_social_actions", values: [{ value: { "COMMENT" => 1, "SHARE" => 2 } }] }] }.to_json)
+
+          sync("facebook")
+
+          expect(video.reload.post_metrics).to include("likes" => 3, "views" => 90, "shares" => 2)
+        end
+
+        it "keeps the likes and comments when the insights are refused" do
+          insights(status: 400, body: { error: { message: "(#100) Invalid metric", code: 100 } }.to_json)
+
+          sync("facebook")
+
+          expect(video.reload.post_metrics).to include("likes" => 3, "comments" => 1)
+          expect(problem["message"]).to eq("Facebook did not give the views count for some posts.")
+        end
+      end
     end
 
     it "skips a post Facebook can no longer find and keeps reading the others" do
@@ -149,7 +237,7 @@ RSpec.describe PostMetrics::Sync do
 
     describe "when Facebook refuses part of the request" do
       let(:account) { account_for("facebook", account_type: "organization", external_id: "page1", access_token: "page-token") }
-      let(:refusal) { { status: 403, body: { error: { message: "(#10) Requires pages_read_user_content permission" } }.to_json } }
+      let(:refusal) { { status: 403, body: { error: { message: "(#10) Requires pages_read_user_content permission", code: 10 } }.to_json } }
       let(:fields) { PostMetrics::Fetchers::Facebook }
 
       def answer(id, fields, **response)
@@ -174,7 +262,7 @@ RSpec.describe PostMetrics::Sync do
         expect(post.post_metrics).not_to have_key("comments")
         expect(later.reload.post_metrics).to include("likes" => 1)
         problem = account.integration.reload.platform_settings[described_class::PROBLEM]
-        expect(problem).to include("failed" => false, "message" => a_string_including("comments count", "pages_read_user_content"))
+        expect(problem).to include("failed" => false, "message" => a_string_including("comments count", "pages_read_user_content", "Reconnect"))
       end
 
       it "fails the read only when every count is refused, and keeps the reason" do
