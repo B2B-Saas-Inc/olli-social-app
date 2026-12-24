@@ -79,6 +79,26 @@ RSpec.describe "Comment campaigns", :aggregate_failures, type: :request do
     expect(campaign.contacts.sole).to have_attributes(status: "delivered", name: "sam", followed: nil)
   end
 
+  it "words the public reply from the choices in braces" do
+    campaign.update!(public_reply: "{Sent|{Just|Only just} sent it}! Check your DMs.")
+    wordings = ["Sent", "Just sent it", "Only just sent it"].map { |start| "#{start}! Check your DMs." }
+    posted = []
+    stub_request(:post, "#{graph}/c1/replies").to_return do |request|
+      posted << Rack::Utils.parse_query(request.body)["message"]
+      { body: { id: "r1" }.to_json }
+    end
+    comments("guide")
+    expect(posted.size).to eq(1)
+    expect(wordings).to include(posted.first)
+    expect(Array.new(200) { CommentCampaigns::Spintax.spin(campaign.public_reply) }.uniq).to match_array(wordings)
+  end
+
+  it "refuses a public reply with an unmatched brace" do
+    campaign.public_reply = "{Sent|Just sent it! Check your DMs."
+    expect(campaign).not_to be_valid
+    expect(campaign.errors.full_messages).to eq(["Public reply has a { or } without its pair"])
+  end
+
   it "ignores other words, replies to comments, its own comments and unsigned notifications" do
     campaign
     comments("I need guidance")

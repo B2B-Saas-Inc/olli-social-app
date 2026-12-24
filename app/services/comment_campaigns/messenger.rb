@@ -99,9 +99,11 @@ module CommentCampaigns
       @contact.update!(status: "failed", error: reason.to_s.truncate(250))
     end
 
-    # A courtesy under the comment. The message has gone, so a refusal is only reported.
+    # A courtesy under the comment, worded differently from one person to the next.
+    # The message has gone, so a refusal is only reported.
     def reply_in_public
-      client.public_reply(@contact.comment_id, @campaign.public_reply) if @campaign.public_reply.present?
+      text = Spintax.spin(@campaign.public_reply)
+      client.public_reply(@contact.comment_id, text) if text.present?
     rescue Faraday::Error, JSON::ParserError => e
       Rails.logger.warn("[CommentCampaigns] Public reply failed for contact #{@contact.id}: #{e.class}")
     end

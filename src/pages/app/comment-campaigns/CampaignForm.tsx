@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { NETWORK_NAMES } from '@/utils/automations'
 import {
-  BLANK, checksFollow, conversation, inputOf, parseKeywords, waitsForReply, type Ask, type CampaignInput,
+  BLANK, checksFollow, conversation, inputOf, parseKeywords, replyExamples, waitsForReply, type Ask, type CampaignInput,
 } from '@/utils/commentCampaigns'
 
 const selectClass = 'h-10 w-full rounded-md border border-input bg-surface-raised px-3 text-sm text-text-primary'
@@ -97,6 +97,7 @@ export function CampaignForm({ workspaceId, campaign, isAdmin, saving, onSave, o
   })
   const followChecked = checksFollow(draft, platform)
   const waits = waitsForReply(draft, platform)
+  const publicReplies = replyExamples(draft.public_reply)
   const inOrder = (input: CampaignInput) => JSON.stringify({ ...input, asks: [...input.asks].sort() })
   const dirty = !campaign || inOrder(draft) !== inOrder(JSON.parse(saved))
 
@@ -190,8 +191,8 @@ export function CampaignForm({ workspaceId, campaign, isAdmin, saving, onSave, o
             <Field id="campaign-link" label="Link">
               <Input id="campaign-link" type="url" value={draft.link_url ?? ''} placeholder="https://" onChange={(e) => set({ link_url: e.target.value })} />
             </Field>
-            <Field id="campaign-public" label="Public reply to the comment" hint="Optional. Everyone can see it.">
-              <Input id="campaign-public" aria-describedby="campaign-public-hint" value={draft.public_reply ?? ''} maxLength={500}
+            <Field id="campaign-public" label="Public reply to the comment" hint="Optional. Everyone can see it. Put different wordings in braces, like {Sent|Just sent it}, and Olli picks one for each comment.">
+              <Textarea id="campaign-public" aria-describedby="campaign-public-hint" rows={3} value={draft.public_reply ?? ''} maxLength={500}
                 onChange={(e) => set({ public_reply: e.target.value })} />
             </Field>
           </Section>
@@ -214,7 +215,13 @@ export function CampaignForm({ workspaceId, campaign, isAdmin, saving, onSave, o
         <h2 id="dm-preview" className="font-semibold text-text-primary">What they’ll see</h2>
         <div className="mt-3 space-y-3 rounded-lg bg-fill-ghost-neutral-hover p-4 text-sm">
           <p className="text-text-secondary">They comment “{draft.keywords[0] ?? 'your keyword'}”</p>
-          {draft.public_reply?.trim() && <p className="text-text-secondary">You reply publicly: “{draft.public_reply.trim()}”</p>}
+          {publicReplies.length === 1 && <p className="text-text-secondary">You reply publicly: “{publicReplies[0]}”</p>}
+          {publicReplies.length > 1 && (
+            <div className="text-text-secondary">
+              <p>You reply publicly with one wording, such as:</p>
+              <ul className="mt-1 list-disc pl-5">{publicReplies.map((reply) => <li key={reply}>“{reply}”</li>)}</ul>
+            </div>
+          )}
           <ol className="space-y-3 border-t border-border-default pt-3">
             {conversation(draft, platform).map((bubble, i) => (
               <li key={i} className={cn('max-w-[85%]', bubble.from === 'them' && 'ml-auto w-fit')}>
