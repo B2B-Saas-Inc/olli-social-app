@@ -36,6 +36,7 @@ module CompanyInbox
       CompanyMailbox.where(platform: platform, external_id: owners.uniq).find_each do |box|
         CompanyInboxSyncJob.perform_later(box.id) if box.enabled? && !box.retry_at&.future?
       end
+      CommentCampaigns::Intake.webhook(platform, body.fetch("entry"))
       response(200)
     rescue JSON::ParserError, KeyError, TypeError, NoMethodError
       response(400)

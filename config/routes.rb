@@ -208,6 +208,16 @@ Rails.application.routes.draw do
         resources :runs, only: :index, controller: "automation_runs"
       end
 
+      # Keyword comments answered with a private message
+      resources :comment_campaigns, only: %i[index show create update destroy] do
+        collection { get :posts }
+        member do
+          post :enable
+          post :disable
+          get :contacts
+        end
+      end
+
       # -- Phase 5: ICPs, Industries, Products --
       resources :icps do
         collection { post :import }
