@@ -2,6 +2,7 @@ import { NetworkLogo, AccountBadge } from '@/components/social/NetworkLogo'
 import { PersonAvatar } from '@/components/social/PersonAvatar'
 import { networkName } from '@/lib/social'
 import { cn } from '@/lib/utils'
+import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { conversation, type CampaignInput } from '@/utils/commentCampaigns'
 
 const PERSON = 'Alex'
@@ -15,8 +16,11 @@ export function CampaignPreview({ draft, platform, accountName, accountHandle, a
   avatarUrl?: string | null
   publicReplies: string[]
 }) {
-  const name = (platform === 'instagram' && accountHandle?.replace(/^@/, '')) || accountName || 'Your account'
-  const ours = (size: 'sm' | 'md') => <AccountBadge platform={null} name={accountName ?? 'Your account'} avatarUrl={avatarUrl} size={size} />
+  // Until an account is chosen, or while it has no picture, the business stands in for it.
+  const business = useWorkspaceStore((s) => s.currentWorkspace)
+  const shownAs = accountName || business?.name || 'Your account'
+  const name = (platform === 'instagram' && accountHandle?.replace(/^@/, '')) || shownAs
+  const ours = (size: 'sm' | 'md') => <AccountBadge platform={null} name={shownAs} avatarUrl={avatarUrl || business?.logo_url} size={size} />
   const bubbles = conversation(draft, platform)
 
   return (
