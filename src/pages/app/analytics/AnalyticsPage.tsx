@@ -87,7 +87,7 @@ function ByPost({ posts, unavailable }: { posts: PostAnalyticsEntry[]; unavailab
   const cell = (post: PostAnalyticsEntry, metric: 'impressions' | 'likes' | 'comments' | 'shares') => {
     // Reddit shows views and shares only to a post's author, so a post added by someone else has neither.
     if (post.platform === 'reddit' && post.views == null && (metric === 'impressions' || metric === 'shares')) return NO_READING
-    const missing = unavailable.get(post.platform) ?? new Set<string>()
+    const missing = new Set([...(unavailable.get(post.platform) ?? []), ...(post.unread ?? [])])
     const notReported = metric === 'impressions' ? missing.has('impressions') && missing.has('views') : missing.has(metric)
     return notReported ? NO_READING : formatNumber(post[metric])
   }

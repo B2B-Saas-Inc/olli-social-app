@@ -20,7 +20,7 @@ export function networkRows(networks: NetworkStats[], coverage: MetricsCoverage[
   const platforms = [...new Set([...networks.map((n) => n.platform), ...coverage.map((c) => c.platform)])]
   return platforms.map((platform) => {
     const stats = networks.find((n) => n.platform === platform)
-    const unavailable = new Set(coverageFor.get(platform)?.unavailable ?? [])
+    const unavailable = new Set([...(coverageFor.get(platform)?.unavailable ?? []), ...(stats?.unread ?? [])])
     return {
       platform,
       stats,
