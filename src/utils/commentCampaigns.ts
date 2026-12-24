@@ -23,7 +23,8 @@ export const BLANK: CampaignInput = {
   keywords: [], match_mode: 'contains', asks: [], wait_for_reply: false,
   opening_message: 'Thanks for commenting! Reply YES and I’ll send it over.',
   follow_message: 'We’d love a follow if you find this useful. Reply here and I’ll send your link either way.',
-  message: 'Here’s the guide you asked for:', public_reply: 'Just sent it. Check your DMs!', link_url: null,
+  message: 'Here’s the guide you asked for:', link_url: null,
+  public_reply: '{Just sent it|Just messaged you|Sent you a message|Sent}{!|.} {Check your DMs|Have a look in your DMs|Take a peek at your DMs}{!|.}',
 }
 
 export const inputOf = (campaign: CampaignInput): CampaignInput =>
@@ -33,6 +34,21 @@ export const inputOf = (campaign: CampaignInput): CampaignInput =>
 export const parseKeywords = (text: string): string[] =>
   text.split(',').map((word) => word.trim()).filter((word, i, all) =>
     word && all.findIndex((other) => other.toLowerCase() === word.toLowerCase()) === i)
+
+/** Up to `max` wordings of "{Sent|Just sent it}!". The server picks one at random for each comment. */
+export function replyExamples(text: string | null, max = 3): string[] {
+  const wording = (n: number) => {
+    let spun = text ?? ''
+    while (/\{[^{}]*\}/.test(spun)) {
+      spun = spun.replace(/\{([^{}]*)\}/g, (_, group: string) => {
+        const options = group.split('|')
+        return options[n % options.length] ?? ''
+      })
+    }
+    return spun.trim()
+  }
+  return [...new Set(Array.from({ length: max }, (_, n) => wording(n)))].filter(Boolean)
+}
 
 const ASK_WORDS: [Ask, string][] = [
   ['like', 'like the post'], ['follow', 'follow us'], ['share', 'share the post'], ['send', 'send it to a friend'],

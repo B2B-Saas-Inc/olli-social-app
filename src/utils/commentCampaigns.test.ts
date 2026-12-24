@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BLANK, conversation, countsLine, parseKeywords, waitsForReply } from './commentCampaigns.ts'
+import { BLANK, conversation, countsLine, parseKeywords, replyExamples, waitsForReply } from './commentCampaigns.ts'
 
 const input = { ...BLANK, message: 'Here:', link_url: 'https://example.com', opening_message: 'Reply YES' }
 
@@ -21,6 +21,15 @@ test('asking for a follow adds a checked step on Instagram and only words on Fac
   assert.equal(conversation(asks, 'instagram').at(-1)?.text, 'Here:\n\nhttps://example.com')
   assert.equal(waitsForReply(asks, 'facebook'), false)
   assert.match(conversation(asks, 'facebook')[0]?.text ?? '', /please follow us\.$/)
+})
+
+test('a public reply previews different wordings', () => {
+  assert.deepEqual(replyExamples(BLANK.public_reply), [
+    'Just sent it! Check your DMs!', 'Just messaged you. Have a look in your DMs.', 'Sent you a message! Take a peek at your DMs!',
+  ])
+  assert.deepEqual(replyExamples('{Hi|{Hey|Hello} there}!'), ['Hi!', 'Hello there!'])
+  assert.deepEqual(replyExamples('Check your DMs!'), ['Check your DMs!'])
+  assert.deepEqual(replyExamples(null), [])
 })
 
 test('the results line leaves out what did not happen', () => {

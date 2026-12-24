@@ -31,7 +31,7 @@ class CommentCampaign < ApplicationRecord
   validates :keywords, length: { maximum: 20 }
   validates :public_reply, length: { maximum: 500 }
   validates :link_url, length: { maximum: 500 }
-  validate :account_can_be_used, :link_opens, :keywords_fit, :messages_fit
+  validate :account_can_be_used, :link_opens, :keywords_fit, :messages_fit, :public_reply_spins
 
   scope :enabled, -> { where(enabled: true) }
 
@@ -130,6 +130,12 @@ class CommentCampaign < ApplicationRecord
     return if keywords.all? { |word| word.length <= 50 && normalize(word).match?(/[[:alnum:]]/) }
 
     errors.add(:keywords, "must each contain a letter or number and be 50 characters or fewer")
+  end
+
+  def public_reply_spins
+    return if CommentCampaigns::Spintax.valid?(public_reply)
+
+    errors.add(:public_reply, "has a { or } without its pair")
   end
 
   def messages_fit

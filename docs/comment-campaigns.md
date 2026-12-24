@@ -19,7 +19,8 @@ Meta's [spam policy](https://transparency.meta.com/policies/community-standards/
 1. The signed callback `/v1/webhooks/company_inbox/meta` receives the comment. `CommentCampaigns::Intake` matches the words and drops them; only ids, the name and times are stored. A sweep every 10 minutes reads recent comments in case a notification was missed (the chosen posts, or the 10 newest when a campaign covers every post).
 2. `CommentCampaigns::Messenger` sends the one private reply Meta allows per comment, within seven days of it. Each person gets a campaign once. A campaign for one post goes before one for every post.
 3. With a reply step, their answer opens Meta's 24-hour window and the link follows. "Stop" or "unsubscribe" ends it.
-4. A send Meta did not confirm is marked and never repeated. A rate limit puts it back in the queue.
+4. The optional public reply under the comment can hold several wordings in braces, such as `{Sent|Just sent it}! Check your DMs.` One is picked at random for each comment, so the replies on a post don't all read the same. Groups can be nested. The private messages don't use this syntax.
+5. A send Meta did not confirm is marked and never repeated. A rate limit puts it back in the queue.
 
 Only top-level comments made after the campaign was turned on count.
 
