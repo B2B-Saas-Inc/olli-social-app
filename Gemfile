@@ -28,6 +28,8 @@ gem "pagy", "~> 9.3"
 # Security & Rate Limiting
 gem "rack-attack", ">= 6.7"
 gem "attr_encrypted", ">= 4.0"
+# Named here so the patched release loads, not the older one built into Ruby.
+gem "psych", ">= 5.5.4"
 
 # Feature Flags (powered by PostHog — no gem needed, uses HTTP API via FeatureFlagService)
 
