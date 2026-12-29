@@ -80,7 +80,9 @@ export function CampaignForm({ workspaceId, campaign, isAdmin, saving, onSave, o
   })
   const options = (accounts.data?.accounts ?? []).filter((a) => a.destination && ['facebook', 'instagram'].includes(a.platform))
   const account = options.find((a) => a.id === draft.social_account_id)
-  const platform = account?.platform ?? (campaign?.social_account_id === draft.social_account_id ? campaign?.platform : null)
+  // The campaign's own account, which this person may not be able to post as.
+  const onSavedAccount = !!campaign?.social_account_id && campaign.social_account_id === draft.social_account_id
+  const platform = account?.platform ?? (onSavedAccount ? campaign?.platform : null)
   const posts = useQuery({
     queryKey: ['comment-campaign-posts', workspaceId, draft.social_account_id],
     queryFn: () => commentCampaignsApi.posts(workspaceId, draft.social_account_id!),
@@ -218,9 +220,9 @@ export function CampaignForm({ workspaceId, campaign, isAdmin, saving, onSave, o
 
       <section aria-labelledby="dm-preview" className="lg:sticky lg:top-6">
         <h2 id="dm-preview" className="font-semibold text-text-primary">What they’ll see</h2>
-        <CampaignPreview draft={draft} platform={platform} accountName={account?.name ?? campaign?.account_name ?? null}
+        <CampaignPreview draft={draft} platform={platform} accountName={account?.name ?? (onSavedAccount ? campaign?.account_name : null) ?? null}
           accountHandle={account?.handle}
-          avatarUrl={account ? account.avatar_url : campaign?.social_account_id === draft.social_account_id ? campaign?.account_picture_url : null} publicReplies={publicReplies} />
+          avatarUrl={account ? account.avatar_url : onSavedAccount ? campaign?.account_picture_url : null} publicReplies={publicReplies} />
       </section>
     </div>
   )

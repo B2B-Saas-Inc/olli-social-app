@@ -3,7 +3,6 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
 import {
   effectiveUtm, emptyLinkChoice, findLinks, previewValues, SET_ON_PUBLISH, taggedUrl, unknownFields, UTM_HINTS, UTM_PARAMETERS,
   type LinkChoice, type PreviewContext, type ShortLinkSettings, type UtmParameter, type UtmSetting,
@@ -47,13 +46,7 @@ export function AdvancedLinks({ settings, links = emptyLinkChoice(), text, platf
 
   return (
     <div className="space-y-4">
-      <label className="flex items-center justify-between gap-4 text-sm">
-        <span>
-          Shorten links in this post
-          <span className="block text-xs text-muted-foreground">As {settings.host} links that add the UTM values below. Instagram captions don’t link.</span>
-        </span>
-        <Switch checked={shorten} onCheckedChange={(on) => onChange({ ...links, shorten: on })} aria-label="Shorten links in this post" />
-      </label>
+      {!shorten && <p className="text-sm text-text-secondary">Shorten links is off for this post, so its links go out as written, without UTM values.</p>}
 
       <div className={cn('space-y-2', !shorten && 'opacity-50')}>
         <div>

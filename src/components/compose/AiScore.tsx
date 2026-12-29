@@ -21,7 +21,7 @@ function describe(result: AiScoreResult): string {
 }
 
 /** How AI-written the post reads, as part of a line of text. The weights download once a post is long enough to score. */
-export function AiScore({ text }: { text: string }) {
+export function AiScore({ text, whenLongEnough = false }: { text: string; /** Shows nothing until there are enough words to score. */ whenLongEnough?: boolean }) {
   // Scoring a keystroke can wait until the text box has painted it.
   const deferred = useDeferredValue(text)
   const { data: weights, isError } = useQuery({
@@ -35,8 +35,10 @@ export function AiScore({ text }: { text: string }) {
     return describe(scorePassage(deferred, weights ?? {}))
   }, [deferred, weights, isError])
 
+  if (whenLongEnough && !isLongEnough(deferred)) return null
   return (
     <>
+      {whenLongEnough && ' · '}
       <span title={HELP}>{summary}</span>
       <span className="sr-only">. {HELP}</span>
       {' · '}

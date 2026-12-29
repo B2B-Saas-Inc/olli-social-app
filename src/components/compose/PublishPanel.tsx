@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { CalendarClockIcon, SendIcon } from '@olli-social/icons/react'
+import { AlertCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { integrationsApi } from '@/api/integrations'
 import { Textarea } from '@/components/ui/textarea'
 import { socialAccountsApi, type EngagementInput, type SocialAccountsResponse } from '@/api/socialAccounts'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Switch } from '@/components/ui/switch'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -15,7 +17,7 @@ import { filesOf, youtubeProblems, problemsFor, resolvePost, toMediaItems, toSen
 import { renderMentions } from '@/lib/mentions'
 import { knownShortLinkSettings, unknownFields, type LinkChoice } from '@/lib/shortLinks'
 import { PLATFORM_NAMES, fromLocalInput, selectionProblem, toLocalInput } from '@/lib/social'
-import type { SocialAccount } from '@/types'
+import type { SocialAccount, SocialPlatform } from '@/types'
 import { counted } from '@/utils/tabSentences'
 import { apiErrorMessage } from '@/utils/apiError'
 import { NextSlotField, WindowNotice } from '@/components/posting/NextSlotField'
@@ -43,6 +45,10 @@ interface Props {
   suggestion?: ScheduleSuggestion | null
   /** The drafts in the editor, so the agent drafts among them are approved when the post goes out. */
   draftIds?: string[]
+  /** What else can be done with the post, beside Schedule and Post now: saving it as a draft. */
+  actions?: ReactNode
+  /** Opens a network's tab, to fix what stops it. */
+  onOpenNetwork?: (platform: SocialPlatform) => void
 }
 
 /** How one account's post will go out: a single post or a thread. */
@@ -52,7 +58,7 @@ function shape(state: ComposerState, account: SocialAccount): string {
 }
 
 /** How the post goes out to the accounts chosen in Publish to: now or on a schedule. */
-export function PublishPanel({ workspaceId, state, accountsQuery: query, selected, onSelectedChange: setSelected, campaignId, xLocked = false, signoff = false, onPublished, onLinksChange, slot = null, suggestion = null, draftIds = [] }: Props) {
+export function PublishPanel({ workspaceId, state, accountsQuery: query, selected, onSelectedChange: setSelected, campaignId, xLocked = false, signoff = false, onPublished, onLinksChange, slot = null, suggestion = null, draftIds = [], actions, onOpenNetwork }: Props) {
   const queryClient = useQueryClient()
   // Drafts are scheduled here, opened with ?draft= (spec 5.4).
   const fromDraft = useSearchParams()[0].has('draft')
@@ -85,16 +91,23 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, selecte
   const started = !!state.text.trim() || filesOf(state).length > 0 || Object.keys(state.versions).length > 0
   const utmProblem = shortLinks && Object.values(state.links?.utm ?? {}).some((own) => own && unknownFields(own.value, shortLinks.utm_fields).length > 0)
     ? 'Fix the UTM values on the Advanced tab.' : null
-  const problems = [...new Set([
-    selectionProblem(chosen),
-    utmProblem,
-    ...chosen.flatMap((a) => {
-      const { posts, files } = resolvePost(state, a.platform)
-      return [...problemsFor(a.platform, posts, files, state.links, signoff), ...(a.platform === 'youtube' ? [...youtubeProblems(state.versions.youtube), ...((a.youtube_visibilities ?? ['private']).includes(state.versions.youtube?.visibility ?? 'private') ? [] : [`${a.name} does not allow the selected visibility.`])] : [])]
+  // What stops the post going out: by network, then what concerns the whole post.
+  const problems = [
+    ...[...new Set(chosen.map((a) => a.platform))].map((platform) => {
+      const { posts, files } = resolvePost(state, platform)
+      return { platform, details: [...new Set([
+        ...problemsFor(platform, posts, files, state.links, signoff),
+        ...(platform === 'youtube' ? youtubeProblems(state.versions.youtube) : []),
+        ...chosen.filter((a) => a.platform === platform && platform === 'youtube' && !(a.youtube_visibilities ?? ['private']).includes(state.versions.youtube?.visibility ?? 'private'))
+          .map((a) => `${a.name} does not allow the selected visibility.`),
+      ])] }
     }),
-  ].filter((problem): problem is string => problem !== null))]
+    { platform: null, details: [chosen.length > 0 ? selectionProblem(chosen) : null, utmProblem].filter((detail): detail is string => !!detail) },
+  ].filter((group) => group.details.length > 0)
   const windowNotice = useWindowNotice(workspaceId, mode === 'later' && scheduledAt ? new Date(scheduledAt) : null, [...new Set(chosen.map((a) => a.platform))])
   const ready = chosen.length > 0 && problems.length === 0 && (!slack || !amplify || !!channel) && !windowNotice?.refused
+
+  const selectedCount = counted(chosen.length, 'account').replace(/^./, (c) => c.toUpperCase())
 
   const publish = useMutation({
     mutationFn: () =>
@@ -135,84 +148,92 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, selecte
 
   return (
     <section aria-label="Publish" className="space-y-4">
-      <div className="space-y-4">
-        {shortLinks?.enabled && onLinksChange && (
-          <label className="flex cursor-pointer items-start gap-2 text-sm font-medium">
-            <Checkbox
-              className="mt-0.5"
+      {((shortLinks?.enabled && onLinksChange) || slack) && (
+        <div className="divide-y divide-border-subtle border-y border-border-subtle">
+          {shortLinks?.enabled && onLinksChange && (
+            <OptionRow
+              label="Shorten links"
+              help={`As ${shortLinks.host} links that add your UTM values. Instagram captions don’t link.`}
               checked={state.links?.shorten ?? shortLinks.shorten_by_default}
-              onCheckedChange={(on) => onLinksChange({ ...state.links, skip: state.links?.skip ?? [], shorten: on === true })}
+              onChange={(shorten) => onLinksChange({ ...state.links, skip: state.links?.skip ?? [], shorten })}
             />
-            <span>
-              Shorten links
-              <span className="block text-xs font-normal text-text-secondary">
-                As {shortLinks.host} links that add your UTM values. Instagram captions don’t link.
-              </span>
-            </span>
-          </label>
-        )}
-
-        {slack && (
-          <div className="space-y-3">
-            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-              <Checkbox checked={amplify} onCheckedChange={on => setAmplify(on === true)} />
-              Amplify via Slack
-            </label>
-            {amplify && (
-              <div className="ml-6 space-y-3">
-                <div className="space-y-1">
-                  <Label htmlFor="amplification-channel">Slack channel</Label>
-                  <select id="amplification-channel" className="block w-full rounded-md border bg-background p-2 text-sm"
-                    value={channel?.id ?? ''} onChange={e => setChannelId(e.target.value)}>
-                    <option value="">{channels.isLoading ? 'Loading channels…' : 'Choose a channel'}</option>
-                    {options.map(option => <option key={option.id} value={option.id}>#{option.name}</option>)}
-                  </select>
-                  {channels.isError ? <Button type="button" size="sm" variant="outline" onClick={() => channels.refetch()}>Retry loading channels</Button>
-                    : channels.isSuccess && !options.length && <p className="text-sm text-text-secondary">
-                      No public channel is available. If this Slack team is shared, link a channel with <code>/olli workspace</code> and your workspace name.
-                    </p>}
+          )}
+          {slack && (
+            <OptionRow label="Amplify via Slack" help="Shares the live links in a channel once the post is out." checked={amplify} onChange={setAmplify}>
+              {amplify && (
+                <div className="space-y-3 pb-4">
+                  <div className="space-y-1">
+                    <Label htmlFor="amplification-channel">Slack channel</Label>
+                    <select id="amplification-channel" className="block w-full rounded-md border bg-background p-2 text-sm"
+                      value={channel?.id ?? ''} onChange={e => setChannelId(e.target.value)}>
+                      <option value="">{channels.isLoading ? 'Loading channels…' : 'Choose a channel'}</option>
+                      {options.map(option => <option key={option.id} value={option.id}>#{option.name}</option>)}
+                    </select>
+                    {channels.isError ? <Button type="button" size="sm" variant="outline" onClick={() => channels.refetch()}>Retry loading channels</Button>
+                      : channels.isSuccess && !options.length && <p className="text-sm text-text-secondary">
+                        No public channel is available. If this Slack team is shared, link a channel with <code>/olli workspace</code> and your workspace name.
+                      </p>}
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="amplification-message">Slack message</Label>
+                    <Textarea id="amplification-message" rows={4} maxLength={1500} value={message}
+                      onChange={e => setCustomMessage(e.target.value)} />
+                    <p className="text-xs text-text-secondary">
+                      {'{User}'} becomes your name. Live links replace [links], or appear at the end if you leave it out.
+                      The post also appears in Amplification.
+                    </p>
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="amplification-message">Slack message</Label>
-                  <Textarea id="amplification-message" rows={4} maxLength={1500} value={message}
-                    onChange={e => setCustomMessage(e.target.value)} />
-                  <p className="text-xs text-text-secondary">
-                    {'{User}'} becomes your name. Live links replace [links], or appear at the end if you leave it out.
-                    The post also appears in Amplification.
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+              )}
+            </OptionRow>
+          )}
+        </div>
+      )}
 
-        {problems.length > 0 && started && (
-          <ul className="space-y-1 text-sm text-status-negative-text" role="alert">
-            {problems.map((problem) => <li key={problem}>{problem}</li>)}
+      {problems.length > 0 && started && (
+        <div role="alert" className="space-y-1.5">
+          <h3 className="text-sm font-medium text-text-primary">Fix before posting</h3>
+          <ul className="space-y-1.5 text-sm">
+            {problems.map(({ platform, details }) => (
+              <li key={platform ?? 'post'} className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden />
+                <span className="min-w-0 text-status-negative-text">
+                  {platform && (onOpenNetwork
+                    ? <button type="button" className="mr-1.5 font-medium text-text-primary underline underline-offset-2" onClick={() => onOpenNetwork(platform)}>{PLATFORM_NAMES[platform]}</button>
+                    : <span className="mr-1.5 font-medium text-text-primary">{PLATFORM_NAMES[platform]}</span>)}
+                  {details.join(' ')}
+                </span>
+              </li>
+            ))}
           </ul>
-        )}
+        </div>
+      )}
 
-        <div className="space-y-2 pt-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => setMode('now')} disabled={!ready}>
-              <SendIcon className="mr-1.5 h-4 w-4" aria-hidden /> Post now
-            </Button>
-            <Button variant="outline" onClick={() => { setEngagements([]); setMode('later') }} disabled={!ready}>
-              <CalendarClockIcon className="mr-1.5 h-4 w-4" aria-hidden /> Schedule
-            </Button>
-          </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 space-y-1 text-sm text-text-secondary">
           {accounts.length > 0 && (
-            <p className="text-sm text-text-secondary">
+            <p>
               {chosen.length === 0
                 ? 'Choose at least one account in Publish to.'
-                : `${counted(chosen.length, 'account').replace(/^./, (c) => c.toUpperCase())} selected. Each account receives its network's version.`}
+                : !started
+                  ? `${selectedCount} selected. Write something or add media to post.`
+                  : `${selectedCount} selected. Each gets its network’s version.`}
             </p>
           )}
           {slot && scheduledAt && (
-            <p className="text-sm text-text-secondary">
+            <p>
               Schedule is set to the open slot you picked, {new Date(slot.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.
             </p>
           )}
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:[&>button]:flex-1">
+          {actions}
+          <Button variant="outline" onClick={() => { setEngagements([]); setMode('later') }} disabled={!ready}>
+            <CalendarClockIcon className="h-4 w-4" aria-hidden /> Schedule
+          </Button>
+          <Button onClick={() => setMode('now')} disabled={!ready} className="max-sm:basis-full">
+            <SendIcon className="h-4 w-4" aria-hidden /> Post now
+          </Button>
         </div>
       </div>
 
@@ -310,5 +331,22 @@ export function PublishPanel({ workspaceId, state, accountsQuery: query, selecte
         </DialogContent>
       </Dialog>
     </section>
+  )
+}
+
+/** One choice about how the post goes out, with what it opens under it. */
+function OptionRow({ label, help, checked, onChange, children }: { label: string; help: string; checked: boolean; onChange: (on: boolean) => void; children?: ReactNode }) {
+  const id = useId()
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-4 py-3">
+        <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer text-sm font-medium text-text-primary">
+          {label}
+          <span id={`${id}-help`} className="block text-xs font-normal text-text-secondary">{help}</span>
+        </label>
+        <Switch id={id} checked={checked} onCheckedChange={onChange} aria-label={label} aria-describedby={`${id}-help`} />
+      </div>
+      {children}
+    </div>
   )
 }

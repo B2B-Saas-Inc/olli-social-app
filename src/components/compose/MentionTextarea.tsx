@@ -27,6 +27,8 @@ interface Props extends Omit<TextareaProps, 'value' | 'onChange'> {
   /** The stored text, with "@[Name](mention:<id>)" tokens. */
   value: string
   onChange: (value: string) => void
+  /** The box around it draws the border and the focus ring. */
+  framed?: boolean
 }
 
 const SOURCE_LABELS: Record<MentionSuggestion['source'], string> = {
@@ -44,7 +46,7 @@ type Option = { kind: 'suggestion'; suggestion: MentionSuggestion } | { kind: 'l
  * Spelling and grammar issues are underlined behind it and listed under it.
  */
 export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionTextarea(
-  { value, onChange, className, readOnly, onKeyDown, ...props }, forwarded,
+  { value, onChange, className, readOnly, onKeyDown, framed = false, ...props }, forwarded,
 ) {
   const workspaceId = useWorkspaceStore((s) => s.currentWorkspace?.id)
   const { underlineCliches } = useUiPreferences()
@@ -201,9 +203,10 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function M
         spellCheck={writing.status !== 'ready'}
         {...props}
         ref={textarea}
+        data-framed={framed ? '' : undefined}
         readOnly={readOnly}
         value={display.text}
-        className={cn('relative bg-transparent', underline && 'underline-cliches', className)}
+        className={cn('relative bg-transparent', underline && 'underline-cliches', framed && 'resize-y border-transparent focus-visible:ring-0 focus-visible:ring-offset-0', className)}
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={open && !!typing}
@@ -266,8 +269,10 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function M
         </PopoverContent>
       </Popover>
     </div>
-    <WritingSuggestions status={writing.status} issues={writing.issues} selected={selected} onSelect={select} onFix={fix}
-      onIgnore={writing.ignore} onAddWord={addWord} onRetry={writing.retry} />
+    <div className={cn(framed && 'px-3')}>
+      <WritingSuggestions status={writing.status} issues={writing.issues} selected={selected} onSelect={select} onFix={fix}
+        onIgnore={writing.ignore} onAddWord={addWord} onRetry={writing.retry} />
+    </div>
     </div>
   )
 })

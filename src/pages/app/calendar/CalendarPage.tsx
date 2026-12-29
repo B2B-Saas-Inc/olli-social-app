@@ -14,7 +14,7 @@ import { useWorkspace } from '@/hooks/useWorkspace'
 import { calendarApi } from '@/api/calendar'
 import { workspacesApi } from '@/api/workspaces'
 import { socialAccountsApi } from '@/api/socialAccounts'
-import { MediaList } from '@/components/compose/MediaList'
+import { MediaField } from '@/components/compose/MediaList'
 import { assetsApi } from '@/api/assets'
 import { assetMedia } from '@/lib/mediaInfo'
 import { ThreadEditor } from '@/components/compose/ThreadEditor'
@@ -510,7 +510,7 @@ export default function CalendarPage() {
               {createForm.watch('social_account_id') && (
                 <>
                   <p className="text-xs text-muted-foreground">The content below is posted at the time you choose.</p>
-                  <MediaList workspaceId={workspaceId} files={createFiles} onChange={setCreateFiles}
+                  <MediaField workspaceId={workspaceId} files={createFiles} onChange={setCreateFiles}
                     platforms={[accountPlatform(createForm.watch('social_account_id'))].filter((p): p is SocialPlatform => !!p)} />
                 </>
               )}
@@ -887,7 +887,7 @@ export default function CalendarPage() {
                         </SelectContent>
                       </Select>
                       {editForm.watch('social_account_id') && (
-                        <MediaList workspaceId={workspaceId} files={editFiles} onChange={setEditFiles}
+                        <MediaField workspaceId={workspaceId} files={editFiles} onChange={setEditFiles}
                           platforms={[accountPlatform(editForm.watch('social_account_id'))].filter((p): p is SocialPlatform => !!p)} />
                       )}
                     </div>

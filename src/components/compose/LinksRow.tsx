@@ -40,7 +40,7 @@ export function LinksRow({ platform, posts, settings, links = emptyLinkChoice(),
       <p className="flex items-center gap-1.5 text-xs font-medium">
         <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
         {postOff
-          ? 'Shortening is off for this post. Turn it on when you publish.'
+          ? 'These links go out as written. Turn on Shorten links to change that.'
           : platform === 'instagram'
             ? `Links go out as ${plan.host} short links. Instagram captions don’t link, so readers type or copy them.`
             : `Links go out as ${plan.host} short links${platform ? '' : ' on every network'}.`}

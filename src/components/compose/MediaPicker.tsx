@@ -31,10 +31,11 @@ interface Props {
   uploadHint: string
   onPick: (asset: Asset) => void
   onUpload: () => void
+  variant?: 'outline' | 'ghost'
 }
 
 /** Picks an image or video from the Library, or opens the file chooser to upload one. */
-export function MediaPicker({ workspaceId, label, disabled, imagesOnly = false, selectedId, uploadHint, onPick, onUpload }: Props) {
+export function MediaPicker({ workspaceId, label, disabled, imagesOnly = false, selectedId, uploadHint, onPick, onUpload, variant = 'outline' }: Props) {
   const [open, setOpen] = useState(false)
   const [kind, setKind] = useState<Kind>(imagesOnly ? 'image' : 'all')
   const [search, setSearch] = useState('')
@@ -73,8 +74,8 @@ export function MediaPicker({ workspaceId, label, disabled, imagesOnly = false, 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="sm" disabled={disabled}>
-          <ImagePlus className="mr-1 h-3.5 w-3.5" /> {label}
+        <Button type="button" variant={variant} size="sm" disabled={disabled}>
+          <ImagePlus className="h-4 w-4" aria-hidden /> {label}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[26rem] max-w-[calc(100vw-2rem)] p-0">

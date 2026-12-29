@@ -13,7 +13,7 @@ import { ArticleGallery } from '@/components/compose/ArticleGallery'
 import { CampaignPanel } from '@/components/compose/CampaignPanel'
 import { PromptsPanel } from '@/components/compose/PromptsPanel'
 import { AgentsPanel } from '@/components/compose/AgentsPanel'
-import { PostEditor, type DraftStatus, type EditorTab } from '@/components/compose/PostEditor'
+import { PostEditor, SaveDraftButton, type DraftStatus, type EditorTab } from '@/components/compose/PostEditor'
 import { DraftLinkImage } from '@/components/compose/DraftLinkImage'
 import { PublishPanel } from '@/components/compose/PublishPanel'
 import { AccountPicker, unusableAccount } from '@/components/compose/AccountPicker'
@@ -306,6 +306,8 @@ export default function ComposePage() {
   const TAB = 'rounded-none border-b-2 border-transparent px-0 pb-2.5 text-text-secondary data-[state=active]:border-fill-brand data-[state=active]:bg-transparent data-[state=active]:text-text-primary data-[state=active]:shadow-none'
   const usageLine = aiUsageLine(usage)
 
+  const saveButton = <SaveDraftButton status={draftStatus} state={state} onSave={saveDraft} />
+
   const publish = workspace && (
     <PublishPanel key={workspace.id}
       workspaceId={workspace.id}
@@ -314,6 +316,8 @@ export default function ComposePage() {
       slot={slot}
       suggestion={draftParam && activeDraftId === draftParam ? suggestion : null}
       campaignId={activeCampaignId}
+      actions={saveButton}
+      onOpenNetwork={setTab}
       draftIds={[...new Set([activeDraftId, ...stagedDraftIds].filter((id): id is string => !!id))]}
       selected={selectedAccounts}
       onSelectedChange={setSelectedAccounts}
@@ -380,14 +384,15 @@ export default function ComposePage() {
                     youtubeVisibilities={[...new Set(['private', ...working.filter(a => a.platform === 'youtube').flatMap(a => a.youtube_visibilities ?? [])])]}
                     tab={tab}
                     onTabChange={setTab}
-                    draftStatus={draftStatus}
-                    onSaveDraft={saveDraft}
                     onCopy={handleCopy}
                     onClear={handleClear}
                     signoff={plan.workspaceData?.features.remove_olli_signoff === false}
                   />
                   {draftParam && activeDraftId !== draftParam ? null : reviewId && reviewId === activeDraftId ?
-                    <p role="status">Review only. Publishing and scheduling are disabled for this draft.</p> : publish}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p role="status" className="text-sm text-text-secondary">Review only. Publishing and scheduling are disabled for this draft.</p>
+                      {saveButton}
+                    </div> : publish}
                 </>
               )}
             </TabsContent>
@@ -415,7 +420,7 @@ export default function ComposePage() {
             </TabsContent>
           </Tabs>
 
-          <p className="text-sm text-text-secondary">
+          <p className="text-xs text-text-secondary">
             {usageLine ?? (plan.isLoading ? 'Loading AI usage…' : 'AI usage is unavailable.')}
           </p>
         </div>
