@@ -12,6 +12,7 @@ import { useAgentConnections, useDisconnectAgent } from '@/hooks/useAgentConnect
 import { useRole } from '@/hooks/useRole'
 import {
   AGENT_GALLERIES,
+  CLAUDE_LISTING_URL,
   MCP_CLAUDE_CODE_COMMAND,
   MCP_JSON_CONFIG,
   MCP_NODE_VERSION,
@@ -145,10 +146,9 @@ function DirectConnection({ onNavigate }: { onNavigate: () => void }) {
 
         <TabsContent value="hosted" className="space-y-5 text-sm">
           <p className="text-muted-foreground">
-            Nothing to install and no key to copy. Add the address below, and the assistant sends you to Olli to sign in
-            and approve access.
+            Nothing to install and no key to copy. Choose your assistant, and it sends you to Olli to sign in and approve
+            access.
           </p>
-          <Snippet label="Olli MCP server address" text={MCP_REMOTE_URL} />
           <Tabs defaultValue="claude">
             <TabsList>
               <TabsTrigger value="claude">Claude</TabsTrigger>
@@ -156,12 +156,22 @@ function DirectConnection({ onNavigate }: { onNavigate: () => void }) {
               <TabsTrigger value="claude-code">Claude Code</TabsTrigger>
               <TabsTrigger value="other">Other</TabsTrigger>
             </TabsList>
-            <TabsContent value="claude" className="text-muted-foreground">
-              In Claude, open Settings, Connectors, Add custom connector, and paste the address.
+            <TabsContent value="claude" className="space-y-3">
+              <p className="text-muted-foreground">Add Olli Social from Claude’s directory.</p>
+              <Button asChild size="sm">
+                <a href={CLAUDE_LISTING_URL} target="_blank" rel="noreferrer">
+                  Add to Claude <ExternalLinkIcon size={14} className="ml-1" aria-hidden />
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
+              </Button>
+              <p className="text-muted-foreground">
+                To add it by hand, open Settings, Connectors, Add custom connector in Claude, and paste the server
+                address below.
+              </p>
             </TabsContent>
             <TabsContent value="chatgpt" className="text-muted-foreground">
               In ChatGPT, open Settings, Apps and connectors, turn on developer mode under Advanced settings, choose
-              Create, and paste the address.
+              Create, and paste the server address below.
             </TabsContent>
             <TabsContent value="claude-code" className="space-y-2">
               <p className="text-muted-foreground">Run this in a terminal, then run /mcp in Claude Code to sign in.</p>
@@ -172,6 +182,10 @@ function DirectConnection({ onNavigate }: { onNavigate: () => void }) {
               <Snippet label="MCP configuration" text={MCP_REMOTE_JSON_CONFIG} />
             </TabsContent>
           </Tabs>
+          <section aria-labelledby="mcp-server-address" className="space-y-2">
+            <h3 id="mcp-server-address" className="font-semibold">Server address</h3>
+            <Snippet label="Olli MCP server address" text={MCP_REMOTE_URL} />
+          </section>
           <ConnectedAgents />
         </TabsContent>
 

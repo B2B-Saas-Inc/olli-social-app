@@ -23,15 +23,18 @@ export const MCP_REMOTE_CLAUDE_CODE_COMMAND = `claude mcp add --transport http o
 
 export const MCP_REMOTE_JSON_CONFIG = JSON.stringify({ mcpServers: { olli: { type: 'http', url: MCP_REMOTE_URL } } }, null, 2)
 
+// Olli's page in Claude's directory. A build can point somewhere else.
+export const CLAUDE_LISTING_URL: string = import.meta.env?.VITE_CLAUDE_PLUGIN_URL || 'https://claude.ai/directory/olli-social'
+
 // Olli's plugin (the connector plus its commands) in each assistant's gallery.
-// A listing address can be set at build time once the gallery has published it;
+// ChatGPT's listing address can be set at build time once it is published;
 // until then the link opens the gallery itself.
 export const AGENT_GALLERIES = [
   {
     id: 'claude',
     name: 'Claude',
     description: 'Adds Olli to Claude with commands for posts, scheduling, campaigns and teams.',
-    url: import.meta.env?.VITE_CLAUDE_PLUGIN_URL || 'https://claude.ai/directory',
+    url: CLAUDE_LISTING_URL,
   },
   {
     id: 'chatgpt',
