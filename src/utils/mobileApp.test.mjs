@@ -14,3 +14,7 @@ test('uses each store listing once it is set, and ignores anything that is not h
   assert.equal(stores[0].url, 'https://apps.apple.com/app/id123')
   assert.equal(stores[1].url, null)
 })
+
+test('each store reads naturally in the window', () => {
+  assert.deepEqual(mobileAppStores({}).map((store) => store.availability), ['On the App Store', 'On Google Play'])
+})

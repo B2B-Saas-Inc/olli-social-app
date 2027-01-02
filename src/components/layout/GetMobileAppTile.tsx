@@ -35,7 +35,7 @@ export function GetMobileAppTile({ collapsed = false }: { collapsed?: boolean })
               <li key={store.id} className="flex items-center justify-between gap-4 rounded-md border p-3">
                 <div className="min-w-0">
                   <h3 className="text-sm font-semibold">{store.device}</h3>
-                  <p className="text-sm text-muted-foreground">{store.url ? `On the ${store.name}` : 'Coming soon'}</p>
+                  <p className="text-sm text-muted-foreground">{store.url ? store.availability : 'Coming soon'}</p>
                 </div>
                 {store.url && (
                   <Button asChild variant="outline" size="sm" className="shrink-0">
